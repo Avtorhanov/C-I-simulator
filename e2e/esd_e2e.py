@@ -1,5 +1,5 @@
 # Playwright e2e сцены «Отсечной» v0.3: телефон, CPU×6
-import sys, pathlib
+import os, sys, pathlib
 from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 URL = (ROOT / 'units' / 'esd-ball-rp' / 'index.html').as_uri()
@@ -9,7 +9,7 @@ NODES = ['fr', 'pos', 'sovR', 'sovP', 'booster', 'act', 'valve', 'bkv']
 
 def run_once(p, shots):
     res = {}
-    b = p.chromium.launch()
+    b = p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
     ctx = b.new_context(viewport={'width': 360, 'height': 780}, device_scale_factor=3, is_mobile=True, has_touch=True, locale='ru-RU')
     pg = ctx.new_page(); errs = []
     pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
@@ -89,3 +89,5 @@ with sync_playwright() as p:
         print(f'--- прогон {n+1}: {"OK" if ok else "FAIL"}')
         for k, v in r.items(): print(('  ✓ ' if v[0] else '  ✗ ') + k, v[1])
     print(f'ИТОГ {ok_n}/{RUNS}')
+
+    if ok_n != RUNS: sys.exit(1)

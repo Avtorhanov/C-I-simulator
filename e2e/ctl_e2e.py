@@ -1,5 +1,5 @@
 # Playwright e2e стенда F2: профиль телефона, CPU×6
-import sys, json, pathlib, time
+import os, sys, json, pathlib, time
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -9,7 +9,7 @@ RUNS = int(sys.argv[1]) if len(sys.argv) > 1 else 1
 
 def run_once(p, n, shots):
     res = {}
-    b = p.chromium.launch()
+    b = p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
     ctx = b.new_context(viewport={'width': 360, 'height': 780}, device_scale_factor=3, is_mobile=True, has_touch=True, locale='ru-RU')
     pg = ctx.new_page()
     errs = []
@@ -88,3 +88,5 @@ with sync_playwright() as p:
         for k, v in r.items():
             print(('  ✓ ' if v[0] else '  ✗ ') + k, v[1])
     print(f'ИТОГ {passed}/{RUNS}')
+
+    if passed != RUNS: sys.exit(1)

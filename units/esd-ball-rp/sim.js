@@ -12,7 +12,7 @@
   else root.CISimESD = factory(root.CISim);
 })(typeof self !== 'undefined' ? self : this, function (C) {
   'use strict';
-  const VERSION = '0.1.0';
+  const VERSION = '0.2.0';
   const DT = C.DT, PATM = C.PATM;
   const PILOT_MIN = 0.5;
   const orifice = C.orifice;
@@ -118,7 +118,8 @@
       s.vEst += (vRaw - s.vEst) * Math.min(1, dt / 0.05);
       const w = clamp((i - 4) / 16, 0, 1);
       const r = { w, sp: w, u: -1, mode: 'auto' };
-      if (!powered) { r.mode = 'off'; s.pst = null; return r; }
+      if (s.pst && (s.pazTrip || !s.cmdOpen || !powered)) endPst(false, 'ABORT');
+      if (!powered) { r.mode = 'off'; return r; }
       const noPilot = pSupPos < PILOT_MIN;
       // частичный ход
       if (s.pst) {
@@ -130,15 +131,16 @@
         else if (P.phase === 'down') {
           r.sp = P.target;
           if (s.a <= P.target + 0.01) { P.phase = 'hold'; P.tHold = 0; P.tReach = P.t; }
-          else if (P.t > p.pstTimeout) { P.phase = 'up'; P.fail = 'NOT_REACHED'; }
+          else if (P.t > p.pstTimeout) { P.phase = 'up'; P.returnStart = P.t; P.fail = 'NOT_REACHED'; }
         } else if (P.phase === 'hold') {
           r.sp = P.target;
           P.tHold += dt;
-          if (P.tHold >= p.pstHold) P.phase = 'up';
+          if (P.tHold >= p.pstHold) { P.phase = 'up'; P.returnStart = P.t; }
         } else if (P.phase === 'up') {
           r.sp = 1;
           r.u = noPilot ? -1 : 1;
           if (s.a >= 0.97) endPst(!P.fail, P.fail);
+          else if (P.t - P.returnStart >= p.pstTimeout) endPst(false, 'RETURN_TIMEOUT');
           return r;
         }
         if (s.pst) {
@@ -294,7 +296,8 @@
       setMa(v) { s.maOverride = v == null ? null : clamp(+v, 0, 24); return api; },
       startPst() {
         const o = s.out, p = cfg.posit;
-        const ready = o.powered && o.w * 100 >= p.cutHi && s.a >= 0.97 && o.sovR.pass && o.sovP.pass && !s.pst;
+        if (s.pst) return false;
+        const ready = s.cmdOpen && !s.pazTrip && o.powered && o.w * 100 >= p.cutHi && s.a >= 0.97 && o.sovR.pass && o.sovP.pass && !s.pst;
         if (!ready) { s.pstResult = { ok: false, error: 'NOT_READY' }; s.out.pstResult = s.pstResult; return false; }
         s.pstResult = null;
         s.pst = { phase: 'down', t: 0, target: 1 - p.pstSize / 100, minA: s.a, tReach: null, fail: null };

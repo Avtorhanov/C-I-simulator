@@ -137,3 +137,33 @@ test('детерминизм', () => {
   const tr = () => { const s = E.createEsd(); const a = []; s.cmd(true); s.run(5, (o) => a.push(o.deg, o.pAct), 0.05); s.startPst(); s.run(5, (o) => a.push(o.deg), 0.05); s.paz(true); s.run(5, (o) => a.push(o.deg), 0.05); return JSON.stringify(a); };
   assert.equal(tr(), tr());
 });
+
+test('ПАЗ, закрытие и обрыв петли прерывают PST с фиксацией результата', () => {
+  for (const abort of [s => s.paz(true), s => s.cmd(false), s => s.applyFault('loopBreak')]) {
+    const s = opened();
+    assert.ok(s.startPst());
+    s.run(0.3);
+    assert.equal(s.startPst(), false);
+    assert.equal(s.state.pstResult, null);
+    abort(s);
+    const o = s.run(0.05);
+    assert.equal(o.pst, null);
+    assert.equal(o.pstResult.error, 'ABORT');
+  }
+});
+
+test('PST не зависает при потере воздуха на возврате', () => {
+  const s = opened();
+  s.startPst();
+  s.run(1);
+  s.set({supply:{p:0}});
+  const o = s.run(25);
+  assert.equal(o.pst, null);
+  assert.equal(o.pstResult.error, 'RETURN_TIMEOUT');
+});
+
+test('команда ПАЗ блокирует запуск PST даже до следующего шага', () => {
+  const s = opened();
+  s.paz(true);
+  assert.equal(s.startPst(), false);
+});

@@ -156,6 +156,10 @@
   function fmtP(p) { return C.fmtP(p, ui.unit); }
 
   let devT = 0;
+  function setText(id, value) {
+    const el = $(id);
+    if (el.textContent !== value) el.textContent = value;
+  }
   function render(o, dt) {
     const c = sim.cfg;
     const h = o.h;
@@ -181,7 +185,7 @@
     }
     $('tSpringLbl').setAttribute('y', ato ? 140 : 226);
     $('tAirLbl').setAttribute('y', ato ? 226 : 140);
-    $('tCaption').textContent = ato ? 'Привод мембранный · НЗ (ВО)' : 'Привод мембранный · НО (ВЗ)';
+    setText('tCaption', ato ? 'Привод мембранный · НЗ (ВО)' : 'Привод мембранный · НО (ВЗ)');
     // шток, плунжер, рычаг
     const plugB = 404 - 30 * h;
     $('plug').setAttribute('transform', `translate(0,${(plugB - 14).toFixed(2)})`);
@@ -199,9 +203,9 @@
       el.setAttribute('stroke-dashoffset', anim.flow.toFixed(1));
       el.setAttribute('opacity', o.flowRel > 0 ? (0.35 + 0.65 * o.flowRel).toFixed(2) : '0');
     }
-    $('tFlow').textContent = 'Q ' + Math.round(o.flowRel * 100) + ' %';
+    setText('tFlow', 'Q ' + Math.round(o.flowRel * 100) + ' %');
     // петля
-    $('tAO').textContent = o.i.toFixed(2);
+    setText('tAO', o.i.toFixed(2));
     anim.wire -= (o.i > 0.05 ? 8 + o.i * 3 : 0) * dt;
     for (const id of ['wPf', 'wNf']) {
       const el = $(id);
@@ -238,7 +242,7 @@
     }
     if (s) {
       $('sovCoil').setAttribute('stroke', c.sov.energized ? 'var(--wire)' : 'var(--steel)');
-      $('tSov').textContent = o.sovVent ? 'A→R сброс' : (!c.sov.energized && c.sov.stuck ? 'P→A залип' : 'P→A');
+      setText('tSov', o.sovVent ? 'A→R сброс' : (!c.sov.energized && c.sov.stuck ? 'P→A залип' : 'P→A'));
     }
     // манометр ФР
     const ga = (-135 + Math.min(1, o.pSup / 7) * 270) * Math.PI / 180;
@@ -248,19 +252,20 @@
     const ia = Math.max(-1, Math.min(1, o.u)) * 70 * Math.PI / 180;
     $('posIP').setAttribute('x2', (173 + 4 * Math.sin(ia)).toFixed(2));
     $('posIP').setAttribute('y2', (296 - 4 * Math.cos(ia)).toFixed(2));
-    $('tLcd').textContent = lcdText(o);
+    setText('tLcd', lcdText(o));
 
     // показания
-    $('vI').textContent = o.i.toFixed(2) + ' мА';
+    setText('vI', o.i.toFixed(2) + ' мА');
     $('chI').classList.toggle('bad', o.ne43 === 'fail_lo' || o.ne43 === 'fail_hi');
-    $('vSp').textContent = o.powered ? (o.sp * 100).toFixed(1) + ' %' : '—';
-    $('vH').textContent = (h * 100).toFixed(1) + ' %';
-    $('vU').textContent = o.uAvail.toFixed(1) + ' В';
+    setText('vSp', o.powered ? (o.sp * 100).toFixed(1) + ' %' : '—');
+    setText('vH', (h * 100).toFixed(1) + ' %');
+    setText('vU', o.uAvail.toFixed(1) + ' В');
     $('chU').classList.toggle('bad', o.lowU || (!o.powered && o.i > 0));
-    $('vP').textContent = fmtP(o.pAct);
-    $('vS').textContent = fmtP(o.pSup);
+    setText('vP', fmtP(o.pAct));
+    setText('vS', fmtP(o.pSup));
     $('chS').classList.toggle('bad', o.pSup < 1.4);
-    $('vIdock').firstChild.nodeValue = ui.iSet.toFixed(2);
+    const current = ui.iSet.toFixed(2);
+    if ($('vIdock').firstChild.nodeValue !== current) $('vIdock').firstChild.nodeValue = current;
 
     // отклонение хода
     if (o.mode === 'auto' && o.powered && Math.abs(o.sp - h) > 0.05 && !o.cut) devT += dt; else devT = 0;
@@ -516,8 +521,10 @@
       $('dvCur').setAttribute('d', curve(c.valve.char));
     }
   }
+  let lastKv = '';
   function kv(pairs) {
-    $('dKv').innerHTML = pairs.map((p) => `<div><span>${p[0]}</span><b>${p[1]}</b></div>`).join('');
+    const html = pairs.map((p) => `<div><span>${p[0]}</span><b>${p[1]}</b></div>`).join('');
+    if (lastKv !== html) { $('dKv').innerHTML = html; lastKv = html; }
   }
   const detAnim = { a: 0, b: 0, c: 0 };
   function flowAttr(id, on, dt, key) {
@@ -630,8 +637,9 @@
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
     cx.clearRect(0, 0, W, H);
-    const L = 30, R = W - 40, T = 6, B = H - 18;
-    const pMax = Math.max(1.2, Math.ceil(sim.cfg.supply.p || 1));
+    const L = 34, R = W - 40, T = 10, B = H - 18;
+    const peak = trendBuf.reduce((p, row) => Math.max(p, row[3]), sim.cfg.supply.p);
+    const pMax = Math.max(1, Math.ceil(peak));
     const t1 = o.t, t0 = t1 - 30;
     const X = (t) => L + (t - t0) / 30 * (R - L);
     const Yp = (v) => B - v * (B - T);
@@ -755,6 +763,8 @@
     const unit = ui.unit;
     ui = JSON.parse(JSON.stringify(UI0));
     ui.unit = unit;
+    devT = 0;
+    $('btnPause').setAttribute('aria-pressed', 'false');
     topoKey = '';
     syncControls();
     setFault('');
@@ -764,8 +774,13 @@
     setSpeed(1);
   }
 
+  // Невидимый график продолжает накапливать отсчёты без перерисовки canvas.
+  let trendVisible = true;
+  if (window.IntersectionObserver) {
+    new IntersectionObserver(([entry]) => { trendVisible = entry.isIntersecting; }).observe(cv);
+  }
   // ---------- цикл ----------
-  let lastNow = 0;
+  let lastNow = 0, lastDraw = -100;
   function frame(now) {
     const dtReal = lastNow ? Math.min(0.1, (now - lastNow) / 1000) : 0;
     lastNow = now;
@@ -774,19 +789,19 @@
     const o = sim.state;
     render(o, dt);
     sampleTrend(o);
-    drawTrend(o);
+    if (trendVisible && now - lastDraw >= 95) { drawTrend(o); lastDraw = now; }
     requestAnimationFrame(frame);
   }
 
   // ---------- старт ----------
   ui.unit = store.get('unit', 'bar');
   scaleIdx = store.get('scale', 1); setScale(0);
-  setSkin(store.get('skin', ''));
+  setSkin(store.get('skin', 'navy'));
   syncControls();
   bind();
   newSim();
   $('sel').setAttribute('display', 'none');
-  $('ver').textContent = 'sim-core ' + C.VERSION + ' · стенд F2';
+  $('ver').textContent = 'sim-core ' + C.VERSION + ' · стенд 02';
   readColors();
   if (window.matchMedia) {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -796,5 +811,5 @@
   requestAnimationFrame(frame);
 
   // хук для автотестов
-  window.__ci = { get sim() { return sim; }, setI, setFault, openNode, setSkin, ui: () => ui };
+  window.__ci = { get sim() { return sim; }, samples: () => trendBuf, setI, setFault, openNode, setSkin, ui: () => ui };
 })();

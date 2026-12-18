@@ -1,17 +1,42 @@
-/* Офлайн-кэш. При изменении файлов поднять VERSION. */
-const VERSION = 'cis-0.3.1';
-const FILES = [
-  './', './index.html', './manifest.webmanifest', './core/theme.css', './core/sim-core.js', './units/index.json',
-  './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
-  './units/esd-ball-rp/index.html', './units/esd-ball-rp/unit.css', './units/esd-ball-rp/sim.js', './units/esd-ball-rp/details.js', './units/esd-ball-rp/scene.js',
-  './units/ctl-globe-diaph/index.html', './units/ctl-globe-diaph/unit.css', './units/ctl-globe-diaph/scene.js'
+// Версия меняется вместе с набором файлов. Кэш ограничен текущим каталогом приложения.
+const scope = new URL(self.registration.scope);
+const prefix = 'ci-simulator:' + scope.pathname + ':';
+const version = prefix + '0.4.0';
+const files = [
+  'index.html', 'manifest.webmanifest', 'units/index.json',
+  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
+  'core/theme.css', 'core/bench.css', 'core/bench.js', 'core/sim-core.js',
+  ...['esd-ball-rp', 'ctl-globe-diaph', 'tik-vv'].flatMap(id =>
+    ['index.html','scene.js','unit.css'].map(name=>'units/'+id+'/'+name)),
+  'units/esd-ball-rp/sim.js','units/esd-ball-rp/details.js','units/tik-vv/sim.js'
 ];
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
-self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((res) => {
-    if (res.ok && new URL(e.request.url).origin === location.origin) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
-    return res;
-  }).catch(() => caches.match('./index.html'))));
+self.addEventListener('install', event => {
+  event.waitUntil((async()=>{
+    const cache = await caches.open(version);
+    await cache.addAll(files.map(file => new Request(new URL(file,scope), {cache:'reload'})));
+    await self.skipWaiting();
+  })());
+});
+self.addEventListener('activate', event => {
+  event.waitUntil((async()=>{
+    for (const key of await caches.keys()) {
+      if (key.startsWith(prefix) && key !== version) await caches.delete(key);
+      if (key === 'cis-0.3.1') {
+        const previous = await caches.open(key);
+        if (await previous.match(new URL('units/esd-ball-rp/scene.js',scope))) await caches.delete(key);
+      }
+    }
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET' || !request.url.startsWith(scope.href)) return;
+  const url = new URL(request.url);
+  if (url.pathname.endsWith('/')) url.pathname += 'index.html';
+  if (!files.includes(url.pathname.slice(scope.pathname.length))) return;
+  event.respondWith((async()=>{
+    const cache = await caches.open(version);
+    return await cache.match(url,{ignoreSearch:true}) || fetch(request);
+  })());
 });

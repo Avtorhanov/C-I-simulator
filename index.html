@@ -1,43 +1,122 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-skin="navy">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>C&amp;I Simulator</title>
-<meta name="description" content="Тренажёр приводов для КИПиА и АСУ ТП">
+<title>C&amp;I Simulator · Учебные стенды</title>
+<meta name="description" content="Интерактивные тренажёры КИПиА. Клапан ПАЗ, регулирование 4–20 мА и вибростенд ТИК-ВВ.">
+<meta name="theme-color" content="#081421">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="core/theme.css">
 <style>
-:root{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
-html,body{background:var(--bg);color:var(--ink);margin:0}
-body{font-family:var(--f-ui);font-size:15px;line-height:1.45}
-.wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 24px;display:flex;flex-direction:column;gap:14px}
-h1{font:700 1.4em/1.1 var(--f-mono);margin:0}
-.sub{color:var(--muted);margin:4px 0 0}
-.list{display:flex;flex-direction:column;gap:10px}
-a.unit{display:flex;align-items:center;min-height:52px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);text-decoration:none}
-a.unit:focus-visible{outline:2px solid var(--air);outline-offset:2px}
-.unit b{font-size:1.05em}
-.unit span{color:var(--muted);font-size:.9em}
-.tag{align-self:flex-start;font:600 .72em var(--f-mono);padding:2px 7px;border-radius:5px;border:1px solid currentColor;color:var(--ok)}
-.tag.beta{color:var(--warn)}
-footer{color:var(--muted);font-size:.8em}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--f-ui)}
+main{max-width:1080px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+header,footer,.row,.mark{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mark{font:700 16px var(--f-mono);letter-spacing:-.04em}
+.mark svg{color:var(--fluid);width:34px;height:34px}
+select{background:var(--panel);border:1px solid var(--line);color:var(--ink);padding:8px;border-radius:9px;font:500 13px var(--f-ui);max-width:42%}
+h1{margin:26px 0 4px;font-size:clamp(27px,4vw,38px);letter-spacing:-.04em;line-height:1.15}
+p{margin:0;color:var(--muted);font-size:14px}
+nav{display:grid;gap:12px;margin:22px 0}
+.unit{--accent:var(--air);display:grid;grid-template-columns:32% 1fr;align-items:center;text-decoration:none;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.unit:nth-child(2){--accent:var(--fluid)}
+.unit:nth-child(3){--accent:var(--wire)}
+.unit:hover,.unit:focus-visible{border-color:var(--accent)}
+.art{align-self:stretch;display:grid;place-items:center;background:radial-gradient(circle at center,color-mix(in srgb,var(--accent) 13%,transparent),transparent 80%),radial-gradient(var(--line) .85px,transparent 1px);background-size:auto,14px 14px;color:var(--accent);padding:6px}
+.art svg{width:100%;max-height:165px;fill:var(--chip);stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.art .metal{fill:var(--steel2);stroke:var(--metal-ink);stroke-width:1.6}
+.art .lit{fill:currentColor;fill-opacity:.22}
+.copy{padding:14px 14px 16px 10px}
+.row{font:600 11px var(--f-mono);color:var(--accent);letter-spacing:.05em;text-transform:uppercase}
+.arrow{font:20px/1 var(--f-ui)}
+h2{margin:6px 0;font-size:clamp(17px,2vw,21px);line-height:1.18;letter-spacing:-.02em}
+.copy p{font-size:13px;line-height:1.4}
+footer{border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-size:12px;flex-wrap:wrap}
+#offline[data-ok]{color:var(--ok)}
+#offline:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin:0 7px 1px 0}
+small{display:block;color:var(--muted);font-size:12px}
+@media(min-width:780px){
+main{padding-top:5vh}nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:34px 0}
+.unit{display:flex;flex-direction:column;align-items:stretch}
+.art{padding:18px}.art svg{max-height:200px}.copy{padding:20px}.copy p{font-size:15px}
+h1{margin-top:8vh}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header><h1>C&amp;I Simulator</h1></header>
-  <div class="list" id="list">
-    <a class="unit" href="units/esd-ball-rp/index.html"><b>Отсечной клапан ПАЗ</b></a>
-  </div>
-</div>
+<main>
+<header>
+<div class="mark"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="1.5" width="33" height="33" rx="10"/><path d="M5 19h6l4-11 6 20 4-9h6"/></svg>C&amp;I Simulator</div>
+<select aria-label="Тема оформления" id="skin"><option value="navy">Морская</option><option value="light">Светлая</option><option value="dark">Тёмная</option><option value="contrast">Контраст</option><option value="">Системная</option></select>
+</header>
+<h1>Учебные стенды</h1>
+<p>КИПиА и автоматизация</p>
+<nav aria-label="Стенды" id="list">
+<a class="unit" href="units/esd-ball-rp/index.html">
+<div class="art"><svg viewBox="0 0 140 140" aria-hidden="true">
+<path class="metal" d="M59 10h22v19H59zM64 24h12v75H64zM5 98h130v22H5z"/>
+<rect class="lit" x="9" y="29" width="122" height="41" rx="8"/>
+<path d="M14 49l5-9 6 18 6-18 6 18 6-9m54 0 6-9 6 18 6-18 6 18 5-9" fill="none"/>
+<path class="metal" d="M44 31h7v37h-7zM89 31h7v37h-7zM34 90h8v38h-8zM98 90h8v38h-8z"/>
+<circle cx="70" cy="49" r="10"/><path d="M59 49h22M70 38v22"/>
+<circle cx="70" cy="109" r="22" class="metal"/><circle cx="70" cy="109" r="14"/><path d="M60 99l20 20M66 16h8"/>
+</svg></div>
+<div class="copy"><div class="row">01 · ПАЗ <span class="arrow">→</span></div><h2>Отсечной клапан</h2><p>Реечный привод, тест частичного хода и 15 неисправностей</p></div></a>
+<a class="unit" href="units/ctl-globe-diaph/index.html">
+<div class="art"><svg viewBox="0 0 140 140" aria-hidden="true">
+<path class="metal" d="M65 40h10v68H65zM44 37v49h52V37h-7v42H51V37z"/>
+<path class="lit" d="M24 35Q32 7 70 7t46 28Q104 61 70 61T24 35Z"/>
+<path d="M20 35h100M61 11l18 5-18 5 18 5-18 5" fill="none"/>
+<path class="metal" d="M6 102h36q28-30 56 0h36v18H98q-28 30-56 0H6z"/>
+<path d="M9 112h38q19 0 19 7h9q0-12 18-12h40M60 103h20v5H60z"/>
+<rect x="12" y="60" width="32" height="23" rx="4"/><path d="M20 66h16v8H20zM28 60V47h6M44 71h26"/>
+</svg></div>
+<div class="copy"><div class="row">02 · 4–20 мА <span class="arrow">→</span></div><h2>Регулирующий клапан</h2><p>Позиционер, мембранный привод и обратная связь</p></div></a>
+<a class="unit" href="units/tik-vv/index.html">
+<div class="art"><svg viewBox="0 0 140 140" aria-hidden="true">
+<rect x="9" y="48" width="122" height="74" rx="8" class="metal"/>
+<rect x="14" y="53" width="112" height="63" rx="5"/>
+<path class="lit" d="M20 64h46v29H20zM74 95l7-19h29l8 19z"/>
+<path d="M23 79q5-20 10 0t10 0 10 0 10 0M26 104h4m9 0h4m9 0h4M96 32C96 5 34 4 34 47" fill="none"/>
+<ellipse cx="96" cy="76" rx="15" ry="5"/><path class="metal" d="M87 44h18v31H87zM91 32h10v12H91z"/>
+<path d="M80 34V18m-4 5 4-5 4 5M112 22v16m-4-5 4 5 4-5" fill="none"/>
+</svg></div>
+<div class="copy"><div class="row">03 · Вибрация <span class="arrow">→</span></div><h2>Вибростенд ТИК-ВВ</h2><p>Установка датчика, частота, амплитуда и осциллограмма</p></div></a>
+</nav>
+<footer><span id="offline" role="status">Проверка офлайн-доступа</span><span id="progress"></span></footer>
+<small>Учебные модели. Для работы на объекте используйте документацию производителя и регламенты предприятия.</small>
+</main>
 <script>
-fetch('units/index.json').then((r) => r.json()).then((units) => {
-  document.getElementById('list').innerHTML = units.map((u) =>
-    `<a class="unit" href="units/${u.id}/index.html"><b>${u.title}</b></a>`).join('');
-}).catch(() => {});
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+const skin=document.getElementById('skin'), statusEl=document.getElementById('offline');
+function theme(v) {
+  skin.value=v;
+  if (v) document.documentElement.dataset.skin=v; else delete document.documentElement.dataset.skin;
+}
+skin.onchange=()=>{theme(skin.value);try{localStorage.setItem('cis.skin',JSON.stringify(skin.value))}catch{}};
+function refresh(){
+  let count=0;
+  try {
+    theme(JSON.parse(localStorage.getItem('cis.skin')??'"navy"'));
+    for(const a of document.querySelectorAll('.unit')){
+      const done=localStorage.getItem('cis.passed.'+a.getAttribute('href').split('/')[1])==='1';
+      a.querySelector('.arrow').textContent=done?'✓':'→';
+      if(done)count++;
+    }
+  }catch{}
+  document.getElementById('progress').textContent='Пройдено '+count+' из 3';
+}
+refresh();
+window.addEventListener('pageshow',refresh);
+function unavailable(){statusEl.textContent='Офлайн-доступ не подтверждён'}
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{
+    statusEl.dataset.ok='';statusEl.textContent='Доступно офлайн';
+  }).catch(unavailable);
+  setTimeout(()=>{if(!statusEl.hasAttribute('data-ok'))unavailable()},12000);
+}else unavailable();
 </script>
 </body>
 </html>

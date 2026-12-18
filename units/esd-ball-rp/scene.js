@@ -230,26 +230,30 @@
     const lbl = [['SUP', 340, 58], ['OUT', 340, 96], ['к SOV-РСУ', 312, 258], ['сигнал', 132, 234], ['в привод', 104, 222]];
     for (const l of lbl) mk('text', { class: 'z', x: l[1], y: l[2] }, g).textContent = l[0];
   }
+  function attr(el, key, value) {
+    const next = String(value);
+    if (el.getAttribute(key) !== next) el.setAttribute(key, next);
+  }
   function setTube(id, p, q, dt) {
     const t = tubes[id];
-    t.pr.setAttribute('opacity', (0.08 + 0.92 * pOp(p)).toFixed(3));
+    attr(t.pr, 'opacity', (0.08 + 0.92 * pOp(p)).toFixed(3));
     const v = Math.abs(q) < 0.004 ? 0 : Math.sign(q) * (12 + 22 * Math.sqrt(Math.abs(q)));
     t.off -= v * dt;
-    t.fl.setAttribute('stroke-dashoffset', t.off.toFixed(1));
-    t.fl.setAttribute('opacity', v ? '0.95' : '0');
+    attr(t.fl, 'stroke-dashoffset', t.off.toFixed(1));
+    attr(t.fl, 'opacity', v ? '0.95' : '0');
   }
   const anim = {};
   function puff(el, key, mag, dt) {
     const m = Math.min(1, Math.abs(mag));
     anim[key] = (anim[key] || 0) - (m > 0.01 ? 10 + 30 * m : 0) * dt;
-    el.setAttribute('stroke-dashoffset', anim[key].toFixed(1));
-    el.setAttribute('opacity', m > 0.01 ? (0.35 + 0.65 * m).toFixed(2) : '0');
+    attr(el, 'stroke-dashoffset', anim[key].toFixed(1));
+    attr(el, 'opacity', m > 0.01 ? (0.35 + 0.65 * m).toFixed(2) : '0');
   }
   function dash(id, key, on, speed, dt) {
     const el = $(id);
     anim[key] = (anim[key] || 0) - (on ? speed : 0) * dt;
-    el.setAttribute('stroke-dashoffset', anim[key].toFixed(1));
-    el.setAttribute('opacity', on ? '1' : '0');
+    attr(el, 'stroke-dashoffset', anim[key].toFixed(1));
+    attr(el, 'opacity', on ? '1' : '0');
   }
 
   // ---------- привод ----------
@@ -286,71 +290,71 @@
       c.lines.forEach((ln, k) => {
         const a = -theta + k * 2 * Math.PI / c.n;
         const front = Math.cos(a);
-        if (front <= 0.05) { ln.setAttribute('opacity', '0'); return; }
+        if (front <= 0.05) { attr(ln, 'opacity', '0'); return; }
         const x = (c.cx + c.r * Math.sin(a)).toFixed(2);
-        ln.setAttribute('x1', x); ln.setAttribute('x2', x);
-        ln.setAttribute('opacity', (0.25 + 0.75 * front).toFixed(2));
+        attr(ln, 'x1', x); attr(ln, 'x2', x);
+        attr(ln, 'opacity', (0.25 + 0.75 * front).toFixed(2));
       });
     }
   }
   function needle(id, cx, cy, r, p) {
     const a = (-135 + Math.min(1, Math.max(0, p / 10)) * 270) * Math.PI / 180;
     const el = $(id);
-    el.setAttribute('x2', (cx + r * Math.sin(a)).toFixed(2));
-    el.setAttribute('y2', (cy - r * Math.cos(a)).toFixed(2));
+    attr(el, 'x2', (cx + r * Math.sin(a)).toFixed(2));
+    attr(el, 'y2', (cy - r * Math.cos(a)).toFixed(2));
   }
 
   // ---------- отрисовка ----------
   let lastA = -1, lastBrk = null, ballInit = false;
-  function render(o, dt) {
+  function drawScheme(o, dt) {
     const a = o.a, deg = o.deg;
     // привод
     const geo = Math.abs(a - lastA) > 1e-5 || sim.cfg.act.springBroken !== lastBrk;
     lastA = a; lastBrk = sim.cfg.act.springBroken;
     const Lf = 140 - 30 * a, Rf = 220 + 30 * a;
-    $('airC').setAttribute('opacity', (0.08 + 0.8 * pOp(o.pAct)).toFixed(3));
+    attr($('airC'), 'opacity', (0.08 + 0.8 * pOp(o.pAct)).toFixed(3));
     if (geo) {
-    $('pisL').setAttribute('x', (Lf - 10).toFixed(2));
-    $('pisR').setAttribute('x', Rf.toFixed(2));
-    $('airC').setAttribute('x', Lf.toFixed(2));
-    $('airC').setAttribute('width', (Rf - Lf).toFixed(2));
-    $('rackU').setAttribute('transform', `translate(${(Lf - 140).toFixed(2)},0)`);
-    $('rackD').setAttribute('transform', `translate(${(Rf - 220).toFixed(2)},0)`);
+    attr($('pisL'), 'x', (Lf - 10).toFixed(2));
+    attr($('pisR'), 'x', Rf.toFixed(2));
+    attr($('airC'), 'x', Lf.toFixed(2));
+    attr($('airC'), 'width', (Rf - Lf).toFixed(2));
+    attr($('rackU'), 'transform', `translate(${(Lf - 140).toFixed(2)},0)`);
+    attr($('rackD'), 'transform', `translate(${(Rf - 220).toFixed(2)},0)`);
     const brk = sim.cfg.act.springBroken;
-    $('spL1').setAttribute('points', springPts(28, Lf - 10, 148, 7, brk ? 3 : 6));
-    $('spL2').setAttribute('points', springPts(28, Lf - 10, 180, 7, 6));
-    $('spR1').setAttribute('points', springPts(Rf + 10, 332, 148, 7, 6));
-    $('spR2').setAttribute('points', springPts(Rf + 10, 332, 180, 7, brk ? 3 : 6));
+    attr($('spL1'), 'points', springPts(28, Lf - 10, 148, 7, brk ? 3 : 6));
+    attr($('spL2'), 'points', springPts(28, Lf - 10, 180, 7, 6));
+    attr($('spR1'), 'points', springPts(Rf + 10, 332, 148, 7, 6));
+    attr($('spR2'), 'points', springPts(Rf + 10, 332, 180, 7, brk ? 3 : 6));
     }
     spin(deg * Math.PI / 180);
     const moving = Math.abs(o.v) > 0.002;
-    $('rotArrow').setAttribute('opacity', moving ? '1' : '0');
-    $('rotArrow').setAttribute('transform', o.v < 0 ? 'translate(360,0) scale(-1,1)' : '');
+    attr($('rotArrow'), 'opacity', moving ? '1' : '0');
+    attr($('rotArrow'), 'transform', o.v < 0 ? 'translate(360,0) scale(-1,1)' : '');
     setText('tRot', moving ? (o.v > 0 ? 'вал ↻ открытие' : 'вал ↺ закрытие') : 'вал');
     puff($('puffCapL'), 'capL', o.v > 0 ? o.v * 0.8 : 0, dt);
     puff($('puffCapR'), 'capR', o.v > 0 ? o.v * 0.8 : 0, dt);
     // муфта, связь
     const pa = (-90 + deg) * Math.PI / 180;
     const px = 180 + 6 * Math.cos(pa), py = 112 + 6 * Math.sin(pa);
-    $('cplPin').setAttribute('cx', px.toFixed(2)); $('cplPin').setAttribute('cy', py.toFixed(2));
-    $('link').setAttribute('x1', px.toFixed(2)); $('link').setAttribute('y1', py.toFixed(2));
+    attr($('cplPin'), 'cx', px.toFixed(2)); attr($('cplPin'), 'cy', py.toFixed(2));
+    attr($('link'), 'x1', px.toFixed(2)); attr($('link'), 'y1', py.toFixed(2));
     // БКВ
-    $('cam').setAttribute('transform', `rotate(${deg.toFixed(2)} 180 72)`);
+    attr($('cam'), 'transform', `rotate(${deg.toFixed(2)} 180 72)`);
     o.sensors.forEach((s, k) => {
-      $('s' + k).setAttribute('fill', s.fault ? 'var(--alarm)' : s.damped ? 'var(--ok)' : 'var(--steel)');
-      $('s' + k).setAttribute('stroke', 'var(--metal-ink)');
-      $('tS' + k).textContent = s.i.toFixed(1) + ' мА';
+      attr($('s' + k), 'fill', s.fault ? 'var(--alarm)' : s.damped ? 'var(--ok)' : 'var(--steel)');
+      attr($('s' + k), 'stroke', 'var(--metal-ink)');
+      setText('tS' + k, s.i.toFixed(1) + ' мА');
     });
     const dome = $('dome'), domeT = $('domeT');
-    if (deg <= 3) { dome.setAttribute('fill', 'var(--alarm)'); domeT.textContent = 'ЗАКР'; domeT.setAttribute('x', '174.2'); }
-    else if (deg >= 87) { dome.setAttribute('fill', 'var(--ok)'); domeT.textContent = 'ОТКР'; domeT.setAttribute('x', '174.4'); }
-    else { dome.setAttribute('fill', 'var(--warn)'); domeT.textContent = Math.round(deg) + '°'; domeT.setAttribute('x', '176'); }
+    if (deg <= 3) { attr(dome, 'fill', 'var(--alarm)'); setText('domeT', 'ЗАКР'); attr(domeT, 'x', '174.2'); }
+    else if (deg >= 87) { attr(dome, 'fill', 'var(--ok)'); setText('domeT', 'ОТКР'); attr(domeT, 'x', '174.4'); }
+    else { attr(dome, 'fill', 'var(--warn)'); setText('domeT', Math.round(deg) + '°'); attr(domeT, 'x', '176'); }
     // кран
     if (geo || !ballInit) {
     ballInit = true;
     const b3 = window.CIBall3d(180, 408, 31, 11, deg);
-    $('bTun').setAttribute('d', b3.tun); $('tunClip').setAttribute('d', b3.tun);
-    $('bRim').setAttribute('cx', b3.xf.toFixed(2)); $('bRim').setAttribute('rx', b3.rx.toFixed(2)); $('bRim').setAttribute('fill-opacity', b3.rimOp.toFixed(2));
+    attr($('bTun'), 'd', b3.tun); attr($('tunClip'), 'd', b3.tun);
+    attr($('bRim'), 'cx', b3.xf.toFixed(2)); attr($('bRim'), 'rx', b3.rx.toFixed(2)); attr($('bRim'), 'fill-opacity', b3.rimOp.toFixed(2));
     b3.mer.forEach((m, k) => { merEl[k].setAttribute('d', m.d); merEl[k].setAttribute('opacity', m.op.toFixed(2)); });
     }
     setText('tBore', deg <= 3 ? 'отверстие шара поперёк потока' : deg >= 87 ? 'отверстие шара вдоль потока' : 'шар поворачивается на штоке');
@@ -365,16 +369,16 @@
     needle('gOutN', 314, 80, 5.5, o.pPos);
     needle('gFrN', 24, 254, 6.5, o.pSup);
     const ia = Math.max(-1, Math.min(1, o.u)) * 60 * Math.PI / 180;
-    $('ipInd').setAttribute('x2', (251 + 3 * Math.sin(ia)).toFixed(2));
-    $('ipInd').setAttribute('y2', (81 - 3 * Math.cos(ia)).toFixed(2));
+    attr($('ipInd'), 'x2', (251 + 3 * Math.sin(ia)).toFixed(2));
+    attr($('ipInd'), 'y2', (81 - 3 * Math.cos(ia)).toFixed(2));
     puff($('puffPos'), 'pos', o.qRelay < 0 ? -o.qRelay * 2 : 0, dt);
     // бустер
-    $('bSig').setAttribute('opacity', (0.08 + 0.85 * pOp(o.pSig)).toFixed(3));
-    $('bOut').setAttribute('opacity', (0.08 + 0.85 * pOp(o.pAct)).toFixed(3));
-    $('bSup').setAttribute('opacity', (0.08 + 0.85 * pOp(o.pSup)).toFixed(3));
+    attr($('bSig'), 'opacity', (0.08 + 0.85 * pOp(o.pSig)).toFixed(3));
+    attr($('bOut'), 'opacity', (0.08 + 0.85 * pOp(o.pAct)).toFixed(3));
+    attr($('bSup'), 'opacity', (0.08 + 0.85 * pOp(o.pSup)).toFixed(3));
     const dpb = o.pSig - o.pAct;
-    $('bDia').setAttribute('transform', `translate(0,${Math.max(-2.5, Math.min(2.5, dpb * 12)).toFixed(2)})`);
-    $('bPop').setAttribute('transform', `translate(0,${o.qB > 0.01 ? 3 : 0})`);
+    attr($('bDia'), 'transform', `translate(0,${Math.max(-2.5, Math.min(2.5, dpb * 12)).toFixed(2)})`);
+    attr($('bPop'), 'transform', `translate(0,${o.qB > 0.01 ? 3 : 0})`);
     puff($('puffB'), 'b', o.qB < 0 ? -o.qB / 3 : 0, dt);
     // SOV
     sovView('gSovP', o.sovP, o.ex2, dt);
@@ -389,6 +393,10 @@
     setTube('sig', o.pSig, o.q2 !== 0 ? o.q2 : -o.ex2, dt);
     setTube('bout', o.pAct, o.qB + o.qBy, dt);
 
+  }
+  function render(o, dt) {
+    if (view === 'scheme' && schemeVisible) drawScheme(o, dt);
+    const deg = o.deg;
     // показания
     setText('vA', deg.toFixed(1) + '°');
     if (ui.fs) setText('hint', deg.toFixed(0) + '° · P ' + fmtP(o.pAct) + ' · ' + (ui.paused ? 'пауза' : '×' + ui.speed));
@@ -403,9 +411,9 @@
     $('lC').classList.toggle('on', o.diClosed);
     $('lO').classList.toggle('on', o.diOpen);
     $('l3').classList.toggle('on', o.diPst);
-    $('bOpen').setAttribute('aria-pressed', o.cmdOpen);
-    $('bClose').setAttribute('aria-pressed', !o.cmdOpen);
-    $('bPaz').setAttribute('aria-pressed', o.pazTrip);
+    attr($('bOpen'), 'aria-pressed', o.cmdOpen);
+    attr($('bClose'), 'aria-pressed', !o.cmdOpen);
+    attr($('bPaz'), 'aria-pressed', o.pazTrip);
     setText('bPazS', o.pazTrip ? 'СРАБОТКА' : 'норма');
     setText('diNote', o.pst ? 'PST идёт…' : '');
     renderAlarms(o);
@@ -413,14 +421,16 @@
   }
   function sovView(id, st, ex, dt) {
     const e = sovEl[id];
-    e.coil.setAttribute('stroke', st.u > 0 ? 'var(--wire)' : 'var(--steel)');
-    e.coil.setAttribute('fill', st.energized ? 'var(--wire)' : 'none');
-    e.coil.setAttribute('fill-opacity', '0.25');
-    e.t.textContent = st.u.toFixed(0) + ' В';
-    e.pa.setAttribute('stroke', st.pass ? 'var(--air)' : 'var(--tube)');
-    e.ar.setAttribute('stroke', st.pass ? 'var(--tube)' : 'var(--air)');
-    e.plg.setAttribute('y', st.pass ? 248 : 257);
-    e.st.textContent = st.pass ? 'P→A' : 'A→R';
+    attr(e.coil, 'stroke', st.u > 0 ? 'var(--wire)' : 'var(--steel)');
+    attr(e.coil, 'fill', st.energized ? 'var(--wire)' : 'none');
+    attr(e.coil, 'fill-opacity', '0.25');
+    const volts = st.u.toFixed(0) + ' В';
+    if (e.t.textContent !== volts) e.t.textContent = volts;
+    attr(e.pa, 'stroke', st.pass ? 'var(--air)' : 'var(--tube)');
+    attr(e.ar, 'stroke', st.pass ? 'var(--tube)' : 'var(--air)');
+    attr(e.plg, 'y', st.pass ? 248 : 257);
+    const path = st.pass ? 'P→A' : 'A→R';
+    if (e.st.textContent !== path) e.st.textContent = path;
     puff(e.puff, id, ex > 0.003 ? ex * 3 : 0, dt);
   }
 
@@ -428,9 +438,11 @@
   function renderAlarms(o) {
     const tags = [];
     for (const a of o.alarms) if (ALARM_RU[a]) tags.push(ALARM_RU[a]);
-    if (o.pst) tags.push(['wn', 'PST: ' + o.pst.phase]);
+    if (o.pst) tags.push(['wn', 'PST · ' + ({down:'частичный ход', hold:'выдержка', up:'возврат'})[o.pst.phase]]);
     else if (o.pstResult) {
       if (o.pstResult.ok) tags.push(['okk', 'PST пройден: ' + (o.pstResult.minA * 90).toFixed(1) + '°, ' + o.pstResult.tTotal.toFixed(1) + ' с']);
+      else if (o.pstResult.error === 'ABORT') tags.push(['wn', 'Тест прерван']);
+      else if (o.pstResult.error === 'RETURN_TIMEOUT') tags.push(['al', 'Нет возврата в открытое положение']);
       else if (o.pstResult.error === 'NOT_READY') tags.push(['wn', 'PST: кран не открыт или SOV обесточен']);
     }
     if (!tags.length) tags.push(['okk', 'Норма']);
@@ -468,7 +480,11 @@
     cardKv(sim.state);
   }
   function closeCard() { cardNode = null; $('card').hidden = true; if (!seq) { highlight(null); showScheme(); } }
-  function kv(pairs) { $('cKv').innerHTML = pairs.map((p) => `<div><span>${p[0]}</span><b>${p[1]}</b></div>`).join(''); }
+  let lastKv = '';
+  function kv(pairs) {
+    const html = pairs.map((p) => `<div><span>${p[0]}</span><b>${p[1]}</b></div>`).join('');
+    if (lastKv !== html) { $('cKv').innerHTML = html; lastKv = html; }
+  }
   function cardKv(o) {
     const st = (x) => (x.pass ? 'P→A' : 'A→R');
     switch (cardNode) {
@@ -596,7 +612,7 @@
     if (!ptr.has(e.pointerId)) return;
     ptr.delete(e.pointerId);
     if (ptr.size === 0 && gest) {
-      if (!gest.multi && gest.moved < 8 && performance.now() - gest.t0 < 500 && gest.node) {
+      if (e.type !== 'pointercancel' && !gest.multi && gest.moved < 8 && performance.now() - gest.t0 < 500 && gest.node) {
         const n = gest.node.dataset.node;
         if (cardNode === n) closeCard(); else openCard(n);
       }
@@ -692,10 +708,12 @@
   }
   function trend(o) {
     if (o.t - trT >= 0.1 || trT < 0) { trT = o.t; buf.push([o.t, o.a, o.pAct, o.pSig]); while (buf.length && buf[0][0] < o.t - 30.5) buf.shift(); }
+    if (!trendVisible) return;
     const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
-    const L = 32, R = W - 40, T = 6, B = H - 18, pMax = Math.max(1, Math.ceil(ui.pSup || 1));
+    const peak = buf.reduce((p, row) => Math.max(p, row[2], row[3]), ui.pSup);
+    const L = 32, R = W - 40, T = 10, B = H - 18, pMax = Math.max(1, Math.ceil(peak));
     const X = (t) => L + (t - (o.t - 30)) / 30 * (R - L), Y = (v) => B - v * (B - T);
     cx.font = '10px ' + getComputedStyle(document.body).fontFamily; cx.lineWidth = 1;
     cx.strokeStyle = col.line; cx.fillStyle = col.muted;
@@ -730,15 +748,10 @@
     buf.length = 0; trT = -1;
   }
   function setFault(k) {
-    // сброс прежней неисправности без сброса состояния: пересоздаём модель с сохранением команд
-    const st = sim.state;
+    // Меняем параметры без скачка угла, давления и времени тренда.
     ui.fault = k;
-    const s2 = E.createEsd(cfgPatch());
-    s2.cmd(st.cmdOpen); s2.paz(st.pazTrip);
-    // привести к тому же положению быстро, затем ввести неисправность
-    s2.run(12);
-    if (k) s2.applyFault(k);
-    sim = s2;
+    sim.set(E.createEsd(cfgPatch()).cfg);
+    if (k) sim.applyFault(k);
     $('selFault').value = k;
     $('faultNote').textContent = k ? 'Введено: ' + FI[k].n + '.' : 'Нет неисправностей. Выберите — на схеме отметится место, ниже признаки, причины, поиск и устранение.';
     $('fInfo').hidden = !k;
@@ -798,8 +811,10 @@
     $('spd025').addEventListener('click', () => setSpeed(0.25));
     $('btnPause').addEventListener('click', () => { ui.paused = !ui.paused; $('btnPause').setAttribute('aria-pressed', ui.paused); applyVb(); });
     $('btnReset').addEventListener('click', () => {
+      ui.paused = false;
+      $('btnPause').setAttribute('aria-pressed', 'false');
       ui.pSup = 4.5; $('inSup').value = 4.5; $('vSupS').textContent = fmtP(4.5);
-      if (seq) stopSeq(); closeCard(); setFault(''); newSim(); zoomAll(); setSpeed(1);
+      if (seq) stopSeq(); closeCard(); showScheme(); setFault(''); newSim(); zoomAll(); setSpeed(1);
     });
     $('selSkin').addEventListener('change', (e) => setSkin(e.target.value));
     $('btnFsUp').addEventListener('click', () => setScale(1));
@@ -810,6 +825,12 @@
   function setScale(d) { scaleIdx = Math.max(0, Math.min(3, scaleIdx + d)); root.style.setProperty('--scale', SCALES[scaleIdx]); store.set('scale', scaleIdx); }
   function setSkin(v) { if (v) root.setAttribute('data-skin', v); else root.removeAttribute('data-skin'); $('selSkin').value = v; store.set('skin', v); readColors(); }
 
+  // Невидимый график продолжает накапливать отсчёты без перерисовки canvas.
+  let trendVisible = true, schemeVisible = true;
+  if (window.IntersectionObserver) {
+    new IntersectionObserver(([entry]) => { schemeVisible = entry.isIntersecting; }).observe(stage);
+    new IntersectionObserver(([entry]) => { trendVisible = entry.isIntersecting; }).observe(cv);
+  }
   // ---------- цикл ----------
   let last = 0, frameN = 0;
   function frame(now) {
@@ -820,7 +841,7 @@
     stepTween(now);
     const o = sim.state;
     render(o, dt);
-    if (view === 'detail') DV.tick(o, DV.playing ? dtR : dt);
+    if (view === 'detail') DV.tick(o, ui.paused ? 0 : DV.playing ? dtR : dt);
     if (++frameN % 3 === 0) trend(o);
     requestAnimationFrame(frame);
   }
@@ -831,11 +852,11 @@
   buildSov('gSovP', 196, 'SOV ПАЗ'); buildSov('gSovR', 256, 'SOV РСУ');
   ui.unit = store.get('unit', 'bar'); $('selUnit').value = ui.unit; $('vSupS').textContent = fmtP(ui.pSup);
   scaleIdx = store.get('scale', 1); setScale(0);
-  setSkin(store.get('skin', ''));
+  setSkin(store.get('skin', 'navy'));
   bind(); newSim(); applyVb(); readColors(); measureDock();
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', readColors); }
   new MutationObserver(readColors).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-skin'] });
-  $('ver').textContent = 'sim-core ' + C.VERSION + ' · sim-esd ' + E.VERSION + ' · сцена F2.2a v0.3';
+  $('ver').textContent = 'sim-core ' + C.VERSION + ' · sim-esd ' + E.VERSION + ' · стенд 01';
   requestAnimationFrame(frame);
-  window.__ci = { get sim() { return sim; }, get view() { return view; }, DV, setFs, showScheme, openCard, startSeq, stopSeq, focusNode, zoomAll, setSkin, setFault, vb: () => Object.assign({}, vb), next: () => $('capNext').click() };
+  window.__ci = { get sim() { return sim; }, get view() { return view; }, samples: () => buf, DV, setFs, showScheme, openCard, startSeq, stopSeq, focusNode, zoomAll, setSkin, setFault, vb: () => Object.assign({}, vb), next: () => $('capNext').click() };
 })();

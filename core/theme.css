@@ -43,3 +43,15 @@
 /* общая ссылка «к каталогу» */
 .back{display:inline-block;font:500 .85em var(--f-ui);color:var(--muted);text-decoration:none;padding:2px 0}
 .back:hover{color:var(--ink)}
+
+/* Палитра стендов и каталога */
+:root[data-skin="navy"]{
+  --bg:#081421;--panel:#0f2032;--chip:#14293e;--line:#294259;--ink:#eef6ff;--muted:#a0b6c9;
+  --air:#64baff;--fluid:#46ddc1;--ok:#58dbaa;--act:#327bbe;--steel2:#344e68;--metal-ink:#c1d2e2;
+}
+:focus-visible{outline:2px solid var(--air);outline-offset:2px}
+button,select,summary,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button,select{cursor:pointer}
+button:disabled{cursor:default;opacity:.5}
+button:active:not(:disabled){transform:translateY(1px)}
+[hidden]{display:none!important}

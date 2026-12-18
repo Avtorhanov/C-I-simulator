@@ -8,17 +8,26 @@
 <link rel="manifest" href="../../manifest.webmanifest">
 <link rel="stylesheet" href="../../core/theme.css">
 <link rel="stylesheet" href="unit.css">
-<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
+<link rel="stylesheet" href="../../core/bench.css">
+<style>:root{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
 </head>
 <body>
 
 
 <div class="wrap" id="app">
-  <a class="back" href="../../index.html">← Все узлы</a>
-  <header>
-    <h1>C&amp;I Simulator<small>Отсечной клапан ПАЗ · шаровой, реечный привод</small></h1>
+  <header class="bench-head">
+    <div class="topline">
+      <a class="back" href="../../index.html">‹ Стенды</a>
+      <div class="tools">
+        <button class="btn" id="practice" aria-pressed="false">Практика</button>
+        <button class="btn" id="hold" aria-pressed="false">Пауза</button>
+        <button class="btn" id="reset" aria-label="Сброс стенда">↺</button>
+      </div>
+    </div>
+    <h1>Отсечной клапан ПАЗ</h1>
   </header>
-
+  <div class="task" id="task" hidden><span aria-live="polite" id="goal"></span><button class="btn" id="finish">Выйти</button></div>
+  <div class="visual">
   <div class="chips">
     <div class="chip" id="chA"><span>Угол</span><b id="vA">—</b></div>
     <div class="chip" id="chP"><span>P привода</span><b id="vP">—</b></div>
@@ -31,7 +40,7 @@
 
   <div class="stage" id="stage">
    <div class="view" id="vScheme">
-    <svg id="sc" viewBox="0 0 360 480" role="img" aria-label="Отсечной клапан: ФР, тройник, позиционер, SOV-РСУ, SOV-ПАЗ, бустер, реечный привод, БКВ, шаровой кран">
+    <svg id="sc" viewBox="0 0 360 480" role="group" aria-label="Отсечной клапан: ФР, тройник, позиционер, SOV-РСУ, SOV-ПАЗ, бустер, реечный привод, БКВ, шаровой кран">
       <defs>
         <clipPath id="clipBore"><rect x="26" y="132" width="308" height="64"/></clipPath>
         <clipPath id="clipBody"><ellipse cx="180" cy="408" rx="56" ry="44"/></clipPath>
@@ -258,6 +267,8 @@
     </div>
   </div>
 
+  </div>
+  <div class="options">
   <section class="card" id="card" hidden>
     <h2><span id="cTitle">Деталь</span><button class="btn" id="cClose" aria-label="Закрыть карточку">✕</button></h2>
     <div class="kv" id="cKv"></div>
@@ -286,6 +297,10 @@
       </span>
     </div>
     <canvas id="trend" aria-label="Тренд угла, давления в приводе и сигнала бустера"></canvas>
+    <div class="trace-tools">
+      <span id="pressureUnit"></span>
+      <button class="btn" id="csv" title="Скачать данные за последние 30 секунд">↓ CSV</button>
+    </div>
   </section>
 
   <details class="grp">
@@ -332,6 +347,7 @@
     <span class="mono" id="ver">sim-esd</span>
   </footer>
 
+  </div>
   <div class="dock">
     <div class="dock-r">
       <button class="btn" id="bOpen">ОТКРЫТЬ<small>РСУ</small></button>
@@ -351,6 +367,7 @@
 <script src="sim.js"></script>
 <script src="details.js"></script>
 <script src="scene.js"></script>
+<script src="../../core/bench.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(()=>{});</script>
 </body>
 </html>
