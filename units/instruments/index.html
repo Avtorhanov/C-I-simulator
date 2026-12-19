@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru" data-skin="navy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rosemount 3051 · Приборы · C&amp;I Simulator</title>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="stylesheet" href="../../core/theme.css">
+<link rel="stylesheet" href="../../core/instruments/style.css">
+</head>
+<body>
+<main>
+<header><a class="back" href="../../index.html">← Каталог</a><strong>Приборы</strong><button id="info">О модели</button></header>
+<nav id="models" aria-label="Исполнение прибора"></nav>
+<div class="layout">
+<section id="scene">
+<div class="tools"><button id="three">3D</button><button id="two">2D</button><span></span><button id="labels">Подписи</button><button id="home" aria-label="Начальный вид">⟲</button><button id="full" aria-label="На весь экран">⛶</button></div>
+<div id="stage">
+<canvas id="gl" aria-label="Вращение пальцем или мышью, масштаб щипком или колесом"></canvas>
+<svg id="scheme" hidden viewBox="0 0 400 400" role="img" aria-label="Схема передачи давления и измерения перепада"></svg>
+<svg id="leaders" viewBox="0 0 400 400" preserveAspectRatio="none" aria-hidden="true"></svg>
+<div id="marks"></div>
+<div class="zoom"><button id="plus" aria-label="Приблизить">+</button><button id="minus" aria-label="Отдалить">−</button></div>
+</div>
+<div id="modes" class="tools"><button data-mode="solid">Сборка</button><button data-mode="cut">Разрез</button><button data-mode="xray">Рентген</button><button data-mode="explode">Разнести</button></div>
+<div id="strip"><span id="caption"></span><b id="mini"></b></div>
+</section>
+<aside>
+<div class="panel">
+<div class="line"><small id="kind"></small><button id="hold">Пауза</button></div>
+<h1 id="title"></h1>
+<div class="line"><div class="hero"><span id="amps"></span> <i>мА</i></div><div class="read"><b id="pv"></b><small id="scale"></small></div></div>
+<div class="bar"><div id="fill"></div></div>
+<div class="line values"><span id="hp"></span><span id="lp"></span></div>
+<small id="actual"></small>
+<div id="live">
+<div class="line"><label for="drive" id="driveName"></label><output id="out"></output></div>
+<input type="range" id="drive">
+<div id="presets" class="tools"></div>
+</div>
+<div class="line second"><label for="base" id="baseName"></label><output id="baseOut"></output></div>
+<input type="range" id="base" min="90" max="110" step=".5">
+<div class="line" id="tf"><label for="transfer">Выход</label><select id="transfer"><option value="sqrt">√Δp · расход</option><option value="linear">Δp · линейный</option></select></div>
+<div class="line"><label for="fault">Отказ</label><select id="fault"><option value="ok">Без отказа</option><option value="hp">Закупорка HP</option><option value="lp">Закупорка LP</option><option value="equal">Уравнивание HP/LP</option><option value="swap">HP и LP перепутаны</option><option value="open">Обрыв петли</option></select></div>
+<p id="note"></p>
+<div class="tools actions"><button id="practice">Практика</button><button id="slow">×0,1</button><button id="reset">Сброс</button></div>
+<p id="task" role="status" hidden></p>
+</div>
+<div class="panel trend">
+<div class="line"><small>Ток петли · 12 с</small><button id="csv">CSV</button></div>
+<svg viewBox="0 0 340 78"><path d="M24 7H336M24 31H336M24 55H336M24 67H336" stroke="var(--line)" stroke-dasharray="3 4"/><g fill="var(--muted)" font-size="10"><text y="10">20</text><text y="34">12</text><text y="58">4</text><text y="71">0</text></g><path id="curve" fill="none" stroke="var(--fluid)" stroke-width="2"/></svg>
+</div>
+</aside>
+</div>
+<dialog id="help"><form method="dialog"><button>Закрыть</button></form>
+<h2>Как работает 3051</h2>
+<p id="explain"></p>
+<p>Разделительные мембраны передают давление через заполняющую жидкость. Прогиб центральной мембраны изменяет ёмкость чувствительного элемента. Электроника преобразует сигнал в ток петли. На схеме ход мембраны увеличен.</p>
+<p>Δp = P<sub>HP</sub> − P<sub>LP</sub>. Выбран диапазон сенсора 2, пределы ±62,16 кПа. На стенде нижняя точка шкалы равна нулю. Линейный выход I = 4 + 16 · Δp / Δp₁₀₀ мА. Насыщение 3,9 и 20,8 мА. Обрыв обесточивает индикатор. Внутренние расчётные величины при обрыве доступны для сравнения.</p>
+<p>При извлечении корня для x = Δp / Δp₁₀₀ выше 0,008 используем √x. До 0,006 сохраняем x, между ними соединяем участки прямой. Для обратного перепада стенд продолжает линейный участок до нижнего насыщения.</p>
+<p>Модель 3051C без ускоренных опций при 24 °C. Приняты задержка 45 мс, звено 55 мс, демпфирование 0,4 с, обновление 22 Гц. Для 3051L это учебная аппроксимация. Время конкретной сборки с разделителем требует расчёта в Instrument Toolkit.</p>
+<p>Габариты корпуса приближены по чертежам. Внутренние детали, опоры и обвязка условны. В 3D сечение цветом выделяет материал корпуса. Точки в потоке показывают направление, время движения условно. Стенд не заменяет руководство по эксплуатации производителя. Визуализация не предназначена для монтажа, поверки или подбора прибора.</p>
+<h3>Источники</h3>
+<p>«Перепадчики.pdf», Emerson 00813-0107-4001 Rev WG, октябрь 2025, с. 7–10, 31–32, 48, 59, 68–72, 83, 85–88, 93, 97, 102.</p>
+<p><a href="https://www.emerson.com/is/content/emerson/en/measurement-instrumentation/technical/products/pressure/documents/doc-rosemount-3051-00809-0100-4001.pdf" target="_blank" rel="noopener">Emerson 00809-0100-4001 Rev KA</a> · §2.9, таблица 2-3, рис. A-2 и чертежи 3051L.</p>
+<p><a href="https://www.emerson.com/is/content/emerson/en/measurement-instrumentation/technical/products/pressure/documents/dl-rmt-3051-coplanar-pressure-transmitter-76004.pdf#page=7" target="_blank" rel="noopener">Принцип работы ячейки</a> · <a href="https://www.emerson.com/is/content/emerson/en/measurement-instrumentation/technical/products/dp-flow/documents/technical-note-conditioning-orifice-technology-and-orifice-standards.pdf#page=4" target="_blank" rel="noopener">Диафрагма 405C</a></p>
+<p>Графика на базе <a href="https://github.com/AirsupHQ/machine-skill">Machine Skill · Airsup</a> и <a href="https://github.com/mrdoob/three.js/tree/r170">Three.js r170</a>. Для внешних ссылок нужна сеть.</p></dialog>
+</main>
+<!-- lab-kit:start -->
+<script src="../../core/komoto/three.r170.js"></script>
+<script src="../../core/komoto/kit.js"></script>
+<!-- lab-kit:end -->
+<script src="../../core/instruments/model.js"></script>
+<script src="../../core/instruments/view.js"></script>
+<script src="../../core/instruments/ui.js"></script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(()=>{});</script>
+</body></html>

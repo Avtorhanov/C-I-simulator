@@ -1,0 +1,50 @@
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-ui);font-variant-numeric:tabular-nums}
+main{max-width:1210px;margin:auto;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+header,nav,.tools,.line,#strip{display:flex;align-items:center;justify-content:space-between;gap:6px}
+header{margin-bottom:12px}header strong{letter-spacing:.03em}
+button,select{font:600 13px var(--f-ui);border-radius:10px;padding:8px 11px;background:var(--chip);color:var(--ink);border:1px solid var(--line);min-height:36px}
+button[aria-pressed=true],#practice{background:var(--fluid);color:var(--bg);border-color:transparent}
+button:hover{border-color:var(--fluid)}
+nav{margin-bottom:12px;gap:6px}
+nav button,.tools:not(:first-child) button{flex:1}
+nav button{font:600 clamp(10px,2.9vw,15px) var(--f-mono);padding:11px 1px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(350px,37%);gap:14px;align-items:start}
+.panel,#scene,dialog{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;min-width:0}
+#scene{position:sticky;top:10px;padding:12px;background:radial-gradient(ellipse at 48% 43%,color-mix(in srgb,var(--air) 13%,var(--panel)),var(--panel) 70%);overflow:hidden}
+.tools span{flex:1}
+#stage{height:clamp(345px,calc(100dvh - 275px),710px);position:relative;isolation:isolate}
+#gl,#scheme,#leaders,#marks{position:absolute;width:100%;height:100%;inset:0}
+#gl{touch-action:none;cursor:grab}#gl:active{cursor:grabbing}
+#leaders,#marks{pointer-events:none}
+#marks b{position:absolute;font:600 11px var(--f-ui);color:var(--ink);background:var(--bg);border:1px solid var(--line);padding:4px 7px;border-radius:6px;max-width:32%;text-align:center;line-height:1.2}
+.zoom{position:absolute;right:0;bottom:10px;display:grid;gap:4px}.zoom button{font-size:18px;min-width:36px;padding:4px}
+#strip{margin-top:11px;color:var(--muted);font-size:12px}#mini{white-space:nowrap;color:var(--fluid);font:600 13px var(--f-mono)}
+small{font-size:12px;color:var(--muted)}
+h1{font-size:clamp(21px,2.3vw,29px);line-height:1.2;letter-spacing:-.04em;margin:4px 0}
+.hero{font:normal clamp(39px,4.2vw,58px) Georgia,serif;letter-spacing:-.04em}.hero i{font-size:.46em;color:var(--muted)}
+.read{text-align:right}.read b,.read small{display:block}.read b{font:600 15px var(--f-mono)}
+.bar{margin:7px 0;background:var(--line);height:4px;border-radius:8px;overflow:hidden}#fill{height:100%;background:var(--fluid)}
+.values{font:600 13px var(--f-mono);margin:12px 0 19px}#hp{color:var(--wire)}#lp{color:var(--air)}
+output{font:600 14px var(--f-mono)}
+input{width:100%;margin:2px 0;accent-color:var(--fluid);height:30px}
+.second{margin-top:15px}select{max-width:75%}#tf,.line:has(#fault){margin-top:8px}
+p{color:var(--muted);margin:12px 0;line-height:1.48}
+#note,#task{font-size:13px}#note.warn{color:var(--warn)}
+#task{padding:10px;border-left:3px solid var(--fluid);background:var(--chip);margin-bottom:0;color:var(--ink)}
+.trend{margin-top:12px;padding:10px 16px}.trend svg{width:100%;display:block}
+dialog{max-width:min(95vw,620px);color:var(--ink);max-height:88dvh}dialog form{float:right}dialog::backdrop{background:#010a18b0}a{color:var(--air)}
+.big #scene{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;border:none;border-radius:0;padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom))}
+.big #stage{flex:1;min-height:0}.big #live{margin:12px auto 0;width:min(470px,100%)}.big{overflow:hidden}
+@media(max-width:780px){
+.layout{display:block}#scene{position:relative;top:0;padding:9px;margin-bottom:10px}#stage{height:clamp(245px,39dvh,420px)}
+.panel{padding:14px}#strip{font-size:11px;margin:9px 3px 1px}
+.tools button{padding:7px 5px;font-size:12px;min-width:34px}.tools:first-child button{min-width:38px}
+nav{gap:3px}#marks b{font-size:10px}#presets button{min-width:0}
+}
+@media(max-width:360px){main{padding-left:6px;padding-right:6px}.tools{gap:3px}.tools button{font-size:11px}.values{font-size:12px}.read b{font-size:13px}}
+@media(max-height:500px) and (orientation:landscape){.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px}#stage{height:240px}.big #live{display:flex;align-items:center;gap:8px}.big #live input{width:52%}.big #presets{display:none}.big #live .line{flex:1}}
+#leaders[hidden],#scheme[hidden]{display:none}
+
+.values{margin-bottom:4px}#actual{display:block;margin-bottom:12px}
+#scene #live{margin-bottom:0}

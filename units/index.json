@@ -5,7 +5,9 @@
     "subtitle": "Плунжерный регулирующий клапан · ход 30 мм, задание 4–20 мА и потеря воздуха",
     "kind": "control",
     "status": "beta",
-    "version": "0.2.0"
+    "version": "0.3.0",
+    "category": "Приводы",
+    "path": "units/drives/komoto-lv/index.html"
   },
   {
     "id": "komoto-xzv",
@@ -13,7 +15,9 @@
     "subtitle": "Дисковый затвор · SOV, возвратная пружина и сигналы ZSC/ZSO",
     "kind": "on-off",
     "status": "beta",
-    "version": "0.2.0"
+    "version": "0.3.0",
+    "category": "Приводы",
+    "path": "units/drives/komoto-xzv/index.html"
   },
   {
     "id": "esd-ball-rp",
@@ -21,6 +25,58 @@
     "subtitle": "Отсечной шаровой кран ПАЗ 6″ · реечный привод, SOV РСУ и ПАЗ, бустер, БКВ 3 × NAMUR, PST и 15 неисправностей",
     "kind": "on-off",
     "status": "ready",
-    "version": "0.5.0"
+    "version": "0.6.0",
+    "category": "Приводы",
+    "path": "units/drives/esd-ball-rp/index.html"
+  },
+  {
+    "id": "3051CD",
+    "title": "Rosemount 3051CD",
+    "subtitle": "Копланарный фланец · HP и LP, ток 4–20 мА",
+    "kind": "dp",
+    "category": "Приборы",
+    "path": "units/instruments/index.html#CD",
+    "status": "beta",
+    "version": "0.1.0"
+  },
+  {
+    "id": "3051L",
+    "title": "Rosemount 3051L",
+    "subtitle": "Фланцевый разделитель · закрытый сосуд с сухой линией LP",
+    "kind": "dp",
+    "category": "Приборы",
+    "path": "units/instruments/index.html#L",
+    "status": "beta",
+    "version": "0.1.0"
+  },
+  {
+    "id": "3051CFA",
+    "title": "Rosemount 3051CFA",
+    "subtitle": "Зонд Annubar · отбор давления по сечению трубы",
+    "kind": "dp",
+    "category": "Приборы",
+    "path": "units/instruments/index.html#CFA",
+    "status": "beta",
+    "version": "0.1.0"
+  },
+  {
+    "id": "3051CFC",
+    "title": "Rosemount 3051CFC",
+    "subtitle": "Стабилизирующая диафрагма 405C · четыре отверстия",
+    "kind": "dp",
+    "category": "Приборы",
+    "path": "units/instruments/index.html#CFC",
+    "status": "beta",
+    "version": "0.1.0"
+  },
+  {
+    "id": "3051CFP",
+    "title": "Rosemount 3051CFP",
+    "subtitle": "Встроенная диафрагма · трубопровод 1 дюйм",
+    "kind": "dp",
+    "category": "Приборы",
+    "path": "units/instruments/index.html#CFP",
+    "status": "beta",
+    "version": "0.1.0"
   }
 ]

@@ -1,0 +1,36 @@
+// Package the catalog and both labs for file://. Reuse shared scripts once.
+const fs=require('node:fs'),path=require('node:path');
+const read=p=>fs.readFileSync(path.resolve(__dirname,'..',p),'utf8');
+let catalog=read('index.html').replace(/<link [^>]+>/g,'')
+ .replace('</head>',()=>'<style>'+read('core/theme.css')+'</style></head>')
+ .replace(/function unavailable\(\)[\s\S]*?<\/script>/,"statusEl.textContent='Автономная версия';statusEl.dataset.ok='';</script>");
+const files={},pages={};
+for(const item of JSON.parse(read('units/index.json'))){
+ const p=item.path.split('#')[0],dir=path.posix.dirname(p);
+ if(pages[p])continue;
+ pages[p]=read(p).replace(/<link rel="manifest".*?>/,'').replace(/<script>if\('serviceWorker'.*?<\/script>/,'')
+ .replace(/<link rel="stylesheet" href="([^"]+)">/g,(_,src)=>'<style>'+read(path.join(dir,src))+'</style>')
+ .replace(/<script src="([^"]+)"><\/script>/g,(_,src)=>{
+  const key=path.posix.join(dir,src);
+  files[key]=read(key);return '<!--LIB '+key+'-->';
+ }).replace(/<a class="back"[^>]*>/,'<a class="back" href="#" onclick="parent.closeLab();return false">');
+}
+function bundle(){
+ const frame=document.createElement('iframe');
+ frame.title='C&I Simulator';
+ frame.style='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:20;background:var(--bg)';
+ function route(){
+  const item=[...document.querySelectorAll('.unit')].find(a=>a.dataset.id===location.hash.slice(1));
+  if(!item){frame.remove();frame.srcdoc='';document.body.style.overflow='';refresh();return}
+  const [p,k]=item.getAttribute('href').split('#');
+  const html=pages[p].replace('<body>','<body data-initial="'+(k||'')+'">')
+   .replace(/<!--LIB (.*?)-->/g,(_,key)=>'<script>'+files[key]+'<'+ '/script>');
+  frame.srcdoc=html;document.body.style.overflow='hidden';document.body.append(frame);
+ }
+ for(const a of document.querySelectorAll('.unit'))a.onclick=e=>{e.preventDefault();location.hash=a.dataset.id};
+ window.closeLab=()=>{history.replaceState(null,'',location.href.split('#')[0]);route()};
+ window.addEventListener('hashchange',route);route();
+}
+const inline=JSON.stringify({pages,files}).replace(/</g,'\\u003c');
+catalog=catalog.replace('</body>',()=>'<script>const {pages,files}='+inline+';('+bundle.toString()+')()</script></body>');
+fs.writeFileSync(path.resolve(__dirname,'../dist/CI-Simulator.html'),catalog);

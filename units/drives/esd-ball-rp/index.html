@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru" data-skin="navy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>31-XZV-700 · C&amp;I Simulator</title>
+<link rel="manifest" href="../../../manifest.webmanifest">
+<link rel="stylesheet" href="../../../core/theme.css">
+<link rel="stylesheet" href="../../../core/komoto/style.css">
+</head>
+<body>
+<main data-unit="esd">
+<header>
+ <div class="brand"><svg viewBox="0 0 32 32" width="32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"><path d="M2 14l28 14V14L2 28ZM16 21V10M6 10a10 7 0 0120 0Z"/></svg>C&amp;I <span>Simulator</span></div>
+ <a class="back" href="../../../index.html">← Приводы</a>
+ <button id="info">О модели</button>
+</header>
+<nav aria-label="Выбор стенда"><button id="lv"><i>01</i> <b>2135-LV-301</b></button><button id="xzv"><i>02</i> <b>2146-XZV-708</b></button><button id="esd"><i>03</i> <b>31-XZV-700</b></button></nav>
+<div class="layout">
+<section id="studio">
+ <div class="tools">
+  <div class="switch"><button id="three">3D</button><button id="two">2D</button></div>
+  <div class="right"><button id="labels">Подписи</button><button id="home" aria-label="Исходный ракурс">⟲</button><button id="full" aria-label="На весь экран">⛶</button></div>
+ </div>
+ <div id="stage">
+  <canvas id="gl" tabindex="0" aria-label="Вращение пальцем или стрелками. Масштаб щипком либо клавишами плюс и минус"></canvas>
+  <svg id="scheme" hidden viewBox="0 0 640 480" role="img" aria-label="Разрез привода и клапана"></svg>
+  <div id="marks" hidden></div>
+  <div id="zoom"><button id="plus" aria-label="Приблизить">+</button><button id="minus" aria-label="Отдалить">−</button></div>
+ </div>
+ <div id="modes"><button data-mode="solid">Сборка</button><button data-mode="cut">Разрез</button><button data-mode="xray">Рентген</button><button data-mode="explode">Разнести</button></div>
+ <div id="parts" hidden aria-label="Узел"><button data-part="">Кран</button><button data-part="fr">ФР</button><button data-part="booster">Бустер</button><button data-part="lsb">БКВ</button><button data-part="angle">Угловой</button></div>
+ <button id="pilot" hidden>Пилот · подать</button>
+ <div id="legend" hidden>Синий · воздух　 Зелёный · среда</div>
+ <div id="minimal" hidden><b id="miniValue"></b><button id="miniSet"></button><button id="miniPause">Пауза</button></div>
+</section>
+<aside>
+ <div class="eyebrow" id="type"></div>
+ <h1 id="title"></h1>
+ <div class="metric"><div><strong id="actual"></strong> <span id="unit"></span></div><b id="percent"></b></div>
+ <div class="track"><div id="travel"></div></div>
+ <div class="line"><span id="status"></span><span id="pressure"></span></div>
+ <div class="command">
+  <div class="line"><label for="demand" id="commandTitle"></label><b id="requested"></b></div>
+  <input type="range" min="4" max="20" step=".1" value="12" id="demand">
+  <div id="commands"></div>
+ </div>
+ <div id="esdBox" hidden>
+  <div class="esdcmd"><button id="paz" aria-pressed="false">ПАЗ · норма</button><button id="pst">PST 10 %</button></div>
+  <div id="alarms" aria-live="polite"></div>
+  <dl id="esdData"></dl>
+ </div>
+ <div id="contacts" hidden><span id="closed"></span><span id="third" hidden></span><span id="opened"></span></div>
+ <label class="fault">Неисправность<select id="fault"></select></label>
+ <div class="actions"><button id="hold">Пауза</button><button id="slow">×0,25</button><button id="reset">Сброс</button></div>
+ <button id="practice">Начать практику →</button>
+ <div id="task" role="status" hidden></div>
+ <div id="seqBox" hidden>
+  <label class="fault">Пошаговый сценарий<select id="seqSel"></select></label>
+  <div id="cap" hidden role="status"><b id="capN"></b> <span id="capT"></span><div class="actions"><button id="capPrev">‹ Назад</button><button id="capNext">Далее ›</button><button id="capStop" aria-label="Закрыть сценарий">✕</button></div></div>
+ </div>
+</aside>
+</div>
+<footer>
+ <section class="trend">
+  <div class="line"><div><b>Ход, %</b> <span class="target">Задание</span> <span class="observed">Факт</span></div><button id="csv">↓ CSV</button></div>
+  <svg id="plot" viewBox="0 0 610 94" preserveAspectRatio="none" aria-label="Последние 30 секунд"><path d="M0 6H610M0 47H610M0 88H610" stroke="var(--line)"/><polyline id="plan" stroke="var(--wire)" stroke-dasharray="6 4"/><polyline id="real" stroke="var(--fluid)"/></svg>
+  <div class="line"><span>−30 с</span><span>−15 с</span><span id="clock"></span></div>
+ </section>
+ <section class="note"><b>Разбор сигнала</b><p id="reason"></p><div id="finfo"></div><small id="limits"></small></section>
+</footer>
+</main>
+<dialog id="help"><form method="dialog"><button aria-label="Закрыть">×</button></form>
+<h2>Как устроена модель</h2>
+<p>Поверните сборку пальцем. Для увеличения сведите или разведите два пальца. Двойное касание мышью возвращает исходный ракурс. В разрезе часть обвязки скрыта. Пузырьки показывают среду в трубе, голубые бусины — воздух в трубках, облачка — сброс в атмосферу. Скорость частиц условная. Вид 2D показывает механизм условно.</p>
+<div id="math"></div>
+<p>Питание, интервалы давлений, постоянные времени и закрытие пружиной заданы для упражнения. Размеры и внутренняя конструкция показаны приближённо. Исполнения, установленные на объекте, требуют проверки по паспортам. Тренажёр не предназначен для настройки оборудования и не заменяет РЭ производителя.</p>
+<h3>Фото и документация</h3><div id="refs"></div>
+<p>Визуализация на основе <a href="https://github.com/AirsupHQ/machine-skill">Machine Skill · Airsup</a> и <a href="https://github.com/mrdoob/three.js/tree/r170">Three.js r170</a>. Для работы стенда сеть не требуется. Внешние ссылки открываются при подключении.</p>
+</dialog>
+<script src="../../../core/komoto/three.r170.js"></script>
+<script src="../../../core/komoto/kit.js"></script>
+<script src="../../../core/sim-core.js"></script>
+<script src="../../../core/komoto/esd-model.js"></script>
+<script src="../../../core/komoto/esd.js"></script>
+<script src="../../../core/komoto/model.js"></script>
+<script src="../../../core/komoto/view3d.js"></script>
+<script src="../../../core/komoto/diagram.js"></script>
+<script src="../../../core/komoto/ui.js"></script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../../sw.js').catch(()=>{});</script>
+</body>
+</html>

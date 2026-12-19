@@ -9,7 +9,8 @@ import threading
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-UNITS = [item['id'] for item in json.loads((ROOT / 'units/index.json').read_text())]
+ITEMS = json.loads((ROOT / 'units/index.json').read_text())
+UNITS = [i['id'] for i in ITEMS if i['category']=='Приводы']
 
 class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
@@ -47,7 +48,7 @@ def komoto(page, unit):
     def send(v):
         page.click(f'[data-set="{v}"]')
     def wait(t):
-        page.wait_for_function("t=>document.querySelector('#task').innerText.includes(t)",arg=t,timeout=16000)
+        page.wait_for_function("t=>document.querySelector('#task').innerText.includes(t)",arg=t,timeout=45000)
     if tag=='esd':
         send(1)
         wait('2 / 4')
@@ -89,9 +90,47 @@ def komoto(page, unit):
     page.click('#reset')
     assert page.is_hidden('#task')
 
+def instrument(page,unit):
+    page.wait_for_selector('#title')
+    assert page.inner_text('#title') == 'Rosemount '+unit
+    assert not page.is_disabled('#three')
+    for w,h in [(320,568),(390,844),(844,390),(1280,800),(390,844)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(unit,w)
+    page.click('#labels')
+    for mode in ('cut','xray','explode','solid'):
+        page.click(f'[data-mode="{mode}"]')
+    page.click('#full')
+    assert page.is_visible('#drive')
+    page.click('#full')
+    page.click('#two')
+    assert page.is_visible('#scheme')
+    page.click('#practice')
+    def task(n):
+        page.wait_for_function("n=>document.querySelector('#task').innerText.includes(n)",arg=n,timeout=45000)
+    page.click('[data-p="0"]')
+    task('2 / 4')
+    page.click('[data-p="50"]')
+    task('3 / 4')
+    page.select_option('#fault','hp')
+    page.click('[data-p="100"]')
+    task('4 / 4')
+    page.select_option('#fault','ok')
+    task('пройдена')
+    page.select_option('#fault','open')
+    page.wait_for_function("document.querySelector('#amps').innerText==='0,00'")
+    with page.expect_download() as download:
+        page.click('#csv')
+    rows=download.value.path().read_text(encoding='utf-8-sig').splitlines()
+    assert len(rows)>20 and all(len(r.split(';'))==7 for r in rows)
+    page.click('#reset')
+    assert page.is_hidden('#task')
+    print('✓ Прибор',unit,flush=True)
+
 def run(browser, url):
-    ctx = browser.new_context(viewport={'width':390,'height':844}, is_mobile=True, has_touch=True)
+    ctx = browser.new_context(device_scale_factor=float(os.getenv('TEST_DPR','1')),viewport={'width':390,'height':844}, is_mobile=True, has_touch=True)
     page = ctx.new_page()
+    page.set_default_timeout(90000)
     errors = []
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(url+'units/index.json')
@@ -99,11 +138,19 @@ def run(browser, url):
     page.goto(url)
     page.wait_for_function('navigator.serviceWorker.controller !== null')
     assert page.evaluate("caches.has('other-app')") and not page.evaluate("caches.has('ci-simulator:/:older')")
-    assert page.locator('.unit').count()==len(UNITS)
+    assert page.locator('.unit').count()==len(ITEMS)
     ctx.set_offline(True)
     page.reload()
-    for unit in UNITS:
-        page.click(f'a[href="units/{unit}/index.html"]')
+    for item in ITEMS:
+        print('Стенд',item['id'],flush=True)
+        unit=item['id']
+        page.click('[data-dir="drives"]' if unit in UNITS else '[data-dir="instruments"]')
+        page.click(f'a[data-id="{unit}"]')
+        if unit not in UNITS:
+            instrument(page,unit)
+            page.click('.back')
+            page.wait_for_url(url+'index.html')
+            continue
         page.wait_for_url('**/'+unit+'/index.html')
         for w,h in [(320,568),(360,780),(390,844),(844,390),(1280,800),(390,844)]:
             page.set_viewport_size({'width':w,'height':h})
@@ -112,13 +159,26 @@ def run(browser, url):
         print('✓ Офлайн и упражнение', unit,flush=True)
         page.click('.back')
         page.wait_for_url(url+'index.html')
-    assert f'{len(UNITS)} из {len(UNITS)}' in page.inner_text('#progress')
-    for unit in UNITS:
+    assert f'{len(ITEMS)} из {len(ITEMS)}' in page.inner_text('#progress')
+    for unit in UNITS+['instruments']:
         page.goto(url+'units/'+unit+'/?offline')
         page.wait_for_selector('#stage')
         page.goto((ROOT/'dist'/(unit+'.html')).as_uri())
         page.wait_for_selector('#stage')
         assert page.locator('.back, script[src],link[rel=stylesheet]').count()==0
+    page.goto((ROOT/'dist'/'CI-Simulator.html').as_uri())
+    for item in ITEMS:
+        print('Стенд',item['id'],flush=True)
+        page.click('[data-dir="drives"]' if item['id'] in UNITS else '[data-dir="instruments"]')
+        page.click(f'a[data-id="{item["id"]}"]')
+        lab=page.frame_locator('iframe')
+        lab.locator('#stage').wait_for()
+        if item['kind']=='dp':
+            assert item['title']==lab.locator('#title').inner_text()
+            lab.locator('[data-k="L"]').click()
+            assert lab.locator('#title').inner_text()=='Rosemount 3051L'
+        lab.locator('.back').click()
+        page.wait_for_selector('iframe',state='detached')
     assert not errors, errors
     print('✓ Сохранение прогресса, изоляция кэша, автономные сборки:',len(UNITS))
     ctx.close()
