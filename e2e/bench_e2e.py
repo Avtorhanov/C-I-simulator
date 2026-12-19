@@ -61,6 +61,50 @@ def vibration(page):
     page.click('#reset')
     assert page.is_hidden('#sensor') and page.is_hidden('#cable')
 
+def komoto(page, unit):
+    rot=unit.endswith('xzv')
+    assert not page.is_disabled('#three'), 'WebGL 2 required for 3D smoke test'
+    page.click('#hold')
+    before=page.inner_text('#actual')
+    page.click('#two')
+    assert page.is_visible('#scheme') and page.is_visible('#disc' if rot else '#rod')
+    page.click('#three')
+    assert page.is_visible('#gl') and before==page.inner_text('#actual')
+    for mode in ('cut','xray','explode','solid'):
+        page.click(f'[data-mode="{mode}"]')
+    page.click('#full')
+    assert page.is_visible('#minimal')
+    page.click('#full')
+    page.click('#two')
+    page.click('#practice')
+    def send(v):
+        page.click(f'[data-set="{v}"]')
+    def wait(t):
+        page.wait_for_function("t=>document.querySelector('#task').innerText.includes(t)",arg=t,timeout=16000)
+    if rot:
+        send(1)
+        wait('2 / 4')
+        page.select_option('#fault','limit')
+        wait('3 / 4')
+        assert page.inner_text('#actual')=='90,0' and page.inner_text('#opened').endswith('0')
+        page.select_option('#fault','ok')
+        send(0)
+        wait('4 / 4')
+        page.select_option('#fault','sov')
+        send(1)
+    else:
+        for i,v in enumerate([4,12,20]):
+            send(v)
+            wait(str(i+2)+' / 4')
+        page.select_option('#fault','air')
+    wait('пройдена')
+    with page.expect_download() as data:
+        page.click('#csv')
+    rows=data.value.path().read_text(encoding='utf-8-sig').splitlines()
+    assert len(rows)>10 and all(len(row.split(';'))==6 for row in rows)
+    page.click('#reset')
+    assert page.is_hidden('#task')
+
 def run(browser, url):
     ctx = browser.new_context(viewport={'width':390,'height':844}, is_mobile=True, has_touch=True)
     page = ctx.new_page()
@@ -80,14 +124,16 @@ def run(browser, url):
         for w,h in [(320,568),(360,780),(390,844),(844,390),(1280,800),(390,844)]:
             page.set_viewport_size({'width':w,'height':h})
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), (unit,w)
-        if unit=='tik-vv':
+        if unit.startswith('komoto-'):
+            komoto(page, unit)
+        elif unit=='tik-vv':
             vibration(page)
         else:
             exercise(page,unit)
         print('✓ Офлайн и упражнение', unit,flush=True)
         page.click('.back')
         page.wait_for_url(url+'index.html')
-    assert '3 из 3' in page.inner_text('#progress')
+    assert '5 из 5' in page.inner_text('#progress')
     for unit in UNITS:
         page.goto(url+'units/'+unit+'/?offline')
         page.wait_for_selector('#stage, #plot')
@@ -95,7 +141,7 @@ def run(browser, url):
         page.wait_for_selector('#stage, #plot')
         assert page.locator('.back, script[src],link[rel=stylesheet]').count()==0
     assert not errors, errors
-    print('✓ Сохранение прогресса, изоляция кэша, три автономные сборки')
+    print('✓ Сохранение прогресса, изоляция кэша, пять автономных сборок')
     ctx.close()
 
 if __name__=='__main__':

@@ -22,5 +22,21 @@
     "kind": "vibration",
     "status": "beta",
     "version": "0.1.0"
+  },
+  {
+    "id": "komoto-lv",
+    "title": "2135-LV-301",
+    "subtitle": "KOMOTO AO-3607 · Ход 30 мм, задание 4–20 мА и потеря воздуха",
+    "kind": "control",
+    "status": "beta",
+    "version": "0.1.0"
+  },
+  {
+    "id": "komoto-xzv",
+    "title": "2146-XZV-708",
+    "subtitle": "KOMOTO AO-3811 · Дисковый затвор, SOV и сигналы ZSC/ZSO",
+    "kind": "on-off",
+    "status": "beta",
+    "version": "0.1.0"
   }
 ]

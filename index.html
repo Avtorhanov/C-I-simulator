@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>C&amp;I Simulator · Учебные стенды</title>
-<meta name="description" content="Интерактивные тренажёры КИПиА. Клапан ПАЗ, регулирование 4–20 мА и вибростенд ТИК-ВВ.">
+<meta name="description" content="Интерактивные тренажёры КИПиА. Клапан ПАЗ, регулирование 4–20 мА, вибростенд ТИК-ВВ и две модели KOMOTO.">
 <meta name="theme-color" content="#081421">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -43,6 +43,14 @@ main{padding-top:5vh}nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;
 .unit{display:flex;flex-direction:column;align-items:stretch}
 .art{padding:18px}.art svg{max-height:200px}.copy{padding:20px}.copy p{font-size:15px}
 h1{margin-top:8vh}
+}
+
+.unit:nth-child(4){--accent:var(--fluid)}.unit:nth-child(5){--accent:var(--air)}
+@media(min-width:780px){
+ nav{grid-template-columns:repeat(6,1fr)}
+ .unit{grid-column:span 2}
+ .unit:nth-child(n+4){grid-column:span 3;display:grid;grid-template-columns:36% 1fr}
+ .unit:nth-child(n+4) .art{padding:10px}
 }
 </style>
 </head>
@@ -85,6 +93,12 @@ h1{margin-top:8vh}
 <path d="M80 34V18m-4 5 4-5 4 5M112 22v16m-4-5 4 5 4-5" fill="none"/>
 </svg></div>
 <div class="copy"><div class="row">03 · Вибрация <span class="arrow">→</span></div><h2>Вибростенд ТИК-ВВ</h2><p>Установка датчика, частота, амплитуда и осциллограмма</p></div></a>
+<a class="unit" href="units/komoto-lv/index.html">
+<div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><rect class="lit" x="30" y="12" width="80" height="43" rx="14"/><path d="M22 34h96M40 55v40h60V55M70 34v76M58 110h24M41 24h58"/><path class="metal" d="M6 105h39q25-22 50 0h39v18H95q-25 21-50 0H6Z"/><rect x="81" y="62" width="37" height="23" rx="4"/><path d="M89 69h21v8H89Z"/></svg></div>
+<div class="copy"><div class="row">04 · 3D / 2D <span class="arrow">→</span></div><h2>2135-LV-301</h2><p>KOMOTO AO-3607 · Ход 30 мм, задание 4–20 мА и потеря воздуха</p></div></a>
+<a class="unit" href="units/komoto-xzv/index.html">
+<div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><path class="metal" d="M62 15h16v91H62zM7 95h126v27H7z"/><rect x="51" y="6" width="38" height="15" rx="5"/><rect class="lit" x="5" y="31" width="60" height="42" rx="7"/><rect class="lit" x="69" y="39" width="66" height="28" rx="7"/><path d="M16 31v42M26 31v42M26 52h47l6-9 7 19 7-19 7 19 7-19 7 19 6-10"/><circle cx="70" cy="108" r="20"/><path d="M55 120l30-24"/></svg></div>
+<div class="copy"><div class="row">05 · 3D / 2D <span class="arrow">→</span></div><h2>2146-XZV-708</h2><p>KOMOTO AO-3811 · Дисковый затвор, SOV и сигналы ZSC/ZSO</p></div></a>
 </nav>
 <footer><span id="offline" role="status">Проверка офлайн-доступа</span><span id="progress"></span></footer>
 <small>Учебные модели. Для работы на объекте используйте документацию производителя и регламенты предприятия.</small>
@@ -106,7 +120,7 @@ function refresh(){
       if(done)count++;
     }
   }catch{}
-  document.getElementById('progress').textContent='Пройдено '+count+' из 3';
+  document.getElementById('progress').textContent='Пройдено '+count+' из '+document.querySelectorAll('.unit').length;
 }
 refresh();
 window.addEventListener('pageshow',refresh);
