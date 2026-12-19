@@ -1,4 +1,6 @@
-window.makeSection=function(svg,rot){
+window.makeSection=function(svg,tag){
+  if(tag==='esd')return makeEsdSection(svg);
+  const rot=tag===true||tag==='xzv';
   const coil=(x,y,n,w,h)=>'M'+x+' '+y+' '+Array.from({length:n},()=>`l${w/4} ${-h} ${w/2} ${2*h} ${w/4} ${-h}`).join(' ');
   const caption=(x,y,t,points,align='start')=>`<g class="label"><path d="M${points}" stroke="#597187" stroke-width="1.6" fill="none"/><text x="${x}" y="${y}" text-anchor="${align}">${t}</text></g>`;
   const flange=(x,y,h)=>`<g transform="translate(${x},${y})"><rect y="${-h}" width="28" height="${h*2}" rx="4" fill="url(#steel)"/><path d="M14 ${-h}v${2*h}"/>${[-1,1].map(s=>`<rect x="-6" y="${(h-10)*s-4}" width="40" height="8" fill="#627991" rx="2"/>`).join('')}</g>`;
@@ -86,3 +88,62 @@ window.makeSection=function(svg,rot){
     }
   };
 };
+
+// 31-XZV-700: разрез привода шестерня-рейка, цепочка воздуха и шар крана (вид сверху).
+function makeEsdSection(svg){
+  const coil=(x,y,n,w,h)=>'M'+x+' '+y+' '+Array.from({length:n},()=>`l${w/4} ${-h} ${w/2} ${2*h} ${w/4} ${-h}`).join(' ');
+  const cap=(x,y,t,pts,al='start')=>`<g class="label"><path d="M${pts}" stroke="#597187" stroke-width="1.6" fill="none"/><text x="${x}" y="${y}" text-anchor="${al}">${t}</text></g>`;
+  const box=(id,x,y,w,h,t)=>`<g><rect id="${id}" x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="#64c8f2" fill-opacity=".1"/><text x="${x+w/2}" y="${y+h/2+6}" text-anchor="middle" style="font-size:16px">${t}</text></g>`;
+  svg.innerHTML=`<defs>
+    <linearGradient id="esteel" x2="0" y2="1"><stop stop-color="#788fa6"/><stop offset=".25" stop-color="#f8fcff"/><stop offset=".63" stop-color="#bccbd7"/><stop offset="1" stop-color="#75899d"/></linearGradient>
+    <linearGradient id="epaint" x2="0" y2="1"><stop stop-color="#458be3"/><stop offset="1" stop-color="#124386"/></linearGradient>
+    <pattern id="eslice" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(42)"><rect width="7" height="7" fill="#d9e3ed"/><path d="M0 0V7" stroke="#92a8bf" stroke-width="2"/></pattern>
+    </defs><g stroke="#284861" stroke-width="2" stroke-linejoin="round" fill="url(#esteel)">
+    <rect x="40" y="64" width="132" height="92" rx="14" fill="url(#epaint)"/><rect x="468" y="64" width="132" height="92" rx="14" fill="url(#epaint)"/>
+    <rect x="168" y="58" width="304" height="104" rx="10"/>
+    <rect x="52" y="74" width="536" height="72" rx="6" fill="#eff5fa"/>
+    <rect id="cell" x="250" y="75" width="140" height="70" fill="#64c8f2" stroke="none"/>
+    <path id="sl" fill="none" stroke="#b8770a" stroke-width="5"/><path id="sr" fill="none" stroke="#b8770a" stroke-width="5"/>
+    <g id="pl"><rect x="232" y="76" width="18" height="68" rx="3"/><rect x="250" y="80" width="150" height="10" fill="#9fb2c4"/></g>
+    <g id="pr"><rect x="390" y="76" width="18" height="68" rx="3"/><rect x="240" y="130" width="150" height="10" fill="#9fb2c4"/></g>
+    <g id="pin"><circle cx="320" cy="110" r="22" fill="#d2dde8"/><path d="M320 110V90" stroke="#c3312a" stroke-width="4"/></g>
+    <rect x="312" y="18" width="16" height="42"/>
+    <rect x="270" y="0" width="100" height="28" rx="6" fill="#1b2733"/>
+    <circle id="n0" cx="292" cy="14" r="6"/><circle id="n1" cx="320" cy="14" r="6"/><circle id="n2" cx="348" cy="14" r="6"/>
+    <path d="M30 262H600" stroke="#9fb2c4" stroke-width="3" fill="none"/>
+    <path id="lSup" d="M30 262H96" stroke="#287cb2" stroke-width="6" fill="none"/>
+    <path id="lPos" d="M150 262V226H420" stroke="#287cb2" stroke-width="5" fill="none"/>
+    <path id="lMid" d="M560 248V302H430" stroke="#287cb2" stroke-width="5" fill="none"/>
+    <path id="lSig" d="M320 302H240V294" stroke="#287cb2" stroke-width="5" fill="none"/>
+    <path id="lAct" d="M210 248V162" stroke="#287cb2" stroke-width="7" fill="none"/>
+    ${box('bFr',40,242,70,40,'ФР')}${box('bPos',420,204,140,44,'Позиционер')}${box('bSr',480,280,110,44,'SOV РСУ')}${box('bSp',320,280,110,44,'SOV ПАЗ')}${box('bBo',160,248,110,46,'Бустер')}
+    <circle cx="150" cy="262" r="5" fill="#284861"/>
+    <path d="M30 362H610V418H30Z" fill="url(#eslice)"/>
+    <path d="M30 370H610V410H30" fill="#ceefef"/>
+    <circle cx="320" cy="390" r="64" fill="url(#esteel)"/>
+    <g id="ball"><circle cx="320" cy="390" r="44" fill="#e8eef4"/><rect x="276" y="374" width="88" height="32" fill="#ceefef" stroke="#284861"/></g>
+    <path d="M320 326V306" stroke-width="10" stroke="#284861"/>
+    ${cap(16,40,'Пружины','40 46L80 74')}
+    ${cap(624,40,'Поршень','560 46L404 80','end')}
+    ${cap(394,38,'БКВ','374 30L368 18')}
+    ${cap(28,468,'Шар · вид сверху','150 462L280 402')}
+    ${cap(624,468,'Этан','560 462L520 410','end')}
+    </g>
+    <path id="flow" d="M34 390H606" fill="none" stroke="#008779" stroke-width="5" stroke-dasharray="14 12"/>`;
+  const get=id=>svg.querySelector('#'+id),set=(id,k,v)=>get(id).setAttribute(k,v);
+  const tint=(id,p,attr)=>set(id,attr,attr==='stroke-opacity'?.2+.8*Math.min(1,p/4.5):.08+.7*Math.min(1,p/5));
+  return function(s,o,labels){
+    svg.classList.toggle('bare',!labels);
+    const r=o.o,d=56*o.fraction;
+    set('pl','transform',`translate(${-d} 0)`);set('pr','transform',`translate(${d} 0)`);
+    set('cell','x',250-d);set('cell','width',140+2*d);set('cell','opacity',.12+.85*Math.min(1,r.pAct/5));
+    set('sl','d',coil(54,110,7,(178-d)/7,26));set('sr','d',coil(408+d,110,7,(178-d)/7,26));
+    set('pin','transform',`rotate(${-o.value} 320 110)`);
+    set('ball','transform',`rotate(${90-o.value} 320 390)`);
+    r.sensors.forEach((x,i)=>set('n'+i,'fill',x.fault?'#ff6f61':x.damped?'#4af7c4':'#687f97'));
+    tint('lSup',r.pSup,'stroke-opacity');tint('lPos',r.pPos,'stroke-opacity');tint('lMid',r.pMid,'stroke-opacity');
+    tint('lSig',r.pSig,'stroke-opacity');tint('lAct',r.pAct,'stroke-opacity');
+    tint('bFr',r.pSup,'fill-opacity');tint('bPos',r.pPos,'fill-opacity');tint('bSr',r.pMid,'fill-opacity');tint('bSp',r.pSig,'fill-opacity');tint('bBo',r.pAct,'fill-opacity');
+    set('flow','opacity',Math.min(1,r.flowRel*5));set('flow','stroke-dashoffset',-s.t*65);
+  };
+}

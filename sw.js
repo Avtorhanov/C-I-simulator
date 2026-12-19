@@ -1,16 +1,13 @@
 // Версия меняется вместе с набором файлов. Кэш ограничен текущим каталогом приложения.
 const scope = new URL(self.registration.scope);
 const prefix = 'ci-simulator:' + scope.pathname + ':';
-const version = prefix + '0.5.0';
+const version = prefix + '0.6.0';
 const files = [
   'index.html', 'manifest.webmanifest', 'units/index.json',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
-  'units/komoto-lv/index.html','units/komoto-xzv/index.html',
-  ...['style.css','three.r170.js','kit.js','model.js','diagram.js','view3d.js','ui.js'].map(x=>'core/komoto/'+x),
-  'core/theme.css', 'core/bench.css', 'core/bench.js', 'core/sim-core.js',
-  ...['esd-ball-rp', 'ctl-globe-diaph', 'tik-vv'].flatMap(id =>
-    ['index.html','scene.js','unit.css'].map(name=>'units/'+id+'/'+name)),
-  'units/esd-ball-rp/sim.js','units/esd-ball-rp/details.js','units/tik-vv/sim.js'
+  'units/komoto-lv/index.html', 'units/komoto-xzv/index.html', 'units/esd-ball-rp/index.html',
+  ...['style.css','three.r170.js','kit.js','esd-model.js','esd.js','model.js','diagram.js','view3d.js','ui.js'].map(x=>'core/komoto/'+x),
+  'core/theme.css', 'core/sim-core.js'
 ];
 self.addEventListener('install', event => {
   event.waitUntil((async()=>{

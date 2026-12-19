@@ -1,7 +1,7 @@
 // C&I Simulator — юнит-тесты модели отсечного клапана ПАЗ (node --test)
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const E = require('../units/esd-ball-rp/sim.js');
+const E = require('../core/komoto/esd-model.js');
 
 function opened(cfg) { const s = E.createEsd(cfg); s.cmd(true); s.run(20); return s; }
 function timeTo(s, pred, T = 40) {

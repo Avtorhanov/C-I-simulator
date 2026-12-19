@@ -8,7 +8,7 @@
  * Детерминированно, шаг 1 мс. Давление — бар изб. Числа типовые, сверяет эксперт. Не заменяет РЭ производителя.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('../../core/sim-core.js'));
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('../sim-core.js'));
   else root.CISimESD = factory(root.CISim);
 })(typeof self !== 'undefined' ? self : this, function (C) {
   'use strict';

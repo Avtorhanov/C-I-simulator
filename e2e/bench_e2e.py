@@ -15,63 +15,30 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-def exercise(page, unit):
-    page.click('#practice')
-    assert page.is_visible('#task')
-    if unit == 'esd-ball-rp':
-        commands = ['#bOpen','#bPst','#bPaz','#bClose']
-    else:
-        commands = [f'[data-ma="{v}"]' for v in [4,12,20,3.5]]
-    for n, command in enumerate(commands):
-        page.click(command)
-        if command == '#bClose':
-            page.wait_for_function('!__ci.sim.state.cmdOpen')
-            page.click('#bPaz')
-        goal = f'{n + 2} / 4' if n < 3 else 'пройдена'
-        page.wait_for_function("txt=>document.querySelector('#goal').textContent.includes(txt)", arg=goal, timeout=16000)
-    page.click('#hold')
-    t = page.evaluate('__ci.sim.state.t')
-    page.wait_for_timeout(300)
-    assert t == page.evaluate('__ci.sim.state.t')
-    with page.expect_download() as data:
-        page.click('#csv')
-    rows = data.value.path().read_text(encoding='utf-8-sig').splitlines()
-    assert len(rows) > 10 and all(len(row.split(';')) == 4 for row in rows)
-    page.click('#reset')
-    assert page.get_attribute('#hold','aria-pressed') == 'false'
-    assert page.is_hidden('#task')
-
-def vibration(page):
-    for _ in range(5):
-        page.click('#next')
-    assert page.is_disabled('#prev') and page.is_disabled('#input')
-    assert page.is_hidden('#key') and page.is_visible('#sensor')
-    assert page.inner_text('#velocity') == '14,067'
-    for hz in (2, 10000, 80):
-        page.fill('#freq',str(hz))
-        page.press('#freq','Enter')
-        page.wait_for_function(r"ms=>document.querySelector('#timebase').textContent.replace(/\s/g,'')===ms",arg={2:'2000мс',10000:'0,4мс',80:'50мс'}[hz],timeout=2500)
-    page.click('#full')
-    assert page.get_attribute('#full','aria-pressed') == 'true'
-    page.click('#full')
-    page.click('#next')
-    assert 'завершена' in page.inner_text('#title')
-    page.click('#prev')
-    assert page.is_enabled('#input')
-    page.click('#reset')
-    assert page.is_hidden('#sensor') and page.is_hidden('#cable')
-
 def komoto(page, unit):
-    rot=unit.endswith('xzv')
+    tag={'komoto-lv':'lv','komoto-xzv':'xzv','esd-ball-rp':'esd'}[unit]
     assert not page.is_disabled('#three'), 'WebGL 2 required for 3D smoke test'
     page.click('#hold')
     before=page.inner_text('#actual')
     page.click('#two')
-    assert page.is_visible('#scheme') and page.is_visible('#disc' if rot else '#rod')
+    assert page.is_visible('#scheme') and page.is_visible({'lv':'#rod','xzv':'#disc','esd':'#ball'}[tag])
     page.click('#three')
     assert page.is_visible('#gl') and before==page.inner_text('#actual')
     for mode in ('cut','xray','explode','solid'):
         page.click(f'[data-mode="{mode}"]')
+    page.click('#hold')
+    if tag=='esd':
+        for part in ('fr','booster','lsb','angle'):
+            page.click(f'[data-part="{part}"]')
+        page.click('#pilot')
+        page.wait_for_function("document.querySelector('#esdData').textContent.includes('закрыт')",timeout=8000)
+        page.click('[data-part=""]')
+        page.select_option('#seqSel','1')
+        assert page.is_visible('#cap')
+        for _ in range(3):
+            page.click('#capNext')
+        page.click('#capStop')
+        assert page.is_hidden('#cap')
     page.click('#full')
     assert page.is_visible('#minimal')
     page.click('#full')
@@ -81,7 +48,20 @@ def komoto(page, unit):
         page.click(f'[data-set="{v}"]')
     def wait(t):
         page.wait_for_function("t=>document.querySelector('#task').innerText.includes(t)",arg=t,timeout=16000)
-    if rot:
+    if tag=='esd':
+        send(1)
+        wait('2 / 4')
+        page.click('#pst')
+        wait('3 / 4')
+        page.click('#paz')
+        wait('4 / 4')
+        assert 'ПАЗ сработала' in page.inner_text('#alarms')
+        page.select_option('#fault','camShift')
+        page.wait_for_function("document.querySelector('#finfo').textContent.includes('Признаки')")
+        page.select_option('#fault','ok')
+        send(0)
+        page.click('#paz')
+    elif tag=='xzv':
         send(1)
         wait('2 / 4')
         page.select_option('#fault','limit')
@@ -98,6 +78,10 @@ def komoto(page, unit):
             wait(str(i+2)+' / 4')
         page.select_option('#fault','air')
     wait('пройдена')
+    page.click('#hold')
+    t=page.inner_text('#clock')
+    page.wait_for_timeout(300)
+    assert t==page.inner_text('#clock')
     with page.expect_download() as data:
         page.click('#csv')
     rows=data.value.path().read_text(encoding='utf-8-sig').splitlines()
@@ -124,24 +108,19 @@ def run(browser, url):
         for w,h in [(320,568),(360,780),(390,844),(844,390),(1280,800),(390,844)]:
             page.set_viewport_size({'width':w,'height':h})
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), (unit,w)
-        if unit.startswith('komoto-'):
-            komoto(page, unit)
-        elif unit=='tik-vv':
-            vibration(page)
-        else:
-            exercise(page,unit)
+        komoto(page, unit)
         print('✓ Офлайн и упражнение', unit,flush=True)
         page.click('.back')
         page.wait_for_url(url+'index.html')
-    assert '5 из 5' in page.inner_text('#progress')
+    assert f'{len(UNITS)} из {len(UNITS)}' in page.inner_text('#progress')
     for unit in UNITS:
         page.goto(url+'units/'+unit+'/?offline')
-        page.wait_for_selector('#stage, #plot')
+        page.wait_for_selector('#stage')
         page.goto((ROOT/'dist'/(unit+'.html')).as_uri())
-        page.wait_for_selector('#stage, #plot')
+        page.wait_for_selector('#stage')
         assert page.locator('.back, script[src],link[rel=stylesheet]').count()==0
     assert not errors, errors
-    print('✓ Сохранение прогресса, изоляция кэша, пять автономных сборок')
+    print('✓ Сохранение прогресса, изоляция кэша, автономные сборки:',len(UNITS))
     ctx.close()
 
 if __name__=='__main__':

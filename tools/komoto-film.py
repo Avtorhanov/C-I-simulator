@@ -24,11 +24,11 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as td:
         t=n/fps
         page.evaluate("""([t,dt])=>{
           const m=machine,r=t>=12,u=t-(r?12:0);
-          if(m.state.rot!==r)m.select(r);
+          if(!!m.state.rot!==r)m.select(r?'xzv':'lv');
           const s=m.state;
           let angle=(r?-.79:.78)+(r?1:-1)*.142*u, mode='solid', flat=false, title,sub;
           if(u<3){
-            title=r?'05   /   2146-XZV-708':'04   /   2135-LV-301';
+            title=r?'02   /   2146-XZV-708':'01   /   2135-LV-301';
             sub=r?'Диск перекрывает проход. Есть подтверждение ZSC.':'При 12 мА шток находится на середине шкалы.';
           }else if(u<6.5){
             title=r?'Поворот вала':'Подъём штока';mode='cut';s.input=r?1:20;
