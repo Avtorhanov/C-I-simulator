@@ -22,10 +22,11 @@ function bundle(){
  function route(){
   const item=[...document.querySelectorAll('.unit')].find(a=>a.dataset.id===location.hash.slice(1));
   if(!item){frame.remove();frame.srcdoc='';document.body.style.overflow='';refresh();return}
+  folder(item.closest('nav').id);
   const [p,k]=item.getAttribute('href').split('#');
   const html=pages[p].replace('<body>','<body data-initial="'+(k||'')+'">')
    .replace(/<!--LIB (.*?)-->/g,(_,key)=>'<script>'+files[key]+'<'+ '/script>');
-  frame.srcdoc=html;document.body.style.overflow='hidden';document.body.append(frame);
+  frame.srcdoc=html.replace('data-skin="navy"','data-skin="'+skin.value+'"');document.body.style.overflow='hidden';if(!frame.isConnected)document.body.append(frame);
  }
  for(const a of document.querySelectorAll('.unit'))a.onclick=e=>{e.preventDefault();location.hash=a.dataset.id};
  window.closeLab=()=>{history.replaceState(null,'',location.href.split('#')[0]);route()};

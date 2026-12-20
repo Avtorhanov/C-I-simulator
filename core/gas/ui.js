@@ -66,7 +66,7 @@ function update(dt){
  const old=s.task;Gas.step(s,dt);
  if(s.task===5&&old!==5)try{localStorage.setItem('cis.passed.'+s.id,'1')}catch{}
  const c=s.channels[s.chosen],r=Gas.observe(s),o=r.results[s.chosen];
- const key=three&&['cut','xray'].includes(mode)?[s.id,mode,labels].join():[s.id,s.chosen,mode,labels,r.light,r.flash,...s.channels.map(c=>[c.pv.toFixed(1),c.fault])].join();
+ const key=three&&['cut','xray'].includes(mode)?[s.id,mode,labels].join():[s.id,s.paused,s.chosen,mode,labels,r.light,r.flash,...s.channels.map(c=>[c.pv.toFixed(1),c.fault])].join();
  if(three){
   try{view.draw(s,r,mode,labels,dt,key)}catch(e){fallback(e);display(false)}
  }

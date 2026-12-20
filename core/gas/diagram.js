@@ -74,9 +74,9 @@ function gasDiagram(canvas,s,r,labels){
    const height=dual?337:350;
    const offset=(s.time*18+n*13)%39;
    const cx=x+(n-1)*11;
-   if(c.input>0)box(cx-2,height-offset+(dual?10:0),4,5,2,k);
+   if(c.input>0&&!s.paused)box(cx-2,height-offset+(dual?10:0),4,5,2,k);
   }
-  path([[x-6,dual?322:326],[x,dual?314:318],[x+6,dual?322:326]],k,2);
+  if(c.input>0&&!s.paused)path([[x-6,dual?322:326],[x,dual?314:318],[x+6,dual?322:326]],k,2);
  });
  label(8,dual?286:265,'Сенсор',dual?164:188,y0+22);
  label(8,214,'Сигнал',dual?198:208,203);

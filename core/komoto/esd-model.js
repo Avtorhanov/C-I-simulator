@@ -168,7 +168,9 @@
 
     function substep(dt) {
       const A = cfg.act, B = cfg.booster, V = cfg.valve, L = cfg.lines, P = cfg.posit;
-      const pSup = cfg.fr.blocked ? 0 : Math.max(0, cfg.supply.p);
+      const setFR=Math.max(0,cfg.supply.p),pSup=cfg.fr.blocked?0:(s.reg??setFR);
+      const frFlow=cfg.fr.blocked?0:pSup<=setFR?2.3*clamp((setFR-pSup)/.3,0,1)*orifice(8,pSup):-.72*clamp((pSup-setFR)/.3,0,1)*orifice(pSup,0);
+      
       const pSupPos = P.supBlocked ? 0 : pSup;
       let i = s.maOverride != null ? s.maOverride : (s.cmdOpen ? 20 : 4);
       if (cfg.loop.broken) i = 0;
@@ -196,6 +198,7 @@
       const qBy = B.kBypass * clamp(B.bypass, 0, 1) * orifice(s.pSig, s.pAct);
       const qLeak = A.leakK > 0 ? -A.leakK * orifice(s.pAct, 0) : 0;
 
+      s.reg=cfg.fr.blocked?0:clamp(pSup+PATM*(frFlow-Math.max(qRelay,0)-Math.max(qB,0))*dt/.7,0,8);
       const pmax = (x) => Math.max(pSup, x);
       s.pPos = clamp(s.pPos + PATM * (qRelay - q1) * dt / L.vPos, 0, pmax(s.pPos));
       s.pMid = clamp(s.pMid + PATM * (q1 - q2 - ex1) * dt / L.vMid, 0, pmax(s.pMid));
@@ -249,8 +252,9 @@
         t: s.t, i, powered, w: pr.w, sp: pr.sp, u, posMode: pr.mode,
         pSup, pSupPos, pPos: s.pPos, pMid: s.pMid, pSig: s.pSig, pAct: s.pAct,
         a: s.a, deg: s.a * 90, v: s.v,
-        flowRel: s.a < 0.03 ? 0 : clamp(s.a * s.a, 0, 1),
-        qRelay, q1, q2, ex1, ex2, qB, qBy, qLeak,
+        // Indicated overlap of the 152 mm bore at the 128 mm sphere radius.
+        flowRel: clamp(1 - (128 / 76) * Math.sin((1 - s.a) * Math.PI / 4), 0, 1),
+        qRelay, q1, q2, ex1, ex2, qB, qBy, qLeak, frFlow,
         sovR: sr, sovP: sp,
         sensors: sens, diClosed, diOpen, diPst: sens[2].di,
         cmdOpen: s.cmdOpen, pazTrip: s.pazTrip, desired, misT: s.misT,

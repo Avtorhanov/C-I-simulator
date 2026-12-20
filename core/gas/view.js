@@ -103,12 +103,7 @@ function gasView(canvas){
     part('Газопроницаемый фильтр',G.disc(10,3),dark,13*d,-130.5,0,'y',-40);
     part('Оправка',G.tube(12.5,10,7),gold,13*d,-129,0,'y',-40);
    }
-   part('Влагозащитная насадка',G.lathe([[30,-106],[35,-106],[35,-148],[29,-148],[29,-161],[20,bottom],[12,bottom],[12,-167],[24,-159],[24,-144],[30,-144]]),rubber,0,0,0,'y',-89,true,'Насадка');
-   for(let i=0;i<10;i++){
-    const a=2*pi*i/10;
-    const vent=part('Вход газа',G.disc(4,.9),black,34.9*Math.sin(a),-137,34.9*Math.cos(a),'y',-89,true);
-    vent.rotation.set(pi/2,a,0,'YXZ');
-   }
+   part('Влагозащитная насадка',G.drilled('guard'),rubber,0,0,0,'y',-89,true,'Насадка');
   }else{
    part('Smart-сенсор IR',G.tube(13,10,30),steel,0,-67,0,'y',-31,false,'Сенсор IR');
    part('Измерительная ячейка',G.disc(10,26),dark,0,-65,0,'y',-31);

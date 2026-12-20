@@ -39,7 +39,7 @@ function makeRose(canvas,onPick){
  const shadow=texture(128,128), grad=shadow.g.createRadialGradient(64,64,2,64,64,64);
  grad.addColorStop(0,'#0009');grad.addColorStop(1,'#0000');shadow.g.fillStyle=grad;shadow.g.fillRect(0,0,128,128);
  shadow.m.transparent=true;shadow.m.depthWrite=false;
- let k,parts,points,flex,water,arrows,pulses,last=null,mode='solid',explode=0;
+ let pausedBefore,k,parts,points,flex,water,arrows,pulses,last=null,mode='solid',explode=0;
  let az=.42,el=.17,zoom=1,dy=0,dirty=true,W,H,top,bottom,width,center;
  function part(name,geo,mat,x,y,z,offset=[0,0,0],shell=false,axis='y'){
   const obj=new T.Mesh(geo,mat);obj.name=name;obj.position.set(x,y,z);
@@ -53,11 +53,29 @@ function makeRose(canvas,onPick){
  function box(name,m,w,h,d,x,y,z,off,shell=false,r=1.5){
   return part(name,G.rbox(w,h,d,Math.min(w/3,h/3,d/3,r),2),m,x,y,z,off,shell);
  }
+ // Join the two halves without the mid-plane faces. The standard section
+ // shader now sees a closed volume with the actual tap bores on either side.
+ function drilled(name,key,mat,x,y,off,shell=true){
+  const geo=G.drilled(key);
+  return part(name,geo,mat,x,y,0,off,shell);
+ }
  function line(name,mat,path,r,offset,shell=false){
   const curve=new T.CatmullRomCurve3(path.map(p=>new T.Vector3(...p)),false,'catmullrom',.16);
-  const g=new T.TubeGeometry(curve,24,r,10,false);
+  const g=new T.TubeGeometry(curve,36,r,12,false);
+  if(name==='Импульсная трубка'){
+    const inner=new T.TubeGeometry(curve,36,4.3,12,false),a=g.attributes.position,b=inner.attributes.position;
+    const outer=Array.from(g.index.array),inside=Array.from(inner.index.array).reverse().map(i=>i+a.count);
+    const h=new T.BufferGeometry();
+    h.setAttribute('position',new T.Float32BufferAttribute([...a.array,...b.array],3));
+    for(let i=0;i<12;i++){
+      const last=a.count-13+i,first=i;
+      outer.push(first,first+1,first+a.count,first+1,first+1+a.count,first+a.count,last,last+a.count,last+1,last+1,last+a.count,last+1+a.count);
+    }
+    h.setIndex([...outer,...inside]);h.computeVertexNormals();g.dispose();inner.dispose();
+    return part(name,h,mat,0,0,0,offset,shell);
+  }
   const pos=g.attributes.position,idx=Array.from(g.index.array);
-  for(let i=1;i<9;i++)idx.push(0,i+1,i,pos.count-11,pos.count-11+i,pos.count-10+i);
+  for(let i=1;i<11;i++)idx.push(0,i+1,i,pos.count-13,pos.count-13+i,pos.count-12+i);
   g.setIndex(idx);return part(name,g,mat,0,0,0,offset,shell);
  }
  function label(obj,text,side,y){points.push({obj,text,side,y});return obj}
@@ -213,7 +231,7 @@ function makeRose(canvas,onPick){
   const y=-185,r=45;
   for(const d of [-1,1]){
    const x=126*d,ink=d<0?hot:cold;
-   disc('Газопровод',cast,50,218,d*146,y,0,'x',off,true,r);
+   drilled('Газопровод','cdTube',cast,0,y,off).scale.x=d;
    flange('Фланец фильтра',metal,70,r,16,d*31,y,8,59,5,off);
    disc('Прокладка',black,61,3,d*21.5,y,0,'x',off,true,r);
    for(let j=0;j<8;j++){
@@ -240,7 +258,7 @@ function makeRose(canvas,onPick){
   const x=-246;
   const volume=disc('Жидкость',liquid,100,1,x,-57,0,'y',off);
   water=volume;
-  disc('Стенка сосуда',ghost,105,281,x,82.5,0,'y',off,false,102,80);
+  drilled('Стенка сосуда','tank',ghost,x,0,off,false);
   const lid=y=>part('Эллиптическое днище',G.lathe([[0,0],[105,0],[104,7],[94,16],[78,22],[58,27],[30,30],[0,31]],80),cast,x,y,0,off,true);
   lid(223);lid(-58).rotation.x=pi;
   for(const y of [-56,222])disc('Шов днища',metal,107,7,x,y,0,'y',off,true,99);
@@ -288,11 +306,11 @@ function makeRose(canvas,onPick){
    box('Блок вентилей',cast,104,23,64,0,-11,0,off,true,4);
    for(let d of [-1,1]){
     needle((d+1)/2,'block',-11,off);
-    const tap=a?4:c?8:11;
+    const tap=a?(d<0?5.8:5):c?8:11;
     line('Импульсный канал',d<0?hot:cold,[[27*d,0,0],[27*d,-5,0],[32*d,-5,0],[32*d,-11,0],[20*d,-11,0],[20*d,-17,0],[27*d,-23,0],[tap*d,-31,0],[tap*d,y+r-3,0]],1.95,off);
     const half=len/2,gap=a?0:c?15:19;
     const move=[d*68,-50,0];
-    disc('Трубопровод',cast,r+5,half-gap,d*(half+gap)/2,y,0,'x',move,true,r);
+    if(!a)disc('Трубопровод',cast,r+5,half-gap,d*(half+gap)/2,y,0,'x',move,true,r);
     if(!a){
      const R=c?90:41,X=c?26:31;
      flange('Ответный фланец',metal,R,r,22,d*X,y,c?8:4,R-12,5,move);
@@ -307,14 +325,13 @@ function makeRose(canvas,onPick){
    }
    disc('Шейка',metal,a?19:16,-22-y-r-(a?0:17),0,(y+r-22+(a?0:17))/2,0,'y',off,true,13);
    if(a){
+    drilled('Трубопровод','annubarPipe',cast,0,y,off);
     disc('Муфта',metal,28,40,0,-104,0,'y',off,true,18);
     disc('Фланец зонда',cast,40,14,0,-63,0,'y',off,true,18);
     for(let d of [-1,1])disc('Крепёж',metal,6,15,30*d,-51,0,'y',off,true,0,6);
-    label(box('Зонд Annubar',core,6,2*r,23,-6,y,0,off),'Annubar',-1,.84);
-    box('Профиль зонда',core,16,2*r,6,4,y,0,off);
-    for(let j=-2;j<=2;j++)box('Окно отбора',voidMat,1,15,3,-9,y+21*j,0,off);
+    label(drilled('Зонд Annubar','probe',metal,0,y,off),'Annubar',-1,.84);
    }else{
-    disc('Держатель',cast,c?68:32,c?30:38,0,y,0,'x',off,true,r);
+    drilled('Держатель',c?'holderC':'holderP',cast,0,y,off);
     const holes=c?[-1,1].flatMap(d=>[-1,1].map(e=>[d*20,e*20,12.5])):[[0,0,6.35]];
     const p=flange('Диафрагма',metal,r,0,4,0,y,0,0,0,off,holes);
     parts.at(-1).shell=false;p.material=core;parts.at(-1).mat=core;
@@ -365,7 +382,7 @@ function makeRose(canvas,onPick){
   const str=s.fault==='open'?'':(r.pv/1000).toFixed(2);
   const stamp=RoseCell.stamp(s,r);
   if(stamp!==lastStamp){dirty=true;lastStamp=stamp;if(cutFace.visible){RoseCell.draw(cap.g,s,r);cap.t.needsUpdate=true}}
-  if(!dirty&&!force&&str===last&&(!pulses||s.input===0||mode==='solid'||mode==='cell'||mode==='explode'||!dt))return;
+  if(!dirty&&!force&&pausedBefore===s.paused&&str===last&&(!pulses||s.input===0||mode==='solid'||mode==='cell'||mode==='explode'||!dt))return;
   dirty=false;
   if(last!==str){
    const g=face.g;g.fillStyle='#121c25';g.fillRect(0,0,512,512);g.textAlign='center';
@@ -388,13 +405,13 @@ function makeRose(canvas,onPick){
   }
   const bow=Rose.bow(r.cell,s.span);
   if(lastBow!==bow&&!cutFace.visible&&(mode!=='solid'||k==='L')){flex.forEach(f=>f(bow));lastBow=bow}
-  for(const arrow of arrows){
-   arrow.visible=mode==='solid'&&(k==='CD'?Math.abs(r.dp)>.001:s.input>0);
+  pausedBefore=s.paused;for(const arrow of arrows){
+   arrow.visible=!s.paused&&mode==='solid'&&(k==='CD'?Math.abs(r.dp)>.001:s.input>0);
    arrow.rotation.z=k==='CD'&&r.dp<0?pi:0;
   }
   if(water){water.scale.y=37+171*s.input/3;water.position.y+=water.scale.y/2}
   if(pulses)pulses.forEach(({ob,y,z,h,len},i)=>{
-   ob.visible=(mode==='xray'||(mode==='cut'&&z<0))&&s.input>0;
+   ob.visible=!s.paused&&(mode==='xray'||(mode==='cut'&&z<0))&&s.input>0;
    ob.position.set(len*((i/16+(s.travel||0))%1-.5),y+h,z);
   });
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;

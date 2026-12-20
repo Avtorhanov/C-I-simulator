@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru" data-skin="navy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Клапаны и приводы · C&amp;I Simulator</title>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="stylesheet" href="../../core/theme.css">
+<link rel="stylesheet" href="../../core/instruments/style.css">
+
+<link rel="stylesheet" href="../../core/lab/lab.css">
+</head>
+<body>
+<main>
+<header><a class="back" href="../../index.html">← Каталог</a><strong id="family"></strong><button id="info">О модели</button></header>
+<nav id="tabs"></nav>
+<div class="layout"><section id="scene">
+<div class="tools" id="views"><button data-v="diagram">Принцип</button><button data-v="solid">3D</button><button data-v="cut">Разрез</button><button data-v="hmi" hidden>Панель</button><button id="full" aria-label="На весь экран">⛶</button></div>
+<div id="stage"><canvas id="gl" hidden></canvas><svg id="scheme" viewBox="0 0 440 380" role="img"></svg><div id="marks" hidden></div></div>
+<div id="hmi" hidden>
+<div class="line"><select id="mission" aria-label="Задание"><option value="free">Свободный режим</option><option value="cal">Автокалибровка</option><option value="hart">Адрес HART → 00</option><option value="test">Ступенчатый тест</option><option value="install">Проверка монтажа</option></select><button id="restart">Заново</button></div>
+<div class="case"><div class="wires"><i></i><i></i><i></i></div><div id="terms"></div><div class="unitFace"><small>Mo · 5 s &nbsp; AUTO CALIBRATION</small>
+<div id="lcd" aria-label="Экран ASD-5000"><div id="indicators"></div><div id="reading"><div id="flags"></div><div class="pv"><span id="what">PV</span><strong id="digits">0.0</strong><small>%</small></div><div id="legendLCD"></div></div></div>
+<div class="keys"><button data-key="U" aria-label="Вверх">△</button><button data-key="D" aria-label="Вниз">▽</button><button data-key="M" aria-label="Mo">Mo</button><button data-key="E" aria-label="Ent">Ent</button></div>
+</div></div>
+<div class="bar"><div id="held"></div></div>
+<div class="line"><small id="crumb"></small><b id="score"></b></div>
+<div id="stroke"><span id="stemBar"><i></i></span><span id="travel"></span></div><div id="guide" role="status"></div>
+<div id="preflight"><button id="safe">Ход разрешён</button><button id="link">HART отключён</button><button id="hint">Подсказки</button></div>
+</div>
+<div id="minimal"><button id="decrease" aria-label="Уменьшить">−</button><div class="slider"><div class="line"><small id="param"></small><output id="out"></output></div><input aria-label="Задание стенда" id="drive" type="range"></div><button id="increase" aria-label="Увеличить">+</button><button id="pause" aria-label="Пауза">Ⅱ</button></div>
+<div id="options" class="tools"><button id="labels">Подписи</button><button data-v="xray">Рентген</button><button data-v="explode">Разнести</button><button id="focus" aria-label="Увеличить рабочий узел">Узел</button><button id="home" aria-label="Исходный ракурс">⟲</button></div>
+<div class="line" id="feedback"><b id="phase"></b><b id="pvmini"></b></div>
+<p id="explainNow"></p>
+</section>
+<aside>
+<section class="panel">
+<div class="line"><small id="model"></small><button id="slow">×0,25</button></div>
+<h1 id="device"></h1>
+<div class="line"><div class="hero"><span id="actual"></span> <i id="unit"></i></div><div class="read"><b id="secondary"></b><small id="caption"></small></div></div>
+<div class="bar"><div id="fill"></div></div>
+<div class="tools" id="presets"></div>
+<div class="line" id="extra"><label for="other" id="otherName"></label><output id="otherVal"></output></div><input type="range" id="other">
+<div id="typ" class="tools" hidden><button id="fr21">FR21 · ¼″</button><button id="fr31">FR31 · ½″</button></div>
+<div class="line"><label for="fault">Отказ</label><select id="fault"><option value="ok">Исправно</option><option id="bad" value="fail"></option></select></div>
+<p id="faultMsg"></p>
+<div class="tools"><button id="reset">Сброс стенда</button><button id="complex">Комплекс ↗</button></div>
+</section>
+<section class="panel trend"><div class="line"><small id="traceName"></small><button id="csv">CSV ↓</button></div><svg id="plot" viewBox="0 0 330 90"><path d="M0 10H330M0 45H330M0 80H330" stroke="var(--line)" stroke-dasharray="4 4"/><path id="ref" fill="none" stroke="var(--wire)" stroke-width="1.5"/><path id="trace" fill="none" stroke="var(--fluid)" stroke-width="2.5"/></svg><div class="line"><small style="color:var(--wire)">Вход</small><small style="color:var(--fluid)">Отклик</small></div></section>
+<section class="panel trend" id="journal" hidden><b>Журнал нажатий</b><ol id="log"></ol></section>
+</aside></div>
+<dialog id="help"><form method="dialog"><button>Закрыть</button></form><h2 id="about"></h2><div id="math"></div><p>Учебная модель. Габариты и внутренние детали схематичны. Перемещения в разрезах увеличены. Стенд работает локально, без связи с оборудованием. Для реальных работ используйте РЭ конкретного исполнения и регламент предприятия.</p><p>Основа — C&amp;I Simulator 0.9.0, <a href="https://github.com/AirsupHQ/machine-skill" target="_blank">Machine Skill</a> и Three.js r170.</p></dialog>
+</main>
+<script src="../../core/komoto/three.r170.js"></script>
+<script src="../../core/komoto/kit.js"></script>
+<script src="../../core/sim-core.js"></script>
+<script src="../../core/lab/castings.js"></script>
+<script src="../../core/lab/routes.js"></script>
+<script src="../../core/komoto/view3d.js"></script>
+<script src="../../core/lab/diagram.js"></script>
+<script src="../../core/lab/model.js"></script>
+<script src="../../core/lab/hmi.js"></script>
+<script src="../../core/lab/main.js"></script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(()=>{})</script>
+</body></html>

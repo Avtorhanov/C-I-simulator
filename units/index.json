@@ -2,22 +2,72 @@
   {
     "id": "komoto-lv",
     "title": "2135-LV-301",
-    "subtitle": "Плунжерный регулирующий клапан · ход 30 мм, задание 4–20 мА и потеря воздуха",
-    "kind": "control",
-    "status": "beta",
-    "version": "0.3.0",
-    "category": "Приводы",
-    "path": "units/drives/komoto-lv/index.html"
+    "kind": "valve",
+    "category": "Клапаны",
+    "path": "units/lab/index.html#komoto-lv",
+    "version": "0.11.0",
+    "subtitle": "Мембранный привод · ход 30 мм",
+    "status": "beta"
   },
   {
     "id": "komoto-xzv",
     "title": "2146-XZV-708",
-    "subtitle": "Дисковый затвор · SOV, возвратная пружина и сигналы ZSC/ZSO",
-    "kind": "on-off",
-    "status": "beta",
-    "version": "0.3.0",
+    "kind": "valve",
+    "category": "Клапаны",
+    "path": "units/lab/index.html#komoto-xzv",
+    "version": "0.11.0",
+    "subtitle": "Поворот диска от 0 до 90°",
+    "status": "beta"
+  },
+  {
+    "id": "ball",
+    "title": "31-XZV-700",
+    "kind": "valve",
+    "category": "Клапаны",
+    "path": "units/lab/index.html#ball",
+    "version": "0.11.0",
+    "subtitle": "Шар с проходным отверстием · 6″",
+    "status": "beta"
+  },
+  {
+    "id": "fr",
+    "title": "Фильтр-регулятор",
+    "kind": "pneumatic",
     "category": "Приводы",
-    "path": "units/drives/komoto-xzv/index.html"
+    "path": "units/lab/index.html#fr",
+    "version": "0.11.0",
+    "subtitle": "FR21 / FR31 · фильтр, мембрана и седло",
+    "status": "beta"
+  },
+  {
+    "id": "asd",
+    "title": "Позиционер",
+    "kind": "pneumatic",
+    "category": "Приводы",
+    "path": "units/lab/index.html#asd",
+    "version": "0.11.0",
+    "subtitle": "ASD-5000 · I/P, обратная связь и тренажёр кнопок",
+    "status": "beta"
+  },
+  {
+    "id": "booster",
+    "title": "Усилитель расхода",
+    "kind": "pneumatic",
+    "category": "Приводы",
+    "path": "units/lab/index.html#booster",
+    "version": "0.11.0",
+    "subtitle": "AVB-1133 · сигнал, подача и выхлоп",
+    "status": "beta"
+  },
+  {
+    "id": "sov",
+    "title": "Соленоид 3/2 НЗ",
+    "kind": "pneumatic",
+    "category": "Приводы",
+    "path": "units/lab/index.html#sov",
+    "version": "0.11.0",
+    "subtitle": "ESV-31C · 24 В DC, нормально закрытый",
+    "status": "beta"
   },
   {
     "id": "esd-ball-rp",

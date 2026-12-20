@@ -81,7 +81,14 @@ function scheme(r){
  if(stamp!==diagram.dataset.stamp){
   diagram.dataset.stamp=stamp;RoseCell.draw(diagram.getContext('2d'),s,r);
  }
- const id=[s.k,s.fault,s.input,r.h.toFixed(1),r.l.toFixed(1),r.i.toFixed(3)].join();if(id===lastScheme)return;lastScheme=id;
+ const id=[s.k,s.paused,s.fault,s.input,r.h.toFixed(1),r.l.toFixed(1),r.i.toFixed(3)].join();
+ if(id===lastScheme){
+  if(!s.paused&&Rose.flow(s.k)&&s.input>0){
+   for(const line of $('scheme').querySelectorAll('[data-tracer]'))line.setAttribute('stroke-dashoffset',-s.travel*280%28);
+  }
+  return;
+ }
+ lastScheme=id;
  const h='var(--wire)',l='var(--air)',f='var(--fluid)',d='var(--line)',b='var(--chip)',ink='var(--ink)';
  const text=(x,y,t,c=ink,z=14)=>`<text x="${x}" y="${y}" fill="${c}" font-size="${z}" text-anchor="middle" stroke="none">${t}</text>`;
  const path=(p,c,w=3,fill='none')=>`<path d="${p}" stroke="${c}" stroke-width="${w}" fill="${fill}" stroke-linejoin="round"/>`;
@@ -90,7 +97,7 @@ function scheme(r){
  let lower='';
  if(flow){
   const a=s.k==='CFA',c=s.k==='CFC';
-  lower=path('M26 278H374V352H26Z','none',0,b)+path('M26 278H374M26 352H374',ink,4);
+  lower=path('M26 278H374V352H26Z','none',0,b)+path(a?'M26 278H185M215 278H374M26 352H374':'M26 278H174M180 278H220M226 278H374M26 352H374',ink,4);
   if(a){
    lower+=path('M186 272H214V349H186Z',ink,2,d)
     +path('M120 239V261H193V339',h,4)+path('M280 239V261H207V339',l,4);
@@ -99,11 +106,17 @@ function scheme(r){
    lower+=path('M120 239V261H177V289',h,4)+path('M280 239V261H223V289',l,4);
    lower+=path(c?'M200 274V292M200 306V324M200 338V356':'M200 274V307M200 323V356',ink,9);
   }
-  if(s.input>0)lower+=path('M51 315H112l-12 -9M112 315l-12 9M288 315H349l-12 -9M349 315l-12 9',f,3);
+  if(s.input>0&&!s.paused){
+   const stripe=d=>'<path data-tracer="" d="'+d+'" stroke="'+f+'" fill="none" stroke-linecap="round" stroke-width="2.7" stroke-dasharray="9 19" stroke-dashoffset="'+(-s.travel*280%28)+'"/>';
+   for(const k of [-1,1]){
+    const y=315+18*k,yy=315+(c?16:4)*k;
+    lower+=stripe(a?'M31 '+y+'H177M223 '+y+'H369':'M31 '+y+'H143Q170 '+y+' 190 '+yy+'H210Q240 '+y+' 264 '+y+'H369')
+   }
+  }
   if(!a){
-   const holes=c?[[148,305],[168,305],[148,325],[168,325]]:[[158,315]];
-   lower+='<circle cx="158" cy="315" r="28" fill="var(--chip)" stroke="var(--muted)" stroke-width="2"/>';
-   for(const [x,y] of holes)lower+='<circle cx="'+x+'" cy="'+y+'" r="'+(c?6:11)+'" fill="var(--fluid)"/>';
+   const holes=c?[[340,239],[356,239],[340,255],[356,255]]:[[348,247]];
+   lower+='<circle cx="348" cy="247" r="23" fill="var(--chip)" stroke="var(--muted)" stroke-width="2"/>';
+   for(const [x,y] of holes)lower+='<circle cx="'+x+'" cy="'+y+'" r="'+(c?6:11)+'" fill="var(--bg)" stroke="var(--muted)"/>';
   }
   lower+=text(200,383,Rose.specs[s.k][1]);
  }else if(level){
@@ -113,7 +126,7 @@ function scheme(r){
   lower=path('M23 285H377M23 344H377',ink,4)+path('M120 240V293',h,4)+path('M280 240V293',l,4);
   lower+=path('M182 276H218V353H182Z',d,3,b);
   for(let j=0;j<5;j++)lower+=path(`M186 ${290+12*j}l28 -8`,f,2);
-  if(r.dp)lower+=path(r.dp>0?'M55 315H145l-12 -9M145 315l-12 9M255 315H345l-12 -9M345 315l-12 9':'M145 315H55l12 -9M55 315l12 9M345 315H255l12 -9M255 315l12 9',f,3);
+  if(!s.paused&&Math.abs(r.dp)>.001)lower+=path(r.dp>0?'M55 315H145l-12 -9M145 315l-12 9M255 315H345l-12 -9M345 315l-12 9':'M145 315H55l12 -9M55 315l12 9M345 315H255l12 -9M255 315l12 9',f,3);
   lower+=text(70,269,fmt(r.hp),h,15)+text(330,269,fmt(r.lp),l,15)+text(200,381,'Фильтр · давления в отборах, кПа');
  }
  const lineY=flow?231:185;
@@ -234,7 +247,7 @@ $('home').onclick=()=>view?.reset();
 $('plus').onclick=()=>view.scale(1.23);$('minus').onclick=()=>view.scale(1/1.23);
 const syncDock=sceneDock({
  scene:$('scene'),
- read:()=>({value:$('out').textContent+'\n'+$('mini').textContent,paused:s.paused,low:s.input<=+$('drive').min,high:s.input>=+$('drive').max}),
+ read:()=>({value:($('driveName').textContent.split(' ')[0]+' '+$('out').textContent)+'\n'+$('mini').textContent,paused:s.paused,low:s.input<=+$('drive').min,high:s.input>=+$('drive').max}),
  adjust(d){const input=$('drive');if(d>0)input.stepUp();else input.stepDown();input.oninput({target:input});update(0)},
  pause(){s.paused=!s.paused;update(0)}
 });

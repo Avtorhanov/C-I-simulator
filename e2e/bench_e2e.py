@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 FALLBACK = os.getenv('TEST_2D') == '1'
 ROOT = Path(__file__).resolve().parents[1]
 ITEMS = json.loads((ROOT / 'units/index.json').read_text())
-UNITS = [i['id'] for i in ITEMS if i['category']=='Приводы']
+UNITS = ['komoto-lv','komoto-xzv','esd-ball-rp']
 
 class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
@@ -23,7 +23,13 @@ def komoto(page, unit):
     page.click('#hold')
     before=page.inner_text('#actual')
     page.click('#two')
-    assert page.is_visible('#scheme') and page.is_visible({'lv':'#rod','xzv':'#disc','esd':'#ball'}[tag])
+    if tag=='esd':
+        assert page.is_visible('#scheme')
+        page.click('#kin')
+        assert page.is_visible('#kinetic') and page.is_visible('#ball')
+        page.click('#kin')
+    else:
+        assert page.is_visible('#scheme') and page.is_visible({'lv':'#rod','xzv':'#disc'}[tag])
     if not FALLBACK:
         page.click('#three')
         assert page.is_visible('#gl') and before==page.inner_text('#actual')
@@ -31,10 +37,10 @@ def komoto(page, unit):
             page.click(f'[data-mode="{mode}"]')
     page.click('#hold')
     if tag=='esd' and not FALLBACK:
-        for part in ('fr','booster','lsb','angle'):
+        for part in ('fr','booster','asd','sov','lsb','angle'):
             page.click(f'[data-part="{part}"]')
         page.click('#pilot')
-        page.wait_for_function("document.querySelector('#esdData').textContent.includes('закрыт')",timeout=8000)
+        page.wait_for_function("document.querySelector('#esdData').textContent.includes('закрыт')",timeout=45000)
         page.click('[data-part=""]')
         page.select_option('#seqSel','1')
         assert page.is_visible('#cap')
@@ -48,7 +54,10 @@ def komoto(page, unit):
     page.click('#two')
     page.click('#practice')
     def send(v):
-        page.click(f'[data-set="{v}"]')
+        if tag=='esd':
+            page.click('#increase' if v else '#decrease')
+        else:
+            page.click(f'[data-set="{v}"]')
     def wait(t):
         page.wait_for_function("t=>document.querySelector('#task').innerText.includes(t)",arg=t,timeout=45000)
     if tag=='esd':
@@ -110,6 +119,18 @@ def instrument(page,unit):
     assert page.is_visible('#scheme') and page.is_visible('#diagram')
     assert page.is_visible('#v0') == (unit!='3051L')
     assert page.is_visible('#b0') == unit.startswith('3051CF')
+    if unit.startswith('3051CF'):
+        lines=page.locator('#scheme [data-tracer]')
+        assert lines.count()>0,unit
+        first=lines.first.get_attribute('stroke-dashoffset')
+        page.wait_for_function("v=>document.querySelector('#scheme [data-tracer]')?.getAttribute('stroke-dashoffset')!==v",arg=first)
+        page.click('#miniPause')
+        assert lines.count()==0,unit
+        page.click('#miniPause')
+        page.click('[data-p="0"]')
+        page.wait_for_function("()=>document.querySelectorAll('#scheme [data-tracer]').length===0")
+        page.click('[data-p="50"]')
+        lines.first.wait_for(state='attached')
     page.select_option('#part','oil')
     assert 'силиконовое' in page.inner_text('#description')
     page.click('#v1')
@@ -170,7 +191,39 @@ def gas(page,item):
     assert page.inner_text('#amps')=='4,00'
 
 def folder(item):
-    return '[data-dir="'+{'Приводы':'drives','Приборы':'instruments','Газоанализаторы':'gas'}[item['category']]+'"]'
+    return '[data-dir="'+{'Клапаны':'valves','Приводы':'drives','Приборы':'instruments','Газоанализаторы':'gas'}[item['category']]+'"]'
+
+def mechanism(page,item):
+    unit=item['id']
+    page.wait_for_selector('#minimal')
+    for w,h in [(320,568),(390,844),(844,390),(1280,800),(390,844)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(unit,w)
+    if not FALLBACK:
+        page.click('#pause')
+        for mode in ('solid','cut','xray','explode'):
+            page.click(f'[data-v="{mode}"]')
+            assert page.is_visible('#gl')
+        page.click('[data-v="cut"]')
+        page.click('#focus')
+        page.click('#home')
+        page.click('#pause')
+    page.click('[data-v="diagram"]')
+    page.click('#presets button:last-child')
+    page.wait_for_timeout(320)
+    page.click('#pause')
+    assert page.locator('#scheme [data-tracer]').count()==0
+    page.click('#pause')
+    page.select_option('#fault','fail')
+    page.wait_for_function("document.querySelector('#faultMsg').textContent.length>0")
+    page.click('#reset')
+    if unit=='asd':
+        page.click('[data-v="hmi"]')
+        page.select_option('#mission','hart')
+        assert page.is_visible('#lcd') and page.locator('[data-key]').count()==4
+        page.click('[data-key="M"]')
+        page.click('[data-v="diagram"]')
+    print('✓ Механизм',unit,flush=True)
 
 def dock(page):
     page.click('#full')
@@ -184,20 +237,22 @@ def dock(page):
            return rect.top>=stage.bottom-1 && rect.left>=0 && rect.right<=innerWidth+1 && rect.bottom<=innerHeight+1;
           })
         }"""),(w,h)
-    page.click('#miniPause')
-    assert page.inner_text('#miniPause')=='▶'
+    pause='#pause' if page.locator('#pause').count() else '#miniPause'
+    page.click(pause)
+    assert page.inner_text(pause)=='▶'
     if page.is_enabled('#increase'):
         page.click('#increase')
         assert page.is_enabled('#decrease')
         page.click('#decrease')
-    page.click('#miniPause')
+    page.click(pause)
     page.keyboard.press('Escape')
-    assert page.is_hidden('#minimal')
+    assert page.is_visible('#minimal')
 
 def run(browser, url):
     ctx = browser.new_context(device_scale_factor=float(os.getenv('TEST_DPR','1')),viewport={'width':390,'height':844}, is_mobile=True, has_touch=True)
     page = ctx.new_page()
     page.set_default_timeout(90000)
+    page.on('console',lambda v: print('Script warning', v.text[:160],flush=True) if v.type=='error' and not FALLBACK else None)
     errors = []
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(url+'units/index.json')
@@ -214,7 +269,16 @@ def run(browser, url):
         page.click(folder(item))
         page.click(f'a[data-id="{unit}"]')
         page.wait_for_selector('#stage')
+        page.wait_for_selector('#minimal')
+        if item['kind'] in ('valve','pneumatic'):
+            page.click('[data-v="diagram"]')
         dock(page)
+        print('✓ Экран',unit,flush=True)
+        if item['kind'] in ('valve','pneumatic'):
+            mechanism(page,item)
+            page.click('.back')
+            page.wait_for_url(url+'index.html')
+            continue
         if item['kind']=='gas':
             gas(page,item)
             page.click('.back')

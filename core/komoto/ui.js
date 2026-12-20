@@ -32,15 +32,17 @@ const TEXT={
 };
 function esdMath(){
   const H=B.HELP;
-  return H.general.map(p=>'<p>'+esc(p)+'</p>').join('')+
+  return '<p>ФР · сеть 8 бар, выходной объём 0,7 л, уставка 4,5 бар. Просадка зависит от расхода в ветвях SUP. Это расчётный пример.</p>'+H.general.map(p=>'<p>'+esc(p)+'</p>').join('')+
   '<p>Расчёт: давления в линиях позиционера, между SOV, сигнала бустера и привода интегрируются с шагом 1 мс по расходу через дроссели. Момент на шаре: воздух против пружин (2,0 бар экв. закрыт, 3,0 бар экв. открыт), трение трогания у седла 0,6 и в ходе 0,15 бар экв., демпфирование 0,25 бар·с. PST: 10 %, выдержка 1 с, предел 10 с. Контроль рассогласования 15 с. NAMUR: флажок перед датчиком 1,0 мА, свободен 3,0 мА, обрыв 0 мА.</p>'+
-  '<p>Пузырьки среды и бусины воздуха показывают направление и наличие расхода. Их скорость условная. Расход крана в модели растёт как квадрат доли хода.</p>'+
+  '<p>Метки среды и воздуха показывают направление и наличие расхода. Их скорость условная. Расход крана в модели растёт как квадрат доли хода.</p>'+
   Object.keys(H).filter(k=>k!=='general').map(k=>`<details><summary>${esc(H[k].t)}</summary><p>${esc(H[k].what)}</p><p>${esc(H[k].how)}</p>${list(H[k].chk)}</details>`).join('')+
   '<h3>Узлы на фото</h3>'+Object.values(B.PARTS).map(p=>`<details><summary>${esc(p.t)}</summary><p><b>${esc(p.plate)}</b></p><p>${esc(p.note)}</p></details>`).join('');
 }
 function select(tag){
   s=states[tag];
   const esd=tag==='esd',rot=tag!=='lv';
+  $('chain').hidden=$('routeInfo').hidden=$('kin').hidden=!esd;
+  if(!esd)$('kinetic').setAttribute('hidden','');
   if(seq)stopSeq();
   $('demand').hidden=rot;
   $('contacts').hidden=!rot;$('third').hidden=!esd;
@@ -58,7 +60,7 @@ function select(tag){
   put('limits',T.limits);
   $('math').innerHTML=esd?esdMath():T.math;
   $('refs').innerHTML=T.refs;
-  diagram=makeSection($('scheme'),tag);
+  diagram=makeSection($(esd?'kinetic':'scheme'),tag);
   if(lab)lab.invalidate();
   changeView(three);prev=null;
   if(lab)lab.home();
@@ -110,7 +112,7 @@ function statusText(o){
   }
   return s.fault==='jam'?'Заклинивание':s.rot&&s.x===1&&!o.open?'Нет ZSO':s.x===1?'Открыто':s.x===0?'Закрыто':Math.abs(o.target-o.fraction)<.001?'Установилось':'Между упорами';
 }
-const volt=x=>x.u>0?(x.energized?x.u+' В · P→A':x.u+' В · не переключается'):'0 В · сброс';
+const volt=x=>x.u+' В · '+(x.pass?(x.energized?'P → A':'залип P → A'):'A → R');
 function esdPanel(o){
   const r=o.o,b=(v)=>fmt(v,2)+' бар';
   const rows=[
@@ -127,7 +129,7 @@ function esdPanel(o){
   if($('alarms').dataset.v!==al){$('alarms').dataset.v=al;$('alarms').innerHTML=al}
   pressed($('paz'),s.paz);put('paz',s.paz?'ПАЗ · сработала':'ПАЗ · норма');
   put('pilot',s.angle.pilot?'Пилот · сбросить':'Пилот · подать');pressed($('pilot'),s.angle.pilot);
-  $('pilot').hidden=s.part!=='angle'||!three;
+  $('pilot').hidden=s.part!=='angle';
   for(const b of $('parts').children)if(b.dataset.part!=null)pressed(b,b.dataset.part===s.part);
 }
 function faultInfo(){
@@ -146,7 +148,15 @@ function render(force=false){
   pressed($('labels'),labels);
   if(three){
     try{lab.render(s,o,mode,labels,force)}catch(e){fallback(e);return}
-  }else diagram(s,o,labels);
+  }else if(esd){
+ const mech=s.kin&&!s.part;
+ if(mech)diagram(s,o,labels);else drawPneumatic($('scheme'),s.part||'chain',chainState(s),labels)
+ }else diagram(s,o,labels);
+ if(esd){
+ const mech=!three&&s.kin&&!s.part;
+ $('scheme').toggleAttribute('hidden',three||!!mech);$('kinetic').toggleAttribute('hidden',!mech);
+ $('kin').hidden=three||!!s.part;put('kin',mech?'Показать давления':'Показать механику');
+ chainSync(s,three)}
   for(const b of $('modes').children)pressed(b,b.dataset.mode===mode);
   put('actual',fmt(o.value));put('percent',fmt(o.fraction*100,0)+' %');
   $('travel').style.width=o.fraction*100+'%';
@@ -225,19 +235,40 @@ $('gl').onkeydown=e=>{
 };
 $('gl').addEventListener('webglcontextlost',()=>fallback('Контекст WebGL потерян'));
 for(const b of $('modes').children)b.onclick=()=>{mode=b.dataset.mode;render(true)};
-for(const b of $('parts').children)if(b.dataset.part!=null)b.onclick=()=>{s.part=b.dataset.part;if(seq)stopSeq();render(true);if(lab)lab.home()};
+for(const b of $('parts').children)if(b.dataset.part!=null)b.onclick=()=>{s.part=b.dataset.part;s.kin=false;if(seq)stopSeq();render(true);if(lab)lab.home()};
 $('paz').onclick=()=>{B.command(s,'paz',!s.paz);render()};
 $('pst').onclick=()=>{B.command(s,'pst');render()};
 $('pilot').onclick=()=>{s.angle.pilot=!s.angle.pilot;render()};
+$('kin').onclick=()=>{s.kin=!s.kin;render(true)};
+function chainState(s){
+ const r=s.o,a=s.sovSide==='R',sv=a?r.sovR:r.sovP;
+ return {...s,cmd:s.part==='fr'?s.sim.cfg.supply.p:s.part==='booster'?r.pSig:s.part==='sov'?sv.u:r.i,
+ p:s.part==='fr'?r.pSup:s.part==='sov'?(a?r.pMid:r.pSig):s.part==='asd'?r.pPos:r.pAct,
+ q:s.part==='fr'?r.frFlow:s.part==='sov'?(a?r.q1-r.ex1:r.q2-r.ex2):s.part==='asd'?r.qRelay:r.qB,
+ target:r.sp,pass:sv.pass,qBy:r.qBy,supply:s.part==='sov'?(a?r.pPos:r.pMid):s.part==='fr'?8:s.part==='asd'?r.pSupPos:r.pSup}
+}
+$('chain').innerHTML='<button id="trip">ПАЗ</button><button id="test10">PST 10 %</button><button id="side">ESV · ПАЗ</button><button id="openNode">К узлу ↗</button>';
+$('trip').onclick=()=>$('paz').click();$('test10').onclick=()=>$('pst').click();
+$('side').onclick=()=>{s.sovSide=s.sovSide==='R'?'P':'R';render(true)};
+$('openNode').onclick=()=>{const id=s.part||'ball';if(window!==parent&&document.body.hasAttribute('data-initial'))parent.location.hash=id;else location.href='../../lab/index.html#'+id};
+function chainSync(s,three){
+ const r=s.o,sv=s.sovSide==='R'?r.sovR:r.sovP;
+ $('parts').hidden=false;
+ $('side').hidden=s.part!=='sov';put('side',s.sovSide==='R'?'ESV · РСУ':'ESV · ПАЗ');
+ $('openNode').hidden=['angle','lsb'].includes(s.part);put('openNode',s.part?'Отдельно ↗':'Кран ↗');
+ put('trip',s.paz?'Снять ПАЗ':'ПАЗ');pressed($('trip'),s.paz);
+ put('routeInfo',({fr:'ФР → тройник → SUP позиционера и усилителя. После ФР '+fmt(r.pSup,2)+' бар.',booster:'SIG '+fmt(r.pSig,2)+' → OUT '+fmt(r.pAct,2)+' бар · '+(r.qB>.02?'подача':r.qB<-.02?'выхлоп':'основные сёдла закрыты'),sov:(s.sovSide==='R'?'РСУ':'ПАЗ')+' · '+sv.u+' В · '+(sv.pass?'P → A':'A → R')+' · после клапана '+fmt(s.sovSide==='R'?r.pMid:r.pSig,2)+' бар',asd:fmt(r.i)+' мА → OUT '+fmt(r.pPos,2)+' бар · ход '+fmt(r.a*100)+' %',lsb:'ЗАКР / ОТКР / №3 · '+r.sensors.map(x=>fmt(x.i)).join(' / ')+' мА',angle:'Дополнительный стенд DN25. Связь с обвязкой не подтверждена.'})[s.part]||('ФР '+fmt(r.pSup)+' → ASD '+fmt(r.pPos)+' → РСУ '+fmt(r.pMid)+' → ПАЗ '+fmt(r.pSig)+' → привод '+fmt(r.pAct)+' бар'));
+}
+
 const syncDock=sceneDock({
  scene:$('studio'),
  read(){
-  const o=model(s).observe(s),binary=s.kind==='esd'||s.rot,pilot=three&&s.part==='angle';
+  const o=model(s).observe(s),binary=s.kind==='esd'||s.rot,pilot=s.part==='angle';
   return {value:pilot?'Пилот':binary?fmt(o.value)+'°':fmt(s.input)+' мА\n'+fmt(o.value)+' мм',
     paused:s.paused,binary:binary&&!pilot,low:pilot?!s.angle.pilot:s.input<=(binary?0:4),high:pilot?s.angle.pilot:s.input>=(binary?1:20)};
  },
  adjust(d){
-  if(three&&s.part==='angle'){s.angle.pilot=d>0;render();return}
+  if(s.part==='angle'){s.angle.pilot=d>0;render();return}
   set(s.kind==='esd'||s.rot?+(d>0):Math.max(4,Math.min(20,Math.round((s.input+d*.1)*10)/10)));
  },
  pause:()=>$('hold').click()

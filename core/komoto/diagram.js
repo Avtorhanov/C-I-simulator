@@ -70,7 +70,7 @@ window.makeSection=function(svg,tag){
   return function(s,o,labels){
     svg.classList.toggle('bare',!labels);
     set('cell','opacity',.12+.85*Math.min(1,s.p/(rot?5:2)));
-    set('flow','opacity',Math.min(1,o.fraction*5));
+    set('flow','opacity',s.paused?0:Math.min(1,o.fraction*5));
     set('flow','stroke-dashoffset',-s.t*65);
     if(rot){
       const dx=84*s.x-42;
@@ -134,7 +134,11 @@ function makeEsdSection(svg){
     <path d="M30 362H610V418H30Z" fill="url(#eslice)"/>
     <path d="M30 370H610V410H30" fill="#ceefef"/>
     <circle cx="320" cy="390" r="64" fill="url(#esteel)"/>
-    <path d="M255 374H277V406H255M385 374H363V406H385" fill="#ceefef"/><g id="ball"><circle cx="320" cy="390" r="44" fill="#e8eef4"/><path d="M279 374H361Q367 390 361 406H279Q273 390 279 374" fill="#ceefef" stroke="#284861"/></g>
+    <path d="M255 370H385V410H255" fill="#ceefef" stroke="none"/>
+    <g id="ball">
+      <circle cx="320" cy="390" r="33.684" fill="#ceefef" stroke="none"/>
+      <path d="M292.898 370A33.684 33.684 0 0 1 347.102 370Z M292.898 410A33.684 33.684 0 0 0 347.102 410Z" fill="url(#esteel)" stroke="#284861"/>
+    </g>
     <path d="M320 325V390" stroke-width="2" stroke-dasharray="5 4" stroke="#284861"/>
     ${cap(16,40,'Пружины','40 46L80 74')}
     ${cap(624,40,'Поршень','560 46L404 80','end')}
@@ -142,7 +146,7 @@ function makeEsdSection(svg){
     ${cap(28,468,'Шар · вид сверху','150 462L280 402')}
     ${cap(624,468,'Этан','560 462L520 410','end')}
     </g>
-    <circle cx="320" cy="390" r="7" fill="#ffb331" stroke="#284861"/><path id="flow" d="M34 390H606" fill="none" stroke="#008779" stroke-width="5" stroke-dasharray="14 12"/>`;
+    <path id="flow" d="M34 390H606" fill="none" stroke="#008779" stroke-width="5" stroke-dasharray="14 12"/>`;
   const get=id=>svg.querySelector('#'+id),set=(id,k,v)=>get(id).setAttribute(k,v);
   const tint=(id,p,attr)=>set(id,attr,attr==='stroke-opacity'?.48+.52*Math.min(1,p/4.5):.08+.7*Math.min(1,p/5));
   return function(s,o,labels){
@@ -157,6 +161,9 @@ function makeEsdSection(svg){
     tint('lSup',r.pSup,'stroke-opacity');tint('lPos',r.pPos,'stroke-opacity');tint('lMid',r.pMid,'stroke-opacity');
     tint('lSig',r.pSig,'stroke-opacity');tint('lAct',r.pAct,'stroke-opacity');
     tint('bFr',r.pSup,'fill-opacity');tint('bPos',r.pPos,'fill-opacity');tint('bSr',r.pMid,'fill-opacity');tint('bSp',r.pSig,'fill-opacity');tint('bBo',r.pAct,'fill-opacity');
-    set('flow','opacity',Math.min(1,r.flowRel*5));set('flow','stroke-dashoffset',-s.t*65);
+    const phi=(90-o.value)*Math.PI/180,offset=20*128/76*Math.sin(phi/2);
+    set('flow','d',s.paused||offset>=20||r.flowRel<=0?'':`M34 390H205Q235 390 260 ${390-offset}H${320-20*128/76*Math.cos(phi/2)}L${320+20*128/76*Math.cos(phi/2)} ${390+offset}H380Q409 390 440 390H606`);
+    set('flow','stroke-width',Math.max(0,Math.min(3,20-offset)));
+    set('flow','opacity',s.paused?0:Math.min(1,r.flowRel*5));set('flow','stroke-dashoffset',-s.t*65);
   };
 }

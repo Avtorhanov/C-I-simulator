@@ -229,7 +229,7 @@ const CUT = {
 }
 const ALL_MATS = new Set()
 /** section face style: 'red' (museum cutaway paint, the default) or 'metal' (the freshly machined material). Set before creating materials: setCaps('metal') */
-const CAPS = { style: 'red', red: new THREE.Color(0.56, 0.085, 0.045) }
+const CAPS = { style: 'red', red: new THREE.Color(0.27, 0.43, 0.60) }
 function setCaps(style, color) { CAPS.style = style; if (color) CAPS.red = col(color) }
 
 /**
@@ -281,7 +281,7 @@ function capPatch(m, capColor, capRough = 0.38, capMetal = null) {
       if (labCap) {
         float hs = dot(labHit, vec3(0.7071, 0.7071, 0.0)) / uHatch;
         float hl = smoothstep(0.0, 0.08, abs(fract(hs) - 0.5) - 0.42);
-        diffuseColor.rgb = uCapColor * (0.94 + 0.06 * hl);
+        diffuseColor.rgb = uCapColor * (0.84 + 0.16 * hl);
       }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (labCap) roughnessFactor = uCapRough;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (labCap) metalnessFactor = uCapMetal;')
@@ -364,6 +364,19 @@ function mat(o) {
 }
 
 const GEO = {
+ drilled(key){
+  const T=THREE;
+  const [n,len,blob]=CICastings[key],arr=new Int16Array(Uint8Array.from(atob(blob),v=>v.charCodeAt(0)).buffer);
+  const pos=new Float32Array(n*6),idx=new Uint16Array(2*len);
+  for(let i=0;i<3*n;i++){
+   pos[i]=arr[i]/50;pos[i+3*n]=pos[i]*(i%3===2?-1:1);
+  }
+  for(let i=0;i<len;i++){idx[i]=arr[3*n+i];idx[len+i]=n+arr[3*n+len-1-i]}
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setIndex(new T.BufferAttribute(idx,1));geo.computeVertexNormals();
+  return geo;
+ },
+
   /**
    * closed solid of revolution around +Y from [r, y] points (a closed profile; the last point joins the first).
    * Any winding works (it is made counter clockwise so faces point out), and corners sharper than

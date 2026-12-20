@@ -7,7 +7,7 @@
  * шестерни 60 мм: ход реек 94 мм на 90°. Над приводом кронштейн NAMUR, БКВ с куполом и позиционер.
  * Под приводом панель: ФР, тройник, бустер, SOV ПАЗ, SOV РСУ. Внутреннее устройство узлов типовое.
  * Узлы отдельно: ФР, бустер, БКВ, угловой седельный клапан DN25 (НО, пилот 2…10 бар).
- * Среда показана пузырьками, воздух — бусинами по трубкам и облачками сброса. Скорость условная.
+ * Среда показана штрихами в проходном сечении, воздух — метками по трубкам и облачками сброса. Скорость условная.
  * Сцена берёт состояние только из моделей. Собственного интегратора положения нет.
  */
 window.makeKomoto3D = function(canvas) {
@@ -105,48 +105,92 @@ window.makeKomoto3D = function(canvas) {
   // ---------- частицы: среда, воздух, сброс ----------
   const sphere=new T.IcosahedronGeometry(1,1), tmp=new T.Object3D();
   function rand(seed){let s=seed>>>0||1;return()=>(s=(s*1664525+1013904223)>>>0)/4294967296}
-  const bubbleMat=c=>clipped(new T.MeshPhysicalMaterial({color:c,transparent:true,opacity:.62,roughness:.08,metalness:0,clearcoat:1,emissive:c,emissiveIntensity:.18,depthWrite:false}));
   const beadMat=clipped(new T.MeshStandardMaterial({color:0x7cc4ff,emissive:0x2a86ff,emissiveIntensity:1.1,roughness:.3}));
   const puffMat=clipped(new T.MeshStandardMaterial({color:0xeaf3fb,transparent:true,opacity:.34,roughness:1,depthWrite:false}));
   function instanced(p,n,m){const im=new T.InstancedMesh(sphere,m,n);im.frustumCulled=false;p.add(im);return im}
   function hide(im,i){tmp.position.set(0,0,0);tmp.scale.setScalar(0);tmp.updateMatrix();im.setMatrixAt(i,tmp.matrix)}
-  /* Поток среды по оси трубы. u ∈ [0,1] вдоль кривой. При закрытом проходе частицы до затвора
-     поджимаются к нему, после затвора уходят: видно, где есть давление и куда нет расхода. */
-  function pipeStream(p,{pts,n=110,size=[6,11],radius=40,gate=[.45,.55],color=0x9fe4ff,warp,seed=7}){
-    const curve=new T.CatmullRomCurve3(pts.map(v=>new T.Vector3(...v))),len=curve.getLength();
-    const im=instanced(p,n,bubbleMat(color)),R=rand(seed),U=[],A=[],Q=[],S=[],K=[];
-    for(let i=0;i<n;i++){U.push((i+R())/n);A.push(R()*2*pi);Q.push(Math.sqrt(R())*radius);S.push(size[0]+R()*(size[1]-size[0]));K.push(R()*.32)}
-    const P=new T.Vector3(),D=new T.Vector3(),N=new T.Vector3(),Z=new T.Vector3(0,0,1);
-    let wob=0;
-    function update(dt,flow){
-      wob+=dt;
-      const open=flow>.01, v=(55+560*flow)/len;
-      for(let i=0;i<n;i++){
-        let u=U[i];
-        if(open){u+=v*dt;if(u>1)u-=1}
-        else if(u<gate[0]){const stop=gate[0]-K[i];if(u<stop)u=Math.min(stop,u+90*dt/len)}
-        else if(u>gate[1]){u+=170*dt/len;if(u>1)u=R()*.05}
-        U[i]=u;
-        curve.getPointAt(u,P);curve.getTangentAt(u,D);
-        N.set(-D.y,D.x,0).normalize();
-        const jig=open?0:Math.sin(wob*7+i)*1.2;
-        const ox=Math.cos(A[i])*Q[i]+jig,oz=Math.sin(A[i])*Q[i];
-        P.addScaledVector(N,ox).addScaledVector(Z,oz);
-        if(warp)warp(P,u);
-        tmp.position.copy(P);tmp.scale.setScalar(S[i]);tmp.updateMatrix();im.setMatrixAt(i,tmp.matrix);
-      }
-      im.instanceMatrix.needsUpdate=true;
+  // Paired half-castings from tools/castings.py. Only the faces in z=0 carry
+  // a section finish. Machined passages are part of the mesh, including in orbit.
+  const geometryCache=new Map(), sectionFinish=new T.MeshBasicMaterial({color:0x91aec6,toneMapped:false});
+  sectionFinish.onBeforeCompile=sh=>{
+   sh.vertexShader="varying vec3 cutXYZ;\n"+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n cutXYZ=(modelMatrix*vec4(transformed,1.)).xyz;');
+   sh.fragmentShader="varying vec3 cutXYZ;\n"+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    float v=(cutXYZ.x+cutXYZ.y)/.009;
+    float w=max(.01,fwidth(v));
+    diffuseColor.rgb*=1.-.24*(1.-smoothstep(.0,.08+w,abs(fract(v)-.5)))*(1.-smoothstep(.35,1.,w));`);
+  };
+  function casting(p,key,m,x=0,y=0){
+    if(!geometryCache.has(key)){
+      const [nv,ns,encoded]=CICastings[key],data=new Int16Array(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)).buffer);
+      const pos=new T.BufferAttribute(Float32Array.from(data.subarray(0,3*nv),v=>v/50),3);
+      const make=arr=>{const g=new T.BufferGeometry();g.setAttribute('position',pos);g.setIndex(new T.BufferAttribute(new Uint16Array(arr),1));g.computeVertexNormals();return g};
+      geometryCache.set(key,[make(data.subarray(nv*3,nv*3+ns)),make(data.subarray(nv*3+ns))])
     }
-    return {update,im,curve};
+    const [shell,cut]=geometryCache.get(key),g=group(p,x,y);
+    const rear=mesh(g,shell,m),front=mesh(g,shell,m);front.scale.z=-1;
+    const face=new T.Mesh(cut,sectionFinish);face.visible=false;g.add(face);
+    rear.userData.wall=front.userData.wall=true;g.userData.section=cutting=>{front.visible=!cutting;face.visible=cutting};
+    return g;
   }
+  function port(p,x1,x2,y,bore=5,r=10,axis='x',cx=0){
+   const h=Math.abs(x1-x2),v=(x1+x2)/2;
+   return mesh(p,G.tube(r,bore,h,48),bright,axis==='x'?v:cx,axis==='x'?y:v,0,axis,true)
+  }
+  function ferrule(p,x,y,r,bore,axis='x',h=7){
+    return mesh(p,G.disc(r,h,.65,6,bore+.35),metal,x,y,0,axis,true)
+  }
+  // Visual markers are short tangential dashes, in mm. Each route is a piecewise
+  // straight polyline through the machined bores. No Catmull overshoot at a bend.
+  const flashMat=new Map(),axisZ=new T.Vector3(0,0,1);
+  function trail(p,color=0x5dffda,count=21,r=1.5,len=10){
+    if(!flashMat.has(color))flashMat.set(color,new T.MeshBasicMaterial({color,toneMapped:false}));
+    const im=instanced(p,count,flashMat.get(color));im.visible=false;im.userData.flow=true;
+    const a=new T.Vector3(),v=new T.Vector3();let phase=0;
+    return function(dt,q,pts,scale=1){
+     im.visible=Number.isFinite(q)&&Math.abs(q)>.0001&&scale>.02;
+     if(!im.visible)return;
+     let total=0;const dist=[0];
+     for(let i=1;i<pts.length;i++){
+      const b=pts[i],c=pts[i-1];total+=Math.hypot(b[0]-c[0],b[1]-c[1],(b[2]||0)-(c[2]||0));dist.push(total);
+     }
+     phase=(phase+Math.sign(q)*dt*(.16+.56*Math.sqrt(Math.min(1,Math.abs(q))))+1)%1;
+     for(let i=0;i<count;i++){
+      const d=(phase+i/count)%1*total;let j=1;
+      while(j<pts.length-1&&dist[j]<d)j++;
+      const l=pts[j-1],b=pts[j],h=Math.max(.00001,dist[j]-dist[j-1]);
+      a.set(l[0],l[1],l[2]||0);v.set(b[0]-l[0],b[1]-l[1],(b[2]||0)-(l[2]||0)).normalize();
+      tmp.position.copy(a).addScaledVector(v,d-dist[j-1]);
+      tmp.quaternion.setFromUnitVectors(axisZ,v);
+      const thick=r*scale;
+      tmp.scale.set(thick,thick,Math.min(len,total/count*.31,Math.max(thick,Math.min(d-dist[j-1],dist[j]-d))));
+      tmp.updateMatrix();im.setMatrixAt(i,tmp.matrix);
+     }
+     tmp.quaternion.identity();im.instanceMatrix.needsUpdate=true
+    }
+  }
+  function processStream(p,kind){
+   const traces=[-1,0,1].map((j,i)=>trail(p,[0x39cdbd,0x83ffde,0x39cdbd][i],kind==='plug'?25:29,kind==='plug'?1.9:kind==='ball'?3.9:4.2,kind==='plug'?8:13));
+   return (dt,x,disabled)=>{
+    for(let i=0;i<3;i++){
+     const {q,pts,scale}=CIFlow.valve(kind,x,i);
+     traces[i](dt,disabled?0:q,pts,scale)
+    }
+   }
+  }
+
   // Бусины воздуха по трубке. speed > 0 — по ходу кривой, < 0 — обратно (сброс).
   function airStream(p,tube,n=7,seed=3){
     const curve=tube.userData.curve,im=instanced(p,n,beadMat),R=rand(seed),U=[];
     for(let i=0;i<n;i++)U.push((i+R()*.4)/n);
-    const P=new T.Vector3(),r=tube.userData.r*1.45;
+    const P=new T.Vector3(),r=tube.userData.r*.66;
+    if(tube.material){
+      const skin=tube.material.clone();skin.transparent=true;skin.depthWrite=false;skin.opacity=.29;
+      tube.userData.wallSkin=skin;tube.userData.steel=tube.material;
+    }
     function update(dt,q,ref=.8){
       const k=Math.min(1,Math.abs(q)/ref);
-      im.visible=k>.2;
+      im.visible=k>.015;
+      if(tube.material)tube.material=im.visible?tube.userData.wallSkin:tube.userData.steel;
       if(!im.visible)return;
       const v=Math.sign(q)*(.12+.55*Math.sqrt(k));
       for(let i=0;i<n;i++){
@@ -180,30 +224,26 @@ window.makeKomoto3D = function(canvas) {
     return {update,im};
   }
   // ---------- LV и XZV (геометрия прежняя, добавлены потоки) ----------
-  function buildLegacy(rot){
+  function buildLegacy(rot,only=false){
     const root=group(scene);root.scale.setScalar(.001);
     const base=group(root),drive=group(root),head=group(root),detail=group(root);
     const cover=group(head), extern=group(detail), L=rot?465:314, R=rot?150:41;
-    const flange=rot?76:153,F=rot?215:89;
+    const flange=rot?77:153,F=rot?215:89;
     for(const sign of [-1,1]){
-      const spool=group(base);
-      if(sign<0)spool.rotation.y=pi;
-      cylinder(spool,cast,R+9,L-flange, (L+flange)/2,0,0,'x',R,true);
-      cylinder(spool,metal,R+14,18,L-9,0,0,'x',R,true);
-      for(const x of [flange-13,flange+13])cylinder(spool,cast,F,24,x,0,0,'x',R,true);
-      cylinder(spool,seal,F-12,2,flange,0,0,'x',R,true);
-      for(const x of [flange-31,flange+31])bolts(spool,F-15,rot?12:8,rot?12:9,13,x,0,'x',pi/(rot?12:8));
-      if(rot)bolts(spool,F-15,12,8,105,0,0,'x',pi/12);
-      else cylinder(spool,cast,52,68,95,0,0,'x',R,true);
+      const spool=group(base);spool.userData.pull=sign;
+      spool.scale.x=sign;
+      casting(spool,rot?'discPipe':'globePipe',cast);
+      for(const x of [flange-31.5,flange+31.5])bolts(spool,F-15,rot?12:8,rot?12:9,13,x,0,'x',pi/(rot?12:8));
+      if(rot&&sign>0)bolts(spool,F-15,12,8,104,0,0,'x',pi/12);
+      
     }
     let move,sig;
     if(!rot){
-      mesh(base,G.lathe([[34,-81],[58,-74],[86,-47],[94,-20],[94,20],[83,48],[58,69],[54,92],[38,92],[38,59],[68,36],[78,6],[67,-37],[37,-60],[0,-60],[0,-81]],64),cast,0,0,0,'y',true);
-      cylinder(base,brass,50,12,0,-6,0,'y',27,true);
-      for(const k of [-1,1])block(base,cast,18,55,72,k*46,k===1?-31:23,0,3,true);
-      for(const y of [86,105])cylinder(base,metal,75,18,0,y,0,'y',16,true);
+      casting(base,'globe',cast);
+      mesh(base,G.tube(34,27,12,64),brass,0,-6,0,'y',true);
+      casting(base,'bonnet',cast);
       bolts(base,62,8,8,12,0,120);
-      cylinder(base,cast,43,56,0,135,0,'y',12,true);
+      cylinder(base,graphite,12,40,0,139,0,'y',8.4,true);
       cylinder(drive,blue,90,16,0,168,0,'y',15,true);
       for(const k of [-1,1]){
         block(drive,blue,22,194,54,86*k,264,0,7);
@@ -211,27 +251,34 @@ window.makeKomoto3D = function(canvas) {
       }
       cylinder(drive,blue,104,22,0,363,0,'y',20,true);
       const stem=group(base);
-      cylinder(stem,bright,8,440,0,236,0);
-      mesh(stem,G.lathe([[0,-16],[20,-16],[23,-7],[28,0],[34,0],[34,10],[23,21],[8,24],[0,24]]),bright);
+      cylinder(stem,bright,8,433,0,237.5,0);
+      mesh(stem,G.lathe([[0,-3],[10,-3],[13,0],[33,0],[34,2],[34,9],[22,19],[8,21],[0,21]]),bright);
       block(stem,metal,53,33,36,0,244,0);
       for(const k of [-1,1])cylinder(stem,dark,6,9,15*k,244,20,'z');
       block(stem,gold,61,6,10,-53,244,23);
       block(drive,white,23,61,3,-88,259,28);
       for(let j=0;j<=6;j++)block(drive,ink,j%2?7:14,1.3,1,-89,244+j*5,30,.3);
-      mesh(head,G.lathe([[12,371],[105,371],[128,377],[140,389],[145,405],[145,473],[137,473],[137,407],[124,388],[12,382]]),blue,0,0,0,'y',true);
-      mesh(cover,G.lathe([[138,488],[145,488],[145,547],[141,561],[130,571],[110,576],[0,576],[0,567],[107,567],[126,562],[137,545]]),blue,0,0,0,'y',true);
+      casting(head,'diaphragm',blue);
+      port(head,161,185,426,10,14);ferrule(head,175,426,17,10);
+      
+      mesh(cover,G.lathe([[138,492],[145,492],[145,547],[141,561],[130,571],[110,576],[0,576],[0,567],[107,567],[126,562],[137,545]]),blue,0,0,0,'y',true);
       for(const y of [474,487])cylinder(y===474?head:cover,blue,175,10,0,y,0,'y',136,true);
       cylinder(head,seal,174,3,0,480.5,0,'y',134,true);
       for(const y of [464,497])bolts(y===464?head:cover,160,14,8,11,0,y);
       const membrane=group(head);
-      cylinder(membrane,seal,135,6,0,454,0);
-      cylinder(membrane,cast,118,10,0,462,0);
+      const diaphragm=mesh(head,G.lathe([[119,0],[136,24],[136,28],[119,5]],64),signal,0,454,0,'y',true);
+      cylinder(membrane,signal,119,6,0,454,0,'y',0,true);
+      cylinder(membrane,cast,118,10,0,462,0,'y',0,true);
+      const volume=mesh(head,G.disc(136,1,0,60,10),air(),0,430,0,'y',true);
+      const inlet=trail(head,0x68cbff,7,2.4,6);
+      let prevX=.5;
       const springs=[];
       for(let i=0;i<6;i++)springs.push(mesh(head,G.spring(21,3.8,5,100,100),dark,79*Math.cos(i*pi/3),467,79*Math.sin(i*pi/3)));
       block(cover,metal,79,64,5,0,524,146,2,true);
       const badge=group(cover);
       plate(badge,'KOMOTO',68,16,0,544,149);
       plate(badge,'AO-3607',68,14,0,523,149);
+      if(!only){
       block(extern,ink,154,89,85,105,258,108,11);
       block(extern,dark,147,84,12,105,258,153,6);
       block(extern,ink,87,36,7,102,267,160);
@@ -249,39 +296,47 @@ window.makeKomoto3D = function(canvas) {
       hose(extern,bright,4,[[260,228,118],[245,197,118],[215,201,118],[202,227,118]]);
       sig=hose(extern,metal,4,[[154,286,90],[179,306,81],[182,355,36],[166,416,10],[137,416,10]]);
       hose(extern,seal,7,[[34,252,117],[3,252,117],[-59,229,109],[-90,190,75],[-90,174,32]]);
-      move=(s,o,e)=>{
-        badge.visible=extern.visible;
+      extern.userData.dials=[dial,supply,feedGauge];
+      }
+      move=(s,o,e,dt)=>{
+        badge.visible=extern.visible||only&&e>0;
+        const motion=(s.x-prevX)/Math.max(dt,.001);
+        prevX=s.x;inlet(dt,e?0:motion,[[184,426],[107,426],[76,430]]);
+        volume.position.y=430+15*s.x;volume.scale.y=42+30*s.x;
+        volume.material.opacity=.04+.25*s.x;
+        diaphragm.position.y=454+30*s.x;diaphragm.scale.y=Math.max(.08,(26-30*s.x)/26);
+
         stem.position.y=30*s.x;
         membrane.position.y=30*s.x;
         for(const a of springs){a.position.y=467+30*s.x;a.scale.y=1-.30*s.x}
+        if(!only){const [dial,supply,feedGauge]=extern.userData.dials;
         dial.rotation.z=2.3-4.6*s.p/2.5;
-        supply.rotation.z=feedGauge.rotation.z=2.3-4.6*o.supply/6;
+        supply.rotation.z=feedGauge.rotation.z=2.3-4.6*o.supply/6}
         drive.position.y=e*37;head.position.y=e*90;cover.position.y=e*115;
         detail.position.x=86*e;detail.position.z=75*e;
       };
     }else{
-      cylinder(base,cast,184,104,0,0,0,'x',149,true);
-      cylinder(base,dark,155,22,0,0,0,'x',146,true);
+      casting(base,'butterfly',cast);
+      cylinder(base,seal,150,22,0,0,0,'x',146,true);
       const shaft=group(base);
       cylinder(shaft,bright,145,21,0,0,0,'x');
-      cylinder(shaft,metal,22,694,0,171,0);
-      cylinder(base,cast,57,104,0,218,0,'y',23,true);
+      cylinder(shaft,metal,22,669,0,182,0);
       for(const y of [262,285])cylinder(base,metal,94,22,0,y,0,'y',26,true);
       bolts(base,78,10,11,14,0,303);
       cylinder(drive,metal,45,103,0,346,0,'y',26,true);
       cylinder(drive,cast,112,16,0,390,0,'y',30,true);
       const Y=491;
-      block(head,blue,204,182,192,0,Y,0,24,true);
+      casting(head,'yoke',blue,0,Y);
       cylinder(head,blue,107,21,0,410,0,'y',31,true);
-      cylinder(head,blue,108,298,-250,Y,0,'x',99,true);
-      for(const x of [-399,-110]){
-        cylinder(head,blue,124,19,x,Y,0,'x',x===-110?23:0,true);
-        bolts(head,115,8,10,14,x+(x===-399?-16:16),Y,'x');
+      cylinder(head,blue,108,270,-255,Y,0,'x',99,true);
+      for(const x of [-399.5,-111.5]){
+        cylinder(head,blue,124,19,x,Y,0,'x',x===-111.5?23:11,true);
+        bolts(head,115,8,10,14,x+(x===-399.5?-16:16),Y,'x');
       }
       bolts(head,115,8,5,290,-255,Y,'x');
-      cylinder(cover,blue,72,322,263,Y,0,'x',65,true);
-      cylinder(cover,blue,78,15,423,Y,0,'x',0,true);
-      cylinder(head,blue,83,21,109,Y,0,'x',20,true);
+      cylinder(cover,blue,72,296,268,Y,0,'x',65,true);
+      cylinder(cover,blue,78,15,423.5,Y,0,'x',0,true);
+      cylinder(head,blue,83,18,111,Y,0,'x',20,true);
       const slide=group(head);
       cylinder(slide,cast,98,28,-251,Y,0,'x');
       cylinder(slide,seal,99,10,-251,Y,0,'x');
@@ -293,6 +348,11 @@ window.makeKomoto3D = function(canvas) {
       block(crank,brass,32,28,92,0,0,37);
       block(slide,metal,25,29,60,0,Y,26);
       cylinder(slide,metal,12,53,0,Y,52);
+      port(head,-437,-409,491,11,17);ferrule(head,-421,Y,20,11);
+      const inlet=trail(head,0x78cdff,10,4,10);
+      const volume=mesh(head,G.disc(98,1,0,60),air(),-342,Y,0,'x',true);
+      let prevX=.5;
+      if(!only){
       block(extern,metal,222,10,225,0,587,0);
       block(extern,metal,242,9,224,0,724,7);
       block(extern,metal,224,142,8,0,655,-100);
@@ -312,99 +372,276 @@ window.makeKomoto3D = function(canvas) {
       sig=hose(extern,bright,5,[[-105,555,133],[-164,569,132],[-246,572,130],[-368,570,125],[-371,547,79]]);
       hose(extern,bright,4,[[82,540,146],[134,539,126],[155,512,105],[109,489,85],[91,491,79]]);
       plate(extern,'AO-3811',106,28,2,530,150);
-      move=(s,o,e)=>{
+      extern.userData.instruments=[zsc,zso,pointer,dial]
+      }
+      move=(s,o,e,dt)=>{
+        const travel=52*(2*s.x-1);
+        const motion=(s.x-prevX)/Math.max(dt,.001);
+        prevX=s.x;inlet(dt,e?0:motion,[[-436,Y],[-285+travel,Y]]);
+        volume.scale.y=124+travel;volume.position.x=-327+travel/2;
+        volume.material.opacity=.05+.28*s.x;
+        shaft.rotation.y=o.fraction*pi/2;
+        if(!only){const [zsc,zso,pointer,dial]=extern.userData.instruments;
+        dial.rotation.z=2.3-4.6*o.supply/6;
         zsc.material=noCut(o.shut?gold:ink);zso.material=noCut(o.open?signal:ink);
-        shaft.rotation.y=pointer.rotation.y=o.fraction*pi/2;
+        pointer.rotation.y=shaft.rotation.y;}
         crank.rotation.y=shaft.rotation.y-pi/4;
         slide.position.x=52*(2*s.x-1);
         spring.position.x=217+slide.position.x;spring.scale.y=(199-slide.position.x)/200;
-        dial.rotation.z=2.3-4.6*o.supply/6;
         head.position.y=e*98;cover.position.x=e*160;detail.position.y=e*219;
       };
     }
-    const proc=rot?pipeStream(base,{pts:[[-465,0,0],[465,0,0]],radius:118,size:[8,15],gate:[.47,.53],color:0x6fe0c8,seed:5})
-      :pipeStream(base,{pts:[[-314,0,0],[-120,0,0],[-70,-22,0],[-25,-38,0],[0,-28,0],[0,8,0],[22,26,0],[70,20,0],[120,0,0],[314,0,0]],radius:22,size:[3.5,6.5],gate:[.36,.64],color:0x6fe0c8,seed:9});
-    const airS=airStream(extern,sig);
+    const proc=processStream(base,rot?'disc':'plug');
+    const airS=only?null:airStream(extern,sig);
     const vent=rot?puffs(extern,[-99,500,133],[0,-1,.5],{size:10}):puffs(extern,[150,232,160],[.4,-1,.6],{size:8});
     const legacy=move;let settle=0;
     move=(s,o,e,dt)=>{
-      legacy(s,o,e);
-      const flow=rot?1-Math.cos(o.fraction*pi/2):o.fraction, q=(o.feed-s.p)*3;
+      legacy(s,o,e,dt);
+      const flow=rot?1-Math.cos(o.fraction*pi/2):o.fraction, q=only?0:(o.feed-s.p)*3;
       settle=flow>.01||Math.abs(q)>.06?6:Math.max(0,settle-dt);
-      proc.update(dt,flow);airS.update(dt,q,1);vent.update(dt,-q);
+      proc(dt,o.fraction,e);airS?.update(dt,q,1);vent.update(dt,-q);
     };
     const covers=[];
     root.traverse(a=>{if(a.isMesh && a.material.clippingPlanes && a.material!==lens && !a.isInstancedMesh)covers.push([a,a.material])});
     return {root,move,extern,covers,
       live:()=>settle>0,
-      frame:rot?{center:.25,r:1.18,az:-.48,el:.22}:{center:.245,r:.82,az:.51,el:.22},
-      marks:rot?[[3,12,'Пневмоцилиндр'],[66,12,'Пружина'],[4,82,'Дисковый затвор']]
-        :[[2,12,'Мембрана'],[70,42,(s,o,m)=>m==='cut'||m==='xray'?'Шток':'Позиционер'],[3,77,'Плунжер']],
+      frame:rot?{center:only?.196:.25,r:1.08,width:1.12,az:-.48,el:.19}:{center:.245,r:.815,width:.74,az:.5,el:.18},
+      marks:rot?[[3,4,'Цилиндр'],[67,4,'Пружина'],[4,88,'Затвор']]
+        :[[2,4,'Мембрана'],[74,42,(s,o,m)=>only||m==='cut'||m==='xray'?'Шток':'Позиционер'],[3,89,'Плунжер']],
       mounts:(s,o,e)=>rot?[[-.26,.49+.098*e,0],[.32+.16*e,.49+.098*e,0],[0,0,0]]
-        :[[0,.454+.09*e+.03*s.x,0],extern.visible?[.105+.086*e,.26,.16+.075*e]:[0,.25,0],[0,.03*s.x+.01,0]],
+        :[[0,.454+.09*e+.03*s.x,0],!only&&extern.visible?[.105+.086*e,.26,.16+.075*e]:[0,.25,0],[0,.03*s.x+.01,0]],
       groups:{}};
   }
   // ---------- узлы обвязки 31-XZV-700: общая геометрия для панели и для отдельного показа ----------
   // Начало координат — центр корпуса узла. Порты по оси x, лицевая сторона +z.
-  function unitFR(p,ext){
-    block(p,bright,76,58,64,0,0,0,6,true);
-    for(const k of [-1,1]){cylinder(p,bright,11,16,46*k,0,0,'x',4,true);hex(p,metal,12,8,56*k,0,0,'x',true)}
-    mesh(p,G.lathe([[0,29],[33,29],[33,92],[27,108],[13,116],[0,116]],48),bright,0,0,0,'y',true);
-    const adj=group(p);
-    cylinder(adj,metal,5,62,0,140,0);hex(adj,metal,9,7,0,122,0);hex(adj,metal,7,6,0,170,0);
-    const spring=mesh(p,G.spring(17,2.4,6,60,240),dark,0,34,0);
-    const button=cylinder(p,metal,19,4,0,94,0);
-    cylinder(p,seal,31,3,0,31,0);cylinder(p,metal,20,4,0,34,0);
+  // Training sections, not production drawings. Left/right and elevations are
+  // shared with the negative solids in tools/castings.py. SI solver -> mm display.
+  const IN=0x6abaff,OUT=0x54f7d1,EX=0xff886a,SIG=0xffc857;
+  function branch(q,eps=.012){return q>eps?1:q< -eps?-1:0}
+  function union(p,sign,start,y,end,bore=5){
+    port(p,sign*start,sign*(start+15),y,bore,bore+6);
+    ferrule(p,sign*(start+10),y,bore+9,bore);
+    if(end>start+15)port(p,sign*(start+15),sign*end,y,bore,bore+2.6);
+  }
+  function unitFR(p,ext,solo=false){
+    casting(p,'fr',bright);
+    const top=group(p),cup=group(p),end=solo?120:53;
+    union(p,-1,38,-16,end);union(p,1,38,13,end);
+    bolts(p,36,4,4,9,0,33,'y',pi/4);
+    casting(top,'frCap',bright);
+    port(top,-45,-33,46,3.6,5.5);
+    const adj=group(top);
+    cylinder(adj,metal,4.9,69,0,130.5,0);hex(top,metal,9,7,0,119,0,'y',true);hex(adj,metal,7,6,0,167,0);
+    const spring=mesh(top,G.spring(17,2.4,6,58,200),copper,0,35,0);spring.rotation.y=.7;
+    cylinder(adj,metal,19,4,0,94,0);
+    const dia=group(top);
+    cylinder(dia,signal,29,3,0,30,0,'y',4,true);cylinder(dia,metal,20,4,0,33.5,0,'y',4,true);
     const pop=group(p);
-    cylinder(pop,metal,2.4,32,0,13,0);
-    mesh(pop,G.lathe([[0,-12],[9,-6],[9,-3],[0,-3]],24),brass);
-    cylinder(p,brass,11,4,0,-1,0,'y',6);
-    mesh(p,G.tube(18,10,46,32),sinter,0,-50,0);
-    cylinder(p,metal,21,3,0,-26,0);
-    mesh(p,G.lathe([[0,-29],[30,-29],[30,-92],[23,-106],[0,-109]],48),bright,0,0,0,'y',true);
-    cylinder(p,metal,5,14,0,-115,0);
-    const needle=gauge(ext,0,0,33,22);
-    return {update(st){
-      const d=st.set*3.2;
-      adj.position.y=-d;button.position.y=94-d;spring.scale.y=(60-d)/60;
-      pop.position.y=-clamp01(st.flow)*3.5;
-      needle.rotation.z=2.3-4.6*st.p/10;
+    cylinder(pop,metal,2.1,33,0,11.5,0);
+    cylinder(pop,brass,6,2,0,27.5,0);
+    mesh(pop,G.lathe([[0,-12],[10,-9],[10,-5],[0,-5]],36),brass);
+    cylinder(p,brass,7,8,0,-1,0,'y',5.9,true);
+    mesh(cup,G.lathe([[25,-29],[30,-29],[30,-92],[23,-106],[5,-109],[5,-103],[19,-99],[25,-91]]),bright,0,0,0,'y',true);
+    cylinder(cup,metal,5,14,0,-115,0);
+    ferrule(cup,0,-121,9,2,'y',5);
+    mesh(cup,G.tube(16,10,46,48),sinter,0,-52,0,'y',true);
+    for(let i=0;i<8;i++)cylinder(cup,brass,16.3,.7,0,-34-i*5.2,0,'y',15,true);
+    cylinder(cup,metal,17,3,0,-76,0,'y',0,true);
+    mesh(p,G.tube(17,10,6,48),metal,0,-26,0,'y',true);
+    const needle=gauge(ext,0,4,39,23);
+    const feed=trail(p,IN,21,1.3,4),load=trail(p,OUT,11,1.35,4),relief=trail(p,EX,11,1.15,3.8);
+    return {update(st,e=0,dt=0){
+      const d=st.set*2.7,q=st.flow,k=branch(q);
+      const lift=k*(3.3+2*clamp01(Math.abs(q)/3));
+      dia.position.y=-lift;spring.position.y=35.5-lift;
+      adj.position.y=-d;spring.scale.y=(56.5-d+lift)/58;
+      pop.position.y=-Math.max(0,lift);needle.rotation.z=2.3-4.6*st.p/10;
+      cup.position.y=-e*42;top.position.y=e*51;
+      feed(dt,k>0?q:0,[[-end,-16],[-21,-16],[-21,-54],[-5,-54],[0,-26],[0,-20],[14,-20],[14,-5-lift/2],[4,-5-lift/2],[4,9],[10,13]]);
+      load(dt,k<0?q:st.load??(k?q:0),[[10,13],[end,13]]);
+      relief(dt,k<0?-q:0,[[10,13],[10,30.1],[0,30.1],[0,46],[-45,46]]);
     }};
   }
-  function unitBooster(p,ext){
-    block(p,cast,104,52,86,0,0,0,5,true);
-    cylinder(p,cast,54,26,0,39,0,'y',0,true);
-    mesh(p,G.lathe([[0,52],[54,52],[54,62],[45,72],[13,75],[0,75]],48),cast,0,0,0,'y',true);
-    bolts(p,46,6,3.5,6,0,76,'y',pi/6);
-    cylinder(p,bright,9,14,0,82,0);hex(p,metal,10,6,0,91,0);
-    for(const k of [-1,1]){cylinder(p,bright,12,14,52*k,0,0,'x',5,true);hex(p,metal,13,8,61*k,0,0,'x',true)}
-    cylinder(p,dark,22,12,0,-31,0);cylinder(p,dim,19,2,0,-38,0);
-    cylinder(ext,metal,4,26,30,39,66,'z');cylinder(ext,metal,8,8,30,39,80,'z');
-    const dia=group(p);
-    cylinder(dia,seal,50,3,0,50,0);cylinder(dia,metal,42,5,0,46,0);cylinder(dia,seal,40,3,0,30,0);
-    cylinder(dia,metal,32,5,0,27,0);cylinder(dia,bright,5,48,0,24,0);cylinder(dia,brass,8,3,0,1,0,'y',3);
+  function unitBooster(p,ext,solo=false){
+    casting(p,'avb',cast);
+    const cap=group(p),cup=group(p),end=solo?121:67;
+    union(p,-1,52,-17,end,6);union(p,1,52,11,67,6);
+    casting(cap,'stack',cast);
+    mesh(cap,G.lathe([[48,67],[54,67],[54,71],[44,79],[13,82],[5,82],[5,76],[40,73],[48,69]]),cast,0,0,0,'y',true);
+    for(const y of [31,66])cylinder(cap,bright,55,2,0,y,0,'y',48,true);
+    bolts(cap,49,6,3.5,6,0,76,'y',pi/6);
+    if(!solo)port(cap,82,97,0,5,8,'y');ferrule(cap,0,91,12,5,'y');
+    port(cap,-72,-54,49,4,8);ferrule(cap,-66,49,10,4);
+    cylinder(cup,metal,34,11,0,-36.5,0,'y',0,true);
+    const dia=group(cap);
+    for(const y of [37,60]){
+      cylinder(dia,y===60?gold:signal,47.9,2.6,0,y,0,'y',y===60?0:6,true);
+      cylinder(dia,metal,31,3,0,y-2.8,0,'y',y===60?0:6,true);
+    }
+    for(const k of [-1,1])cylinder(dia,bright,3.5,18,k*23,47,-13);
+    cylinder(dia,metal,9,25.5,0,28.25,0,'y',6,true);
+    cylinder(dia,brass,12,4,0,13.5,0,'y',6,true);
     const pop=group(p);
-    mesh(pop,G.lathe([[0,-20],[12,-14],[12,-10],[4,-4],[0,-4]],24),brass);
-    const spring=mesh(p,G.spring(8,1.2,5,16,120),dark,0,-36,0);
-    cylinder(p,brass,13,3,0,-6,0,'y',7);
-    const sig=mesh(p,G.disc(49,8,1,32),air(),0,57,0,'y',true),out=mesh(p,G.rbox(90,22,70,4,2),air(),0,-14,0,'y',true);
-    return {update(st){
-      const k=Math.sqrt(Math.min(1,Math.abs(st.q)/6));
-      dia.position.y=st.q>0?-2.5*k:2.5*k;pop.position.y=st.q>0?-2.5*k:0;spring.scale.y=1-(st.q>0?.15*k:0);
-      sig.material.opacity=.08+.42*clamp01(st.sig/6);out.material.opacity=.06+.38*clamp01(st.out/6);
+    cylinder(pop,brass,12,4,0,-8,0);cylinder(pop,bright,2.7,15.5,0,1.75,0);
+    cylinder(pop,brass,10,2.5,0,10.25,0);
+    const spring=mesh(cup,G.spring(8,1.4,5,21,140),copper,0,-31,0);
+    const airIn=trail(p,IN,19,1.25,4),airOut=trail(p,OUT,10,1.5,4),
+      bleed=trail(p,EX,14,1.5,4),pilot=trail(p,SIG,5,1.5,4);
+    const bypass=group(p);
+    // External bypass meets the open ends at tee fittings, in the same section.
+    if(solo){
+      casting(bypass,'bypass',bright);
+      ferrule(bypass,85,58,7,2,'y',13);
+      cylinder(bypass,brass,6,6,85,58,6,'z');
+    }
+    const bypassFlow=trail(p,SIG,14,1,3.5);
+    return {update(st,e=0,dt=0){
+      const q=st.q,by=st.by||0,dir=branch(q),lift=dir*(3.4+1.1*clamp01(Math.abs(q)/3));
+      dia.position.y=-lift;pop.position.y=-Math.max(0,lift);
+      cap.position.y=e*38;cup.position.y=-e*34;bypass.position.x=e*32;
+      spring.scale.y=1-Math.max(0,lift)/21;
+      const gap=-6-lift/2;
+      airIn(dt,dir>0?q:0,[[-end,-17],[-16,-17],[-15,gap],[-6,gap],[-4.24,gap,-4.24],[0,gap,-6],[4.24,gap,-4.24],[6,gap],[6,2],[15,2],[21,11]]);
+      airOut(dt,Math.abs(q+by)>.012?q+by:0,[[21,11],[end,11]]);
+      bleed(dt,dir<0?-q:0,[[21,11],[15,11],[14,11.5-lift/2],[0,11.5-lift/2],[0,49],[-72,49]]);
+      pilot(dt,Math.abs(st.pilot)>.012?st.pilot:0,[[0,solo?115:96],[0,68]]);
+      bypassFlow(dt,solo&&Math.abs(by)>.012?by:0,[[0,106],[85,106],[85,11]]);
     }};
   }
-  function unitSOV(p,ext){
-    block(p,bright,56,40,46,0,0,0,4,true);
-    mesh(p,G.lathe([[0,20],[33,20],[33,92],[29,100],[0,100]],48),bright,0,0,0,'y',true);
-    plate(ext,'Ex d · 35 мин',44,12,0,64,34.5,false,['#c8261f','#ffffff']);
-    for(const k of [-1,1])cylinder(p,bright,8,12,32*k,0,0,'x',3,true);
-    cylinder(p,sinter,7,18,0,-8,30,'z');
-    hex(p,metal,13,16,26,92,0,'x',true);
-    const core=group(p);cylinder(core,metal,7,40,0,48,0);cylinder(core,seal,5,3,0,27,0);
-    cylinder(p,copper,22,52,0,58,0,'y',9);
-    return {update(st){core.position.y=st.on?2.5:0}};
+  function unitSOV(p,ext,solo=false){
+    casting(p,'esv',bright);
+    const coil=group(p),end=solo?84:43;
+    union(p,-1,28,-17,end,4);union(p,1,28,0,end,4);union(p,-1,28,16,49,4);
+    mesh(coil,G.lathe([[26,29],[33,29],[33,92],[28,100],[0,100],[0,93],[26,93]]),bright,0,0,0,'y',true);
+    cylinder(coil,ink,10,59,0,58.5,0,'y',8,true);
+    plate(ext,'ESV-31C',44,12,0,64,34.5,false,['#ad3c29','#ffffff']);
+    const wire=group(coil);
+    for(let i=0;i<14;i++)cylinder(wire,copper,22,3.3,0,33+4*i,0,'y',10,true);
+    const arm=group(p);
+    cylinder(arm,metal,7.8,34,0,46,0);cylinder(arm,bright,2.1,35,0,12,0);
+    cylinder(arm,brass,9,3,0,-4.5,0);cylinder(arm,seal,8,2,0,-2,0);
+    const spring=mesh(coil,G.spring(5,1,5,29,100),brass,0,63,0);
+    const feed=trail(p,IN,11,1.1,3.4),out=trail(p,OUT,10,1.1,3.4),vent=trail(p,EX,10,1.1,3.4);
+    return {update(st,e=0,dt=0){
+      const d=st.on?7:0;
+      arm.position.y=d;spring.scale.y=(29-d)/29;spring.position.y=63+d;coil.position.y=58*e;
+      feed(dt,st.on&&st.q>.012?st.q:0,[[-end,-17],[4,-17],[4,-2],[12,-2],[14,0]]);
+      out(dt,Math.abs(st.q)>.012?st.q:0,[[14,0],[end,0]]);
+      vent(dt,!st.on&&st.q<-.012?-st.q:0,[[14,0],[11,2],[4,2],[4,16],[-49,16]]);
+    }};
   }
+  function separate(id){
+    if(id==='asd')return positioner();
+    const root=group(scene);root.scale.setScalar(.001);
+    const unit=group(root),extern=group(root),covers=[];
+    const fr=id==='fr',avb=id==='booster',u=(fr?unitFR:avb?unitBooster:unitSOV)(unit,extern,true);
+    let frame,marks,mounts;
+    if(fr){
+     frame={center:.022,r:.346,width:.28,shift:.005,az:-.25,el:.1,exp:.32};
+     marks=[[2,6,'Пружина'],[65,24,'Мембрана'],[2,85,'Фильтр'],[75,74,'Седло']];
+     mounts=(s,o,e)=>[[0,.063+.051*e,0],[0,.03+.051*e,0],[-.015,-.052-.042*e,0],[0,-.006,0]];
+    }else if(avb){
+     frame={center:.035,r:.24,width:.282,az:-.21,el:.09,shift:0};
+     marks=[[2,5,'SIG'],[60,5,'Мембраны'],[2,34,'EXH'],[2,83,'SUP'],[73,81,'OUT']];
+     mounts=(s,o,e)=>[[0,.095+e*.038,0],[.021,.053+e*.038,0],[-.069,.049+e*.038,0],[-.078,-.017,0],[.075,.011,0]];
+    }else{
+     frame={center:.036,r:.187,width:.202,az:-.21,el:.12,shift:.026,exp:.34};
+     marks=[[3,7,'Катушка'],[68,8,'Якорь'],[2,47,'R · 3'],[3,85,'P · 1'],[70,85,'A · 2']];
+     mounts=(s,o,e)=>[[-.016,.056+e*.058,0],[0,.053,0],[-.041,.016,0],[-.052,-.017,0],[.061,0,0]];
+    }
+    root.traverse(m=>{if(m.isMesh&&m.material.clippingPlanes&&!m.isInstancedMesh&&!m.material.transparent)covers.push([m,m.material])});
+    return {root,extern,covers,groups:{},frame,marks,mounts,live:()=>true,move(s,o,e,dt){
+      const r=o.o;
+      if(fr){u.update({set:s.sim.cfg.supply.p,flow:r.frFlow,p:r.pSup,load:s.viewID?s.load*.18*CISim.orifice(s.p,0):Math.max(0,r.qB)+Math.max(0,r.qRelay)},e,dt);extern.position.z=e*65}
+      else if(avb)u.update({q:r.qB,by:r.qBy??s.qBy,pilot:s.viewID?s.qBy:r.q2-r.ex2},e,dt);
+      else{
+       const a=s.sovSide==='R';
+       u.update({on:(a?r.sovR:r.sovP).pass,q:a?r.q1-r.ex1:r.q2-r.ex2},e,dt);extern.position.y=e*58;
+      }
+    }};
+  }
+  // ASD-5000, instruction manual pp.12–13. Functional layout. Torque motor ->
+  // pilot pressure -> diaphragm -> relay. The magnetic pickup closes the loop.
+  function positioner(){
+    const root=group(scene);root.scale.setScalar(.001);
+    const extern=group(root),housing=group(root),lid=group(extern),relay=group(root,47,3,0),
+      motor=group(root,-44,7,0),feedback=group(root,-29,-52,0),covers=[];
+    block(housing,dim,198,120,7,0,0,-41,3,true);
+    casting(housing,'asdRim',dim);
+    block(lid,dim,201,124,16,0,0,47,7,true);block(lid,seal,196,121,3,0,0,39.5,1,true);
+    block(lid,black,90,50,5,34,6,56,2,true);
+    plate(lid,'ASD-5000',72,14,34,-32,56);
+    const lcd=plate(lid,'PV   %',77,34,34,6,59,true,['#b1bea0','#27352a']);let lastPV='';
+    for(const x of [-89,89])for(const y of [-51,51])hex(lid,metal,5,4,x,y,55,'z',true);
+    const face=group(extern);
+    block(face,black,176,98,4,0,0,31,3,true);block(face,green,18,80,7,-66,0,36,2,true);
+    for(let i=0;i<10;i++)cylinder(face,metal,3,3,-66,-36+i*8,40,'z',0,true);
+    block(face,ptfe,78,42,3,28,12,35,1,true);
+    for(let i=0;i<4;i++)cylinder(face,gold,6,4,i*20-2,-25,36,'z',0,true);
+    // In section the body lifts away with the face. The circuit board, motor,
+    // transducer, ports and magnetic sensor stay on the rear mounting plate.
+    block(root,ink,172,99,5,0,0,-32,2);
+    block(motor,green,81,57,3,0,9,-27);
+    for(let i=0;i<4;i++){
+     block(motor,black,9,13,3,-33+i*14,27,-24,1);
+     for(const d of [-1,1])block(motor,brass,11,1.3,1,-33+i*14,27+d*5,-22,.3);
+    }
+    block(motor,metal,58,5,24,-3,-16,0,1.5);
+    for(const x of [-20,12]){
+     cylinder(motor,dark,7,30,x,0,0);
+     for(let i=0;i<9;i++)cylinder(motor,copper,11.4,2.7,x,-11+i*2.7,0,'y',7);
+     for(const y of [-13.5,13.5])cylinder(motor,graphite,12,2,x,y,0);
+    }
+    const flapper=group(motor,-4,18,0);
+    block(flapper,bright,70,3.8,12,9,0,0,1);
+    cylinder(motor,brass,4,15,-4,18,0,'z');
+    cylinder(motor,brass,5,13,34,7,0,'y',2.4,true);
+    port(motor,34,55,2,2,3.8);port(motor,2,28,0,2,3.8,'y',55);port(motor,55,62,28,2,3.8);
+    casting(relay,'pilot',cast);
+    casting(relay,'pilotCover',bright);
+    const cap=group(relay);
+    cylinder(cap,signal,23.8,2.7,0,20,0,'y',0,true);
+    cylinder(cap,metal,17,3,0,17.2,0,'y',0,true);
+    casting(cap,'pilotStem',bright);
+    cylinder(cap,brass,9,2,0,-12.5,0,'y',3.3,true);
+    // Vent window in hollow stem is in the upper chamber.
+    const pop=group(relay);
+    cylinder(pop,brass,9,3,0,-29.5,0);
+    cylinder(pop,metal,2,13,0,-21.5,0);
+    cylinder(pop,brass,7,2,0,-14.5,0);
+    const spring=mesh(relay,G.spring(7,1,4,13,100),copper,0,-44,0);
+    union(relay,1,29.5,-36,122-47,4);union(relay,1,29.5,-16,122-47,4);
+    union(relay,1,29.5,2,63,4);
+    // Rotor and non-contact pickup, housing does not intersect spindle in section.
+    block(feedback,green,55,4,20,0,26,0,1);block(feedback,ink,13,5,12,0,22,0,1);
+    for(const x of [-21,21])block(feedback,bright,4,5,26,x,26,-19,1);
+    const axis=group(feedback);
+    cylinder(feedback,metal,14,18,0,0,0,'y',8,true);
+    cylinder(axis,bright,7.8,41,0,-5,0);
+    for(const k of [-1,1])block(axis,k>0?red:blue,10,4,10,k*5,16,0,1);
+    block(axis,gold,53,6,11,19,-24,0,2);cylinder(axis,bright,4,8,42,-24,0);
+    const inAir=trail(relay,IN,11,1.2,3.4),outAir=trail(relay,OUT,8,1.2,3.4),
+     exh=trail(relay,EX,9,1.06,3),ip=trail(root,SIG,8,1,3);
+    root.traverse(m=>{if(m.isMesh&&m.material.clippingPlanes&&!m.isInstancedMesh&&!m.material.transparent)covers.push([m,m.material])});
+    return {root,extern,covers,groups:{},frame:{center:-.009,r:.226,width:.289,az:.21,el:.10,shift:0,exp:.55},
+     marks:[[2,5,(s,o,m)=>m==='solid'?'Крышка':'1 · Двигатель'],[63,5,(s,o,m)=>m==='solid'?'Индикатор':'2 · Мембрана'],[2,84,(s,o,m)=>m==='solid'?'Ось':'4 · Датчик'],[63,84,(s,o,m)=>m==='solid'?'Порты':'3 · Пилот']],
+     mounts:(s,o,e)=>[[-.047-.038*e,.01,0],[.047+.038*e,.023,0],[-.029,-.035-.035*e,0],[.047+.038*e,-.019,0]],
+     live:()=>true,move(s,o,e,dt){
+      const q=o.o.qRelay,dir=branch(q),dy=dir*(2.9+1.4*clamp01(Math.abs(q)));
+      const pv='PV '+(100*o.fraction).toFixed(1)+'%';
+      if(lastPV!==pv){const tex=lcd.material.map,ctx=tex.image.getContext('2d');ctx.fillStyle='#b1bea0';ctx.fillRect(0,0,512,128);ctx.fillStyle='#192217';ctx.fillText(pv,256,91,478);tex.needsUpdate=true;lastPV=pv}
+      const visible=extern.visible;
+      housing.visible=visible;axis.rotation.y=-o.fraction*pi/2;
+      flapper.rotation.z=-dy*.014;cap.position.y=-dy;pop.position.y=-Math.max(dy,0);spring.scale.y=(13-Math.max(dy,0))/13;
+      inAir(dt,dir>0?q:0,[[75,-36],[12,-36],[11,-28-dy/2],[4,-28-dy/2],[4,-21.7],[12,-21.7],[12,-16]]);
+      outAir(dt,dir?q:0,[[12,-16],[75,-16]]);
+      exh(dt,dir<0?-q:0,[[12,-16],[12,-13.5-dy/2],[0,-13.5-dy/2],[0,2],[63,2]]);
+      ip(dt,dir?q:0,[[-10,19],[-10,9],[11,9],[11,35],[47,35]]);
+      relay.position.x=47+38*e;motor.position.x=-44-38*e;feedback.position.y=-52-35*e;
+      housing.position.z=-98*e;lid.position.z=163*e;face.position.z=79*e;
+     }};
+  }
+
   // БКВ: корпус Ex d, купол-указатель, кулачковый вал с тремя флажками и три датчика NAMUR.
   function unitLSB(p,ext){
     const housing=group(p),lid=group(p);
@@ -440,14 +677,14 @@ window.makeKomoto3D = function(canvas) {
   function unitPositioner(p,ext){
     block(p,black,200,130,110,0,0,0,10,true);
     block(p,dim,96,40,4,-30,22,55);
-    plate(ext,'4–20 мА · PST',84,26,-30,22,57.5,false);
+    plate(ext,'ASD-5000',84,26,-30,22,57.5,false);
     const sup=gauge(ext,62,28,55,17),out=gauge(ext,62,-26,55,17);
     cylinder(p,black,22,14,-30,-72,0);
     for(const z of [-30,30])cylinder(p,bright,7,12,106,-20,z,'x',3);
     return {update(st){sup.rotation.z=2.3-4.6*st.sup/10;out.rotation.z=2.3-4.6*st.out/10}};
   }
   // ---------- 31-XZV-700: шаровой кран 6″ ANSI 300 + реечный привод + обвязка ----------
-  function buildEsd(){
+  function buildEsd(only=false){
     const root=group(scene);root.scale.setScalar(.001);
     const base=group(root),drive=group(root),head=group(root),capL=group(head),capR=group(head),
       top=group(root),detail=group(root),extern=group(detail),panel=group(extern);
@@ -455,47 +692,46 @@ window.makeKomoto3D = function(canvas) {
     const Y=470;                       // ось привода
     // Трубопровод и ответные фланцы
     for(const k of [-1,1]){
-      cylinder(base,cast,84,382,429*k,0,0,'x',76,true);
-      cylinder(base,cast,159,35,221*k,0,0,'x',76,true);
-      cylinder(base,cast,96,34,255*k,0,0,'x',76,true);
-      cylinder(base,graphite,108,3,202*k,0,0,'x',76,true);
-      cylinder(base,body,159,35,184*k,0,0,'x',76,true);
+      const first=base.children.length;
+      casting(base,'ballTail',cast).scale.x=k;
       bolts(base,135,12,9.5,124,203*k,0,'x',pi/12);
       for(const x of [141,265])bolts(base,135,12,16,20,x*k,0,'x',pi/12);
+      for(const m of base.children.slice(first))if(Math.abs(m.position.x)>201)m.userData.pull=k;
     }
     // Корпус крана, разъём корпус — переходник, горловина, нижняя цапфа
-    mesh(base,G.lathe([[76,-166],[120,-166],[128,-140],[175,-95],[178,0],[175,95],[128,140],[120,166],[76,166],[76,128],[140,100],[143,0],[140,-100],[76,-128]],72),body,0,0,0,'x',true);
-    cylinder(base,body,196,28,-112,0,0,'x',140,true);
+    casting(base,'ball',body);
     bolts(base,181,10,11,64,-112,0,'x',pi/10);
-    cylinder(base,body,72,98,0,207,0,'y',27,true);
+    
     cylinder(base,body,130,22,0,262,0,'y',27,true);
     bolts(base,108,8,9,40,0,268,'y',pi/8);
-    cylinder(base,body,64,72,0,-196,0,'y',0,true);
+    
     cylinder(base,body,92,18,0,-238,0,'y',0,true);
     bolts(base,76,6,7,26,0,-240,'y',pi/6);
     mesh(base,G.tube(40,25,40,32),graphite,0,222,0);
-    plate(base,'31-XZV-700',112,26,0,-14,178.2,true);
-    plate(base,'6″ ANSI 300 · LCC',112,18,0,-42,174.5,true);
+    const inscription=group(base);
+    plate(inscription,'31-XZV-700',112,26,0,-14,178.2,true);
+    plate(inscription,'6″ ANSI 300 · LCC',112,18,0,-42,174.5,true);
     // Шар SS316 с проходом Ø152, сёдла, шток
     const ball=group(base);
     const arc=[];for(let i=0;i<=24;i++){const y=-103+206*i/24;arc.push([Math.sqrt(128*128-y*y),y])}
-    mesh(ball,G.lathe([[76,-103],...arc,[76,103]],72),polish,0,0,0,'x');
+    mesh(ball,G.lathe([[76,-103],...arc,[76,103]],72),metal,0,0,0,'x',true);
     block(ball,polish,34,26,60,0,118,0,3);
     cylinder(ball,bright,24,200,0,198,0);
     block(ball,bright,30,14,36,0,293,0,3);
-    for(const k of [-1,1]){mesh(base,G.tube(112,80,16,48),bright,108*k,0,0,'x');mesh(base,G.tube(92,80,6,48),ptfe,99*k,0,0,'x')}
+    for(const k of [-1,1]){mesh(base,G.tube(112,80,15,48),bright,109.5*k,0,0,'x',true);mesh(base,G.tube(92,80,3,48),ptfe,100.5*k,0,0,'x',true)}
     // Кронштейн и муфта
     for(const k of [-1,1])block(drive,metal,14,34,170,92*k,290,0,3,true);
-    block(drive,metal,240,14,200,0,280,0,3,true);block(drive,metal,240,14,200,0,306,0,3,true);
+    for(const y of [280,306])cylinder(drive,metal,120,14,0,y,0,'y',34,true);
     const coupling=group(drive);block(coupling,dark,64,22,64,0,293,0,6);
     // Реечный привод: корпус, удлинённые синие крышки с пружинами
-    cylinder(head,alu,140,600,0,Y,0,'x',122,true);
+    casting(head,'rack',alu,0,Y);
     for(const a of [pi/4,3*pi/4,5*pi/4,7*pi/4])block(head,alu,560,12,12,0,Y+Math.sin(a)*138,Math.cos(a)*138,3,true);
-    block(head,alu,260,18,150,0,Y+148,0,4,true);block(head,alu,260,18,150,0,Y-148,0,4,true);
-    block(head,alu,46,40,30,-40,Y-95,128,4,true);
+    port(head,Y-184,Y-157,0,10,17,'y',-78);
+    const inlet=trail(head,0x79ccff,7,3,7);
+    let prevX=.5;
     for(const [cap,k] of [[capL,-1],[capR,1]]){
-      cylinder(cap,blue,152,14,306*k,Y,0,'x',124,true);
-      cylinder(cap,blue,146,414,514*k,Y,0,'x',124,true);
+      cylinder(cap,blue,152,14,307*k,Y,0,'x',124,true);
+      cylinder(cap,blue,146,406,517*k,Y,0,'x',124,true);
       cylinder(cap,blue,150,26,733*k,Y,0,'x',0,true);
       bolts(cap,128,8,7,14,750*k,Y,'x');
       bolts(cap,135,8,6,26,306*k,Y,'x',pi/8);
@@ -516,7 +752,29 @@ window.makeKomoto3D = function(canvas) {
     cylinder(shaft,metal,56,70,0,0,0);
     for(let i=0;i<18;i++){const g=group(shaft);g.rotation.y=i*pi/9;block(g,metal,10,70,12,0,0,60,1.5)}
     cylinder(shaft,bright,22,340,0,20,0);
-    cylinder(shaft,bright,14,100,0,240,0);
+    if(!only)cylinder(shaft,bright,14,100,0,240,0);
+    const gas=processStream(base,'ball');
+    function actuate(x,e,dt,pa){
+      const th=x*pi/2,d=60*th;
+      inscription.visible=extern.visible;
+      ball.rotation.y=pi/2-th;coupling.rotation.y=shaft.rotation.y=-th;
+      pistons[0].position.x=-(d+176);pistons[1].position.x=d+176;
+      for(const [sp,k] of springs){sp.position.x=(199+d)*k;sp.scale.y=(521-d)/521}
+      chamber.scale.y=2*(153+d);chamber.material.opacity=.04+.32*clamp01(pa/5);
+      const q=(x-prevX)/Math.max(.001,dt);prevX=x;
+      inlet(dt,e?0:q,[[-78,Y-182],[-78,Y-47]]);
+      gas(dt,x,e);drive.position.y=e*60;head.position.y=e*150;capL.position.x=-e*170;capR.position.x=e*170;
+    }
+    if(only){
+      (function(){const cap=cylinder(head,blue,44,12,0,Y+163,0,'y',23,true);
+       cylinder(shaft,dark,27,22,0,180,0);block(shaft,gold,48,5,8,0,192,0,2)})();
+      const covers=[];
+      root.traverse(a=>{if(a.isMesh && a.material.clippingPlanes && !a.isInstancedMesh && !a.material.transparent)covers.push([a,a.material])});
+      return {root,extern,covers,groups,live:()=>true,frame:{center:.203,r:1.16,width:1.69,az:-.42,el:.19},
+       marks:[[3,5,'Поршни'],[68,5,'Пружины'],[6,84,'Шар'],[72,81,'Муфта']],
+       mounts:(s,o,e)=>[[-.176-.094*s.x,.47+e*.15,0],[.5+e*.17,.47+e*.15,0],[0,0,0],[0,.293+e*.06,0]],
+       move:(s,o,e,dt)=>actuate(s.x,e,dt,4.5*s.x)};
+    }
     // Кронштейн NAMUR, рычаг обратной связи, БКВ, позиционер, козырёк
     for(const k of [-1,1])block(top,metal,12,70,150,100*k,Y+192,0,3,true);
     block(top,metal,500,10,170,130,Y+232,0,3,true);
@@ -532,19 +790,20 @@ window.makeKomoto3D = function(canvas) {
     block(panel,bright,720,210,6,-200,215,168,3);
     for(const x of [-480,80])block(panel,bright,40,14,60,x,326,140,2);
     const frG=group(panel,-470,215,210),boG=group(panel,-250,215,220),spG=group(panel,-80,205,205),srG=group(panel,70,205,205);
+    spG.rotation.y=srG.rotation.y=pi;
     const fr=unitFR(frG,frG),bo=unitBooster(boG,boG),sovP=unitSOV(spG,spG),sovR=unitSOV(srG,srG);
-    const teeG=group(panel,-390,215,210);block(teeG,bright,26,26,26,0,0,0,3);cylinder(teeG,bright,8,18,0,18,0);
+    const teeG=group(panel,-390,228,210);block(teeG,bright,26,26,26,0,0,0,3);cylinder(teeG,bright,8,18,0,18,0);
     Object.assign(groups,{fr:frG,booster:boG,sovP:spG,sovR:srG,tee:teeG,pos:posG});
     const T6=(pts)=>hose(panel,bright,5,pts);
     const tubes={
-      supply:T6([[-690,30,250],[-620,140,236],[-548,215,214],[-516,215,210]]),
-      frTee:T6([[-424,215,210],[-403,215,210]]),
-      teeBoost:T6([[-377,215,210],[-336,215,215],[-302,215,220]]),
-      teePos:T6([[-390,228,210],[-400,300,198],[-450,360,186],[-470,470,178],[-430,620,160],[-250,680,140],[60,690,120],[300,690,60],[384,755,-40]]),
-      posSov:T6([[384,725,-90],[405,700,40],[410,600,175],[415,470,178],[300,330,206],[170,250,205],[102,205,205]]),
-      sovSov:T6([[38,205,205],[-48,205,205]]),
-      sovBoost:T6([[-112,205,205],[-160,250,214],[-230,318,220],[-250,300,220]]),
-      boostAct:T6([[-198,215,220],[-165,255,214],[-118,330,180],[-72,382,142],[-40,388,128]])
+      supply:T6([[-690,30,250],[-620,140,236],[-548,199,214],[-523,199,210]]),
+      frTee:T6([[-417,228,210],[-403,228,210]]),
+      teeBoost:T6([[-377,228,210],[-361,225,211],[-339,200,217],[-317,198,220]]),
+      teePos:T6([[-390,255,210],[-399,300,198],[-450,360,186],[-470,470,178],[-430,620,160],[-250,680,140],[60,690,120],[300,690,60],[384,755,-40]]),
+      posSov:T6([[384,725,-90],[405,700,40],[410,600,175],[415,470,178],[300,330,206],[170,206,205],[135,188,205],[113,188,205]]),
+      sovSov:T6([[27,205,205],[8,205,205],[-20,188,205],[-37,188,205]]),
+      sovBoost:T6([[-123,205,205],[-150,211,229],[-179,268,249],[-230,344,220],[-250,337,220],[-250,312,220]]),
+      boostAct:T6([[-183,226,220],[-162,229,220],[-139,290,211],[-77,344,148],[-78,332,88],[-78,257,13],[-78,260,0],[-78,286,0]])
     };
     const C=(pts)=>hose(extern,seal,8,pts);
     C([[140,Y+270,0],[158,Y+238,80],[200,Y+170,150],[222,Y-50,192],[230,-160,200]]);
@@ -552,29 +811,21 @@ window.makeKomoto3D = function(canvas) {
     for(const x of [-80,70])C([[x+34,297,205],[x+48,290,205],[x+52,200,212],[x+52,-160,214]]);
     const flows={};for(const k in tubes)flows[k]=airStream(panel,tubes[k],k==='teePos'||k==='posSov'?14:7,k.length);
     const vents={
-      booster:puffs(panel,[-250,180,220],[0,-1,.35],{size:12,reach:90,ref:6}),
-      sovP:puffs(panel,[-80,197,240],[0,-.4,1],{size:8}),
-      sovR:puffs(panel,[70,197,240],[0,-.4,1],{size:8}),
+      booster:puffs(panel,[-322,264,220],[-1,.3,.1],{size:12,reach:90,ref:6}),
+      sovP:puffs(panel,[-31,221,205],[1,.3,1],{size:8}),
+      sovR:puffs(panel,[119,221,205],[1,.3,1],{size:8}),
       pos:puffs(extern,[242,Y+232,-60],[0,-1,.2],{size:7}),
       leak:puffs(head,[-200,Y+120,110],[0,.6,1],{size:9,ref:.3})
     };
-    // Среда: этан, пузырьки по оси трубы; внутри шара траектория повёрнута вместе с проходом.
-    let phi=pi/2;
-    const gas=pipeStream(base,{pts:[[-620,0,0],[620,0,0]],radius:60,size:[6,11.5],gate:[(620-104)/1240,(620+104)/1240],color:0xbfeaff,seed:31,
-      warp:(P)=>{if(Math.abs(P.x)<103){const c=Math.cos(phi),s=Math.sin(phi),x=P.x,z=P.z;P.x=x*c+z*s;P.z=-x*s+z*c}}});
     let settle=0;
     function move(s,o,e,dt){
-      const r=o.o,th=o.fraction*pi/2,d=94*o.fraction;
-      phi=pi/2-th;
-      ball.rotation.y=-(th-pi/2);coupling.rotation.y=shaft.rotation.y=arm.rotation.y=-th;
-      pistons[0].position.x=-(d+176);pistons[1].position.x=d+176;
-      for(const [sp,k] of springs){sp.position.x=(199+d)*k;sp.scale.y=(521-d)/521}
-      chamber.scale.y=2*(153+d);chamber.material.opacity=.05+.4*clamp01(r.pAct/5);
+      const r=o.o,th=o.fraction*pi/2;
+      actuate(o.fraction,e,dt,r.pAct);
       lsb.update({theta:th,shift:s.sim.cfg.bkv.camShiftDeg*pi/180,sensors:r.sensors});
       stretch(link,new T.Vector3(Math.sin(th)*120,Y+202,-Math.cos(th)*120),stub);
-      fr.update({set:s.sim.cfg.supply.p,flow:(Math.max(0,r.qRelay)+Math.max(0,r.qB))/8,p:r.pSup});
-      bo.update({q:r.qB,sig:r.pSig,out:r.pAct});
-      sovP.update({on:r.sovP.energized});sovR.update({on:r.sovR.energized});
+      fr.update({set:s.sim.cfg.supply.p,flow:r.frFlow/8,p:r.pSup},0,dt);
+      bo.update({q:r.qB,by:r.qBy,pilot:r.q2-r.ex2},0,dt);
+      sovP.update({on:r.sovP.pass,q:r.q2-r.ex2},0,dt);sovR.update({on:r.sovR.pass,q:r.q1-r.ex1},0,dt);
       pos.update({sup:r.pSupPos,out:r.pPos});
       const use=Math.max(0,r.qRelay)+Math.max(0,r.qB);
       flows.supply.update(dt,use,6);flows.frTee.update(dt,use,6);
@@ -583,7 +834,7 @@ window.makeKomoto3D = function(canvas) {
       flows.sovBoost.update(dt,r.q2-r.ex2);flows.boostAct.update(dt,r.qB+r.qBy,6);
       vents.booster.update(dt,-r.qB);vents.sovP.update(dt,r.ex2);vents.sovR.update(dt,r.ex1);
       vents.pos.update(dt,-r.qRelay);vents.leak.update(dt,-r.qLeak);
-      gas.update(dt,r.flowRel);
+
       const busy=r.flowRel>.01||Math.abs(r.qB)>.2||r.ex1>.2||r.ex2>.2||r.qRelay< -.2||r.q1>.2||r.qLeak< -.05;
       settle=busy?6:Math.max(0,settle-dt);
       // разнесение: привод вверх, крышки в стороны, верх и обвязка дальше
@@ -600,58 +851,34 @@ window.makeKomoto3D = function(canvas) {
   // ---------- отдельный показ узла ----------
   const fake=(pts,r=3)=>({userData:{curve:new T.CatmullRomCurve3(pts.map(v=>new T.Vector3(...v))),r}});
   function unitAngle(p,ext){
-    mesh(p,G.lathe([[0,-40],[26,-38],[36,-20],[38,0],[34,22],[22,34],[0,36]],48),bright,0,0,0,'y',true);
-    for(const k of [-1,1]){cylinder(p,bright,20,44,44*k,0,0,'x',13,true);hex(p,bright,23,24,74*k,0,0,'x',true)}
-    const tg=group(p);tg.rotation.z=.75;
-    cylinder(tg,bright,18,52,0,50,0,'y',6,true);hex(tg,bright,17,14,0,82,0,'y',true);
-    cylinder(tg,bright,13,66,0,122,0,'y',5,true);cylinder(tg,ink,2.2,2,13.4,125,0,'x');
-    mesh(tg,G.lathe([[0,155],[36,155],[41,161],[41,236],[35,244],[0,244]],48),bright,0,0,0,'y',true);
-    cylinder(tg,bright,8,14,0,250,0);hex(tg,metal,9,8,0,259,0);
-    const tag=plate(ext,'2-NO · PS 16',60,13,-118,152,30,true);tag.rotation.z=.75;
-    cylinder(tg,bright,14,4,0,-27,0,'y',10);
+    casting(p,'angle',bright);
+    for(const k of [-1,1])ferrule(p,k*74,0,23,13,'x',22);
+    const tg=group(p);tg.rotation.z=43*pi/180;
+    port(tg,53,155,0,6,14,'y');ferrule(tg,0,75,18,6,'y',12);
+    mesh(tg,G.lathe([[6,155],[36,155],[41,161],[41,236],[35,244],[5,244],[5,236],[37,232],[37,164],[6,164]]),bright,0,0,0,'y',true);
+    port(tg,244,268,0,5,9,'y');ferrule(tg,0,254,12,5,'y');
+    const tag=plate(ext,'2-NO · PS 16',60,13,-118,152,42,true);tag.rotation.z=tg.rotation.z;
     const mov=group(tg);
-    cylinder(mov,alu,39,12,0,215,0);cylinder(mov,seal,40,4,0,215,0);
-    cylinder(mov,bright,4.5,225,0,102.5,0);cylinder(mov,metal,15,8,0,-6,0);cylinder(mov,ptfe,13,3,0,-11.5,0);
-    const spring=mesh(tg,G.spring(27,3,5,50,220),dark,0,160,0);
-    const pilot=mesh(tg,G.disc(38,1,0,32),air(),0,228,0,'y',true);
-    return {tg,update(A){
-      const d=-12*(1-A.x);mov.position.y=d;spring.scale.y=(50+d)/50;
-      const top=221+d;pilot.position.y=(top+236)/2;pilot.scale.y=Math.max(1,236-top);
+    cylinder(mov,alu,36,12,0,215,0);cylinder(mov,seal,37,4,0,215,0);
+    cylinder(mov,bright,4.5,205,0,112.5,0);cylinder(mov,metal,15,7,0,17,0);cylinder(mov,ptfe,13,2,0,13,0);
+    const spring=mesh(tg,G.spring(26,3,5,45,150),copper,0,164,0);
+    const pilot=mesh(tg,G.disc(36,1,0,32),air(),0,228,0,'y',true);
+    const gas=trail(p,OUT,27,1.3,3.6),airline=trail(tg,IN,6,1.2,3);
+    return {tg,update(A,e,dt,sup){
+      const d=-12*(1-A.x);mov.position.y=d;spring.scale.y=(45+d)/45;
+      const top=221+d;pilot.position.y=(top+232)/2;pilot.scale.y=232-top;
       pilot.material.opacity=.06+.5*clamp01(A.p/6);
+      const h=6*A.x,rot=(x,y)=>[x*.73135-y*.682,x*.682+y*.73135];
+      gas(dt,A.x,[[-154,0],[-25,0],rot(-19,h),rot(-6,h),rot(-6,-12),[18,-9],[29,0],[154,0]],clamp01(A.x*3));
+      airline(dt,(A.pilot?sup:0)-A.p,[[0,267],[0,top+5]]);
     }};
   }
+
   function buildPart(id){
     const root=group(scene);root.scale.setScalar(.001);
     const unit=group(root),extern=group(root);
     let u,frame,marks,mounts,move,live=()=>false;
-    if(id==='fr'){
-      u=unitFR(unit,extern);
-      for(const k of [-1,1])hose(root,bright,5,[[64*k,0,0],[150*k,0,0]]);
-      const path=airStream(root,fake([[-150,0,0],[-40,0,-4],[-24,-38,-16],[0,-68,-22],[20,-50,-12],[0,-56,0],[0,-22,0],[0,-6,0],[12,6,-6],[40,0,-4],[150,0,0]],2.6),16,4);
-      let settle=0;
-      move=(s,o,e,dt)=>{const r=o.o,q=Math.max(0,r.qRelay)+Math.max(0,r.qB);
-        u.update({set:s.sim.cfg.supply.p,flow:q/8,p:r.pSup});path.update(dt,q,6);settle=q>.2?3:Math.max(0,settle-dt)};
-      live=()=>settle>0;
-      frame={center:.02,r:.42,az:-.5,el:.18};
-      marks=[[3,10,(s)=>'Уставка '+String(s.sim.cfg.supply.p).replace('.',',')+' бар'],[62,46,(s,o)=>'Манометр '+o.o.pSup.toFixed(2).replace('.',',')+' бар'],[4,84,'Фильтрующий элемент · стакан']];
-      mounts=(s,o,e)=>[[0,.15+.06*e,0],[0,0,.05],[0,-.05-.06*e,0]];
-    }else if(id==='booster'){
-      u=unitBooster(unit,extern);
-      for(const k of [-1,1])hose(root,bright,6,[[62*k,0,0],[150*k,0,0]]);
-      hose(root,bright,4,[[0,96,0],[0,180,0]]);
-      const sup=airStream(root,fake([[-150,0,0],[-55,0,0],[-22,-8,-12],[0,-16,-10],[22,-8,-12],[55,0,0],[150,0,0]],3),12,5);
-      const exh=airStream(root,fake([[150,0,0],[55,0,-4],[14,-6,-8],[0,-18,-4],[0,-34,0],[0,-60,0]],3),9,6);
-      const sig=airStream(root,fake([[0,180,0],[0,96,0],[0,62,-6]],2.5),6,7);
-      const vent=puffs(root,[0,-42,0],[0,-1,.2],{size:14,reach:90,ref:6});
-      let settle=0;
-      move=(s,o,e,dt)=>{const r=o.o;u.update({q:r.qB,sig:r.pSig,out:r.pAct});
-        sup.update(dt,Math.max(0,r.qB),6);exh.update(dt,Math.max(0,-r.qB),6);sig.update(dt,r.q2-r.ex2);vent.update(dt,-r.qB);
-        settle=Math.abs(r.qB)>.2?3:Math.max(0,settle-dt)};
-      live=()=>settle>0;
-      frame={center:.02,r:.36,az:-.55,el:.2};
-      marks=[[3,8,(s,o)=>'Сигнал '+o.o.pSig.toFixed(2).replace('.',',')+' бар'],[60,44,(s,o)=>'Выход '+o.o.pAct.toFixed(2).replace('.',',')+' бар'],[4,86,(s,o)=>o.o.qB<-.2?'Выхлоп открыт':o.o.qB>.2?'Подача открыта':'Клапаны закрыты']];
-      mounts=(s,o,e)=>[[0,.06+.05*e,0],[.06,0,0],[0,-.035-.05*e,0]];
-    }else if(id==='lsb'){
+    if(id==='lsb'){
       u=unitLSB(unit,extern);
       move=(s,o)=>u.update({theta:o.fraction*pi/2,shift:s.sim.cfg.bkv.camShiftDeg*pi/180,sensors:o.o.sensors});
       const mA=(k,t)=>(s,o)=>{const x=o.o.sensors[k];return t+' · '+(x.fault?'обрыв 0':x.i.toFixed(1).replace('.',','))+' мА'};
@@ -661,13 +888,8 @@ window.makeKomoto3D = function(canvas) {
     }else{
       u=unitAngle(unit,extern);
       for(const k of [-1,1])cylinder(root,cast,17,70,121*k,0,0,'x',13,true);
-      const pil=hose(root,bright,3,[[-178,205,0],[-150,262,30],[-60,282,60],[60,262,60]]);
-      const ps=airStream(root,pil,8,9),vent=puffs(root,[60,262,60],[1,.2,0],{size:8});
-      const c=Math.cos(.75),sn=Math.sin(.75),seat=[27*sn,-27*c];
-      const proc=pipeStream(root,{pts:[[-156,0,0],[-60,-2,0],[-14,-30,0],[seat[0]+6,seat[1]-10,0],[seat[0],seat[1]+4,0],[seat[0]-10,seat[1]+18,0],[24,16,0],[70,4,0],[156,0,0]],radius:8,size:[3,5.5],gate:[.4,.56],color:0x6fe0c8,seed:13});
       let settle=0;
-      move=(s,o,e,dt)=>{const A=s.angle;u.update(A);const q=((A.pilot?o.supply:0)-A.p)*3;
-        ps.update(dt,q,1);vent.update(dt,-q);proc.update(dt,A.x);settle=A.x>.01||Math.abs(q)>.06?4:Math.max(0,settle-dt)};
+      move=(s,o,e,dt)=>{const A=s.angle;u.update(A,e,dt,o.supply);settle=A.x>.01||Math.abs(A.p-(A.pilot?o.supply:0))>.01?4:Math.max(0,settle-dt)};
       live=()=>settle>0;
       frame={center:.05,r:.56,az:-.35,el:.2};
       marks=[[46,6,(s)=>'Пилот '+s.angle.p.toFixed(1).replace('.',',')+' бар'],[52,70,(s)=>s.angle.x>.99?'Открыт':s.angle.x<.01?'Закрыт':'Тарелка в ходе'],[3,84,'Вход · порт 2']];
@@ -678,7 +900,9 @@ window.makeKomoto3D = function(canvas) {
     const kids=unit.children.map(ch=>{const b=new T.Box3().setFromObject(ch);const c=b.isEmpty()?0:(b.min.y+b.max.y)/2/.001;return [ch,ch.position.clone(),c]});
     const step=move;
     move=(s,o,e,dt)=>{step(s,o,e,dt);
-      for(const [ch,p0,c] of kids)ch.position.set(p0.x,p0.y+(c>28?60:c<-22?-60:0)*e,p0.z);
+      for(const [ch,p0,c] of kids){
+       if(!ch.userData.dynamic)ch.position.y=p0.y+e*(c>105?58:c>60?39:c>28?19:c<-95?-54:c<-60?-38:c<-22?-18:0);
+     }
       extern.position.z=80*e};
     const covers=[];
     root.traverse(a=>{if(a.isMesh && a.material.clippingPlanes && a.material!==lens && !a.isInstancedMesh && !a.material.transparent)covers.push([a,a.material])});
@@ -686,8 +910,8 @@ window.makeKomoto3D = function(canvas) {
   }
   // ---------- камера, жесты, кадр ----------
   const assets={};
-  const builders={lv:()=>buildLegacy(false),xzv:()=>buildLegacy(true),esd:buildEsd,fr:()=>buildPart('fr'),booster:()=>buildPart('booster'),lsb:()=>buildPart('lsb'),angle:()=>buildPart('angle')};
-  const viewOf=s=>s.kind==='esd'?(s.part||'esd'):s.rot?'xzv':'lv';
+  const builders={plug:()=>buildLegacy(false,true),disc:()=>buildLegacy(true,true),ball:()=>buildEsd(true),asd:()=>separate('asd'),sov:()=>separate('sov'),lv:()=>buildLegacy(false),xzv:()=>buildLegacy(true),esd:buildEsd,fr:()=>separate('fr'),booster:()=>separate('booster'),lsb:()=>buildPart('lsb'),angle:()=>buildPart('angle')};
+  const viewOf=s=>s.viewID|| (s.kind==='esd'?(s.part||'esd'):s.rot?'xzv':'lv');
   let az,el,zoom,pan,dirty=true,last='',active,marksFor;
   function home(id=active){const f=(assets[id]||{}).frame||{az:-.5,el:.22};az=f.az;el=f.el;zoom=1;pan=0;dirty=true}
   function scale(v){zoom=Math.max(.65,Math.min(3.8,zoom*v));dirty=true}
@@ -740,28 +964,48 @@ window.makeKomoto3D = function(canvas) {
     if(active!==id){
       active=id;assets[id]??=builders[id]();
       for(const k in assets)assets[k].root.visible=k===id;
+      const item=assets[id];item.cuts=[];item.flows=[];
+      const covered=new Set(item.covers.map(([m])=>m));
+      item.root.traverse(m=>{
+        if(m.userData.section)item.cuts.push(m.userData.section);
+        if(m.isInstancedMesh||m.userData.flow)item.flows.push(m);
+        if(m.userData.wall&&!covered.has(m))item.covers.push([m,m.material]);
+      });
       home(id);
     }
     const a=assets[id],w=canvas.clientWidth,h=canvas.clientHeight;
+    if(id==='asd'&&mode!==a.shown){
+      if(mode==='explode')view(-1.14,.29,.91,0);
+      else if(a.shown==='explode')home(id);
+      a.shown=mode;
+    }
     if(!w||!h)return;
     const dt=a.t0==null||s.t<a.t0?0:Math.min(.25,s.t-a.t0);a.t0=s.t;
-    const live=a.live(s,o);
-    const k=[w,h,mode,labels,o.open,o.shut,s.x.toFixed(5),s.p.toFixed(3),o.supply,s.focus||'',live?s.t:0,
+    const live=mode!=='explode'&&!s.paused&&(s.viewID?
+      (s.viewID==='fr'?Math.abs(s.q)>.012||s.load>0&&s.p>.002:
+       ['booster','sov','asd'].includes(s.viewID)?Math.max(Math.abs(s.q),Math.abs(s.qBy))>.01:
+       s.rel>.0001||Math.abs(s.x-(a.lastX??s.x))>.00001):a.live(s,o));
+    a.lastX=s.x;
+    const k=[w,h,mode,labels,s.paused,s.fault,o.open,o.shut,s.x.toFixed(5),s.p.toFixed(3),o.supply,s.focus||'',s.sovSide,s.cmd,s.frType,live,live?s.t:0,
       s.kind==='esd'?[s.o.pSig.toFixed(2),s.o.pPos.toFixed(2),s.o.sensors.map(x=>x.i).join(),s.angle.x.toFixed(4),s.angle.p.toFixed(2)].join():''].join();
     if(!dirty && k===last && !force)return;
     last=k;dirty=false;
     const dpr=Math.min(window.devicePixelRatio,2,1250/Math.max(w,h));
     if(canvas.width!==Math.floor(w*dpr)||canvas.height!==Math.floor(h*dpr))renderer.setSize(Math.floor(w*dpr),Math.floor(h*dpr),false);
     const e=mode==='explode'?1:0,cut=mode==='cut';
-    section(cut);
+    section(cut);for(const section of a.cuts)section(cut);
     a.extern.visible=!cut && mode!=='xray';
     highlight(a,null);
     for(const [m,original] of a.covers)m.material=mode==='xray'?xglass:original;
     if(mode!=='xray')highlight(a,s.focus);
     a.move(s,o,e,dt);
-    const f=a.frame,center=f.center+pan+.095*e*(f.r/1.2);
+    if(s.paused||e){
+      for(const im of a.flows)im.visible=false;
+      a.root.traverse(m=>{if(m.userData.steel)m.material=m.userData.steel});
+    }
+    const f=a.frame,center=f.center+pan+(f.shift??(.095*f.r/1.2))*e;
     camera.aspect=w/h;
-    const r=Math.max(f.r,f.r/camera.aspect)*(1+.25*e)/zoom;
+    const r=Math.max(f.r,(f.width||f.r)/camera.aspect)*(1+(f.exp??.25)*e)/zoom;
     const dist=r/(2*Math.tan(29*pi/360));
     camera.near=Math.max(.005,dist*.02);camera.far=dist*12;
     camera.position.set(dist*Math.cos(el)*Math.sin(az),center+dist*Math.sin(el),dist*Math.cos(el)*Math.cos(az));
@@ -769,8 +1013,9 @@ window.makeKomoto3D = function(canvas) {
     const nodes=syncMarks(a,s,o,mode);
     if(labels){
       // Каждая выноска заново проецируется после движения камеры и механизма.
-      const mounts=a.mounts(s,o,e);
+      const mounts=id==='asd'&&mode==='solid'?[[-.065,.035,.055],[.034,.006,.06],[-.029,-.071,0],[.119,-.013,0]]:a.mounts(s,o,e);
       const screen=canvas.getBoundingClientRect();
+      for(const tag of nodes){const x=parseFloat(tag.style.left);if(x>50){tag.style.left='auto';tag.style.right='2%'}}
       const bounds=Array.from(nodes,m=>m.getBoundingClientRect());
       mounts.forEach((v,j)=>{
         const tag=nodes[j];if(!tag)return;

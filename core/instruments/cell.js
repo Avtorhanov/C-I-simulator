@@ -20,7 +20,7 @@ const RoseCell=(()=>{
  }
  function stamp(s,r){
   const draining=s.vent.some((v,i)=>v&&[r.h,r.l][i]>Rose.receiver+1);
-  return [s.k,s.focus,s.fault,s.vent,s.block,Math.round(r.h),Math.round(r.l),draining?Math.floor(s.clock*24):0].join();
+  return [s.k,s.paused,s.focus,s.fault,s.vent,s.block,Math.round(r.h),Math.round(r.l),draining?Math.floor(s.clock*24):0].join();
  }
  function draw(g,s,r){
   const w=Rose.bow(r.cell,s.span),flow=Rose.flow(s.k),focus=s.focus;
@@ -112,7 +112,7 @@ const RoseCell=(()=>{
    path([[27,10],[27,16]],null,c,6);
    if(!seal){
     path([[28,13],[47,13]],null,c,3.8);
-    if(vent&&pressure>Rose.receiver+1){
+    if(!s.paused&&vent&&pressure>Rose.receiver+1){
      const speed=2+10*Math.min(1,(pressure-Rose.receiver)/10000);
      arrow(54,10-(s.clock*speed)%7,0,-5,white,1.7);
      arrow(38,13,9,0,white,1.56);

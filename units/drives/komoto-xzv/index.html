@@ -7,12 +7,13 @@
 <link rel="manifest" href="../../../manifest.webmanifest">
 <link rel="stylesheet" href="../../../core/theme.css">
 <link rel="stylesheet" href="../../../core/komoto/style.css">
+<link rel="stylesheet" href="../../../core/dock.css">
 </head>
 <body>
 <main data-unit="xzv">
 <header>
  <div class="brand"><svg viewBox="0 0 32 32" width="32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"><path d="M2 14l28 14V14L2 28ZM16 21V10M6 10a10 7 0 0120 0Z"/></svg>C&amp;I <span>Simulator</span></div>
- <a class="back" href="../../../index.html">← Приводы</a>
+ <a class="back" href="../../../index.html">← Каталог</a>
  <button id="info">О модели</button>
 </header>
 <nav aria-label="Выбор стенда"><button id="lv"><i>01</i> <b>2135-LV-301</b></button><button id="xzv"><i>02</i> <b>2146-XZV-708</b></button><button id="esd"><i>03</i> <b>31-XZV-700</b></button></nav>
@@ -24,14 +25,14 @@
  </div>
  <div id="stage">
   <canvas id="gl" tabindex="0" aria-label="Вращение пальцем или стрелками. Масштаб щипком либо клавишами плюс и минус"></canvas>
-  <svg id="scheme" hidden viewBox="0 0 640 480" role="img" aria-label="Разрез привода и клапана"></svg>
-  <div id="marks" hidden></div>
+  <svg id="scheme" hidden viewBox="0 0 440 380" role="img" aria-label="Разрез привода и клапана"></svg>
+  <svg id="kinetic" viewBox="0 0 640 480" hidden aria-label="Рейки и вал"></svg><div id="marks" hidden></div>
   <div id="zoom"><button id="plus" aria-label="Приблизить">+</button><button id="minus" aria-label="Отдалить">−</button></div>
  </div>
  <div id="modes"><button data-mode="solid">Сборка</button><button data-mode="cut">Разрез</button><button data-mode="xray">Рентген</button><button data-mode="explode">Разнести</button></div>
- <div id="parts" hidden aria-label="Узел"><button data-part="">Кран</button><button data-part="fr">ФР</button><button data-part="booster">Бустер</button><button data-part="lsb">БКВ</button><button data-part="angle">Угловой</button></div>
+ <div id="chain"></div><button id="kin" hidden>Показать механику</button><div id="parts" hidden aria-label="Узел"><button data-part="">Всё</button><button data-part="fr">ФР</button><button data-part="booster">Бустер</button><button data-part="asd">ASD</button><button data-part="sov">ESV</button><button data-part="lsb">БКВ</button><button data-part="angle">Угловой</button></div>
  <button id="pilot" hidden>Пилот · подать</button>
- <div id="legend" hidden>Синий · воздух　 Зелёный · среда</div>
+ <div id="routeInfo"></div><div id="legend" hidden>Синий · воздух　 Зелёный · среда</div>
 </section>
 <aside>
  <div class="eyebrow" id="type"></div>
@@ -71,8 +72,8 @@
 </main>
 <dialog id="help"><form method="dialog"><button aria-label="Закрыть">×</button></form>
 <h2>Как устроена модель</h2>
-<p>Поверните сборку пальцем. Для увеличения сведите или разведите два пальца. Двойное касание мышью возвращает исходный ракурс. В разрезе часть обвязки скрыта. Пузырьки показывают среду в трубе, голубые бусины — воздух в трубках, облачка — сброс в атмосферу. Скорость частиц условная. Вид 2D показывает механизм условно.</p>
-<div id="math"></div>
+<p>Поверните сборку пальцем. Для увеличения сведите или разведите два пальца. Двойное касание мышью возвращает исходный ракурс. В разрезе часть обвязки скрыта. Бирюзовые штрихи показывают среду в трубе, голубые — воздух в трубках, облачка — сброс в атмосферу. Скорость частиц условная. Вид 2D показывает механизм условно.</p>
+<p>Учебная цепь из версии 0.9.0. Количество соленоидов, разводка, тип возврата и назначение третьего датчика требуют проверки по схеме конкретного узла.</p><div id="math"></div>
 <p>Питание, интервалы давлений, постоянные времени и закрытие пружиной заданы для упражнения. Размеры и внутренняя конструкция показаны приближённо. Исполнения, установленные на объекте, требуют проверки по паспортам. Тренажёр не предназначен для настройки оборудования и не заменяет РЭ производителя.</p>
 <h3>Фото и документация</h3><div id="refs"></div>
 <p>Визуализация на основе <a href="https://github.com/AirsupHQ/machine-skill">Machine Skill · Airsup</a> и <a href="https://github.com/mrdoob/three.js/tree/r170">Three.js r170</a>. Для работы стенда сеть не требуется. Внешние ссылки открываются при подключении.</p>
@@ -83,6 +84,9 @@
 <script src="../../../core/komoto/esd-model.js"></script>
 <script src="../../../core/komoto/esd.js"></script>
 <script src="../../../core/komoto/model.js"></script>
+<script src="../../../core/lab/castings.js"></script>
+<script src="../../../core/lab/routes.js"></script>
+<script src="../../../core/lab/diagram.js"></script>
 <script src="../../../core/komoto/view3d.js"></script>
 <script src="../../../core/komoto/diagram.js"></script>
 <script src="../../../core/fullscreen.js"></script>

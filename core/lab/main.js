@@ -1,0 +1,131 @@
+const src='https://powergenex.com/files/',doc=src+'manuals/ASD-standard-parameter-manual-English.pdf',link=(u,t)=>'<a target="_blank" rel="noopener" href="'+u+'">'+t+'</a>';
+const about={
+ fr:'FR21 и FR31. Для исполнений на фото выбран диапазон 0–8 бар. Сетка 5 мкм, самосброс. Учебная сеть 8 бар. Пропускные коэффициенты 0,7 и 1,15 условны. При постоянном расходе возможна просадка. '+link('https://www.power-genex.fr/en/air-filter-regulator/fr20','FR21')+' · '+link('https://power-genex.fr/filtre-detendeur/fr30','FR31'),
+ booster:'AVB-1133. По шильдику SIG до 8 бар, SUP до 10 бар. Стенд ограничен 6 бар. Равновесие при SIG ≈ OUT. Учебная зона ±0,05 бар, объём 3 л. Байпас пропускает воздух в обе стороны. '+link(src+'PG_Catalog_2026_AVB.pdf','Каталог AVB')+' · '+link('https://www.askalon.com/uploads/downloads/instruction_manual_fisher_2625_volume_booster.pdf#page=5','Типовой двухмембранный механизм, аналог Fisher 2625'),
+ sov:'ESV-31C-D24K-FH50. По шильдику 24 В DC. Функция 3/2 НЗ. Учебный выходной объём 0,65 л. Показана функциональная связь якоря с сёдлами, внутреннее исполнение условно. '+link(src+'PG_Catalog_2026_ESV.pdf#page=3','Каталог ESV, стр. 3'),
+ asd:'ASD-5000, вход 4–20 мА, питание 1,4–7 бар по шильдику. См. приложенное РЭ, с. 12–13 и 26–29. Схематический разрез по функциональной схеме на с. 12. Показаны моментный двигатель, пилотная мембрана, пневмореле и магнитный датчик. Внутренние каналы и сёдла показаны условно. Позиционер сравнивает задание с положением и управляет I/P. Учебный привод одинарного действия. Пружина 1–4 бар экв., объём 0,38–0,93 л, демпфирование 0,55 бар·с. Команда от ошибки и скорости. Форсирование на краях.<p>Панель Standard по фото. '+link(doc+'#page=4','Быстрый старт')+' · '+link(doc+'#page=9','Блокировка')+' · '+link(doc+'#page=14','TUNE')+' · '+link(doc+'#page=16','Тесты')+' · '+link(doc+'#page=42','HARTADD')+'.</p><p>Названия и переходы зависят от прошивки. Автокалибровка обычно занимает 3–5 мин, здесь около 19 с. Паузы перезапуска, команды движения и значения датчика учебные. Сервисные диапазоны и коэффициенты ПИД учебные. T-OFSET представлен справочно. Параметры компенсации и диагностики сохраняются только в текущем упражнении. Параметры настройки регулятора, выходного преобразователя и диагностики не воспроизводят алгоритм прошивки. Проверка оценивает действия в заданиях и достижение цели.</p><p>«Разрешить ход» и «Отключить HART» — условия упражнения вне клавиатуры. Реальный клапан во время калибровки перемещается. Смена адреса вызывает перезапуск, перед изменением требуется прекратить обмен. Не открывайте корпус при возможном присутствии взрывоопасной атмосферы.</p>'
+};
+const explain={
+ plug:'Ход 0–30 мм. Плунжер поднимается над седлом. Открытая площадь цилиндрической щели πDh ограничена площадью прохода πD²/4, D = 54 мм в модели.',
+ disc:'Диск пересекает поток. Относительная открытая площадь в проекции равна 1 − cos θ для тонкого диска без учёта вала.',
+ ball:'При повороте шара проход совмещается с осью трубы. Для индикации использована условная доля просвета max(0, 1 − 128 sin((90° − θ)/2) / 76). Она не определяет расход.'
+};
+let mode=valve?'solid':'diagram',lab,labels=!valve,big=false,oldTime,lastSample=-1,failed=false;
+s=initial();
+function change(v){s.cmd=+cl(v,m[4],m[5]).toFixed(2);$('drive').value=s.cmd;solve(s,0);refresh(true)}
+let focused=false;
+function focusView(on){
+ focused=on;press($('focus'),on);put('focus',on?'Общий':'Узел');$('focus').ariaLabel=on?'Вернуть общий вид':'Увеличить рабочий узел';
+ if(!lab)return;
+ if(on){
+  const [pan,zoom]=({plug:[-.245,2.52],disc:[-.196,1.9],ball:[-.203,2.4],fr:[-.036,2.1],asd:[.012,1.52],booster:[-.018,1.75],sov:[-.03,1.74]})[id];
+  lab.view(-.05,.05,zoom,pan);
+ }else lab.home()
+}
+function toView(v){
+ if(focused)focusView(false);
+ if(v!=='diagram'&&v!=='hmi'&&!lab&&!failed)try{lab=makeKomoto3D($('gl'))}catch(e){fallback(e);return}
+ if(failed&&v!=='hmi')v='diagram';mode=v;const panel=v==='hmi',three=!panel&&mode!=='diagram';
+ $('stage').hidden=$('full').hidden=$('options').hidden=!($('hmi').hidden=$('journal').hidden=!panel);
+ $('scheme').toggleAttribute('hidden',three||panel);$('gl').hidden=!three;
+ $('feedback').hidden=$('explainNow').hidden=panel;
+ for(const b of document.querySelectorAll('[data-v]'))press(b,b.dataset.v===v);
+ for(const b of document.querySelectorAll('#options button:not(#labels)'))b.hidden=!three;
+ $('focus').hidden=!three||mode==='explode';
+ if(three)lab.invalidate();if(!panel)$('options').before($('presets'));else $('fill').parentNode.after($('presets'));$('options').classList.toggle('flat',!three);refresh(true)
+}
+function fallback(e){console.warn(e);failed=true;for(const b of document.querySelectorAll('[data-v]'))if(!['diagram','hmi'].includes(b.dataset.v))b.disabled=true;toView('diagram')}
+function full(){big=!big;document.body.classList.toggle('big',big);$('scene').classList.toggle('full',big);$(big?'minimal':'views').append($('full'));put('full',big?'✕':'⛶');press($('full'),big);
+ for(const n of document.querySelectorAll('header,nav,aside'))n.inert=big;
+ $('full').focus({preventScroll:true});$('full').ariaLabel=big?'Свернуть':'На весь экран';refresh(true)}
+function refresh(force=false){
+ const pc=s.x*100,q=s.q,vent=q<-.012,feed=q>.012,fail=s.fault==='fail',bar=v=>num(v,2)+' бар';
+ const input=(id==='sov'?s.cmd:num(s.cmd,id==='asd'?2:1))+' '+m[3],v=value(),unit=valve?m[3]:id==='asd'?'%':'бар',end=valve?m[5]:id==='asd'?100:id==='fr'?8:6;
+ let ph,txt;
+ if(valve){ph=fail?'Заклинивание':pc<.01?'Закрыто':pc>99.99?'Открыто':Math.abs(s.cmd-v)>.05?'В движении':'Промежуточное положение';txt=({plug:'Плунжер меняет зазор над седлом. При посадке на седло проход закрыт.',disc:'При 0° диск стоит поперёк потока. При 90° его плоскость параллельна трубе.',ball:'При 90° канал шара совпадает с осью трубы. В закрытом положении среду удерживают сёдла.'})[id]}
+ else if(id==='fr'){ph=vent?'Самосброс':feed?'Впуск открыт':'Равновесие';txt=vent?'Давление поднимает мембрану. Избыток воздуха уходит через разгрузочный канал.':feed?'Пружина отжимает клапан от седла. Воздух проходит через фильтр к выходу.':'Выходное давление уравновешивает пружину. Добавьте расход или измените уставку.'}
+ else if(id==='booster'){ph=feed?'SUP → OUT':vent?'OUT → EXH':Math.abs(s.qBy)>.01?'Работает байпас':'Сёдла закрыты';txt=feed?'SIG выше OUT. Мембраны опускаются, и привод заполняется из линии питания.':vent?'OUT выше SIG. Мембраны поднимаются, и воздух из привода уходит через выхлоп.':'При малой разнице давлений работает байпас. Усилитель увеличивает расход при смене задания.'}
+ else if(id==='sov'){ph=s.pass?'P → A · подача':'A → R · сброс';txt=s.pass?'Якорь притянут. Седло выхлопа закрыто, вход P соединён с выходом A.':'Пружина удерживает вход P закрытым. Выход A сообщается с атмосферой через R.'}
+ else{ph=feed?'Наполнение':vent?'Сброс':'Удержание';txt='Микропроцессор сравнивает задание с ходом. Через I/P и пилот меняется давление в приводе.'}
+ if(id==='asd'&&mode==='cut'){
+  txt=(feed?'Мембрана опускается. Нижнее седло открывает подачу SUP → OUT.':vent?'Мембрана поднимается. Воздух выходит через полый толкатель OUT → EXH.':'Пилот перекрыл подачу и сброс. Датчик считывает угол магнита на валу.')+' Давление OUT '+bar(s.p)+'.'
+ }else if(valve&&id==='ball'&&!s.rel&&pc>.01)txt='Шар поворачивается, но кромка ещё перекрывает проход. При дальнейшем открытии появится поток.';
+ if(s.paused)ph='Пауза';
+ if(fail){txt=({fr:'Сечение фильтра уменьшено. Откройте расход и сравните OUT с уставкой.',asd:'Подача перекрыта. Пружина возвращает привод к 0 %.',sov:'При 24 В обрыв не даёт току пройти через обмотку. Пружина удерживает A → R.',booster:'Основной выхлоп перекрыт. Снизьте сигнал и проверьте, как влияет байпас.'})[id]||'Измените задание. Запорный орган остаётся на месте.'}
+ put('phase',ph);put('pvmini',num(v,unit==='бар'?2:1)+' '+unit);put('explainNow',txt);
+ put('actual',num(v,unit==='бар'?2:1));put('out',input);put('param',big?'Факт '+num(v,1):m[2]);put('unit',unit);
+ put('secondary',valve?num(pc)+' %':id==='asd'?bar(s.p):num(s.q+s.qBy,2)+' нл/с');
+ put('caption',valve?'Доля хода':id==='asd'?'На приводе':'Поток к нагрузке');
+ $('fill').style.width=100*v/end+'%';put('faultMsg',fail?txt:failed?'WebGL недоступен. Активна схема.':'');
+ $('decrease').disabled=s.cmd<=m[4];$('increase').disabled=s.cmd>=m[5];put('pause',s.paused?'▶':'Ⅱ');$('pause').ariaLabel=s.paused?'Продолжить':'Пауза';
+ if(id==='fr'||id==='booster')put('otherVal',num(100*(id==='fr'?s.load:s.bypass),0)+' %');
+ if(id==='fr'){press($('fr21'),s.frType===21);press($('fr31'),s.frType===31)}
+ for(const b of $('presets').children)press(b,Number(b.dataset.vv)===s.cmd);
+ $('marks').hidden=!labels||mode==='diagram'||mode==='hmi'||big;press($('labels'),labels);
+ if(mode==='diagram')drawPneumatic($('scheme'),id,s,labels);
+ else if(mode==='hmi')drawPanel();
+ else if(lab)try{lab.render(s,{fraction:s.x,o:s.o,supply:s.supply,open:s.x>=.999,shut:s.x<=.001},mode,labels&&!big,force)}catch(e){fallback(e)}
+ if(s.t-lastSample>=.09||lastSample>s.t||force){
+  if(lastSample>s.t||s.t-lastSample>=.09){lastSample=s.t;s.hist.push([s.t,s.cmd,v]);if(s.hist.length>220)s.hist.shift()}
+  for(const [j,key] of [[1,'ref'],[2,'trace']])$(key).setAttribute('d',s.hist.map((p,i)=>(i?'L':'M')+((p[0]-s.t+22)*15).toFixed(1)+' '+(80-70*(j===1?(p[1]-m[4])/(m[5]-m[4]):p[2]/end)).toFixed(1)).join(' '))
+ }
+}
+function navigate(next){
+ if(window!==parent&&document.body.hasAttribute('data-initial')){parent.location.hash=next;return}
+ if(next==='esd-ball-rp'){location.href='../drives/esd-ball-rp/index.html';return}
+ location.hash=next;
+}
+if(!document.body.dataset.initial)window.addEventListener('hashchange',()=>{if(firstDevice!==location.hash.slice(1))location.reload()});
+function init(){
+ try{
+  const skin=JSON.parse(localStorage.getItem('cis.skin')??'"navy"');if(skin)document.documentElement.dataset.skin=skin;else delete document.documentElement.dataset.skin;
+  sessionStorage.setItem('cis.folder',valve?'valves':'drives');
+  localStorage.setItem('cis.viewed.'+firstDevice,'1')
+ }catch{}
+ put('family',valve?'Клапаны':'Приводы');put('model',m[1]);put('device',m[0]);put('about',m[0]);put('bad',m[8]);put('traceName','Вход и отклик · нормированные шкалы');
+ $('math').innerHTML=valve?'<p>'+explain[id]+'</p><p>Арматура с пневмоприводом. Воздушный сигнал и обвязка показаны на отдельном стенде комплекса. Профиль корпуса, посадки и каналы — учебная реконструкция. В разрезе размеры малых зазоров и меток потока увеличены. Прямое задание хода с постоянной времени 0,29 с. Частицы показывают только направление потока.</p>':'<p>'+about[id]+'</p><p>Изотермическая модель воздуха. dP/dt = (Pатм Qн − Pабс dV/dt) / V. Давление на шкалах избыточное. Расход через дроссель пропорционален √(P₁² − P₂²) в абсолютных давлениях, с ограничением при критическом отношении 0,528. Коэффициенты учебные.</p>';
+ for(const [code,key] of Object.entries(codes))if(!!explain[key]===valve){let b=document.createElement('button');b.textContent=({plug:'Плунжер',disc:'Диск',ball:'Шар',fr:'ФР',booster:'AVB',sov:'ESV',asd:'ASD-5000'})[key];b.onclick=()=>navigate(code);press(b,key===id);$('tabs').append(b)}
+ $('drive').min=m[4];$('drive').max=m[5];$('drive').step=m[6];$('drive').value=s.cmd;$('drive').oninput=e=>change(+e.target.value);
+ for(const [n,d] of [['decrease',-1],['increase',1]]){
+  const b=$(n);let timer,repeat=false;const step=()=>change(s.cmd+d*m[6]);
+  b.onpointerdown=e=>{if(e.button)return;b.setPointerCapture(e.pointerId);repeat=false;timer=setTimeout(function again(){if(b.disabled)return;step();repeat=true;timer=setTimeout(again,75)},380)};
+  b.onpointercancel=b.onpointerup=b.onlostpointercapture=()=>clearTimeout(timer);addEventListener('blur',()=>clearTimeout(timer));b.onclick=e=>{if(!repeat||!e.detail)step();repeat=false};b.oncontextmenu=e=>e.preventDefault()
+ }
+ for(let a of (id==='sov'?[0,24]:id==='asd'?[4,8,12,16,20]:[m[4],m[5]/2,m[5]])){
+  let b=document.createElement('button');b.dataset.vv=a;b.textContent=a+' '+m[3];b.onclick=()=>change(a);$('presets').append(b)
+ }
+ $('other').hidden=$('extra').hidden=!['fr','booster'].includes(id);$('other').value=id==='fr'?0:35;$('other').step=5;
+ put('otherName',id==='fr'?'Открытие потребителя':'Открытие байпаса');$('other').oninput=e=>{s[id==='fr'?'load':'bypass']=e.target.value/100;refresh()};
+ $('typ').hidden=id!=='fr';for(const z of [21,31])$('fr'+z).onclick=()=>{s.frType=z;refresh(true)};
+ $('fault').onchange=e=>{s.fault=e.target.value;refresh(true)};
+ $('slow').onclick=()=>{s.slow=!s.slow;press($('slow'),s.slow)};
+ $('pause').onclick=()=>{s.paused=!s.paused;refresh(true)};
+ $('reset').onclick=()=>{s=initial();if(id==='asd')startJob(H.job);$('fault').value='ok';$('other').value=id==='fr'?0:35;press($('slow'),false);change(m[7])};
+ $('labels').onclick=()=>{labels=!labels;refresh(true)};$('home').onclick=()=>{focusView(false);refresh(true)};
+ $('focus').onclick=()=>{if(mode==='solid')toView('cut');focusView(!focused);refresh(true)};
+ $('full').onclick=full;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&big)full()});
+ $('info').onclick=()=>$('help').showModal();$('complex').onclick=()=>navigate('esd-ball-rp');
+ $('csv').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeffВремя с;'+m[2]+' '+m[3]+';Отклик '+$('unit').textContent+'\n'+s.hist.map(r=>r.map(z=>num(z,3)).join(';')).join('\n')],{type:'text/csv'}));a.download=id+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+ $('drive').ariaLabel=m[2]+', '+m[3];
+ $('scheme').setAttribute('aria-label',m[0]+' · принцип работы');
+ $('gl').setAttribute('aria-label',m[0]+' · ракурс стрелками, масштаб клавишами + и −');
+ $('gl').tabIndex=0;
+ $('gl').onkeydown=e=>{
+  if(!lab)return;
+  if(e.key.startsWith('Arrow'))lab.orbit(e.key);
+  else if(['+','=','-'].includes(e.key))lab.scale(e.key==='-'?1/1.15:1.15);
+  else if(e.key==='Home')focusView(false);
+  else return;
+  e.preventDefault();refresh(true)
+ };
+ $('gl').addEventListener('webglcontextlost',e=>{e.preventDefault();if(!failed)fallback('Потеря контекста WebGL')});
+
+ if(id==='asd'){document.querySelector('[data-v="hmi"]').hidden=false;wirePanel()}
+ for(const b of document.querySelectorAll('[data-v]'))b.onclick=()=>toView(b.dataset.v);
+ solve(s,0);toView(mode)
+}
+function tick(t){let dt=oldTime?Math.min(.2,(t-oldTime)/1000):0;oldTime=t;
+ if(!document.hidden){if(!s.paused){step(dt*(s.slow?.25:1));if(id==='asd')tickPanel()}
+  if(!s.paused||!['diagram','hmi'].includes(mode))refresh()}
+ requestAnimationFrame(tick)}
+init();requestAnimationFrame(tick)

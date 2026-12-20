@@ -2,14 +2,19 @@
 function sceneDock({scene,read,adjust,pause}){
  const el=id=>document.getElementById(id),exit=el('full'),home=exit.parentElement;
  const bar=document.createElement('div');
- bar.id='minimal';bar.hidden=true;
+ bar.id='minimal';bar.hidden=false;let big=false;
  bar.innerHTML='<button id="decrease" aria-label="Уменьшить">−</button><output id="miniValue"></output><button id="increase" aria-label="Увеличить">+</button><button id="miniPause" aria-label="Пауза">Ⅱ</button>';
- scene.append(bar);
+ const stage=el('stage'),zoom=stage.querySelector('.zoom,#zoom');
+ stage.after(bar);
+ if(zoom){home.insertBefore(zoom,el('home'));el('plus').textContent='⊕';el('minus').textContent='⊖'}
+ if(el('drive')){bar.insertBefore(el('drive'),el('increase'));el('driveName').parentElement.style.display='none'}
+ if(el('demand'))document.querySelector('.command').hidden=true;
+ 
  const dec=el('decrease'),inc=el('increase'),hold=el('miniPause');
  let timer;
  function stop(){clearTimeout(timer)}
  function sync(){
-  if(bar.hidden)return;
+  bar.classList.toggle("binary",!!read().binary);
   const {value,paused,low,high,binary}=read();
   if(el('miniValue').textContent!==value)el('miniValue').textContent=value;
   for(const [button,disabled,label] of [[dec,low,binary?'Закрыть':'Уменьшить'],[inc,high,binary?'Открыть':'Увеличить']]){
@@ -40,10 +45,10 @@ function sceneDock({scene,read,adjust,pause}){
  hold.onclick=()=>{pause();sync()};
  function toggle(){
   stop();
-  const on=bar.hidden;
+  const on=!big;big=on;
   document.body.classList.toggle('big',on);
   scene.classList.toggle('full',on);
-  bar.hidden=!on;
+  
   (on?bar:home).append(exit);
   exit.setAttribute('aria-label',on?'Свернуть':'На весь экран');
   exit.setAttribute('aria-pressed',String(on));
@@ -53,6 +58,6 @@ function sceneDock({scene,read,adjust,pause}){
   window.dispatchEvent(new Event('resize'));
  }
  exit.onclick=toggle;
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!bar.hidden)toggle()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&big)toggle()});
  return sync;
 }
