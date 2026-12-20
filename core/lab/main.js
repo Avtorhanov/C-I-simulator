@@ -77,6 +77,8 @@ function navigate(next){
 }
 if(!document.body.dataset.initial)window.addEventListener('hashchange',()=>{if(firstDevice!==location.hash.slice(1))location.reload()});
 // Своё название, тег и папка из каталога (cis.catalog).
+// У TS800, SAMSON и Maxonic своей 3D-модели и схемы нет: только панель.
+const panelOnly=id==='asd'&&dev!=='asd';
 let custom={};try{custom=JSON.parse(localStorage.getItem('cis.catalog')||'{}').items?.[firstDevice]||{}}catch{}
 function init(){
  try{
@@ -130,6 +132,7 @@ function init(){
   else{const E=Positioners.mount(dev),ps=[...$('math').querySelectorAll('p')];$('math').innerHTML=E.about+ps.at(-1).outerHTML}
  }
  for(const b of document.querySelectorAll('[data-v]'))b.onclick=()=>toView(b.dataset.v);
+ if(panelOnly){mode='hmi';$('views').hidden=true}
  solve(s,0);toView(mode)
 }
 function tick(t){let dt=oldTime?Math.min(.2,(t-oldTime)/1000):0;oldTime=t;

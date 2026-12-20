@@ -226,7 +226,10 @@ POS={'asd':('hart',4),'ts800':('inv',4),'samson':('inv',5),'maxonic':('inv',3)}
 def positioner(page,unit):
     """Панель, учебник и журнал позиционера. Для Maxonic — урок целиком через кнопки."""
     job,keys=POS[unit]
-    page.click('[data-v="hmi"]')
+    if unit=='asd':
+        page.click('[data-v="hmi"]')
+    else:
+        assert page.is_hidden('#views') and page.is_hidden('#stage') and page.is_visible('#hmi')
     page.select_option('#mission',job)
     assert page.locator('#hmi [data-key]').count()==keys and page.is_visible('#tutor')
     assert page.locator('#tSteps li').count()>2 and page.inner_text('#tProg').startswith('0 /')
@@ -255,7 +258,8 @@ def positioner(page,unit):
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.keyboard.press('Escape')
     assert not page.evaluate("document.getElementById('journal').classList.contains('open')")
-    page.click('[data-v="diagram"]')
+    if unit=='asd':
+        page.click('[data-v="diagram"]')
 
 def catalog(page,url):
     """Своя папка, перенос, название и тег карточки, переименование и удаление."""
@@ -349,8 +353,14 @@ def run(browser, url):
         unit=item['id']
         page.click(folder(item))
         page.click(f'a[data-id="{unit}"]')
-        page.wait_for_selector('#stage')
+        page.wait_for_selector('#stage',state='attached')
         page.wait_for_selector('#minimal')
+        if unit in POS and unit!='asd':
+            positioner(page,unit)
+            print('✓ Панель',unit,flush=True)
+            page.click('.back')
+            page.wait_for_url(url+'index.html')
+            continue
         if item['kind'] in ('valve','pneumatic'):
             page.click('[data-v="diagram"]')
         dock(page)
@@ -392,7 +402,7 @@ def run(browser, url):
         page.click(folder(item))
         page.click(f'a[data-id="{item["id"]}"]')
         lab=page.frame_locator('iframe')
-        lab.locator('#stage').wait_for()
+        lab.locator('#stage').wait_for(state='attached')
         if item['kind']=='gas':
             assert item['title']==lab.locator('#title').inner_text()
         if item['kind']=='dp':
