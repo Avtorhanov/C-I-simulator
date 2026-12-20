@@ -121,7 +121,7 @@ def instrument(page,unit):
     assert page.is_visible('#b0') == unit.startswith('3051CF')
     if unit.startswith('3051CF'):
         lines=page.locator('#scheme [data-tracer]')
-        assert lines.count()>0,unit
+        lines.first.wait_for(state="attached",timeout=6000)
         first=lines.first.get_attribute('stroke-dashoffset')
         page.wait_for_function("v=>document.querySelector('#scheme [data-tracer]')?.getAttribute('stroke-dashoffset')!==v",arg=first)
         page.click('#miniPause')
