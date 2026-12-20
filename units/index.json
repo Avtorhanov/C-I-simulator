@@ -37,7 +37,7 @@
     "category": "Приборы",
     "path": "units/instruments/index.html#CD",
     "status": "beta",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   {
     "id": "3051L",
@@ -47,7 +47,7 @@
     "category": "Приборы",
     "path": "units/instruments/index.html#L",
     "status": "beta",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   {
     "id": "3051CFA",
@@ -57,7 +57,7 @@
     "category": "Приборы",
     "path": "units/instruments/index.html#CFA",
     "status": "beta",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   {
     "id": "3051CFC",
@@ -67,7 +67,7 @@
     "category": "Приборы",
     "path": "units/instruments/index.html#CFC",
     "status": "beta",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   {
     "id": "3051CFP",
@@ -77,6 +77,6 @@
     "category": "Приборы",
     "path": "units/instruments/index.html#CFP",
     "status": "beta",
-    "version": "0.1.0"
+    "version": "0.2.0"
   }
 ]

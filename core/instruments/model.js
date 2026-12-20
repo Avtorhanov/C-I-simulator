@@ -1,7 +1,7 @@
 /*
  * Rosemount 3051, учебный стенд. СИ внутри расчёта. 00813-0107-4001 WG,
  * с. 31–32, 48, 59, 69, 83, 85, 88, 102. Характеристика у нуля и
- * ограничение выхода по 00809-0100-4001 KA §2.9.2, табл. 2-3.
+ * ограничение выхода по 00809-0100-4001 KB §2.9.2, табл. 2-3.
  * Выбран диапазон 2 (±62160 Па). Шкалы стенда заданы отдельно.
  * Δp=PH−PL, PH=Pгаз+ρgh или Δp=Δp100·(Q/Q100)² при постоянных ρ и K.
  * 4+16·F(Δp/URV) мА. При закупорке давление запирается на стороне
@@ -29,26 +29,58 @@ const Rose = (()=>{
   const dp=flow(s.k)?s.span*(s.input/100)**2:s.k==='L'?rho*g*s.input:s.input*1000-lp;
   return {hp:lp+dp,lp,dp};
  }
- function ports(s){
+ // Lumped conductance / compliance [s^-1], classroom circuit, not valve Cv.
+ const receiver=90000;
+ const sides=['hp','lp'];
+ function source(s){
   const {hp,lp}=process(s);
-  switch(s.fault){
-   case 'hp':return [s.trapped,lp];
-   case 'lp':return [hp,s.trapped];
-   case 'swap':return [lp,hp];
-   case 'equal':return [(hp+lp)/2,(hp+lp)/2];
-   default:return [hp,lp];
+  return s.fault==='swap'?[lp,hp]:[hp,lp];
+ }
+ function blocked(s,i){return s.fault===sides[i]||s.block[i]}
+ function ports(s){
+  const feed=source(s);
+  if(s.fault==='equal'){
+   const p=s.dynamic.some(Boolean)?s.pressure[0]:(feed[0]+feed[1])/2;
+   return [p,p];
   }
+  return feed.map((p,i)=>s.dynamic[i]||blocked(s,i)?s.pressure[i]:p);
+ }
+ function valve(s,type,i){
+  if(![0,1].includes(i)||!['vent','block'].includes(type))return;
+  if((type==='block'&&!flow(s.k))||(s.k==='L'&&i===0))return;
+  s.pressure=ports(s);
+  s[type][i]=!s[type][i];
+  s.dynamic[i]=true;
  }
  function fault(s,f){
-  const p=process(s);
-  s.trapped=f==='hp'?p.hp:p.lp;
+  s.pressure=ports(s);
+  if(f==='equal')s.pressure.fill((s.pressure[0]+s.pressure[1])/2);
   s.fault=f;
  }
+ function balance(s,feed){
+  const equal=s.fault==='equal';
+  const rate=i=>blocked(s,i)?0:3;
+  const vent=i=>s.vent[i]?6:0;
+  // Exact exponential for each 1 ms interval with piecewise constant inputs.
+  for(let i=0;i<(equal?1:2);i++){
+   const a=rate(i),b=equal?rate(1):0,v=vent(i)+(equal?vent(1):0),sum=a+b+v;
+   if(!sum)continue;
+   const target=(a*feed[i]+b*feed[1]+v*receiver)/sum;
+   const next=s.pressure[i]+(target-s.pressure[i])*-Math.expm1(-.001*sum/(equal?2:1));
+   s.pressure[i]=Math.abs(next-target)<.01?target:next;
+   if(equal)s.pressure[1]=s.pressure[0];
+   else if(!v&&s.pressure[i]===target)s.dynamic[i]=false;
+  }
+  return s.pressure[0]-s.pressure[1];
+ }
+ // Display magnification only. Both faces have a clamped perimeter.
+ const bow=(dp,span)=>Math.tanh(2*dp/span);
+ const profile=u=>(1-u*u)**2;
  function init(k){
   const span=specs[k][2],input=k==='CD'?120:k==='L'?1.5:50;
   const s={k,span,input,base:100,root:flow(k),fault:'ok',clock:0,tick:0,carry:0,trace:[],queue:[]};
   const d=process(s).dp;
-  return Object.assign(s,{pv:d,cell:d,delayed:d,signal:d});
+  return Object.assign(s,{pressure:source(s),vent:[false,false],block:[false,false],dynamic:[false,false],pv:d,cell:d,delayed:d,signal:d});
  }
  function read(s){
   const [h,l]=ports(s), {hp,lp,dp}=process(s);
@@ -57,10 +89,13 @@ const Rose = (()=>{
  // Integrate the delay and two cascaded poles at 1 ms. Output sampling at 22 Hz.
  function step(s,dt){
   s.carry+=dt*1000;
-  const [h,l]=ports(s), target=h-l;
+  const [h,l]=ports(s),feed=source(s);
+  s.pressure=[h,l];
+  let target=h-l;
   const a=-Math.expm1(-.001/.055), b=-Math.expm1(-.001/.4);
   while(s.carry>=1-1e-9){
    s.carry--;s.tick++;s.clock=s.tick/1000;
+   if(s.dynamic[0]||s.dynamic[1])target=balance(s,feed);
    s.queue.push(target);
    if(s.queue.length>45)s.delayed=s.queue.shift();
    s.cell+=(s.delayed-s.cell)*a;
@@ -74,6 +109,6 @@ const Rose = (()=>{
   }
   return read(s);
  }
- return {specs,flow,init,process,ports,fault,step,read,current,transfer};
+ return {specs,flow,init,valve,receiver,blocked,profile,bow,source,process,ports,fault,step,read,current,transfer};
 })();
 if(typeof module!=='undefined')module.exports=Rose;

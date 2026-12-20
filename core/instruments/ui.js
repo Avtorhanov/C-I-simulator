@@ -5,22 +5,87 @@ const codes=Object.keys(Rose.specs),states={},isFilm=new URLSearchParams(locatio
 let view,s,three=true,mode='solid',labels=false,big=false,dirty=true,lastScheme='';
 const press=(node,on)=>{if(node.getAttribute('aria-pressed')!==String(on))node.setAttribute('aria-pressed',String(on))};
 const explanations={
- CD:'Два независимых входа. Установите HP = 120 кПа и LP = 100 кПа. На шкале 0–40 кПа это 50 %, ток 12 мА.',
+ CD:'Для примера выбран фильтр на газопроводе. HP подключён к отбору слева, LP справа. Задайте давления на отборах независимо. Установите HP = 120 кПа и LP = 100 кПа. На шкале 0–40 кПа это 50 %, ток 12 мА.',
  L:'Закрытый сосуд с сухой линией LP. HP = Pгаза + ρgh, LP = Pгаза. Вода 998 кг/м³, g = 9,80665 м/с². Уровень от 0 до 3 м отсчитывается от оси разделителя. Принята компенсация постоянного смещения нуля. Сосуд в 3D показан в сокращённом масштабе.',
  CFA:'Зонд Annubar усредняет давления по сечению трубы. Показаны напорная и тыльная стороны зонда.',
  CFC:'Вариант с диафрагмой 405C. Четыре отверстия Ø25 мм в проходе 100 мм дают эквивалентное β = 0,50. Отборы расположены до и после пластины.',
  CFP:'Встроенная диафрагма с отверстием 12,70 мм для линии 1 дюйм, код 0500. Поток проходит через одно отверстие.'
 };
-try{if(!$('gl').getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:isFilm,powerPreference:'low-power'}))throw Error('WebGL 2');view=makeRose($('gl'))}catch(err){console.warn('2D',err);three=false;$('three').disabled=true}
+try{if(!$('gl').getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:isFilm,powerPreference:'low-power'}))throw Error('WebGL 2');view=makeRose($('gl'),key=>{if(!['cut','cell'].includes(mode))setMode('cut');highlight(key)})}catch(err){console.warn('2D',err);three=false;$('three').disabled=true}
 $('gl').addEventListener('webglcontextlost',e=>{
  e.preventDefault();view=null;$('three').disabled=true;display(false);
 });
+const installation='https://www.emerson.com/is/content/emerson/en/measurement-instrumentation/technical/products/pressure/documents/doc-rosemount-3051-00809-0100-4001.pdf#page=';
+const orientation='https://www.emerson.com/is/content/emerson/en/measurement-instrumentation/technical/products/dp-flow/documents/product-data-sheet-rosemount-dp-flow-installation-and-flowmeter-orientation.pdf#page=';
+const mount={CD:'Газопровод · перепад на фильтре',L:'Закрытый сосуд · сухая линия LP',CFA:'Газопровод · зонд Annubar',CFC:'Газопровод · диафрагма 405C',CFP:'Газопровод · диафрагма 1195'};
+const manual='https://www.emerson.com/is/content/emerson/en/measurement-instrumentation/technical/products/pressure/documents/manual-rosemount-3051-revision-5.pdf#page=';
+const catalog='Перепадчики.pdf · 00813-0107-4001 WG · с. ';
+function notes(){
+ const level=s.k==='L';
+ return {
+  membrane:['Мембрана Δp','Края закреплены. Центр прогибается к стороне с меньшим давлением. Жёлтая стрелка показывает направление, пунктир отмечает ноль. Прогиб увеличен.',11],
+  electrode:['Электроды','При прогибе изменяются зазоры между мембраной и электродами, а с ними и ёмкости. Электроника преобразует изменение в сигнал. Геометрия условна.',11],
+  oil:['Масло сенсора','Бирюзовым показано силиконовое масло выбранного исполнения. Две раздельные полости передают давление на мембрану. Сквозного потока нет.',11,'10, 98'],
+  isolator:['Разделители','Две гофрированные мембраны отделяют подводы HP и LP от масла сенсора. Кромки закреплены. Для примера выбрана сталь 316L.',11,'9, 97'],
+  process:['Камеры HP / LP',level?'Фиолетовый канал HP заполнен Silicone 200 за фланцевым разделителем. В сухой линии LP находится газ над жидкостью.':'Внизу под разделителями находится среда процесса. В примере это газ. Штриховка показывает металл стенок. Белые стрелки обозначают передачу давления.',11,level?'72, 98':'97–98'],
+  vent:['Дренаж',level?'Дренаж LP сообщается с газовой полостью. На герметичной стороне HP дренаж не моделируется.':'Игла открывает боковой отвод из камеры перед разделителем. Сброс идёт в учебный приёмник с давлением 90 кПа. Масло сенсора остаётся внутри.',32,'97'],
+  ...(Rose.flow(s.k)?{block:['Отсечка','Запорная игла отделяет отбор от камеры. При закрытом дренаже давление запирается. При открытом оно стремится к давлению приёмника 90 кПа.',32]}:{}),
+  electronics:['Электроника','Преобразователь переводит изменение ёмкости в цифровой сигнал. В выбранном исполнении выходной каскад задаёт ток 4–20 мА.',11,'87–88'],
+  primary:[mount[s.k],explanations[s.k],0,({CD:'7–10',L:'68–72',CFA:'31–32',CFC:'32, 48',CFP:'32, 59'})[s.k]]
+ };
+}
+function highlight(key){
+ const data=notes();
+ if(!data[key])return;
+ s.focus=key;dirty=true;
+ const [,body,page,pages]=data[key];
+ $('part').value=key;$('description').textContent=body;
+ const refs=$('source');refs.replaceChildren();
+ if(page){
+  const a=document.createElement('a');a.target='_blank';a.rel='noopener';a.href=manual+page;
+  a.textContent='Emerson 00809-0100-4051 · PDF '+page+' ↗';refs.append(a);
+ }
+ if(key==='primary'){
+  const a=document.createElement('a'),flow=Rose.flow(s.k);
+  const number=flow?(s.k==='CFA'?4:2):s.k==='L'?67:48;
+  a.href=(flow?orientation:installation)+number;a.target='_blank';a.rel='noopener';
+  a.textContent='Emerson '+(flow?'00813-1000-4485':'00809-0100-4001')+' · PDF '+number+' ↗';
+  refs.append(a,' · ');
+ }
+ if(pages)refs.append((page?' · ':'')+catalog+pages);
+}
+function details(){
+ const shown=!three||mode==='cell'||mode==='cut';
+ $('detail').hidden=!shown;
+ $('scene').classList.toggle('inspect',shown);
+ $('diagram').hidden=three;
+ $('mountInfo').hidden=!three||mode!=='solid';
+ $('mountInfo').textContent=({CD:'HP и LP подключены с двух сторон фильтра. Измените давление и сравните знак Δp с направлением стрелок.',L:'Нижний фланец воспринимает давление жидкости и газа. Верхний отбор передаёт на LP давление газа.',CFA:'Зонд пересекает поток. Отборы на напорной и тыльной сторонах передают перепад в измерительную ячейку.',CFC:'Пластина 405C зажата между фланцами. Откройте разрез, чтобы увидеть четыре отверстия.',CFP:'В корпусе 1195 одно отверстие. Отборы давления расположены по обе стороны диафрагмы.'})[s.k];
+ $('caption').textContent=shown?'Прогиб увеличен · выберите узел':mount[s.k];
+ $('labels').disabled=!three;
+ $('legendHP').textContent=s.k==='L'?'● HP · Silicone 200':'● HP';
+ $('legendHP').style.color=s.k==='L'?'#bc9cff':'';
+}
+function controls(r,set){
+ const flow=Rose.flow(s.k);
+ for(let i=0;i<2;i++){
+  const side=i?'LP':'HP';
+  set('v'+i,'Дренаж '+side+(s.vent[i]?' открыт':' закрыт'));press($('v'+i),s.vent[i]);
+  if(flow){set('b'+i,'Вход '+side+(s.block[i]?' закрыт':' открыт'));press($('b'+i),s.block[i])}
+ }
+ set('balance','Δp '+fmt(r.cell)+' кПа');
+}
 function scheme(r){
- const id=[s.k,s.fault,s.input,r.cell.toFixed(2),r.i.toFixed(3)].join();if(id===lastScheme)return;lastScheme=id;
+ const stamp=RoseCell.stamp(s,r);
+ const diagram=$('diagram');
+ if(stamp!==diagram.dataset.stamp){
+  diagram.dataset.stamp=stamp;RoseCell.draw(diagram.getContext('2d'),s,r);
+ }
+ const id=[s.k,s.fault,s.input,r.h.toFixed(1),r.l.toFixed(1),r.i.toFixed(3)].join();if(id===lastScheme)return;lastScheme=id;
  const h='var(--wire)',l='var(--air)',f='var(--fluid)',d='var(--line)',b='var(--chip)',ink='var(--ink)';
  const text=(x,y,t,c=ink,z=14)=>`<text x="${x}" y="${y}" fill="${c}" font-size="${z}" text-anchor="middle" stroke="none">${t}</text>`;
  const path=(p,c,w=3,fill='none')=>`<path d="${p}" stroke="${c}" stroke-width="${w}" fill="${fill}" stroke-linejoin="round"/>`;
- const x=200+Math.max(-1,Math.min(1,r.cell/s.span))*56;
+
  const flow=Rose.flow(s.k), level=s.k==='L';
  let lower='';
  if(flow){
@@ -37,30 +102,37 @@ function scheme(r){
   lower+=text(200,383,Rose.specs[s.k][1]);
  }else if(level){
   const y=351-87*s.input/3;
-  lower=path('M80 252H320V365H80Z',ink,3,b)+path(`M82 ${y}H318V363H82Z`,'none',0,'#1db5b955')+path('M120 241H60V350H80',h)+path('M280 241V252',l)+text(200,312,num(s.input,2)+' м',ink,20)+text(200,385,'Закрытый сосуд · сухая линия LP');
+  lower=path('M80 252H320V365H80Z',ink,3,b)+path(`M82 ${y}H318V363H82Z`,'none',0,'#1db5b955')+path('M120 241H60V350H80','#bc9cff',4)+path('M80 341V359',ink,5)+path('M280 241V252',l)+text(200,312,num(s.input,2)+' м',ink,20)+text(200,385,'Закрытый сосуд · сухая линия LP');
  }else{
-  lower=path('M120 240V307M280 240V307',d,12)+text(120,331,fmt(r.hp)+' кПа',h,16)+text(280,331,fmt(r.lp)+' кПа',l,16)+text(200,373,'Давление в точках отбора');
+  lower=path('M23 285H377M23 344H377',ink,4)+path('M120 240V285',h,4)+path('M280 240V285',l,4);
+  lower+=path('M182 276H218V353H182Z',d,3,b);
+  for(let j=0;j<5;j++)lower+=path(`M186 ${290+12*j}l28 -8`,f,2);
+  if(r.dp)lower+=path(r.dp>0?'M55 315H145l-12 -9M145 315l-12 9M255 315H345l-12 -9M345 315l-12 9':'M145 315H55l12 -9M55 315l12 9M345 315H255l12 -9M255 315l12 9',f,3);
+  lower+=text(70,269,fmt(r.hp),h,15)+text(330,269,fmt(r.lp),l,15)+text(200,381,'Фильтр · давления в отборах, кПа');
  }
- const pipe=(a,c,t)=>s.fault==='swap'?'':path(`M${a} 205V${s.fault===t?217:242}`,c,5)+(s.fault===t?path(`M${a-11} 222h22m-22 8h22`,'var(--alarm)',5):'');
+ const lineY=flow?231:184;
+ const pipe=(x,end,c)=>path(`M${x} ${lineY}L${end} 242`,c,4);
  $('scheme').innerHTML=`<g font-family="system-ui" font-weight="550">
- ${text(200,27,'Ток петли  '+num(r.i)+' мА',f,18)}
- ${path('M200 80V66M200 47V39',f,2)}${text(200,60,'АЦП',ink,12)}
- ${path('M71 80H329V204H71Z',d,3,b)}
- ${path(`M200 80Q${x} 142 200 204H71V80Z`,'none',0,'#eeaa3326')}
- ${path(`M200 80Q${x} 142 200 204H329V80Z`,'none',0,'#268bed30')}
- ${path('M160 94V190M240 94V190',d,5)}
- ${path(`M200 80Q${x} 142 200 204`,f,5)}
- ${text(117,123,'HP',h,21)}${text(283,123,'LP',l,21)}
- ${text(117,152,fmt(r.h),h,15)}${text(283,152,fmt(r.l),l,15)}
- ${text(117,171,'кПа',h,12)}${text(283,171,'кПа',l,12)}
- ${path('M90 204l6 -5 8 10 8 -10 8 10 8 -10 8 10 8 -10 6 5',h)}
- ${path('M250 204l6 -5 8 10 8 -10 8 10 8 -10 8 10 8 -10 6 5',l)}
- ${pipe(120,h,'hp')}${pipe(280,l,'lp')}
- ${s.fault==='equal'?path('M120 225H280',f):s.fault==='swap'?path('M120 240L280 208',h)+path('M280 240L120 208',l):''}
- ${lower}</g>`;
+ ${text(200,24,'Ток петли  '+num(r.i)+' мА',f,17)}
+ ${text(82,51,'HP  '+fmt(r.h),h,15)}${text(318,51,'LP  '+fmt(r.l),l,15)}
+ ${text(200,51,'кПа',ink,13)}
+ ${pipe(146,s.fault==='swap'?280:120,level?'#bc9cff':h)}
+ ${pipe(254,s.fault==='swap'?120:280,l)}
+ ${s.fault==='equal'?path('M120 241H280',f):''}
+ <g id="processDiagram" style="pointer-events:visiblePainted;cursor:pointer">${lower}</g></g>`;
+}
+$('scheme').onclick=e=>{if(e.target.closest('#processDiagram'))highlight('primary')};
+$('diagram').onclick=e=>{
+ const b=e.currentTarget.getBoundingClientRect();
+ const key=RoseCell.pick(192*(e.x-b.left)/b.width-96,70-96*(e.y-b.top)/b.height,s.k);
+ if(key)highlight(key);
+};
+$('part').onchange=e=>highlight(e.target.value);
+for(let i=0;i<2;i++)for(const type of ['vent','block']){
+ $(type[0]+i).onclick=()=>{Rose.valve(s,type,i);highlight(type);update(0)};
 }
 function setMode(m){
- mode=m;view?.setMode(m);dirty=true;
+ mode=m;view?.setMode(m);details();dirty=true;
  document.querySelectorAll('[data-mode]').forEach(n=>press(n,n.dataset.mode===m));
 }
 function display(on){
@@ -69,7 +141,7 @@ function display(on){
  $('scheme').toggleAttribute('hidden',three);$('home').disabled=!three;$('labels').disabled=!three;
  $('marks').hidden=!three||!labels;$('leaders').toggleAttribute('hidden',!three||!labels);
  press($('three'),three);press($('two'),!three);press($('labels'),labels);
- $('caption').textContent=three?Rose.specs[s.k][1]:(view?'Прогиб мембраны увеличен':'WebGL 2 недоступен · схема');
+ details();
 }
 function select(k,reset=false){
  if(!codes.includes(k))k='CD';
@@ -87,6 +159,9 @@ function select(k,reset=false){
   };return n;
  }));
  for(const n of $('models').children)press(n,n.dataset.k===k);
+ $('v0').hidden=level;$('blocks').hidden=!flow;
+ $('part').replaceChildren(...Object.entries(notes()).map(([key,[name]])=>new Option(name,key)));
+ highlight(s.focus||'membrane');
  s.prevLen=-1;view?.build(k);setMode('solid');display(three);update(0);
 }
 function advance(dt){
@@ -106,6 +181,7 @@ function advance(dt){
 function update(dt){
  const r=advance(dt);
  const set=(id,v)=>{if($(id).textContent!==v)$(id).textContent=v};
+ if(!$('detail').hidden)controls(r,set);
  set('amps',num(r.i));set('pv','Δp '+fmt(r.pv)+' кПа');set('mini',num(r.i)+' мА');
  set('actual','Процесс Δp '+fmt(r.dp)+' кПа');
  set('hp','HP '+fmt(r.h)+' кПа');set('lp','LP '+fmt(r.l)+' кПа');
@@ -114,7 +190,7 @@ function update(dt){
  $('fill').style.width=Math.max(0,Math.min(100,(r.i-4)*6.25))+'%';
  const warning=s.fault!=='ok'||r.i<4-.001||r.i>20.001;
  $('note').classList.toggle('warn',warning);
- set('note',({
+ set('note',s.vent.some(Boolean)||s.block.some(Boolean)?'Камеры HP и LP показаны после вентилей. Сравните их перепад с процессом. Для возврата закройте дренажи и откройте входы.':({
  ok:warning?'Выход за шкалу. Проверьте знак и величину Δp.':Rose.flow(s.k)?'Перепад составляет '+num(r.dp/s.span*100,1)+' % шкалы. Сравните линейный выход и √Δp.':s.k==='L'?'Измените давление газа. В исправной схеме оно действует на обе стороны.':'Установите одинаковое давление на входах и проверьте ноль.',
  hp:'HP заперт на '+fmt(r.h)+' кПа. Измените процесс и сравните с показанием.',
  lp:'LP заперт на '+fmt(r.l)+' кПа. Измените '+(s.k==='L'?'давление газа.':'давление LP.'),

@@ -17,13 +17,22 @@
 <div class="tools"><button id="three">3D</button><button id="two">2D</button><span></span><button id="labels">Подписи</button><button id="home" aria-label="Начальный вид">⟲</button><button id="full" aria-label="На весь экран">⛶</button></div>
 <div id="stage">
 <canvas id="gl" aria-label="Вращение пальцем или мышью, масштаб щипком или колесом"></canvas>
+<canvas id="diagram" width="1536" height="768" hidden></canvas>
 <svg id="scheme" hidden viewBox="0 0 400 400" role="img" aria-label="Схема передачи давления и измерения перепада"></svg>
 <svg id="leaders" viewBox="0 0 400 400" preserveAspectRatio="none" aria-hidden="true"></svg>
 <div id="marks"></div>
 <div class="zoom"><button id="plus" aria-label="Приблизить">+</button><button id="minus" aria-label="Отдалить">−</button></div>
 </div>
-<div id="modes" class="tools"><button data-mode="solid">Сборка</button><button data-mode="cut">Разрез</button><button data-mode="xray">Рентген</button><button data-mode="explode">Разнести</button></div>
+<div id="modes" class="tools"><button data-mode="solid">Монтаж</button><button data-mode="cut">Разрез</button><button data-mode="cell">Ячейка</button><button data-mode="xray">Рентген</button><button data-mode="explode">Разнести</button></div>
 <div id="strip"><span id="caption"></span><b id="mini"></b></div>
+<p id="mountInfo"></p>
+<div id="detail" hidden>
+<div class="legend"><span id="legendHP">● HP</span><span>● LP</span><span>● Масло</span><span>→ Давление</span></div>
+<div class="tools" id="vents"><button id="v0"></button><button id="v1"></button></div>
+<div class="tools" id="blocks"><button id="b0"></button><button id="b1"></button></div>
+<div class="line"><select id="part" aria-label="Участок разреза"></select><b id="balance"></b></div>
+<p id="description"></p><small id="source"></small>
+</div>
 </section>
 <aside>
 <div class="panel">
@@ -60,9 +69,17 @@
 <p>При извлечении корня для x = Δp / Δp₁₀₀ выше 0,008 используем √x. До 0,006 сохраняем x, между ними соединяем участки прямой. Для обратного перепада стенд продолжает линейный участок до нижнего насыщения.</p>
 <p>Модель 3051C без ускоренных опций при 24 °C. Приняты задержка 45 мс, звено 55 мс, демпфирование 0,4 с, обновление 22 Гц. Для 3051L это учебная аппроксимация. Время конкретной сборки с разделителем требует расчёта в Instrument Toolkit.</p>
 <p>Габариты корпуса приближены по чертежам. Внутренние детали, опоры и обвязка условны. В 3D сечение цветом выделяет материал корпуса. Точки в потоке показывают направление, время движения условно. Стенд не заменяет руководство по эксплуатации производителя. Визуализация не предназначена для монтажа, поверки или подбора прибора.</p>
+<h3>Камеры и вентили</h3>
+<p>Коснитесь узла в разрезе или на схеме. Список под моделью открывает пояснения. Белые стрелки показывают действие давления с обеих сторон. Жёлтая стрелка показывает направление результирующего прогиба относительно пунктирного нуля. Масло остаётся в герметичных полостях. Только при сбросе движется стрелка у выхода дренажа.</p>
+<p>Для наглядности форма прогиба задана как (1 − (r/R)²)², масштаб изменяется по tanh(2Δp/Δp₁₀₀). Контур зажат, положение центра зависит от перепада до фильтрации сигнала. Прогиб, гофры и сечения каналов иллюстративны. Шкала прибора изменяет только визуальное увеличение прогиба и преобразование выхода.</p>
+<p>В учебной обвязке давление дано относительно общего нуля. Противодавление приёмника 90 кПа. Для каждой полости dP/dt = a(Pотбора − P) + b(90 кПа − P). При доступном подводе a = 3 с⁻¹, при открытом дренаже b = 6 с⁻¹. Закрытый путь даёт ноль. Коэффициенты выбраны для демонстрации, это не паспортные характеристики. Уравнивание объединяет два равных объёма. При прямой связи до воздействия на вентили потери и запаздывание подвода не учитываются.</p>
+<p>Показана учебная комплектация. В CD и расходомерах среда в отборах условно принята газообразной. У 3051L на LP газ, на HP фланцевое заполнение Silicone 200. Перестановка, уравнивание и закупорка на 3051L воспроизводят эквивалентное воздействие на сигнал давления. Стенд не задаёт порядок работы с реальной арматурой.</p>
+<h3>Монтаж</h3>
+<p>Для примеров с газом приборы размещены над горизонтальной трубой. Для 3051CD направление на фильтре принято по знаку перепада, расход не рассчитывается. Для 3051L верхний отбор соединён с газовым пространством при отсутствии конденсации. Прямые участки, арматура и сосуд сокращены. Примеры не задают монтажные размеры.</p>
+<p><a href="https://www.emerson.com/is/content/emerson/en/measurement-instrumentation/technical/products/pressure/documents/doc-rosemount-3051-00809-0100-4001.pdf#page=48" target="_blank" rel="noopener">00809-0100-4001 KB, PDF 48, 67</a> · отборы газа и сухая линия. <a href="https://www.emerson.com/is/content/emerson/en/measurement-instrumentation/technical/products/dp-flow/documents/product-data-sheet-rosemount-dp-flow-installation-and-flowmeter-orientation.pdf" target="_blank" rel="noopener">00813-1000-4485 CA</a> · ориентация расходомеров.</p>
 <h3>Источники</h3>
-<p>«Перепадчики.pdf», Emerson 00813-0107-4001 Rev WG, октябрь 2025, с. 7–10, 31–32, 48, 59, 68–72, 83, 85–88, 93, 97, 102.</p>
-<p><a href="https://www.emerson.com/is/content/emerson/en/measurement-instrumentation/technical/products/pressure/documents/doc-rosemount-3051-00809-0100-4001.pdf" target="_blank" rel="noopener">Emerson 00809-0100-4001 Rev KA</a> · §2.9, таблица 2-3, рис. A-2 и чертежи 3051L.</p>
+<p>«Перепадчики.pdf», Emerson 00813-0107-4001 Rev WG, октябрь 2025, с. 7–10, 31–32, 48, 59, 68–72, 83, 85–88, 93, 97–98, 102.</p>
+<p><a href="https://www.emerson.com/is/content/emerson/en/measurement-instrumentation/technical/products/pressure/documents/doc-rosemount-3051-00809-0100-4001.pdf" target="_blank" rel="noopener">Emerson 00809-0100-4001 Rev KB</a> · §2.9, таблица 2-3, рис. A-2 и чертежи 3051L.</p>
 <p><a href="https://www.emerson.com/is/content/emerson/en/measurement-instrumentation/technical/products/pressure/documents/dl-rmt-3051-coplanar-pressure-transmitter-76004.pdf#page=7" target="_blank" rel="noopener">Принцип работы ячейки</a> · <a href="https://www.emerson.com/is/content/emerson/en/measurement-instrumentation/technical/products/dp-flow/documents/technical-note-conditioning-orifice-technology-and-orifice-standards.pdf#page=4" target="_blank" rel="noopener">Диафрагма 405C</a></p>
 <p>Графика на базе <a href="https://github.com/AirsupHQ/machine-skill">Machine Skill · Airsup</a> и <a href="https://github.com/mrdoob/three.js/tree/r170">Three.js r170</a>. Для внешних ссылок нужна сеть.</p></dialog>
 </main>
@@ -71,6 +88,7 @@
 <script src="../../core/komoto/kit.js"></script>
 <!-- lab-kit:end -->
 <script src="../../core/instruments/model.js"></script>
+<script src="../../core/instruments/cell.js"></script>
 <script src="../../core/instruments/view.js"></script>
 <script src="../../core/instruments/ui.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(()=>{});</script>

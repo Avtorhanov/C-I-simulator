@@ -1,7 +1,7 @@
 // Версия меняется вместе с набором файлов. Кэш ограничен текущим каталогом приложения.
 const scope = new URL(self.registration.scope);
 const prefix = 'ci-simulator:' + scope.pathname + ':';
-const version = prefix + '0.7.0';
+const version = prefix + '0.8.0';
 const files = [
   'index.html', 'manifest.webmanifest', 'units/index.json',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
@@ -9,7 +9,7 @@ const files = [
   ...['style.css','three.r170.js','kit.js','esd-model.js','esd.js','model.js','diagram.js','view3d.js','ui.js'].map(x=>'core/komoto/'+x),
   ...['komoto-lv','komoto-xzv','esd-ball-rp'].map(id=>'units/drives/'+id+'/index.html'),
   'units/instruments/index.html',
-  ...['style.css','model.js','view.js','ui.js'].map(x=>'core/instruments/'+x),
+  ...['style.css','model.js','cell.js','view.js','ui.js'].map(x=>'core/instruments/'+x),
   'core/theme.css', 'core/sim-core.js'
 ];
 self.addEventListener('install', event => {

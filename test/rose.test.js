@@ -25,3 +25,41 @@ test('22 samples/s · delay · high clamp · square root knees',()=>{
  near(R.transfer(.006,true),.006);near(R.transfer(.008,true),Math.sqrt(.008));
  near(R.current(.25,true),12);near(R.current(.25,false),8);
 });
+
+for(const k of Object.keys(R.specs)){
+ test(k+' · vent responds only on connected chamber',()=>{
+  const s=R.init(k),initial=R.read(s);
+  R.valve(s,'vent',1);
+  const mid=R.step(s,.05);
+  A.ok(mid.l<initial.l&&mid.l>R.receiver);
+  const final=R.step(s,4);
+  near(final.h,initial.h);near(final.l,(initial.l+2*R.receiver)/3,.01);
+  R.valve(s,'vent',1);near(R.step(s,7).l,initial.l);
+  R.valve(s,'vent',0);
+  A.equal(s.vent[0],k!=='L');
+  near(R.step(s,5).h,k==='L'?initial.h:(initial.h+2*R.receiver)/3,.01);
+ });
+ if(R.flow(k))test(k+' · isolate, bleed, reseal, reconnect',()=>{
+  const s=R.init(k),h=R.read(s).h;
+  R.valve(s,'block',0);s.input=100;near(R.step(s,2).h,h);
+  R.valve(s,'vent',0);near(R.step(s,4).h,90000);
+  R.valve(s,'vent',0);near(R.step(s,2).h,90000);
+  R.valve(s,'block',0);near(R.step(s,8).h,R.process(s).hp);
+ });
+}
+test('CD · drain into receiver, both sides equal, opposite deflections',()=>{
+ const s=R.init('CD');
+ A.ok(R.bow(R.read(s).cell,s.span)>0);
+ R.valve(s,'vent',0);
+ near(R.step(s,9).cell,0);near(R.read(s).i,4);
+ s.input=110;A.ok(R.step(s,2).cell<0);
+ R.fault(s,'equal');near(R.step(s,2).cell,0);
+ near(R.bow(0,s.span),0);near(R.bow(-1,s.span),-R.bow(1,s.span));
+ near(R.profile(-1),0);near(R.profile(1),0);near(R.profile(0),1);
+});
+test('CD · plugged side can vent independently of feed',()=>{
+ const s=R.init('CD');
+ R.fault(s,'hp');R.valve(s,'vent',0);near(R.step(s,3).h,90000);
+ R.valve(s,'vent',0);s.input=150;near(R.step(s,3).h,90000);
+ R.fault(s,'ok');near(R.step(s,8).h,150000);
+});
