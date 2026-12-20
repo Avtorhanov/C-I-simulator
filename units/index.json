@@ -78,5 +78,25 @@
     "path": "units/instruments/index.html#CFP",
     "status": "beta",
     "version": "0.2.0"
+  },
+  {
+    "id": "atom",
+    "title": "АТОМ",
+    "subtitle": "Металлический фильтр, один Smart-сенсор и токовая петля",
+    "kind": "gas",
+    "category": "Газоанализаторы",
+    "path": "units/gas/index.html#atom",
+    "status": "beta",
+    "version": "0.1.0"
+  },
+  {
+    "id": "advant",
+    "title": "ЭРИС Advant 2",
+    "subtitle": "Два канала, общие пороговые реле и потеря связи с сенсором",
+    "kind": "gas",
+    "category": "Газоанализаторы",
+    "path": "units/gas/index.html#advant",
+    "status": "beta",
+    "version": "0.1.0"
   }
 ]

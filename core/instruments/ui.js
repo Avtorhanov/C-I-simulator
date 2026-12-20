@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id), num=(x,n=2)=>x.toFixed(n).replace('.',','),fmt=x=>num(x/1000);
 try{const theme=JSON.parse(localStorage.getItem('cis.skin')??'"navy"');if(theme)document.documentElement.dataset.skin=theme;else delete document.documentElement.dataset.skin}catch{}
 const codes=Object.keys(Rose.specs),states={},isFilm=new URLSearchParams(location.search).has('film');
-let view,s,three=true,mode='solid',labels=false,big=false,dirty=true,lastScheme='';
+let view,s,three=true,mode='solid',labels=false,dirty=true,lastScheme='';
 const press=(node,on)=>{if(node.getAttribute('aria-pressed')!==String(on))node.setAttribute('aria-pressed',String(on))};
 const explanations={
  CD:'Для примера выбран фильтр на газопроводе. HP подключён к отбору слева, LP справа. Задайте давления на отборах независимо. Установите HP = 120 кПа и LP = 100 кПа. На шкале 0–40 кПа это 50 %, ток 12 мА.',
@@ -90,9 +90,15 @@ function scheme(r){
  let lower='';
  if(flow){
   const a=s.k==='CFA',c=s.k==='CFC';
-  lower=path('M26 278H374M26 352H374',ink,4)+path('M120 239V278H181',h,3)+path('M280 239V278H219',l,3);
-  if(a)lower+=path('M191 279V349M192 316H211',ink,8)+path('M186 294V300M186 310V316M186 326V332',h,3);
-  else lower+=path(c?'M200 278V292M200 306V324M200 338V352':'M200 278V307M200 323V352',ink,9);
+  lower=path('M26 278H374V352H26Z','none',0,b)+path('M26 278H374M26 352H374',ink,4);
+  if(a){
+   lower+=path('M186 272H214V349H186Z',ink,2,d)
+    +path('M120 239V261H193V339',h,4)+path('M280 239V261H207V339',l,4);
+   for(const y of [291,307,323,339])lower+=path(`M184 ${y}H193`,h,3)+path(`M207 ${y}H216`,l,3);
+  }else{
+   lower+=path('M120 239V261H177V289',h,4)+path('M280 239V261H223V289',l,4);
+   lower+=path(c?'M200 274V292M200 306V324M200 338V356':'M200 274V307M200 323V356',ink,9);
+  }
   if(s.input>0)lower+=path('M51 315H112l-12 -9M112 315l-12 9M288 315H349l-12 -9M349 315l-12 9',f,3);
   if(!a){
    const holes=c?[[148,305],[168,305],[148,325],[168,325]]:[[158,315]];
@@ -102,19 +108,22 @@ function scheme(r){
   lower+=text(200,383,Rose.specs[s.k][1]);
  }else if(level){
   const y=351-87*s.input/3;
-  lower=path('M80 252H320V365H80Z',ink,3,b)+path(`M82 ${y}H318V363H82Z`,'none',0,'#1db5b955')+path('M120 241H60V350H80','#bc9cff',4)+path('M80 341V359',ink,5)+path('M280 241V252',l)+text(200,312,num(s.input,2)+' м',ink,20)+text(200,385,'Закрытый сосуд · сухая линия LP');
+  lower=path('M80 252H320V365H80Z',ink,3,b)+path(`M82 ${y}H318V363H82Z`,'none',0,'#1db5b955')+path('M120 240H60V350H86','#bc9cff',4)+path('M80 341V359M72 341V359',ink,5)+path('M280 240V261',l)+text(200,312,num(s.input,2)+' м',ink,20)+text(200,385,'Закрытый сосуд · сухая линия LP');
  }else{
-  lower=path('M23 285H377M23 344H377',ink,4)+path('M120 240V285',h,4)+path('M280 240V285',l,4);
+  lower=path('M23 285H377M23 344H377',ink,4)+path('M120 240V293',h,4)+path('M280 240V293',l,4);
   lower+=path('M182 276H218V353H182Z',d,3,b);
   for(let j=0;j<5;j++)lower+=path(`M186 ${290+12*j}l28 -8`,f,2);
   if(r.dp)lower+=path(r.dp>0?'M55 315H145l-12 -9M145 315l-12 9M255 315H345l-12 -9M345 315l-12 9':'M145 315H55l12 -9M55 315l12 9M345 315H255l12 -9M255 315l12 9',f,3);
   lower+=text(70,269,fmt(r.hp),h,15)+text(330,269,fmt(r.lp),l,15)+text(200,381,'Фильтр · давления в отборах, кПа');
  }
- const lineY=flow?231:184;
- const pipe=(x,end,c)=>path(`M${x} ${lineY}L${end} 242`,c,4);
+ const lineY=flow?231:185;
+ const pipe=(x,end,c)=>{
+  const p=`M${x} ${lineY}V${lineY+3}L${end} 241`;
+  return path(p,'var(--bg)',8)+path(p,c,4);
+ };
  $('scheme').innerHTML=`<g font-family="system-ui" font-weight="550">
  ${text(200,24,'Ток петли  '+num(r.i)+' мА',f,17)}
- ${text(82,51,'HP  '+fmt(r.h),h,15)}${text(318,51,'LP  '+fmt(r.l),l,15)}
+ ${text(78,49,'HP  '+fmt(r.h),h,15)}${text(322,49,'LP  '+fmt(r.l),l,15)}
  ${text(200,51,'кПа',ink,13)}
  ${pipe(146,s.fault==='swap'?280:120,level?'#bc9cff':h)}
  ${pipe(254,s.fault==='swap'?120:280,l)}
@@ -186,7 +195,7 @@ function update(dt){
  set('actual','Процесс Δp '+fmt(r.dp)+' кПа');
  set('hp','HP '+fmt(r.h)+' кПа');set('lp','LP '+fmt(r.l)+' кПа');
  set('out',num(s.input,s.k==='L'?2:1)+(s.k==='L'?' м':s.k==='CD'?' кПа':' %'));set('baseOut',num(s.base,1)+' кПа');
- set('hold',s.paused?'Пуск':'Пауза');press($('hold'),s.paused);press($('slow'),s.slow);
+ syncDock();set('hold',s.paused?'Пуск':'Пауза');press($('hold'),s.paused);press($('slow'),s.slow);
  $('fill').style.width=Math.max(0,Math.min(100,(r.i-4)*6.25))+'%';
  const warning=s.fault!=='ok'||r.i<4-.001||r.i>20.001;
  $('note').classList.toggle('warn',warning);
@@ -223,11 +232,13 @@ $('three').onclick=()=>display(true);$('two').onclick=()=>display(false);
 $('labels').onclick=()=>{labels=!labels;display(three)};
 $('home').onclick=()=>view?.reset();
 $('plus').onclick=()=>view.scale(1.23);$('minus').onclick=()=>view.scale(1/1.23);
-$('full').onclick=()=>{
- big=!big;$('full').setAttribute('aria-label',big?'Свернуть':'На весь экран');document.body.classList.toggle('big',big);press($('full'),big);
- if(big)$('scene').append($('live'));else document.querySelector('.second').before($('live'));
- dirty=true;
-};
+const syncDock=sceneDock({
+ scene:$('scene'),
+ read:()=>({value:$('out').textContent+'\n'+$('mini').textContent,paused:s.paused,low:s.input<=+$('drive').min,high:s.input>=+$('drive').max}),
+ adjust(d){const input=$('drive');if(d>0)input.stepUp();else input.stepDown();input.oninput({target:input});update(0)},
+ pause(){s.paused=!s.paused;update(0)}
+});
+addEventListener('resize',()=>{dirty=true});
 $('info').onclick=()=>$('help').showModal();
 document.querySelectorAll('[data-mode]').forEach(n=>n.onclick=()=>setMode(n.dataset.mode));
 $('csv').onclick=()=>{
@@ -237,7 +248,7 @@ $('csv').onclick=()=>{
 };
 addEventListener('keydown',e=>{
  if($('help').open||e.target.matches('input,button,select'))return;
- if(e.key==='Escape'&&big)$('full').click();
+
  if(e.code==='Space'){e.preventDefault();$('hold').click()}
  if(e.code==='KeyL')$('labels').click();if(e.code==='KeyS')$('slow').click();
 });

@@ -12,7 +12,7 @@ const tagOf=s=>s.kind==='esd'?'esd':s.rot?'xzv':'lv';
 const passKey={lv:'komoto-lv',xzv:'komoto-xzv',esd:'esd-ball-rp'};
 const fileName={lv:'2135-LV-301',xzv:'2146-XZV-708',esd:'31-XZV-700'};
 let s,diagram,lab,mode='solid',three=true,labels=false,failed=false,prev,tracking=false,seq=null,seqI=0;
-try{document.documentElement.dataset.skin=JSON.parse(localStorage.getItem('cis.skin')??'"navy"')}catch{}
+try{const t=JSON.parse(localStorage.getItem('cis.skin')??'"navy"');if(t)document.documentElement.dataset.skin=t;else delete document.documentElement.dataset.skin}catch{}
 const doc=(path,txt)=>`<a href="https://www.thaipnb.co.th/wp-content/uploads/2024/01/${path}.pdf" target="_blank" rel="noopener">${txt}</a>`;
 const ext=(href,txt)=>`<a href="${href}" target="_blank" rel="noopener">${txt}</a>`;
 const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
@@ -161,9 +161,9 @@ function render(force=false){
   }
   if(esd){put('third','№3  '+Number(o.o.diPst)+mA(2));$('third').classList.toggle('on',o.o.diPst);esdPanel(o)}
   for(const id of ['fault','status'])$(id).classList.toggle('bad',s.fault!=='ok');
-  put('miniValue',fmt(o.value)+(rot?'°':' мм'));
-  put('miniSet',s.input===(rot?1:20)?'Закрыть':'Открыть');
-  for(const id of ['hold','miniPause']){pressed($(id),s.paused);put(id,s.paused?'Продолжить':'Пауза')}
+  syncDock();
+  pressed($('hold'),s.paused);put('hold',s.paused?'Продолжить':'Пауза');
+
   pressed($('slow'),s.slow);
   put('reason',reason(o));
   faultInfo();
@@ -229,17 +229,23 @@ for(const b of $('parts').children)if(b.dataset.part!=null)b.onclick=()=>{s.part
 $('paz').onclick=()=>{B.command(s,'paz',!s.paz);render()};
 $('pst').onclick=()=>{B.command(s,'pst');render()};
 $('pilot').onclick=()=>{s.angle.pilot=!s.angle.pilot;render()};
-$('full').onclick=()=>{
-  const on=$('studio').classList.toggle('full');
-  pressed($('full'),on);$('minimal').hidden=!on;
-  $('full').setAttribute('aria-label',on?'Свернуть':'На весь экран');
-};
-document.addEventListener('keydown',e=>{if(e.key==='Escape' && $('studio').classList.contains('full'))$('full').click()});
-$('miniSet').onclick=()=>set(s.kind==='esd'||s.rot?+!s.input:s.input===20?4:20);
+const syncDock=sceneDock({
+ scene:$('studio'),
+ read(){
+  const o=model(s).observe(s),binary=s.kind==='esd'||s.rot,pilot=three&&s.part==='angle';
+  return {value:pilot?'Пилот':binary?fmt(o.value)+'°':fmt(s.input)+' мА\n'+fmt(o.value)+' мм',
+    paused:s.paused,binary:binary&&!pilot,low:pilot?!s.angle.pilot:s.input<=(binary?0:4),high:pilot?s.angle.pilot:s.input>=(binary?1:20)};
+ },
+ adjust(d){
+  if(three&&s.part==='angle'){s.angle.pilot=d>0;render();return}
+  set(s.kind==='esd'||s.rot?+(d>0):Math.max(4,Math.min(20,Math.round((s.input+d*.1)*10)/10)));
+ },
+ pause:()=>$('hold').click()
+});
 $('demand').oninput=e=>set(+e.target.value);
 $('fault').onchange=e=>{if(s.kind==='esd')B.setFault(s,e.target.value);else s.fault=e.target.value;render()};
 $('info').onclick=()=>$('help').showModal();
-$('hold').onclick=$('miniPause').onclick=()=>{s.paused=!s.paused;prev=null;render()};
+$('hold').onclick=()=>{s.paused=!s.paused;prev=null;render()};
 $('slow').onclick=()=>{s.slow=!s.slow;render()};
 $('reset').onclick=()=>reset();
 $('practice').onclick=()=>{const n=model(s).goals(s).length;if(s.task<0||s.task===n)reset(true);else{s.task=-1;render()}};

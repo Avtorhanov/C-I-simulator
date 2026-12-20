@@ -1,4 +1,4 @@
-// Package the catalog and both labs for file://. Reuse shared scripts once.
+// Package the catalog and all labs for file://. Reuse shared scripts once.
 const fs=require('node:fs'),path=require('node:path');
 const read=p=>fs.readFileSync(path.resolve(__dirname,'..',p),'utf8');
 let catalog=read('index.html').replace(/<link [^>]+>/g,'')

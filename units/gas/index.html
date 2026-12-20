@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru" data-skin="navy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Газоанализаторы · C&amp;I Simulator</title>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="stylesheet" href="../../core/theme.css">
+<link rel="stylesheet" href="../../core/instruments/style.css">
+<style>
+#stage{height:clamp(345px,calc(100dvh - 298px),655px)}
+#scheme{pointer-events:none}
+#marks b{font-size:clamp(10px,1vw,12px);max-width:35%}
+#status{font-weight:700;color:var(--fluid)}
+[data-alarm] #status{color:var(--alarm)}
+[data-fault] #status{color:var(--wire)}
+#modelName{color:var(--muted);font:500 12px var(--f-mono)}
+#channels,#presets{margin:12px 0}
+#channels button{white-space:pre-line;line-height:1.55;font:600 13px/1.6 var(--f-mono)}
+#channels [aria-pressed=true]{color:var(--fluid);background:color-mix(in srgb,var(--fluid) 10%,var(--panel));border-color:var(--fluid)}
+#channels .trip{box-shadow:inset 0 -3px var(--alarm)}
+#readout{margin:10px 0}
+#driveName{font-weight:600}
+#task{margin-top:10px}
+#practice{width:100%;margin-top:8px}
+#plot{width:100%;display:block}
+#strip{display:flex;padding-top:8px;gap:8px;border-top:1px solid var(--line);font-size:12px}
+#state{font-weight:600;color:var(--ink);text-align:right}
+#strip strong{color:var(--fluid)}
+#desc{margin:8px 0 0;font-size:12px}
+#methods p{color:var(--ink)}
+#diagram2d{width:100%;height:100%;position:absolute;inset:0}
+#gl{background:radial-gradient(ellipse 29% 3% at 50% 95%,#0003,transparent)}
+@media(max-width:780px){#stage{height:clamp(270px,37dvh,415px)}header strong{font-size:12px}#strip{font-size:11px}}
+@media(max-width:360px){header strong{font-size:11px}header{gap:2px}.panel{padding:10px}#channels button{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<header><a class="back" href="../../index.html">← Каталог</a><strong>Газоанализаторы</strong><button id="info">О модели</button></header>
+<nav><button data-id="atom">АТОМ</button><button data-id="advant">ЭРИС Advant 2</button></nav>
+<div class="layout">
+<section id="scene">
+<div class="tools"><button id="three">3D</button><button id="two">2D</button><span></span><button id="labels">Подписи</button><button id="home" aria-label="Исходный ракурс">⟲</button><button id="full" aria-label="На весь экран">⛶</button></div>
+<div id="stage">
+<canvas id="gl" aria-label="Вращение пальцем и масштабирование щипком"></canvas>
+<canvas id="diagram2d" width="1248" height="1200" aria-label="Измерительный модуль, передача сигнала и токовый выход" hidden></canvas>
+<div id="marks"></div>
+<div class="zoom"><button id="plus" aria-label="Приблизить">+</button><button id="minus" aria-label="Отдалить">−</button></div>
+</div>
+<div id="modes" class="tools"><button data-mode="solid">Сборка</button><button data-mode="cut">Разрез</button><button data-mode="xray">Рентген</button><button data-mode="explode">Разнести</button></div>
+<div id="strip"><span id="modelName"></span><span id="state"></span></div>
+<p id="desc"></p>
+</section>
+<aside>
+<section class="panel">
+<div class="line"><small id="kind"></small><button id="hold">Пауза</button></div>
+<h1 id="title"></h1>
+<div id="channels" class="tools"><button data-channel="0"></button><button data-channel="1"></button></div>
+<div class="line" id="readout"><div class="hero"><span id="amps"></span> <i>мА</i></div><div class="read"><b id="pv"></b><small id="status"></small></div></div>
+<div class="bar"><div id="fill"></div></div>
+<div class="line values"><small id="limits"></small><small id="t90"></small></div>
+<div class="line"><label for="drive" id="driveName"></label><output id="out"></output></div>
+<input type="range" min="0" max="120" step="1" id="drive">
+<div id="presets" class="tools"></div>
+<div class="line"><label for="fault">Отказ</label><select id="fault"><option value="ok">Исправно</option><option value="sensor">Нет связи с сенсором</option><option value="loop">Обрыв петли</option></select></div>
+<p id="note"></p>
+<div class="tools"><button id="slow">×0,25</button><button id="reset">Сброс</button><button id="csv">CSV ↓</button></div>
+<button id="practice">Начать практику →</button><p id="task" hidden></p>
+</section>
+<section class="panel trend"><div class="line"><b>Отклик за 30 с</b><small id="clock"></small></div>
+<svg id="plot" viewBox="0 0 320 91"><path d="M1 8H319M1 45H319M1 82H319" stroke="var(--line)"/><path id="goal" stroke="var(--wire)" stroke-width="1.7" fill="none" stroke-dasharray="4 3"/><path id="trace" fill="none" stroke="var(--fluid)" stroke-width="2.5"/></svg>
+<div class="line"><small style="color:var(--wire)">Газ у сенсора</small><small style="color:var(--fluid)">Показание</small></div></section>
+</aside>
+</div>
+<dialog id="methods"><form method="dialog"><button aria-label="Закрыть">✕</button></form>
+<h2>Как устроен стенд</h2>
+<p>Учебная конфигурация. Шкала CH₄ принята 0–100 % НКПР, пороги 10 и 20 % НКПР. Для CO выбраны 0–100 мг/м³ и пороги 20 и 50 мг/м³. Эти числа не предназначены для настройки защит. Порог включается при достижении значения, гистерезис не моделируется.</p>
+<p>В режиме измерения I = 4 + 16 C/Cмакс, мА. При ступени концентрации показание приближается к новому значению по закону C(t) = Cвх + (C₀ − Cвх) · 10<sup>−t/T₉₀</sup>. Это модель первого порядка. Температурная зависимость, перекрёстная чувствительность и погрешность не учитываются. Прогрев и сервисные операции не воспроизводятся.</p>
+<p><b>АТОМ IR</b> · РУСГ.413216.001РЭ, версия 1.2, с. 9–14, 36, 48, 87–88. T₉₀ = 10 с. Металлический фильтр встроен в крышку сенсора. При потере связи выход 1,5 мА, при превышении диапазона показаний 23 мА.</p>
+<p><b>ЭРИС Advant 2 IR EC</b> · РЭ, с. 6–7, 9–14, 22–24, 43–45, 83. Взяты нижние границы времени отклика IR и EC, 5 и 15 с соответственно. Выбрана комплектация с общими пороговыми реле. Ток выводится для выбранного канала. При потере связи 1,5 мА, при превышении диапазона 22 мА.</p>
+<p>В упражнении граница показаний принята равной концу учебной шкалы. Обрыв внешней петли обнуляет ток у приёмника при сохранённом питании прибора. Внутренние размеры, расположение плат, световые импульсы внутри секунды и пути передачи сигнала условны. Схема 2D показывает функциональные связи.</p>
+<small>Three.js r170 · Machine Skill / Airsup · адаптировано для C&amp;I Simulator</small>
+</dialog>
+</main>
+<script src="../../core/komoto/three.r170.js"></script>
+<script src="../../core/komoto/kit.js"></script>
+<script src="../../core/fullscreen.js"></script>
+<script src="../../core/gas/model.js"></script>
+<script src="../../core/gas/view.js"></script>
+<script src="../../core/gas/diagram.js"></script>
+<script src="../../core/gas/ui.js"></script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(()=>{})</script>
+</body>
+</html>

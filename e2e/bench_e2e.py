@@ -8,6 +8,7 @@ import subprocess
 import threading
 from playwright.sync_api import sync_playwright
 
+FALLBACK = os.getenv('TEST_2D') == '1'
 ROOT = Path(__file__).resolve().parents[1]
 ITEMS = json.loads((ROOT / 'units/index.json').read_text())
 UNITS = [i['id'] for i in ITEMS if i['category']=='Приводы']
@@ -18,17 +19,18 @@ class Handler(SimpleHTTPRequestHandler):
 
 def komoto(page, unit):
     tag={'komoto-lv':'lv','komoto-xzv':'xzv','esd-ball-rp':'esd'}[unit]
-    assert not page.is_disabled('#three'), 'WebGL 2 required for 3D smoke test'
+    assert page.is_disabled('#three') == FALLBACK
     page.click('#hold')
     before=page.inner_text('#actual')
     page.click('#two')
     assert page.is_visible('#scheme') and page.is_visible({'lv':'#rod','xzv':'#disc','esd':'#ball'}[tag])
-    page.click('#three')
-    assert page.is_visible('#gl') and before==page.inner_text('#actual')
-    for mode in ('cut','xray','explode','solid'):
-        page.click(f'[data-mode="{mode}"]')
+    if not FALLBACK:
+        page.click('#three')
+        assert page.is_visible('#gl') and before==page.inner_text('#actual')
+        for mode in ('cut','xray','explode','solid'):
+            page.click(f'[data-mode="{mode}"]')
     page.click('#hold')
-    if tag=='esd':
+    if tag=='esd' and not FALLBACK:
         for part in ('fr','booster','lsb','angle'):
             page.click(f'[data-part="{part}"]')
         page.click('#pilot')
@@ -93,15 +95,16 @@ def komoto(page, unit):
 def instrument(page,unit):
     page.wait_for_selector('#title')
     assert page.inner_text('#title') == 'Rosemount '+unit
-    assert not page.is_disabled('#three')
+    assert page.is_disabled('#three') == FALLBACK
     for w,h in [(320,568),(390,844),(844,390),(1280,800),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(unit,w)
-    page.click('#labels')
-    for mode in ('cut','xray','explode','solid'):
-        page.click(f'[data-mode="{mode}"]')
+    if not FALLBACK:
+        page.click('#labels')
+        for mode in ('cut','xray','explode','solid'):
+            page.click(f'[data-mode="{mode}"]')
     page.click('#full')
-    assert page.is_visible('#drive')
+    assert page.is_visible('#increase') and page.is_hidden('#drive')
     page.click('#full')
     page.click('#two')
     assert page.is_visible('#scheme') and page.is_visible('#diagram')
@@ -111,9 +114,10 @@ def instrument(page,unit):
     assert 'силиконовое' in page.inner_text('#description')
     page.click('#v1')
     page.wait_for_function("document.querySelector('#lp').innerText.startsWith('LP 93,33')")
-    page.click('#three')
-    page.click('[data-mode="cell"]')
-    assert page.locator('#v1').get_attribute('aria-pressed')=='true'
+    if not FALLBACK:
+        page.click('#three')
+        page.click('[data-mode="cell"]')
+        assert page.locator('#v1').get_attribute('aria-pressed')=='true'
     page.click('#v1')
     page.click('#two')
     page.click('#practice')
@@ -138,6 +142,58 @@ def instrument(page,unit):
     assert page.is_hidden('#task')
     print('✓ Прибор',unit,flush=True)
 
+def gas(page,item):
+    assert page.inner_text('#title') == item['title']
+    assert page.is_disabled('#three') == FALLBACK
+    if not FALLBACK:
+        for mode in ('cut','xray','explode','solid'):
+            page.click(f'[data-mode="{mode}"]')
+    page.click('#two')
+    assert page.is_visible('#diagram2d')
+    if item['id']=='advant':
+        page.click('[data-channel="1"]')
+        page.click('[data-v="60"]')
+        page.click('[data-channel="0"]')
+        page.click('[data-channel="1"]')
+        assert page.input_value('#drive')=='60'
+    page.click('#practice')
+    page.click('[data-v="15"]')
+    page.wait_for_function("document.querySelector('#task').innerText.includes('50 %')")
+    page.click('[data-v="50"]')
+    page.wait_for_function("document.querySelector('#task').innerText.includes('Отключите')")
+    page.select_option('#fault','sensor')
+    assert page.inner_text('#amps')=='1,50'
+    page.select_option('#fault','loop')
+    page.wait_for_function("document.querySelector('#task').innerText.includes('пройдена')")
+    assert page.inner_text('#amps')=='0,00'
+    page.click('#reset')
+    assert page.inner_text('#amps')=='4,00'
+
+def folder(item):
+    return '[data-dir="'+{'Приводы':'drives','Приборы':'instruments','Газоанализаторы':'gas'}[item['category']]+'"]'
+
+def dock(page):
+    page.click('#full')
+    for w,h in [(320,568),(844,390),(390,844)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        assert page.evaluate("""() => {
+          const stage=document.querySelector('#stage').getBoundingClientRect();
+          const buttons=Array.from(document.querySelectorAll('button')).filter(b=>b.offsetWidth && b.closest('.full'));
+          return stage.height>190 && buttons.length===4 && buttons.every(b=>{
+           const rect=b.getBoundingClientRect();
+           return rect.top>=stage.bottom-1 && rect.left>=0 && rect.right<=innerWidth+1 && rect.bottom<=innerHeight+1;
+          })
+        }"""),(w,h)
+    page.click('#miniPause')
+    assert page.inner_text('#miniPause')=='▶'
+    if page.is_enabled('#increase'):
+        page.click('#increase')
+        assert page.is_enabled('#decrease')
+        page.click('#decrease')
+    page.click('#miniPause')
+    page.keyboard.press('Escape')
+    assert page.is_hidden('#minimal')
+
 def run(browser, url):
     ctx = browser.new_context(device_scale_factor=float(os.getenv('TEST_DPR','1')),viewport={'width':390,'height':844}, is_mobile=True, has_touch=True)
     page = ctx.new_page()
@@ -155,8 +211,15 @@ def run(browser, url):
     for item in ITEMS:
         print('Стенд',item['id'],flush=True)
         unit=item['id']
-        page.click('[data-dir="drives"]' if unit in UNITS else '[data-dir="instruments"]')
+        page.click(folder(item))
         page.click(f'a[data-id="{unit}"]')
+        page.wait_for_selector('#stage')
+        dock(page)
+        if item['kind']=='gas':
+            gas(page,item)
+            page.click('.back')
+            page.wait_for_url(url+'index.html')
+            continue
         if unit not in UNITS:
             instrument(page,unit)
             page.click('.back')
@@ -171,7 +234,7 @@ def run(browser, url):
         page.click('.back')
         page.wait_for_url(url+'index.html')
     assert f'{len(ITEMS)} из {len(ITEMS)}' in page.inner_text('#progress')
-    for unit in UNITS+['instruments']:
+    for unit in UNITS+['instruments','gas']:
         page.goto(url+'units/'+unit+'/?offline')
         page.wait_for_selector('#stage')
         page.goto((ROOT/'dist'/(unit+'.html')).as_uri())
@@ -180,10 +243,12 @@ def run(browser, url):
     page.goto((ROOT/'dist'/'CI-Simulator.html').as_uri())
     for item in ITEMS:
         print('Стенд',item['id'],flush=True)
-        page.click('[data-dir="drives"]' if item['id'] in UNITS else '[data-dir="instruments"]')
+        page.click(folder(item))
         page.click(f'a[data-id="{item["id"]}"]')
         lab=page.frame_locator('iframe')
         lab.locator('#stage').wait_for()
+        if item['kind']=='gas':
+            assert item['title']==lab.locator('#title').inner_text()
         if item['kind']=='dp':
             assert item['title']==lab.locator('#title').inner_text()
             lab.locator('[data-k="L"]').click()
@@ -198,7 +263,7 @@ if __name__=='__main__':
     subprocess.run(['npm','run','build'],cwd=ROOT,check=True)
     with ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=str(ROOT))) as server, sync_playwright() as p:
         threading.Thread(target=server.serve_forever,daemon=True).start()
-        browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
+        browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--disable-webgl'] if FALLBACK else ['--enable-unsafe-swiftshader'])
         run(browser,f'http://127.0.0.1:{server.server_port}/')
         browser.close()
         server.shutdown()
