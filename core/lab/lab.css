@@ -83,3 +83,120 @@ button{touch-action:manipulation;cursor:pointer}button:disabled{opacity:.42}
 .big .full #minimal input{display:block;width:100%}
 .big .full #minimal .line{font-size:11px}
 @media(max-width:360px){.big .full #minimal #param{display:none}.big .full #minimal .line{justify-content:center}}
+
+/* Вкладки: семь приводов в две строки */
+#tabs.many{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
+#tabs.many button{grid-column:span 3;min-width:0;padding:9px 1px}
+#tabs.many button:nth-child(-n+3){grid-column:span 4}
+
+/* Общий ЖК и подсказки по кнопкам */
+.lcdG{color:#17251f;border:1cqw solid #211c22;background:linear-gradient(125deg,#abb596,#dee3c3 58%,#adb59c);box-shadow:inset 1px 3px 6px #1921148c;font-family:var(--f-mono);padding:1.2cqw 1.6cqw;min-width:0;overflow:hidden}
+.blink{animation:lcdBlink 1s steps(1) infinite}
+@keyframes lcdBlink{50%{opacity:.15}}
+#hmi [data-key].cue{outline:3px solid var(--fluid);outline-offset:2px;border-radius:12px;animation:cue 1.4s ease-in-out infinite}
+@keyframes cue{50%{outline-color:transparent}}
+@media(prefers-reduced-motion:reduce){.blink,#hmi [data-key].cue{animation:none}}
+
+/* TS800: светлый корпус, клеммы слева, ЖК и четыре кнопки справа */
+.case.tsCase{grid-template-columns:33% 13% 54%;background:linear-gradient(125deg,#eef0f2,#c8cdd3);border-color:#8f98a1;box-shadow:inset 0 0 0 3px #b2b9c0,0 6px 12px #02070c70;padding:2.2cqw 2cqw 1.4cqw;color:#3a4148;gap:1cqw 0}
+.tsTerm{display:flex;flex-direction:column;gap:1.6cqw;min-width:0}
+.tsAl{display:grid;grid-template-columns:1fr 1fr;font:600 2.6cqw var(--f-mono);text-align:center}
+.tsAl b{grid-column:1/-1;display:flex;justify-content:space-around;background:linear-gradient(#5fb36d,#2f7f43);padding:1cqw;border-radius:.6cqw;box-shadow:0 1px 0 #1d4f2a}
+.tsAl small{grid-column:1/-1;font-size:2.4cqw}
+.tsBlk{display:flex;gap:1.4cqw;align-items:stretch}
+.tsBlk b{display:flex;flex-direction:column;justify-content:space-between;background:#16181b;padding:1cqw;border-radius:.6cqw}
+.tsBlk span{font:600 2.6cqw/2.05 var(--f-mono)}
+.tsAl i,.tsBlk i,.smBank i,.mxBank i{display:block;width:3.4cqw;height:3.4cqw;border-radius:50%;background:radial-gradient(circle,#4a4f55 18%,#c8ced3 22% 55%,#7f868c 60%);box-shadow:0 0 0 1px #0007}
+.tsBlk i{margin:.4cqw 0}
+.tsNote{font:2.2cqw/1.3 var(--f-mono);opacity:.8}
+.tsMid{display:flex;flex-direction:column;align-items:center;gap:2cqw;font:600 2.4cqw var(--f-mono);padding-top:2cqw}
+.tsShaft{width:7cqw;height:7cqw;border-radius:50%;background:radial-gradient(circle,#c7ccd0 20%,#1f5b3c 24% 70%,#11351f 74%);margin-top:3cqw}
+.tsFace{min-width:0}
+.tsLcd{min-height:24cqw;display:flex;flex-direction:column;gap:.5cqw}
+.tsIcons{display:flex;flex-wrap:wrap;gap:.4cqw 1.2cqw;font:700 1.9cqw var(--f-mono)}
+.tsIcons i,.smIcons i{font-style:normal;opacity:.1}.tsIcons .lit,.smIcons .lit{opacity:1}
+.tsTop{display:flex;justify-content:space-between;font:600 2.3cqw var(--f-mono);min-height:2.8cqw}
+.tsMain{display:flex;justify-content:flex-end;align-items:baseline;gap:1cqw;min-height:8cqw}
+.tsVal{font:500 8.4cqw/1 var(--f-mono);letter-spacing:-.5cqw;transform:skew(-4deg)}
+.tsUnit{font:700 2.6cqw var(--f-mono);min-width:3cqw}
+.tsBar{height:1.1cqw;background:#0001;border-radius:1cqw;overflow:hidden}.tsBar i{display:block;height:100%;width:0;background:#17251f}
+.tsText{font:600 5.2cqw/1.1 var(--f-mono);letter-spacing:-.2cqw;white-space:pre;text-align:center;border-top:1px solid #56604e;padding-top:.6cqw;min-height:6cqw}
+.tsKeys{display:flex;margin-top:1.4cqw;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tsKeys button{flex:1;min-width:0;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:0;padding:0;color:#2d343b;font:700 4.6cqw system-ui;touch-action:none;background:radial-gradient(circle at 50% 38%,#fff 0 22%,#e3e7ea 23% 40%,transparent 41%)}
+.tsKeys span{font:600 2.2cqw var(--f-mono);margin-top:.4cqw}
+.tsKeys button.down,.tsKeys button:active{background:radial-gradient(circle at 50% 40%,#d4dadf 0 40%,transparent 41%)}
+.tsWarn{grid-column:1/-1;margin:0;font:2.3cqw/1.3 var(--f-ui);color:#4a3a14}
+
+/* SAMSON 3730-3: клеммы и дроссель слева, ЖК, поворотная кнопка, INIT и переключатель */
+.case.smCase{grid-template-columns:26% 74%;background:linear-gradient(125deg,#5d6872,#2c3640);border-color:#6f7d88;padding:2.2cqw 2cqw 2cqw 1.5cqw;color:#e8edf1;gap:0 2cqw}
+.smTerm{display:flex;flex-direction:column;justify-content:space-between;gap:2cqw}
+.smBank,.mxBank{display:flex;align-items:center;gap:1.4cqw;font:600 2.6cqw/1.6 var(--f-mono)}
+.smBank b,.mxBank b{display:flex;flex-direction:column;gap:1cqw;padding:1cqw;background:linear-gradient(90deg,#2c543c,#58955b);border-radius:.6cqw}
+.smBank small,.mxBank small{writing-mode:vertical-rl;font-size:2.2cqw;opacity:.85}
+.smBank.dim{opacity:.45}
+.smQ{display:flex;align-items:center;gap:1.4cqw;font:700 2.8cqw var(--f-mono)}
+.smQ i{width:6cqw;height:6cqw;border-radius:50%;background:radial-gradient(circle,#2b3339 0 18%,#a9b3bb 20% 60%,#59636b 64%);box-shadow:0 1px 2px #000a}
+.smFace{min-width:0;display:flex;flex-direction:column;gap:2cqw}
+.smLcd{min-height:20cqw;display:flex;flex-direction:column;gap:.8cqw;transition:transform .3s}
+.smLcd.rot{transform:rotate(180deg)}
+.smIcons{display:flex;gap:1.6cqw;flex-wrap:wrap;font:700 2.2cqw var(--f-mono)}
+.smRow{display:flex;align-items:baseline;gap:1.4cqw}
+.smCode{font:700 2.8cqw var(--f-mono);min-width:10cqw}
+.smVal{flex:1;text-align:right;font:500 9cqw/1.05 var(--f-mono);letter-spacing:-.4cqw;transform:skew(-4deg);white-space:nowrap}
+.smUnit{font:700 3cqw var(--f-mono);min-width:3cqw}
+.smBar{height:1.2cqw;background:#0001;border-radius:1cqw;overflow:hidden}.smBar i{display:block;height:100%;width:0;background:#17251f}
+.smCtl{display:flex;align-items:center;justify-content:space-between;gap:2cqw}
+.smKnob{position:relative;display:flex;align-items:center;width:34cqw;height:22cqw;border-radius:11cqw;background:radial-gradient(circle at 50% 45%,#4f5a63,#1e262d 70%);box-shadow:0 2px 5px #000b,inset 0 1px 1px #fff3;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.smKnob button{flex:1;height:100%;min-height:44px;background:none;border:0;color:#e9eef2;font:700 6cqw system-ui;touch-action:none;padding:0}
+.smKnob .smPress{flex:0 0 13cqw;height:13cqw;min-height:44px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#8f9ba4,#38434c);font-size:3.4cqw;box-shadow:0 2px 3px #000a}
+.smKnob button.down,.smKnob button:active{color:var(--fluid)}
+.smKnob .smPress.down,.smKnob .smPress:active{transform:translateY(1px);background:#6f7b84}
+.smSide{display:flex;flex-direction:column;align-items:stretch;gap:2cqw;min-width:0;flex:1}
+.smInit{min-height:44px;border-radius:2cqw;background:#1b2228;color:#ffd257;border:2px solid #44515a;font:700 3.2cqw var(--f-mono);touch-action:none}
+.smInit.down,.smInit:active{background:#3a4650}
+.smSlide{position:relative;display:grid;grid-template-columns:1fr 6cqw 1fr;align-items:center;gap:1cqw;min-height:44px;padding:1cqw;background:#1b2228;border:1px solid #44515a;border-radius:2cqw;color:#e8edf1;font:600 2.1cqw/1.1 var(--f-mono);touch-action:manipulation}
+.smSlide i{height:4cqw;border-radius:2cqw;background:#55616b;position:relative}
+.smSlide i:after{content:'';position:absolute;top:-.4cqw;left:-.2cqw;width:3.2cqw;height:4.8cqw;border-radius:1cqw;background:#ffd257;transition:left .2s}
+.smSlide.atc i:after{left:3cqw}
+.smSlide span:first-child{opacity:1}.smSlide span:last-child{opacity:.4}
+.smSlide.atc span:first-child{opacity:.4}.smSlide.atc span:last-child{opacity:1}
+
+/* Maxonic: чёрная панель, ЖК, кнопки A/M ▼ ▲, клеммы справа */
+.case.mxCase{grid-template-columns:72% 28%;background:linear-gradient(125deg,#25272b,#0d0e10);border-color:#3b3f45;padding:2.4cqw;color:#d9dde1;gap:0 2cqw}
+.mxFace{min-width:0;display:flex;flex-direction:column;gap:2cqw}
+.mxLcd{min-height:22cqw;display:flex;flex-direction:column;justify-content:center}
+.mxBig{font:500 12cqw/1 var(--f-mono);letter-spacing:-.6cqw;text-align:right;transform:skew(-4deg);white-space:nowrap}
+.mxRow{display:flex;justify-content:space-between;font:700 4.2cqw var(--f-mono);border-top:1px solid #56604e;margin-top:.8cqw;padding-top:.6cqw}
+.mxKeys{display:flex;gap:2cqw;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mxKeys button{flex:1;min-height:44px;border-radius:50px;background:radial-gradient(circle at 50% 35%,#3c4046,#141518 70%);border:1px solid #4a4f56;color:#e9ecef;font:700 4cqw system-ui;touch-action:none;padding:1.4cqw 0}
+.mxKeys button.down,.mxKeys button:active{background:#5a6068}
+.mxTerm{display:flex;flex-direction:column;justify-content:space-around;gap:2cqw}
+
+/* Учебник */
+#tutor{background:var(--bg);border-radius:8px;padding:9px 10px;margin:0 0 8px;font-size:13px;line-height:1.42}
+#tutor .line{gap:6px}#tTitle{font-size:14px}#tProg{font:600 12px var(--f-mono);color:var(--fluid);white-space:nowrap}
+#tGoal{margin:4px 0 6px;opacity:.85}
+#tSteps{list-style:none;margin:0;padding:0;counter-reset:st}
+#tSteps li{counter-increment:st;position:relative;padding:4px 0 4px 26px;border-top:1px solid var(--line)}
+#tSteps li:before{content:counter(st);position:absolute;left:0;top:4px;width:19px;height:19px;border-radius:50%;border:1px solid var(--line);font:600 11px/19px var(--f-mono);text-align:center}
+#tSteps li.ok{opacity:.6}#tSteps li.ok:before{content:'✓';background:var(--fluid);color:var(--bg);border-color:transparent}
+#tSteps li.now{font-weight:600}#tSteps li.now:before{border-color:var(--fluid);color:var(--fluid);box-shadow:0 0 0 2px var(--fluid)}
+#tCheck{margin-top:8px;padding:8px;border:1px dashed var(--fluid);border-radius:8px}
+#tCheck p{margin:0 0 6px}#tAsk{width:100%;max-width:none;min-height:38px;margin-bottom:6px}
+#tConfirm{width:100%;min-height:42px;background:var(--fluid);color:var(--bg);border-color:transparent;font-weight:700}
+#tMsg{margin:6px 0 0;color:var(--wire)}#tDone{margin:6px 0 0;color:var(--fluid);font-weight:600}
+
+/* Журнал операций */
+.jHead{gap:6px}.jTabs{display:flex;gap:4px;flex:1;justify-content:center}.jTabs button{padding:5px 8px;font-size:12px}
+#jFull{flex:0 0 36px;padding:4px;font-size:16px}
+#jOpsBox .line{margin:8px 0 4px;gap:6px}#jDev{flex:1;min-height:34px;max-width:none}#jCount{font:11px var(--f-mono);white-space:nowrap}
+#ops{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto}
+#ops li{display:grid;gap:1px;padding:7px 0;border-top:1px solid var(--line);font-size:12px}
+#ops li b{font-size:13px;color:var(--fluid)}#ops li span{font:11px var(--f-mono);opacity:.85}#ops li small{opacity:.75;line-height:1.35}
+#ops li.empty{opacity:.7;font-size:12px}
+#jOpsBox .tools{margin-top:6px}
+#journal.open{position:fixed;inset:0;z-index:60;margin:0;border-radius:0;overflow:auto;visibility:visible;padding:14px max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+#journal.open #ops,#journal.open #log{max-height:none}
+#journal.open #ops li{font-size:13px}#journal.open #ops li b{font-size:15px}
+body.journalOpen{overflow:hidden}
+.lcdG small,.lcdG strong{color:inherit;opacity:1}

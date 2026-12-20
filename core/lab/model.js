@@ -18,9 +18,12 @@ const meta={
  booster:['Усилитель расхода','AVB-1133','Сигнал SIG','бар',0,6,.1,3,'Засор выхлопа'],
  sov:['Соленоид 3/2 НЗ','ESV-31C-D24K-FH50','Катушка','В',0,24,24,0,'Обрыв катушки'],
  asd:['Позиционер','ASD-5000','Петля','мА',4,20,.1,4,'Нет воздуха']};
-const codes={'komoto-lv':'plug','komoto-xzv':'disc',ball:'ball',fr:'fr',asd:'asd',booster:'booster',sov:'sov'};
+const codes={'komoto-lv':'plug','komoto-xzv':'disc',ball:'ball',fr:'fr',booster:'booster',sov:'sov',asd:'asd',ts800:'asd',samson:'asd',maxonic:'asd'};
 const firstDevice=document.body.dataset.initial||location.hash.slice(1);
 let id=codes[firstDevice]||'fr',valve=['plug','disc','ball'].includes(id),m=meta[id],s;
+// dev — конкретный позиционер. Физика стенда у всех общая (id 'asd'), панель своя.
+const dev=id==='asd'?firstDevice:id,engine=()=>dev!=='asd'&&globalThis.Positioners?.active||null;
+if(id==='asd'&&dev!=='asd'){m=[...m];m[1]=({ts800:'TS800',samson:'SAMSON 3730-3',maxonic:'Maxonic'})[dev]}
 function initial(){
  return {viewID:id,t:0,cmd:m[7],p:0,x:valve?m[7]/m[5]:0,q:0,rel:0,frType:21,sup:id==='fr'?8:id==='asd'?5:6,load:0,bypass:.35,slow:false,paused:false,fault:'ok',sim:{cfg:{supply:{p:m[7]}}},hist:[],o:{},target:0,err:0,qBy:0};
 }
@@ -44,13 +47,15 @@ function solve(s,dt){
   pass=k===24&&!fail;
   q=(pass?.42*F(sup,p):-.55*F(p,0));net=q;v=.65;
  }else{
-  let sp=controllerTarget(k);
+  const P=engine();
+  let sp=P?P.target(k):controllerTarget(k);
+  const c=P?P.ctl():{db:config.DEADZON/100,gain:config['P-GAIN']*.16,ki:config['I-GAIN'],d1:config['D1-GAIN']*1.6/15,d2:config['D2-GAIN']*1.6/15};
   s.target=sp;delta=sp-x;
   const rate=cl((p-1-3*x)/.55,-1.7,1.7);
   s.integral=cl((s.integral||0)+delta*dt,-.1,.1);
-  if(Math.abs(delta)<config.DEADZON/100||sp===0||sp===1)s.integral=0;
-  const gain=config['P-GAIN']*.16,der=(delta>0?config['D1-GAIN']:config['D2-GAIN'])*1.6/15;
-  const u=sup===0?-1:sp<=0?-1:sp>=1?1:Math.abs(delta)<config.DEADZON/100?0:cl(gain*delta+config['I-GAIN']*s.integral-der*rate,-1,1);
+  if(Math.abs(delta)<c.db||sp===0||sp===1)s.integral=0;
+  const gain=c.gain,der=delta>0?c.d1:c.d2;
+  const u=sup===0?-1:sp<=0?-1:sp>=1?1:Math.abs(delta)<c.db?0:cl(gain*delta+c.ki*s.integral-der*rate,-1,1);
   q=u>0?u*.58*F(sup,p):u*.62*F(p,0);
   s.x=cl(x+rate*dt);v=.38+.55*x;dv=dt?.55*(s.x-x)/dt:0;net=q;
  }

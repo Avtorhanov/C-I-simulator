@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>C&amp;I Simulator · Учебные стенды · 0.11.0</title>
+<title>C&amp;I Simulator · Учебные стенды · 0.12.0</title>
 <meta name="description" content="Интерактивные 3D-тренажёры КИПиА: преобразователи Rosemount 3051, регулирующие и отсечные клапаны, газоанализаторы.">
 <meta name="theme-color" content="#081421">
 <link rel="manifest" href="manifest.webmanifest">
@@ -65,6 +65,28 @@ nav{margin:16px 0 24px}h1{margin-top:32px}
 @media(max-width:779px){.folders{display:grid;grid-template-columns:1fr 1fr;gap:6px}.folders button{font-size:14px;padding:11px 6px}.folders span{display:inline;font-size:12px}h1{margin-top:20px}}
 @media(min-width:780px){#drives{grid-template-columns:repeat(6,1fr)}#drives .unit{grid-column:span 2}#drives .unit:nth-child(n+4){display:grid;grid-template-columns:33% 1fr;grid-column:span 3}#drives .art{padding:10px}#drives svg{max-height:160px}}
 #drives .unit:last-child{--accent:var(--fluid);border-color:var(--fluid)}
+
+.catTools{display:flex;justify-content:flex-end;gap:6px;margin-top:10px;flex-wrap:wrap}
+.catTools button,.dlgBtns button{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font:600 13px var(--f-ui);min-height:38px}
+#folderTools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#editCat[aria-pressed=true]{color:var(--bg);background:var(--fluid);border-color:transparent}
+#delDir{color:var(--wire)}#delDir:disabled{opacity:.4}
+#editHint{margin-top:8px;font-size:13px;color:var(--fluid)}
+body.editing .unit{border-style:dashed;border-color:var(--fluid)}
+body.editing .arrow{font-size:16px}
+.tag{display:inline-block;margin-left:6px;padding:1px 6px;border:1px solid currentColor;border-radius:6px;font:700 11px var(--f-mono);letter-spacing:0;text-transform:none;color:var(--ink);white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.row .lbl{min-width:0;overflow:hidden;text-overflow:ellipsis}
+nav .empty{grid-column:1/-1;padding:22px 14px;border:1px dashed var(--line);border-radius:16px;text-align:center}
+.folders button{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#catDlg{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(92vw,420px);padding:18px}
+#catDlg::backdrop{background:#010a18b0}
+#catDlg h2{margin:0 0 12px;font-size:18px}
+#catFields label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+#catFields input,#catFields select{width:100%;max-width:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:10px;font:500 15px var(--f-ui)}
+#catFields .note{font-size:12px;margin-top:4px}
+#catErr{color:var(--wire);min-height:1.2em;margin:8px 0 0}
+.dlgBtns{display:flex;gap:6px;margin-top:12px}.dlgBtns button{flex:1}
+#catOk{background:var(--fluid);color:var(--bg);border-color:transparent}
 </style></head>
 <body>
 <main>
@@ -74,7 +96,9 @@ nav{margin:16px 0 24px}h1{margin-top:32px}
 </header>
 <h1>Учебные стенды</h1>
 <p>КИПиА и автоматизация · интерактивные модели в 3D и 2D</p>
-<div class="folders"><button data-dir="instruments">Приборы <span>5</span></button><button data-dir="valves">Клапаны <span>3</span></button><button data-dir="drives">Приводы <span>5</span></button><button data-dir="gas">Газоанализаторы <span>2</span></button></div>
+<div class="folders" id="folders"><button data-dir="instruments">Приборы <span>5</span></button><button data-dir="valves">Клапаны <span>3</span></button><button data-dir="drives">Приводы <span>8</span></button><button data-dir="gas">Газоанализаторы <span>2</span></button></div>
+<div class="catTools"><button id="editCat" aria-pressed="false">✎ Изменить</button><span id="folderTools" hidden><button id="addDir">+ Папка</button><button id="renDir">Переименовать</button><button id="delDir">Удалить папку</button></span></div>
+<p id="editHint" hidden>Нажмите на карточку, чтобы изменить название, тег или папку.</p>
 <nav id="instruments" aria-label="Приборы">
 <a class="unit" href="units/instruments/index.html#CD" data-id="3051CD">
 <div class="art"><svg viewBox="0 0 140 140" aria-hidden="true">
@@ -112,7 +136,10 @@ nav{margin:16px 0 24px}h1{margin-top:32px}
 <a class="unit" data-id="ball" href="units/lab/index.html#ball"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><path class="metal" d="M5 63h130v32H5ZM25 54h9v50h-9ZM106 54h9v50h-9Z"/><path d="M64 20h12v46H64z"/><circle class="lit" cx="70" cy="79" r="36"/><circle cx="70" cy="79" r="26"/><path d="M49 66h42v26H49z"/><rect x="9" y="12" width="122" height="26" rx="7" fill="#155aba" stroke="#75b5f4"/><rect x="45" y="11" width="50" height="28" rx="3" class="metal"/><path d="M70 39V46" stroke="#bdd5fa"/></svg></div><div class="copy"><div class="row">03 · Шаровой<span class="arrow">→</span></div><h2>31-XZV-700</h2><p>Шар с проходным отверстием · 6″</p></div></a></nav>
 <nav id="drives" hidden>
 <a class="unit" data-id="fr" href="units/lab/index.html#fr"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><path class="metal" d="M39 54h62v22H39zM48 54V35q0-12 22-12t22 12v19M48 76h44v32q0 12-22 12t-22-12ZM65 23V9h10v14M65 120v9h10v-9M19 58h20v14H19zM101 58h20v14h-20z"/><circle cx="70" cy="65" r="23"/><path d="M53 68a17 17 0 1 1 34 0M70 66l-10-10M58 90v20m24-20v20"/></svg></div><div class="copy"><div class="row">01 · Подготовка воздуха<span class="arrow">→</span></div><h2>Фильтр-регулятор</h2><p>FR21 / FR31 · фильтр, мембрана и седло</p></div></a>
-<a class="unit" data-id="asd" href="units/lab/index.html#asd"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><rect class="metal" x="9" y="30" width="122" height="80" rx="9"/><rect x="16" y="38" width="108" height="64" rx="6"/><path class="lit" d="M51 46h64v32H51zM24 46h16v48H24z"/><path d="M25 57h15M25 70h15M25 82h15M60 66h10l4-11 5 15 6-10h18"/><circle cx="58" cy="90" r="4" fill="currentColor"/><circle cx="75" cy="90" r="4" fill="currentColor"/><circle cx="92" cy="90" r="4" fill="currentColor"/><circle cx="109" cy="90" r="4" fill="currentColor"/></svg></div><div class="copy"><div class="row">02 · Управление ходом<span class="arrow">→</span></div><h2>Позиционер</h2><p>ASD-5000 · I/P, обратная связь и тренажёр кнопок</p></div></a>
+<a class="unit" data-id="asd" href="units/lab/index.html#asd"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><rect class="metal" x="9" y="30" width="122" height="80" rx="9"/><rect x="16" y="38" width="108" height="64" rx="6"/><path class="lit" d="M51 46h64v32H51zM24 46h16v48H24z"/><path d="M25 57h15M25 70h15M25 82h15M60 66h10l4-11 5 15 6-10h18"/><circle cx="58" cy="90" r="4" fill="currentColor"/><circle cx="75" cy="90" r="4" fill="currentColor"/><circle cx="92" cy="90" r="4" fill="currentColor"/><circle cx="109" cy="90" r="4" fill="currentColor"/></svg></div><div class="copy"><div class="row">02 · Управление ходом<span class="arrow">→</span></div><h2>Позиционер</h2><p>ASD-5000 · I/P, обратная связь, учебник и журнал</p></div></a>
+<a class="unit" data-id="ts800" href="units/lab/index.html#ts800"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><rect class="metal" x="9" y="30" width="122" height="80" rx="9"/><rect x="16" y="38" width="108" height="64" rx="6"/><path class="lit" d="M51 46h64v32H51zM24 46h16v48H24z"/><path d="M25 57h15M25 70h15M25 82h15M60 66h10l4-11 5 15 6-10h18"/><circle cx="58" cy="90" r="4" fill="currentColor"/><circle cx="75" cy="90" r="4" fill="currentColor"/><circle cx="92" cy="90" r="4" fill="currentColor"/><circle cx="109" cy="90" r="4" fill="currentColor"/></svg></div><div class="copy"><div class="row">02 · Смарт-позиционер<span class="arrow">→</span></div><h2>Позиционер TS800</h2><p>UP, DOWN, ENTER, ESC · автокалибровка, PST, инверсия</p></div></a>
+<a class="unit" data-id="samson" href="units/lab/index.html#samson"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><rect class="metal" x="9" y="30" width="122" height="80" rx="9"/><rect x="16" y="38" width="108" height="64" rx="6"/><path class="lit" d="M51 46h64v32H51zM24 46h16v48H24z"/><path d="M25 57h15M25 70h15M25 82h15M60 66h10l4-11 5 15 6-10h18"/><circle cx="58" cy="90" r="4" fill="currentColor"/><circle cx="75" cy="90" r="4" fill="currentColor"/><circle cx="92" cy="90" r="4" fill="currentColor"/><circle cx="109" cy="90" r="4" fill="currentColor"/></svg></div><div class="copy"><div class="row">02 · Смарт-позиционер<span class="arrow">→</span></div><h2>SAMSON 3730-3</h2><p>Поворотная кнопка и INIT · коды 0–48, адрес HART</p></div></a>
+<a class="unit" data-id="maxonic" href="units/lab/index.html#maxonic"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><rect class="metal" x="9" y="30" width="122" height="80" rx="9"/><rect x="16" y="38" width="108" height="64" rx="6"/><path class="lit" d="M51 46h64v32H51zM24 46h16v48H24z"/><path d="M25 57h15M25 70h15M25 82h15M60 66h10l4-11 5 15 6-10h18"/><circle cx="58" cy="90" r="4" fill="currentColor"/><circle cx="75" cy="90" r="4" fill="currentColor"/><circle cx="92" cy="90" r="4" fill="currentColor"/><circle cx="109" cy="90" r="4" fill="currentColor"/></svg></div><div class="copy"><div class="row">02 · Смарт-позиционер<span class="arrow">→</span></div><h2>Maxonic</h2><p>A/M, ▼, ▲ · инверсия по видео</p></div></a>
 <a class="unit" data-id="booster" href="units/lab/index.html#booster"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><path class="metal" d="M22 55q0-19 38-23V17h20v15q38 4 38 23v39H22zM7 72h15v16H7zM118 72h15v16h-15zM46 94h48v15H46z"/><path class="lit" d="M18 53h104v14H18z"/><path d="M70 67v15m-12 0h24M52 115v7m18-7v10m18-10v7"/></svg></div><div class="copy"><div class="row">03 · Расход воздуха<span class="arrow">→</span></div><h2>Усилитель расхода</h2><p>AVB-1133 · сигнал, подача и выхлоп</p></div></a>
 <a class="unit" data-id="sov" href="units/lab/index.html#sov"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><rect class="metal" x="32" y="17" width="76" height="65" rx="10"/><path d="M24 82h92v32H24zM7 91h17v15H7zM116 91h17v15h-17zM63 114h14v14H63z"/><path class="lit" d="M63 27h14v69H63z"/><path d="M47 36h46L47 46h46L47 56h46L47 66h46"/></svg></div><div class="copy"><div class="row">04 · Распределение<span class="arrow">→</span></div><h2>Соленоид 3/2</h2><p>ESV-31C · 24 В DC, нормально закрытый</p></div></a>
 <a class="unit" data-id="esd-ball-rp" href="units/drives/esd-ball-rp/index.html"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true">
@@ -136,9 +163,103 @@ nav{margin:16px 0 24px}h1{margin-top:32px}
 <circle cx="70" cy="48" r="29"/><rect x="49" y="38" width="42" height="18" rx="3"/><path d="M57 47H66M72 47H83M64 30h1m5 0h1m5 0h1M68 65H72"/></svg></div>
 <div class="copy"><div class="row">02 · IR + EC · CH₄ и CO <span class="arrow">→</span></div><h2>ЭРИС Advant 2</h2><p>Два канала, общие пороговые реле и потеря связи с сенсором</p></div></a>
 </nav>
+<dialog id="catDlg"><form method="dialog" id="catForm"><h2 id="catHead"></h2><div id="catFields"></div><p id="catErr" role="alert"></p><div class="dlgBtns"><button value="cancel" formnovalidate>Отмена</button><button value="reset" id="catReset" formnovalidate>Сбросить</button><button value="ok" id="catOk">Сохранить</button></div></form></dialog>
 <footer><span id="offline" role="status">Проверка офлайн-доступа</span><span id="progress"></span></footer>
 <small>Учебные модели. Для работы на объекте используйте документацию производителя и регламенты предприятия.</small>
 </main>
+<script>
+// Своя раскладка каталога: названия и теги карточек, свои папки и перенос стендов.
+// Хранится в браузере (cis.catalog). Исходные данные карточек не меняются.
+const Cat=(()=>{
+ const KEY='cis.catalog',$=id=>document.getElementById(id),bar=$('folders');
+ const base=[...bar.querySelectorAll('[data-dir]')].map(b=>({id:b.dataset.dir,name:b.firstChild.textContent.trim()}));
+ const units=[...document.querySelectorAll('.unit')];
+ units.forEach((a,i)=>{const h=a.querySelector('h2'),row=a.querySelector('.row');
+  a.dataset.home=a.closest('nav').id;a.dataset.ord=i;a.dataset.title=h.textContent;
+  const lbl=document.createElement('span');lbl.className='lbl';lbl.append(...[...row.childNodes].filter(n=>!(n.classList&&n.classList.contains('arrow'))));row.prepend(lbl)});
+ const foot=document.querySelector('footer');
+ let st=load(),editing=false;
+ function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');return {dirs:Array.isArray(v.dirs)?v.dirs:[],names:v.names||{},items:v.items||{}}}catch{return {dirs:[],names:{},items:{}}}}
+ function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}}
+ const all=()=>[...base.map(d=>({id:d.id,name:st.names[d.id]||d.name,own:false})),...st.dirs.map(d=>({id:d.id,name:d.name,own:true}))];
+ function nav(id){let n=$(id);if(!n){n=document.createElement('nav');n.id=id;n.hidden=true;foot.before(n)}return n}
+ function layout(){
+  const dirs=all(),ids=new Set(dirs.map(d=>d.id));
+  for(const d of dirs){
+   let b=bar.querySelector('[data-dir="'+d.id+'"]');
+   if(!b){b=document.createElement('button');b.dataset.dir=d.id;b.append(document.createTextNode(''),document.createElement('span'));bar.append(b)}
+   b.firstChild.textContent=d.name+' ';nav(d.id).setAttribute('aria-label',d.name);
+  }
+  for(const b of [...bar.querySelectorAll('[data-dir]')])if(!ids.has(b.dataset.dir)){b.remove();$(b.dataset.dir)?.remove()}
+  for(const a of units){
+   const it=st.items[a.dataset.id]||{},dir=ids.has(it.dir)?it.dir:a.dataset.home;
+   a.querySelector('h2').textContent=it.title||a.dataset.title;
+   let tag=a.querySelector('.tag');
+   if(it.tag){if(!tag){tag=document.createElement('span');tag.className='tag';a.querySelector('.lbl').append(tag)}tag.textContent=it.tag}else tag?.remove();
+   nav(dir).append(a);
+  }
+  for(const d of dirs){
+   const n=nav(d.id),list=[...n.querySelectorAll('.unit')].sort((x,y)=>x.dataset.ord-y.dataset.ord);
+   n.querySelector('.empty')?.remove();n.append(...list);
+   if(!list.length){const p=document.createElement('p');p.className='empty';p.textContent=editing?'Папка пуста. Нажмите на карточку в другой папке и выберите эту.':'Папка пуста.';n.append(p)}
+   bar.querySelector('[data-dir="'+d.id+'"] span').textContent=list.length;
+  }
+  if(!ids.has(currentFolder))currentFolder=dirs[0].id;
+  if(typeof folder==='function')folder(currentFolder);
+  tools();
+ }
+ function tools(){
+  document.body.classList.toggle('editing',editing);$('editCat').setAttribute('aria-pressed',editing);$('editCat').textContent=editing?'✓ Готово':'✎ Изменить';
+  $('folderTools').hidden=$('editHint').hidden=!editing;
+  const own=st.dirs.some(d=>d.id===currentFolder);$('delDir').disabled=!own;$('delDir').title=own?'':'Встроенный раздел удалить нельзя, только переименовать';
+ }
+ // Диалог с полями
+ let onSave=null,onReset=null;
+ function ask(head,fields,ok,reset){
+  $('catHead').textContent=head;$('catErr').textContent='';
+  $('catFields').replaceChildren(...fields.map(f=>{
+   const w=document.createElement('div'),l=document.createElement('label'),id='f_'+f.k;l.htmlFor=id;l.textContent=f.label;
+   let i;if(f.options){i=document.createElement('select');for(const [v,t] of f.options)i.append(new Option(t,v))}else{i=document.createElement('input');i.maxLength=f.max||40;i.placeholder=f.ph||'';i.autocomplete='off'}
+   i.id=id;i.value=f.value||'';w.append(l,i);if(f.note){const n=document.createElement('p');n.className='note';n.textContent=f.note;w.append(n)}return w}));
+  onSave=ok;onReset=reset;$('catReset').hidden=!reset;$('catOk').textContent=fields.length?'Сохранить':'Удалить';
+  $('catDlg').showModal();const first=$('catFields').querySelector('input');if(first)first.focus();
+ }
+ $('catForm').addEventListener('submit',e=>{
+  const v=e.submitter?.value;if(v==='cancel')return;
+  const vals=Object.fromEntries([...$('catFields').querySelectorAll('input,select')].map(i=>[i.id.slice(2),i.value.trim()]));
+  const r=v==='reset'?onReset?.():onSave?.(vals);
+  if(typeof r==='string'){e.preventDefault();$('catErr').textContent=r;return}
+  save();layout();
+ });
+ function editUnit(a){
+  const id=a.dataset.id,it=st.items[id]||{};
+  ask('Карточка «'+a.dataset.title+'»',[
+   {k:'title',label:'Название',value:it.title||a.dataset.title,max:48},
+   {k:'tag',label:'Тег позиции',value:it.tag||'',ph:'например FV-217B',max:24,note:'Тег видно на карточке и в шапке стенда.'},
+   {k:'dir',label:'Папка',value:all().some(d=>d.id===it.dir)?it.dir:a.dataset.home,options:all().map(d=>[d.id,d.name])}],
+   v=>{if(!v.title)return 'Название не может быть пустым.';
+    const n={};if(v.title!==a.dataset.title)n.title=v.title;if(v.tag)n.tag=v.tag;if(v.dir!==a.dataset.home)n.dir=v.dir;
+    if(Object.keys(n).length)st.items[id]=n;else delete st.items[id];currentFolder=v.dir},
+   ()=>{delete st.items[id];currentFolder=a.dataset.home});
+ }
+ const unique=(name,self)=>all().some(d=>d.id!==self&&d.name.toLowerCase()===name.toLowerCase());
+ $('editCat').onclick=()=>{editing=!editing;layout()};
+ $('addDir').onclick=()=>ask('Новая папка',[{k:'name',label:'Название папки',ph:'например Установка 4150',max:28}],v=>{
+  if(!v.name)return 'Введите название.';if(unique(v.name))return 'Папка с таким названием уже есть.';
+  const id='u'+Date.now().toString(36);st.dirs.push({id,name:v.name});currentFolder=id});
+ $('renDir').onclick=()=>{const d=all().find(x=>x.id===currentFolder);ask('Переименовать папку',[{k:'name',label:'Название папки',value:d.name,max:28}],v=>{
+  if(!v.name)return 'Введите название.';if(unique(v.name,d.id))return 'Папка с таким названием уже есть.';
+  if(d.own)st.dirs.find(x=>x.id===d.id).name=v.name;else{const def=base.find(x=>x.id===d.id).name;if(v.name===def)delete st.names[d.id];else st.names[d.id]=v.name}},
+  d.own?null:()=>{delete st.names[d.id]})};
+ $('delDir').onclick=()=>{const d=all().find(x=>x.id===currentFolder);if(!d?.own)return;
+  ask('Удалить папку «'+d.name+'»?',[],()=>{st.dirs=st.dirs.filter(x=>x.id!==d.id);for(const k in st.items)if(st.items[k].dir===d.id){delete st.items[k].dir;if(!Object.keys(st.items[k]).length)delete st.items[k]}currentFolder=base[0].id});
+  const p=document.createElement('p');p.textContent='Стенды из неё вернутся в исходные разделы.';$('catFields').append(p)};
+ document.addEventListener('click',e=>{const a=editing&&e.target.closest('.unit');if(!a)return;e.preventDefault();e.stopPropagation();editUnit(a)},true);
+ addEventListener('storage',e=>{if(e.key===KEY){st=load();layout()}});
+ for(const d of st.dirs)nav(d.id);
+ return {layout,state:()=>st};
+})();
+</script>
 <script>
 const skin=document.getElementById('skin'), statusEl=document.getElementById('offline');
 function theme(v) {
@@ -153,11 +274,12 @@ function folder(key){
   document.getElementById(btn.dataset.dir).hidden=!active;
   btn.onclick=()=>folder(btn.dataset.dir);
  }
+ currentFolder=key;
  try{sessionStorage.setItem('cis.folder',key)}catch{}
 }
 let currentFolder='valves';
-try{const dir=sessionStorage.getItem('cis.folder');if(['drives','gas','valves','instruments'].includes(dir))currentFolder=dir}catch{}
-folder(currentFolder);
+try{const dir=sessionStorage.getItem('cis.folder');if(document.getElementById(dir)?.tagName==='NAV')currentFolder=dir}catch{}
+Cat.layout();
 function refresh(){
   let count=0;
   try {

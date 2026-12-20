@@ -217,13 +217,94 @@ def mechanism(page,item):
     page.select_option('#fault','fail')
     page.wait_for_function("document.querySelector('#faultMsg').textContent.length>0")
     page.click('#reset')
-    if unit=='asd':
-        page.click('[data-v="hmi"]')
-        page.select_option('#mission','hart')
-        assert page.is_visible('#lcd') and page.locator('[data-key]').count()==4
-        page.click('[data-key="M"]')
-        page.click('[data-v="diagram"]')
+    if unit in POS:
+        positioner(page,unit)
     print('✓ Механизм',unit,flush=True)
+
+POS={'asd':('hart',4),'ts800':('inv',4),'samson':('inv',5),'maxonic':('inv',3)}
+
+def positioner(page,unit):
+    """Панель, учебник и журнал позиционера. Для Maxonic — урок целиком через кнопки."""
+    job,keys=POS[unit]
+    page.click('[data-v="hmi"]')
+    page.select_option('#mission',job)
+    assert page.locator('#hmi [data-key]').count()==keys and page.is_visible('#tutor')
+    assert page.locator('#tSteps li').count()>2 and page.inner_text('#tProg').startswith('0 /')
+    for w,h in [(360,780),(430,932),(390,844)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(unit,w)
+    if unit=='asd':
+        assert page.is_visible('#lcd')
+        page.click('[data-key="M"]')
+    if unit=='maxonic':
+        before=page.locator('#ops li:not(.empty)').count()
+        page.click('#safe')
+        for key,hold in [('M',3300),('M',0),('U',0),('M',0),('U',0),('M',0),('M',3300)]:
+            page.click(f'#hmi [data-key="{key}"]',delay=hold)
+        page.wait_for_function("document.querySelector('#tProg').textContent.startsWith('7 / 7')")
+        page.wait_for_function("parseFloat(document.querySelector('#actual').textContent.replace(',','.'))>98",timeout=20000)
+        page.click('#tConfirm')
+        page.wait_for_selector('#tDone',state='visible')
+        assert page.locator('#ops li:not(.empty)').count()==before+1
+        assert 'Инверсия Maxonic' in page.inner_text('#ops')
+    page.click('#jKeys')
+    assert page.evaluate("!document.getElementById('log').hidden") and page.is_hidden('#jOpsBox')
+    page.click('#jOps')
+    page.click('#jFull')
+    assert page.evaluate("document.getElementById('journal').classList.contains('open')")
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    page.keyboard.press('Escape')
+    assert not page.evaluate("document.getElementById('journal').classList.contains('open')")
+    page.click('[data-v="diagram"]')
+
+def catalog(page,url):
+    """Своя папка, перенос, название и тег карточки, переименование и удаление."""
+    page.click('#editCat')
+    assert page.is_visible('#folderTools') and page.is_disabled('#delDir')
+    page.click('#addDir')
+    page.fill('#f_name','Установка 4150')
+    page.click('#catOk')
+    new=page.evaluate("Cat.state().dirs[0].id")
+    assert page.locator('#folders [data-dir]').count()==5 and page.is_visible(f'#{new} .empty')
+    page.click('[data-dir="drives"]')
+    page.click('a[data-id="ts800"]')
+    page.fill('#f_title','Позиционер FV-217B')
+    page.fill('#f_tag','FV-217B')
+    page.select_option('#f_dir',label='Установка 4150')
+    page.click('#catOk')
+    assert page.is_visible(f'#{new} a[data-id="ts800"]') and page.inner_text('a[data-id="ts800"] .tag')=='FV-217B'
+    assert page.inner_text('[data-dir="drives"] span')=='7' and page.inner_text(f'[data-dir="{new}"] span')=='1'
+    page.click('[data-dir="valves"]')
+    page.click('#renDir')
+    page.fill('#f_name','Арматура')
+    page.click('#catOk')
+    assert page.inner_text('[data-dir="valves"]').startswith('Арматура')
+    for w,h in [(360,780),(430,932),(390,844)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),('catalog',w)
+    page.click('#editCat')
+    page.reload()
+    page.click(f'[data-dir="{new}"]')
+    page.click('a[data-id="ts800"]')
+    page.wait_for_selector('#minimal')
+    assert page.inner_text('#model').startswith('FV-217B') and page.inner_text('#device')=='Позиционер FV-217B'
+    page.click('.back')
+    page.wait_for_url(url+'index.html')
+    assert page.get_attribute(f'[data-dir="{new}"]','aria-pressed')=='true'
+    page.click('#editCat')
+    page.click('#delDir')
+    page.click('#catOk')
+    assert page.locator(f'#{new}').count()==0 and page.locator('#drives a[data-id="ts800"]').count()==1
+    page.click('[data-dir="drives"]')
+    page.click('a[data-id="ts800"]')
+    page.click('#catReset')
+    page.click('[data-dir="valves"]')
+    page.click('#renDir')
+    page.click('#catReset')
+    page.click('#editCat')
+    assert page.evaluate("JSON.stringify(Cat.state())")=='{"dirs":[],"names":{},"items":{}}'
+    assert page.locator('a[data-id="ts800"] .tag').count()==0 and page.inner_text('[data-dir="valves"]').startswith('Клапаны')
+    print('✓ Каталог: папки, теги, названия',flush=True)
 
 def dock(page):
     page.click('#full')
@@ -298,6 +379,7 @@ def run(browser, url):
         page.click('.back')
         page.wait_for_url(url+'index.html')
     assert f'{len(ITEMS)} из {len(ITEMS)}' in page.inner_text('#progress')
+    catalog(page,url)
     for unit in UNITS+['instruments','gas']:
         page.goto(url+'units/'+unit+'/?offline')
         page.wait_for_selector('#stage')

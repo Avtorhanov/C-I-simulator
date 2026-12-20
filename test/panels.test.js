@@ -1,0 +1,125 @@
+// Учебники TS800, SAMSON 3730-3, Maxonic и инверсия ASD-5000: шаги, проверка, запись в журнал.
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm'),CISim=require('../core/sim-core.js');
+const src=['model','hmi','panels','tutor'].map(k=>fs.readFileSync(require.resolve('../core/lab/'+k+'.js'),'utf8')).join('\n');
+function el(){return {style:{},firstChild:{style:{}},children:[],dataset:{},hidden:false,value:'',textContent:'',classList:{toggle(){}},
+ replaceChildren(...c){this.children=c},setAttribute(k,v){this[k]=v},append(){},focus(){}}}
+function rig(dev){
+ const nodes=new Map(),store={};
+ const document={body:{dataset:{initial:dev},classList:{toggle(){}}},createElement:el,querySelectorAll:()=>[],querySelector:()=>null,addEventListener(){},
+  getElementById(k){if(!nodes.has(k))nodes.set(k,el());return nodes.get(k)}};
+ const localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v)}};
+ const env=vm.createContext({CISim,document,localStorage,clearTimeout,setTimeout,Option:function(t,v){return {textContent:t,value:v}},addEventListener(){},Date,URL,Blob:class{}});
+ vm.runInContext(src,env);
+ const r=js=>vm.runInContext(js,env);
+ r(`Tutor.bind({dev:'${dev}',name:'${dev}',errors:()=>(engine()?.H||H).errors})`);
+ if(dev!=='asd')r(`Positioners.active=Positioners.makers['${dev}']();`);
+ return {r,nodes,store,
+  start(job){r(dev==='asd'?`startJob('${job}');H.safe=true`:`Positioners.active.start('${job}');Tutor.start('${job}');Positioners.active.H.safe=true`)},
+  keys(seq){env.seq=seq;r(dev==='asd'?`for(const k of seq){key(k);Tutor.update()}`:`for(const k of seq)Positioners.active.press(k)`)},
+  mA(v){r(`s.cmd=${v}`)},
+  wait(sec){env.n=Math.round(sec*20);r(`for(let j=0;j<n;j++){step(.05);${dev==='asd'?'tickPanel()':'Positioners.active.tick()'};Tutor.update()}`)},
+  answer(a){nodes.get('tAsk').value=a},
+  confirm(){r('Tutor.confirm()');return JSON.parse(store['cis.journal']||'[]')},
+  state:()=>r('Tutor.state()')};
+}
+function finish(p,{mA,wait=6,answer}={}){
+ const st=p.state();assert.equal(st.i,st.total,'шаги: '+st.i+' из '+st.total+' · '+p.r('JSON.stringify((engine()?.H||H).message)'));
+ if(mA!==undefined){p.mA(mA);p.wait(wait)}
+ if(answer)p.answer(answer);
+ const j=p.confirm();assert.ok(p.state().done,'проверка: '+p.nodes.get('tMsg')?.textContent);
+ assert.equal(j.length,1);return j[0];
+}
+const D=n=>'D'.repeat(n),U=n=>'U'.repeat(n),R=n=>'R'.repeat(n),L=n=>'L'.repeat(n);
+test('ASD-5000: инверсия входа 20-4mA, при 4 мА клапан открыт, запись в журнал',()=>{
+ const p=rig('asd');p.start('inv');p.keys('MEEDEEEDEMM');
+ assert.equal(p.r('config.INPUT'),'20-4mA');const e=finish(p,{mA:4});assert.match(e.op,/Инверсия/);assert.equal(e.err,0);
+});
+test('ASD-5000: проверка не засчитана без нужного тока',()=>{
+ const p=rig('asd');p.start('inv');p.keys('MEEDEEEDEMM');p.mA(12);p.wait(4);p.confirm();
+ assert.ok(!p.state().done);assert.equal(p.r('H.errors'),1);
+});
+test('TS800: быстрая автокалибровка при 18 мА и UP 3 с',()=>{
+ const p=rig('ts800');p.start('cal');p.mA(18);p.wait(2);p.keys(['LU']);
+ assert.equal(p.r('Positioners.active.H.mode'),'cal');p.wait(24);
+ assert.equal(p.r('Positioners.active.H.cals'),1);finish(p,{mA:12});
+});
+test('TS800: без 18 мА быстрая калибровка не стартует',()=>{
+ const p=rig('ts800');p.start('cal');p.keys(['LU']);assert.equal(p.r('Positioners.active.H.mode'),'run');assert.equal(p.r('Positioners.active.H.errors'),1);
+});
+test('TS800: без воздуха автокалибровка останавливается с ACT TYPE',()=>{
+ const p=rig('ts800');p.start('cal');p.r("s.fault='fail'");p.mA(18);p.keys(['LU']);p.wait(8);
+ assert.equal(p.r('Positioners.active.H.calError'),'ACT TYPE');
+});
+test('TS800: AUTO RN1 из меню TUNNING',()=>{
+ const p=rig('ts800');p.start('run1');p.keys(['LE','E','E']);assert.equal(p.r('Positioners.active.H.mode'),'cal');p.wait(24);p.keys('XX');finish(p,{mA:12});
+});
+test('TS800: инверсия ACT REVE, при 4 мА клапан открыт',()=>{
+ const p=rig('ts800');p.start('inv');p.keys(['LE',...D(2),'E',...D(8),'E','U','E','X','X']);
+ assert.equal(p.r('Positioners.active.cfg.ACT'),'REVE');finish(p,{mA:4});
+});
+test('TS800: VAL ZERO и VAL END восстанавливают ход',()=>{
+ const p=rig('ts800');p.start('stroke');p.wait(2);p.keys(['LE','E',...D(6),'E',...D(5),'E']);
+ assert.ok(p.r('Positioners.active.cfg.vz')<.003);
+ p.keys(['X','X']);p.mA(20);p.wait(3);p.keys(['LE','E',...D(7),'E',...U(40)]);p.wait(3);p.keys('E');
+ assert.ok(p.r('Positioners.active.cfg.ve')>.997,p.r('Positioners.active.cfg.ve'));p.keys(['X','X']);finish(p,{mA:8});
+});
+test('TS800: PST при 20 мА завершается PST SUCS',()=>{
+ const p=rig('ts800');p.start('pst');p.mA(20);p.wait(4);p.keys(['LE',...D(4),'E',...D(4),'E']);
+ assert.equal(p.r('Positioners.active.H.mode'),'pst');p.wait(20);
+ assert.equal(p.r('Positioners.active.cfg.PST'),'SUCS');p.keys([...D(2),'E']);finish(p,{answer:'PST SUCS'});
+});
+test('TS800: адрес HART только просмотр, ответ сверяется с экраном',()=>{
+ const p=rig('ts800');p.start('hart');p.keys(['LE',...D(3),'E',...D(4),'E']);
+ assert.match(p.r('Positioners.active.screenText()'),/05/);
+ p.answer('00');p.confirm();assert.ok(!p.state().done);
+ const e=finish(p,{answer:'05'});assert.equal(e.err,1);
+});
+test('TS800: пароль EMERGNCy UP › ENTER › DOWN › UP и FULL OP',()=>{
+ const p=rig('ts800');p.start('free');p.keys(['LE',...U(1),'E','U','E','D','U']);
+ assert.equal(p.r("Positioners.active.H.stack.at(-1).name"),'EMERGNCy');
+ p.keys(['D','E']);p.wait(4);assert.ok(p.r('s.x')>.98);p.keys('X');p.wait(4);assert.ok(p.r('s.x')<.02);
+});
+test('SAMSON: инициализация MAX после AIR TO OPEN, код 0 = AUTO',()=>{
+ const p=rig('samson');p.start('init');assert.equal(p.r('Positioners.active.cfg.init'),false);
+ p.keys(['S',...R(6),'I']);assert.equal(p.r('Positioners.active.H.mode'),'init');p.wait(15);
+ assert.equal(p.r('Positioners.active.cfg.c0'),'AUTO');assert.equal(p.r('Positioners.active.cfg.c7'),'↗↗');finish(p,{mA:20});
+});
+test('SAMSON: из SAFE инициализация даёт ошибку 54, без воздуха — 53',()=>{
+ let p=rig('samson');p.start('free');p.keys(['P','R','R','P','I']);
+ assert.deepEqual([...p.r('Positioners.active.cfg.errs')],[54]);
+ p=rig('samson');p.start('init');p.r("s.fault='fail'");p.keys(['S','I']);p.wait(8);
+ assert.deepEqual([...p.r('Positioners.active.cfg.errs')],[53]);assert.equal(p.r('Positioners.active.cfg.c0'),'SAFE');
+});
+test('SAMSON: нажатие во время инициализации — STOP и SAFE',()=>{
+ const p=rig('samson');p.start('init');p.keys(['S','I']);p.wait(1);p.keys('P');p.wait(4);
+ assert.equal(p.r('Positioners.active.cfg.c0'),'SAFE');assert.equal(p.r('Positioners.active.cfg.init'),false);
+});
+test('SAMSON: код 46 меняется только после кода 3 = ON',()=>{
+ const p=rig('samson');p.start('hart');p.keys([...L(3),'P']);assert.equal(p.r('Positioners.active.H.errors'),1);
+ p.r('Positioners.active.H.offline=true');
+ p.keys([...R(6),'P','R','P',...L(6),'P',...L(5),'P']);
+ assert.equal(p.r('Positioners.active.cfg.c46'),0);finish(p,{answer:'0'});
+});
+test('SAMSON: код 7 ↗↘ — при 4 мА клапан открыт',()=>{
+ const p=rig('samson');p.start('inv');p.keys([...R(3),'P','R','P',...R(4),'P','R','P']);
+ assert.equal(p.r('Positioners.active.cfg.c7'),'↗↘');finish(p,{mA:4});
+});
+test('SAMSON: ручной режим, код 1 = 50 %, возврат в AUTO',()=>{
+ const p=rig('samson');p.start('man');p.keys(['P','R','P','R','P',...R(500),'P']);p.wait(5);
+ assert.ok(p.r('Positioners.active.H.man50'));p.keys(['L','P','L','P']);
+ assert.equal(p.r('Positioners.active.cfg.c0'),'AUTO');finish(p,{answer:'50 %'});
+});
+test('SAMSON: код 3 снимается через 120 с без ввода',()=>{
+ const p=rig('samson');p.start('free');p.keys([...R(3),'P','R','P']);assert.equal(p.r('Positioners.active.cfg.c3'),'ON');p.wait(121);
+ assert.equal(p.r('Positioners.active.cfg.c3'),'OFF');
+});
+test('Maxonic: 09 SdIr FALL → rISE по видео, при 4 мА клапан открыт',()=>{
+ const p=rig('maxonic');p.start('inv');p.keys(['LM','M','U','M','U','M','LM']);
+ assert.equal(p.r('Positioners.active.cfg.dir'),'rISE');finish(p,{mA:4});
+});
+test('Журнал копит записи разных приборов',()=>{
+ const p=rig('maxonic');p.start('inv');p.keys(['LM','M','U','M','U','M','LM']);finish(p,{mA:4});
+ p.start('inv');p.keys(['LM','M','U','M','U','M','LM']);
+ assert.equal(p.r('Positioners.active.cfg.dir'),'rISE');
+});

@@ -29,12 +29,12 @@ function outputMA(){
 }
 function defaults(){return Object.fromEntries([...Object.entries(choices),...Object.entries(ranges)].map(([k,x])=>[k,x[0]]))}
 let config=defaults(),saved,H,heldTimer,downTime,pressedKey,holding=false;
-const jobs={free:'Выберите задание или исследуйте меню.',cal:'Поворотный привод с возвратной пружиной. Выполните обычную автокалибровку.',hart:'Измените адрес 05 на 00 без сброса остальных настроек.',test:'Ступень 10 %, интервал 10 с. Дождитесь 20 % и выйдите в RUN.',install:'Проверьте оба предела датчика. Вернитесь в RUN.'};
+const jobs={free:'Выберите задание или исследуйте меню.',cal:'Поворотный привод с возвратной пружиной. Выполните обычную автокалибровку.',hart:'Измените адрес 05 на 00 без сброса остальных настроек.',test:'Ступень 10 %, интервал 10 с. Дождитесь 20 % и выйдите в RUN.',install:'Проверьте оба предела датчика. Вернитесь в RUN.',inv:'Включите обратный вход 20-4mA. При 4 мА клапан должен открыться.'};
 const desc=['Расчёт смещения','Проверка закрытия','Проверка открытия','Диапазон датчика','Нижний предел и центр','Направление и верхний предел'];
 function startJob(j){
  clearHold();config=defaults();saved=null;if(j==='hart')config.HARTADD=5;
  H={job:j,safe:false,offline:j!=='hart',tips:true,mode:'run',stack:[],locked:true,errors:0,log:[],message:'',done:false,tunes:0,at:0,test:false,limits:false,reset:false};
- $('log').replaceChildren();$('mission').value=j;press($('slow'),false);s=initial();s.cmd=4;s.paused=false;$('fault').value='ok';$('drive').value=4;solve(s,0);drawPanel()
+ $('log').replaceChildren();$('mission').value=j;press($('slow'),false);s=initial();s.cmd=4;s.paused=false;$('fault').value='ok';$('drive').value=4;solve(s,0);globalThis.Tutor?.start(j);drawPanel()
 }
 function controllerTarget(i){
  if(H?.mode==='manual'||H?.mode==='test')return H.sp/100;
@@ -53,7 +53,7 @@ function log(t){H.log.unshift(t);H.log.length=Math.min(60,H.log.length);$('log')
 function err(msg){H.errors++;H.message=msg;log('× '+msg)}
 function success(){if(H.done||H.job==='free')return;H.done=true;log('✓ Задание выполнено');try{localStorage.setItem('cis.passed.asd','1')}catch{}}
 function run(){H.mode='run';H.stack=[];H.locked=true;
- if(H.job==='test'&&H.test||H.job==='install'&&H.limits)success()}
+ if(H.job==='test'&&H.test||H.job==='install'&&H.limits||H.job==='inv'&&config.INPUT==='20-4mA')success()}
 function reboot(){run();H.mode='boot';H.at=s.t}
 function allow(){if(H.safe)return true;err('Сначала подтвердите разрешение хода на учебном стенде.');return false}
 function edit(name){H.mode='edit';H.field=name;H.draft=name==='LOCK'?(H.locked?'ON':'OFF'):config[name]}
@@ -68,6 +68,7 @@ function finishEdit(){
  if(k==='TYPE'){if(H.job==='cal'&&v!=='ROTARY')return err('На стенде поворотный привод. Выберите ROTARY.');config.TYPE=v;return edit(v==='ROTARY'?'ACT':'CAL')}
  if(k==='ACT'){if(H.job==='cal'&&v!=='SINGLE')return err('Одна рабочая полость и возвратная пружина. Нужен SINGLE.');config.ACT=v;return edit('CAL')}
  if(k==='CAL'){if(H.job==='cal'&&v!=='CAL-1')return err('Для этого задания выбран обычный режим CAL-1.');config.CAL=v;return startTune()}
+ if(k==='INPUT'&&v!==config.INPUT){if(H.job==='inv'&&v!=='20-4mA')return err('Для задания нужен обратный вход 20-4mA.');if(!allow())return}
  if(k==='CMD'){if(H.job==='test'&&v!==10)return err('Проверьте размер ступени. Требуется 10 %.');config.CMD=v;return edit('TIME')}
  if(k==='TIME'){if(H.job==='test'&&v!==10)return err('Требуется интервал 10 секунд.');if(!allow())return;config.TIME=v;H.mode='test';H.sp=0;H.at=s.t;H.dir=1;H.steps=0;H.autosteps=0;H.reached=H.test=false;return}
  if(k==='HARTADD'){
@@ -167,7 +168,7 @@ function screenText(){
 }
 function guidance(){
  const p=H.mode,k=item(),j=H.job;
- if(H.done)return '✓ '+({hart:'Записан адрес 00. Перезапуск завершён.',test:'Две ступени подтверждены. Возврат в RUN.',cal:'Калибровка завершилась индикацией END.',install:'Оба предела проверены. Возврат в RUN.'}[j]);
+ if(H.done)return '✓ '+({hart:'Записан адрес 00. Перезапуск завершён.',test:'Две ступени подтверждены. Возврат в RUN.',cal:'Калибровка завершилась индикацией END.',install:'Оба предела проверены. Возврат в RUN.',inv:'Вход 20-4mA. При 4 мА клапан открыт.'}[j]);
  if(H.message)return H.message;
  if(p==='boot')return 'Перезапуск после записи или команды. Дождитесь RUN.';
  if(p==='cal')return desc[H.stage]+'. Время сжато. Mo прервёт цикл.';
@@ -182,9 +183,9 @@ function guidance(){
  if(p==='run')return (j==='free'?'Mo — меню. Удержание Mo 5 с — быстрая калибровка.':jobs[j]+' '+(!H.safe?'Разрешите ход.':j==='hart'&&!H.offline?'Отключите обмен.':j==='cal'?'Удерживайте Mo 5 с.':'Нажмите Mo.'));
  if(p==='mode')return 'Ent → LOCK. При возврате в RUN блокировка включается снова.';
  if(p==='edit'&&H.field==='CAL'&&!H.safe)return 'Нужно разрешение хода. Это условие тренажёра.';
- if(p==='edit')return ({TYPE:'Выберите LINEAR или ROTARY, затем Ent.',ACT:'DOUBLE — двойного действия. SINGLE — с возвратной пружиной.',CAL:'CAL-1 — обычный ход. CAL-2 — при сильном трении и колебаниях.',LOCK:'Стрелками выберите OFF и подтвердите Ent.',HARTADD:'Адрес 00–63. Стрелки меняют значение, Ent записывает. Изменение вызовет перезапуск.',CMD:'Выберите размер шага в процентах. Ent — интервал.',TIME:'Установите интервал в секундах. Ent запускает тест.'})[H.field]||'▲ / ▼ — значение. Ent — сохранить. Mo — отменить.';
+ if(p==='edit')return ({TYPE:'Выберите LINEAR или ROTARY, затем Ent.',ACT:'DOUBLE — двойного действия. SINGLE — с возвратной пружиной.',CAL:'CAL-1 — обычный ход. CAL-2 — при сильном трении и колебаниях.',LOCK:'Стрелками выберите OFF и подтвердите Ent.',HARTADD:'Адрес 00–63. Стрелки меняют значение, Ent записывает. Изменение вызовет перезапуск.',CMD:'Выберите размер шага в процентах. Ent — интервал.',INPUT:'4-20mA — прямой вход. 20-4mA — обратный: при 4 мА клапан открыт. Ent — сохранить.',TIME:'Установите интервал в секундах. Ent запускает тест.'})[H.field]||'▲ / ▼ — значение. Ent — сохранить. Mo — отменить.';
  if(H.locked)return 'Ent → ON. Снимите блокировку для доступа к параметрам.';
- const goal=({hart:['PARAMET','SUBPARA','HARTADD'],test:['TEST','ST TEST'],cal:['AUTOTUN','TUNE'],install:['TEST','INSTALL']})[j]?.[H.stack.length-1];
+ const goal=({hart:['PARAMET','SUBPARA','HARTADD'],test:['TEST','ST TEST'],cal:['AUTOTUN','TUNE'],install:['TEST','INSTALL'],inv:['PARAMET','INPUT']})[j]?.[H.stack.length-1];
  if(goal){const z=current(),a=menu[z.name],i=a.indexOf(goal);if(i<0)return 'Mo — вернитесь на уровень выше.';if(k===goal)return 'Откройте '+k+' кнопкой Ent.';return ((i-z.i+a.length)%a.length<=a.length/2?'▼':'▲')+' до '+goal+', затем Ent.'}
  return '▲ / ▼ — выбор. Ent — войти. Mo — назад.'
 }
@@ -199,6 +200,7 @@ function drawPanel(){
  put('score',H.done?'✓ Готово · ошибок '+H.errors:'Ошибок '+H.errors);
  put('guide',guidance());$('guide').style.color=H.done?'var(--fluid)':H.message?'var(--wire)':'var(--ink)';
  press($('link'),H.offline);put('link',H.offline?'HART отключён':'Отключить HART');press($('safe'),H.safe);put('safe',H.safe?'Ход разрешён':'Разрешить ход');press($('hint'),H.tips);
+ globalThis.Tutor?.update();
 }
 function clearHold(){clearTimeout(heldTimer);if(pressedKey)pressedKey.classList.remove('down');pressedKey=null;holding=false;$('held').style.width='0'}
 function wirePanel(){

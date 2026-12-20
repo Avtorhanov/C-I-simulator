@@ -63,7 +63,7 @@ function refresh(force=false){
  for(const b of $('presets').children)press(b,Number(b.dataset.vv)===s.cmd);
  $('marks').hidden=!labels||mode==='diagram'||mode==='hmi'||big;press($('labels'),labels);
  if(mode==='diagram')drawPneumatic($('scheme'),id,s,labels);
- else if(mode==='hmi')drawPanel();
+ else if(mode==='hmi')(engine()?.draw||drawPanel)();
  else if(lab)try{lab.render(s,{fraction:s.x,o:s.o,supply:s.supply,open:s.x>=.999,shut:s.x<=.001},mode,labels&&!big,force)}catch(e){fallback(e)}
  if(s.t-lastSample>=.09||lastSample>s.t||force){
   if(lastSample>s.t||s.t-lastSample>=.09){lastSample=s.t;s.hist.push([s.t,s.cmd,v]);if(s.hist.length>220)s.hist.shift()}
@@ -76,22 +76,25 @@ function navigate(next){
  location.hash=next;
 }
 if(!document.body.dataset.initial)window.addEventListener('hashchange',()=>{if(firstDevice!==location.hash.slice(1))location.reload()});
+// Своё название, тег и папка из каталога (cis.catalog).
+let custom={};try{custom=JSON.parse(localStorage.getItem('cis.catalog')||'{}').items?.[firstDevice]||{}}catch{}
 function init(){
  try{
   const skin=JSON.parse(localStorage.getItem('cis.skin')??'"navy"');if(skin)document.documentElement.dataset.skin=skin;else delete document.documentElement.dataset.skin;
-  sessionStorage.setItem('cis.folder',valve?'valves':'drives');
+  sessionStorage.setItem('cis.folder',custom.dir||(valve?'valves':'drives'));
   localStorage.setItem('cis.viewed.'+firstDevice,'1')
  }catch{}
- put('family',valve?'Клапаны':'Приводы');put('model',m[1]);put('device',m[0]);put('about',m[0]);put('bad',m[8]);put('traceName','Вход и отклик · нормированные шкалы');
+ put('family',valve?'Клапаны':'Приводы');put('model',custom.tag?custom.tag+' · '+m[1]:m[1]);put('device',custom.title||m[0]);put('about',m[0]);put('bad',m[8]);put('traceName','Вход и отклик · нормированные шкалы');
  $('math').innerHTML=valve?'<p>'+explain[id]+'</p><p>Арматура с пневмоприводом. Воздушный сигнал и обвязка показаны на отдельном стенде комплекса. Профиль корпуса, посадки и каналы — учебная реконструкция. В разрезе размеры малых зазоров и меток потока увеличены. Прямое задание хода с постоянной времени 0,29 с. Частицы показывают только направление потока.</p>':'<p>'+about[id]+'</p><p>Изотермическая модель воздуха. dP/dt = (Pатм Qн − Pабс dV/dt) / V. Давление на шкалах избыточное. Расход через дроссель пропорционален √(P₁² − P₂²) в абсолютных давлениях, с ограничением при критическом отношении 0,528. Коэффициенты учебные.</p>';
- for(const [code,key] of Object.entries(codes))if(!!explain[key]===valve){let b=document.createElement('button');b.textContent=({plug:'Плунжер',disc:'Диск',ball:'Шар',fr:'ФР',booster:'AVB',sov:'ESV',asd:'ASD-5000'})[key];b.onclick=()=>navigate(code);press(b,key===id);$('tabs').append(b)}
+ for(const [code,key] of Object.entries(codes))if(!!explain[key]===valve){let b=document.createElement('button');b.textContent=({'komoto-lv':'Плунжер','komoto-xzv':'Диск',ball:'Шар',fr:'ФР',booster:'AVB',sov:'ESV',asd:'ASD-5000',ts800:'TS800',samson:'3730-3',maxonic:'Maxonic'})[code];b.onclick=()=>navigate(code);press(b,codes[firstDevice]?code===firstDevice:key===id);$('tabs').append(b)}
+ $('tabs').classList.toggle('many',$('tabs').children.length>4);
  $('drive').min=m[4];$('drive').max=m[5];$('drive').step=m[6];$('drive').value=s.cmd;$('drive').oninput=e=>change(+e.target.value);
  for(const [n,d] of [['decrease',-1],['increase',1]]){
   const b=$(n);let timer,repeat=false;const step=()=>change(s.cmd+d*m[6]);
   b.onpointerdown=e=>{if(e.button)return;b.setPointerCapture(e.pointerId);repeat=false;timer=setTimeout(function again(){if(b.disabled)return;step();repeat=true;timer=setTimeout(again,75)},380)};
   b.onpointercancel=b.onpointerup=b.onlostpointercapture=()=>clearTimeout(timer);addEventListener('blur',()=>clearTimeout(timer));b.onclick=e=>{if(!repeat||!e.detail)step();repeat=false};b.oncontextmenu=e=>e.preventDefault()
  }
- for(let a of (id==='sov'?[0,24]:id==='asd'?[4,8,12,16,20]:[m[4],m[5]/2,m[5]])){
+ for(let a of (id==='sov'?[0,24]:id==='asd'?(dev==='ts800'?[4,8,12,18,20]:[4,8,12,16,20]):[m[4],m[5]/2,m[5]])){
   let b=document.createElement('button');b.dataset.vv=a;b.textContent=a+' '+m[3];b.onclick=()=>change(a);$('presets').append(b)
  }
  $('other').hidden=$('extra').hidden=!['fr','booster'].includes(id);$('other').value=id==='fr'?0:35;$('other').step=5;
@@ -100,7 +103,7 @@ function init(){
  $('fault').onchange=e=>{s.fault=e.target.value;refresh(true)};
  $('slow').onclick=()=>{s.slow=!s.slow;press($('slow'),s.slow)};
  $('pause').onclick=()=>{s.paused=!s.paused;refresh(true)};
- $('reset').onclick=()=>{s=initial();if(id==='asd')startJob(H.job);$('fault').value='ok';$('other').value=id==='fr'?0:35;press($('slow'),false);change(m[7])};
+ $('reset').onclick=()=>{s=initial();if(id==='asd'){const P=engine();if(P)P.begin(P.H.job);else startJob(H.job)}$('fault').value='ok';$('other').value=id==='fr'?0:35;press($('slow'),false);change(m[7])};
  $('labels').onclick=()=>{labels=!labels;refresh(true)};$('home').onclick=()=>{focusView(false);refresh(true)};
  $('focus').onclick=()=>{if(mode==='solid')toView('cut');focusView(!focused);refresh(true)};
  $('full').onclick=full;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&big)full()});
@@ -120,12 +123,17 @@ function init(){
  };
  $('gl').addEventListener('webglcontextlost',e=>{e.preventDefault();if(!failed)fallback('Потеря контекста WebGL')});
 
- if(id==='asd'){document.querySelector('[data-v="hmi"]').hidden=false;wirePanel()}
+ if(id==='asd'){
+  document.querySelector('[data-v="hmi"]').hidden=false;
+  globalThis.Tutor?.bind({dev,name:m[1]+(custom.tag?' · '+custom.tag:''),errors:()=>(engine()?.H||H).errors});
+  if(dev==='asd')wirePanel();
+  else{const E=Positioners.mount(dev),ps=[...$('math').querySelectorAll('p')];$('math').innerHTML=E.about+ps.at(-1).outerHTML}
+ }
  for(const b of document.querySelectorAll('[data-v]'))b.onclick=()=>toView(b.dataset.v);
  solve(s,0);toView(mode)
 }
 function tick(t){let dt=oldTime?Math.min(.2,(t-oldTime)/1000):0;oldTime=t;
- if(!document.hidden){if(!s.paused){step(dt*(s.slow?.25:1));if(id==='asd')tickPanel()}
+ if(!document.hidden){if(!s.paused){step(dt*(s.slow?.25:1));if(id==='asd'){(engine()?.tick||tickPanel)();globalThis.Tutor?.update()}}
   if(!s.paused||!['diagram','hmi'].includes(mode))refresh()}
  requestAnimationFrame(tick)}
 init();requestAnimationFrame(tick)
