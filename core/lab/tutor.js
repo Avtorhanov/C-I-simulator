@@ -1,6 +1,7 @@
 // Учебник по операциям позиционеров и журнал выполненных операций.
 // Шаг засчитывается, когда состояние панели совпало с его условием. Шаги идут строго по порядку.
 // В конце обучаемый сам выполняет проверку и нажимает «Подтвердить». Только тогда операция попадает в журнал.
+// Свои операции: запись нажатий на панели → название → пункт в списке заданий и урок по записанным шагам.
 (function(root){
 'use strict';
 const KEY='cis.journal',near=(a,b,t)=>Math.abs(a-b)<=t,el=id=>document.getElementById(id);
@@ -164,20 +165,141 @@ const M={
 };
 const lessons={asd:A,ts800:T,samson:S,maxonic:M};
 
+// ── Свои операции ──
+// Шаг записи: key (код, физическая кнопка, число нажатий, экран после), safe, hart, mA, wait (экран, до которого ждать).
+const OPS='cis.ops';
+const skel=t=>String(t??'').replace(/[-+]?\d+(?:[.,]\d+)?/g,'#').replace(/\s+/g,' ').trim();
+const panelH=()=>P()?.H||asdH()||{};
+function screen(){try{return P()?P().screenText():typeof screenText==='function'?screenText():''}catch{return ''}}
+function readOps(){try{const a=JSON.parse(localStorage.getItem(OPS)||'[]');return Array.isArray(a)?a:[]}catch{return []}}
+function writeOps(a){try{localStorage.setItem(OPS,JSON.stringify(a.slice(0,100)))}catch{}}
+const myOps=()=>src?readOps().filter(o=>o.dev===src.dev):[];
+const isOp=j=>String(j).startsWith('u:');
+function stepText(st){
+ if(st.t==='key')return st.label+(st.n>1?' ×'+st.n:'')+' → «'+st.screen+'»';
+ if(st.t==='safe')return st.v?'Разрешите ход.':'Снимите разрешение хода.';
+ if(st.t==='hart')return st.v?'Отключите обмен HART.':'Включите обмен HART.';
+ if(st.t==='mA')return 'Подайте '+fmt(st.v,2)+' мА.';
+ if(st.t==='wait')return 'Дождитесь экрана «'+st.screen+'».';
+ return '';
+}
+function cond(st){
+ const h=panelH();
+ if(st.t==='key')return !!st.done;
+ if(st.t==='safe')return !!h.safe===st.v;
+ if(st.t==='hart')return !!h.offline===st.v;
+ if(st.t==='mA')return near(s.cmd,st.v,.05);
+ if(st.t==='wait')return skel(screen())===st.skel;
+ return false;
+}
+function custom(op){
+ const raw=op.steps.map(x=>({...x,c:0,done:false})),c=op.check;
+ return {title:op.name,custom:true,id:op.id,raw,
+  goal:'Своя операция от '+when(op.at)+'. Повторите шаги по порядку, начиная со свободного режима. Цифры на экране могут отличаться от записи.',
+  steps:raw.map(st=>[stepText(st),()=>cond(st),st.t==='key'?st.p:'']),
+  check:{text:'Подайте '+fmt(c.mA,2)+' мА. Ход должен быть '+fmt(c.x*100,1)+' ± 2 %.',ok:travel(c.mA,c.x-.02,c.x+.02)}};
+}
+let rec=null,delArmed=0;
+function snap(){const h=panelH();return {safe:!!h.safe,offline:!!h.offline,mA:+(+s.cmd).toFixed(2)}}
+function flush(){
+ const n=snap(),o=rec.snap;
+ if(n.safe!==o.safe)rec.steps.push({t:'safe',v:n.safe});
+ if(n.offline!==o.offline)rec.steps.push({t:'hart',v:n.offline});
+ if(Math.abs(n.mA-o.mA)>.004)rec.steps.push({t:'mA',v:n.mA});
+ rec.snap=n;
+}
+function waitFor(sc){
+ const last=[...rec.steps].reverse().find(x=>x.t==='key'||x.t==='wait');
+ if(last&&skel(sc)!==last.skel)rec.steps.push({t:'wait',screen:sc,skel:skel(sc)});
+}
+function restart(j){
+ const E=P();
+ if(E?.begin)E.begin(j);
+ else if(E){E.start(isOp(j)?'free':j);start(j)}
+ else if(typeof startJob==='function')startJob(j);
+ else start(j);
+}
+function recStart(){
+ if(!src)return;
+ restart('free');
+ rec={steps:[],snap:snap(),seen:screen(),naming:false,edit:null};msg='';render();
+}
+function recStop(){
+ if(!rec||rec.naming)return false;
+ flush();waitFor(screen());
+ if(!rec.steps.some(x=>x.t==='key')){rec=null;msg='Нажатий на панели нет — сохранять нечего.';render();return false}
+ rec.check={mA:+(+s.cmd).toFixed(2),x:+cl(s.target??s.x).toFixed(3)};
+ rec.naming=true;msg='';render();
+ const inp=el('recInput');if(inp){inp.value='';inp.focus?.()}
+ return true;
+}
+function recSave(name){
+ if(!rec?.naming)return null;
+ name=String(name??el('recInput')?.value??'').trim().slice(0,60);
+ if(!name){msg='Введите название операции.';render();return null}
+ const a=readOps();
+ if(rec.edit){
+  const op=a.find(o=>o.id===rec.edit);if(op)op.name=name;writeOps(a);rec=null;
+  if(L?.custom&&L.id===op?.id)L.title=name;fill();msg='';render();return op?.id||null;
+ }
+ const op={id:'u:'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),dev:src.dev,name,at:new Date().toISOString(),steps:rec.steps,check:rec.check};
+ a.unshift(op);writeOps(a);rec=null;msg='';restart(op.id);return op.id;
+}
+function recCancel(){if(!rec)return;rec=null;msg='';render()}
+function rename(){
+ if(!L?.custom)return;
+ rec={naming:true,edit:L.id,steps:[]};render();
+ const inp=el('recInput');if(inp){inp.value=L.title;inp.focus?.()}
+}
+function remove(id){writeOps(readOps().filter(o=>o.id!==id));if(job===id)restart('free');else fill()}
+function fill(){
+ const sel=el('mission');if(!sel)return;
+ sel.querySelector?.('optgroup[data-my]')?.remove();
+ const list=myOps();
+ if(list.length){
+  const g=document.createElement('optgroup');g.label='Мои операции';g.dataset.my='1';
+  for(const o of list){const op=document.createElement('option');op.value=o.id;op.textContent=o.name;g.append(op)}
+  sel.append(g);
+ }
+ sel.value=job;
+}
+// Нажатие на панели после обработки: запись или проверка шага своей операции.
+function onKey(code,key,label){
+ if(rec&&!rec.naming){
+  flush();waitFor(rec.seen);
+  const sc=screen(),last=rec.steps.at(-1);
+  if(last?.t==='key'&&last.k===code){last.n++;last.screen=sc;last.skel=skel(sc)}
+  else rec.steps.push({t:'key',k:code,p:key,label,n:1,screen:sc,skel:skel(sc)});
+  rec.seen=sc;render();return;
+ }
+ if(!L?.custom||done)return;
+ advance();
+ const st=L.raw[i],h=panelH(),bad=t=>{msg='× '+t;h.errors=(h.errors||0)+1;render()};
+ if(!st){bad('Все шаги выполнены. Лишнее нажатие: '+label+'.');return}
+ if(st.t!=='key'){bad('Сейчас шаг: '+stepText(st)+' Нажатие '+label+' не по записи.');return}
+ if(code!==st.k){bad('По записи нужна кнопка '+st.label+', нажата '+label+'. Если экран сбился — «Заново».');return}
+ st.c++;
+ if(st.c<st.n)return;
+ if(skel(screen())===st.skel){st.done=true;msg='';advance();render()}
+ else bad('Экран «'+screen()+'» не совпал с записью «'+st.screen+'». Нажмите «Заново».');
+}
+
 // ── Состояние ──
 let src=null,L=null,i=0,t0=0,job='free',done=false,msg='',wired=false,view='ops',sig='';
 function read(){try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a:[]}catch{return []}}
 function write(a){try{localStorage.setItem(KEY,JSON.stringify(a.slice(0,300)))}catch{}}
 function bind(o){src=o;wire();renderJournal()}
 function start(j){
- job=j;const f=src&&lessons[src.dev]?.[j];L=f?f():null;i=0;t0=Date.now();done=false;msg='';sig='';render();
+ if(rec)rec=null;
+ job=j;const op=isOp(j)?readOps().find(o=>o.id===j):null,f=!op&&src&&lessons[src.dev]?.[j];
+ L=op?custom(op):f?f():null;i=0;t0=Date.now();done=false;msg='';sig='';fill();render();
 }
 function safe(fn){try{return fn()}catch{return false}}
+function advance(){let moved=false;while(L&&i<L.steps.length&&safe(L.steps[i][1])){i++;moved=true}return moved}
 function update(){
+ if(rec){if(!rec.naming)rec.seen=screen();return}
  if(!L||done)return;
- let moved=false;
- while(i<L.steps.length&&safe(L.steps[i][1])){i++;moved=true}
- if(moved){msg='';render()}else hint();
+ if(advance()){msg='';render()}else hint();
 }
 function confirm(){
  if(!L||done)return;
@@ -191,8 +313,25 @@ function confirm(){
  const a=read();a.unshift(e);write(a);try{localStorage.setItem('cis.passed.'+src.dev,'1')}catch{}renderJournal();render();
 }
 // ── Отрисовка учебника ──
+function recUI(){
+ const on=!!rec&&!rec.naming,naming=!!rec?.naming,my=!rec&&!!L?.custom;
+ const b=el('recBtn');if(!b)return;
+ b.hidden=naming;b.textContent=on?'■ Стоп и назвать':'● Записать операцию';press(b,on);
+ el('recAbort').hidden=!on;el('recName').hidden=!naming;el('recRen').hidden=!my;el('recDel').hidden=!my;
+ if(!my){el('recDel').textContent='Удалить';delArmed=0}
+}
 function render(){
  const box=el('tutor');if(!box)return;
+ recUI();
+ if(rec){
+  el('tTitle').textContent=rec.edit?'Новое название':'● Запись операции';
+  el('tProg').textContent=rec.edit?'':rec.steps.length+' шаг.';
+  el('tGoal').textContent=rec.edit?'Название видно в списке заданий и в журнале.':rec.naming?'Введите название. Операция появится в списке заданий в группе «Мои операции».':'Выполните операцию на панели: нажатия, ток, разрешение хода. Шаги записываются сами. Дождитесь результата и нажмите «Стоп».';
+  el('tSteps').replaceChildren(...rec.steps.map(st=>{const li=document.createElement('li');li.textContent=stepText(st);li.className='ok';return li}));
+  el('tCheck').hidden=true;el('tDone').hidden=true;el('tMsg').textContent=msg;el('tMsg').hidden=!msg;
+  for(const b of document.querySelectorAll('#hmi [data-key]'))b.classList.remove('cue');sig='';
+  return;
+ }
  if(!L){
   el('tTitle').textContent='Учебник';el('tProg').textContent='';
   el('tGoal').textContent=job==='free'?'Выберите задание в списке над панелью. Учебник покажет шаги, проверку результата и запишет операцию в журнал.':'Для этого задания учебник не подготовлен.';
@@ -214,6 +353,7 @@ function render(){
  hint();
 }
 function hint(){
+ if(rec)return;
  const tips=(P()?.H||asdH()||{}).tips!==false,k=L&&!done&&L.steps[i]?.[2]||'';
  const s2=k+'|'+tips;if(s2===sig)return;sig=s2;
  for(const b of document.querySelectorAll('#hmi [data-key]'))b.classList.toggle('cue',tips&&!!k&&b.dataset.key===k);
@@ -253,6 +393,18 @@ function wire(){
  el('jOps').onclick=()=>tab('ops');el('jKeys').onclick=()=>tab('keys');
  el('jFull').onclick=()=>full(!el('journal').classList.contains('open'));
  el('jDev').onchange=renderJournal;el('jCsv').onclick=csv;
+ if(el('recBtn')){
+  el('recBtn').onclick=()=>rec&&!rec.naming?recStop():recStart();
+  el('recAbort').onclick=recCancel;el('recCancel').onclick=recCancel;
+  el('recSave').onclick=()=>recSave();
+  el('recInput').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();recSave()}if(e.key==='Escape')recCancel()};
+  el('recRen').onclick=rename;
+  el('recDel').onclick=()=>{
+   if(!L?.custom)return;
+   if(Date.now()-delArmed<3000){delArmed=0;remove(L.id);return}
+   delArmed=Date.now();el('recDel').textContent='Удалить навсегда?';setTimeout(()=>{if(Date.now()-delArmed>=2900&&el('recDel'))el('recDel').textContent='Удалить'},3000);
+  };
+ }
  el('jClear').onclick=()=>{
   if(Date.now()-armed<3000){write([]);renderJournal();el('jClear').textContent='Очистить';armed=0;return}
   armed=Date.now();el('jClear').textContent='Удалить всё?';setTimeout(()=>{if(Date.now()-armed>=2900)el('jClear').textContent='Очистить'},3000);
@@ -261,7 +413,8 @@ function wire(){
  addEventListener('storage',e=>{if(e.key===KEY)renderJournal()});
  tab('ops');
 }
-const api={bind,start,update,confirm,read,lessons,state:()=>({job,i,done,total:L?.steps.length||0,title:L?.title||''})};
+const api={bind,start,update,confirm,read,lessons,onKey,recStart,recStop,recSave,recCancel,remove,ops:myOps,
+ state:()=>({job,i,done,total:L?.steps.length||0,title:L?.title||'',rec:rec?{steps:rec.steps.length,naming:rec.naming}:null,msg})};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.Tutor=api;
 })(globalThis);

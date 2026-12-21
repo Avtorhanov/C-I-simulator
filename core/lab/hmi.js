@@ -32,9 +32,10 @@ let config=defaults(),saved,H,heldTimer,downTime,pressedKey,holding=false;
 const jobs={free:'Выберите задание или исследуйте меню.',cal:'Поворотный привод с возвратной пружиной. Выполните обычную автокалибровку.',hart:'Измените адрес 05 на 00 без сброса остальных настроек.',test:'Ступень 10 %, интервал 10 с. Дождитесь 20 % и выйдите в RUN.',install:'Проверьте оба предела датчика. Вернитесь в RUN.',inv:'Включите обратный вход 20-4mA. При 4 мА клапан должен открыться.'};
 const desc=['Расчёт смещения','Проверка закрытия','Проверка открытия','Диапазон датчика','Нижний предел и центр','Направление и верхний предел'];
 function startJob(j){
+ const task=j;j=String(j).startsWith('u:')?'free':j;
  clearHold();config=defaults();saved=null;if(j==='hart')config.HARTADD=5;
  H={job:j,safe:false,offline:j!=='hart',tips:true,mode:'run',stack:[],locked:true,errors:0,log:[],message:'',done:false,tunes:0,at:0,test:false,limits:false,reset:false};
- $('log').replaceChildren();$('mission').value=j;press($('slow'),false);s=initial();s.cmd=4;s.paused=false;$('fault').value='ok';$('drive').value=4;solve(s,0);globalThis.Tutor?.start(j);drawPanel()
+ H.task=task;$('log').replaceChildren();$('mission').value=task;press($('slow'),false);s=initial();s.cmd=4;s.paused=false;$('fault').value='ok';$('drive').value=4;solve(s,0);globalThis.Tutor?.start(task);drawPanel()
 }
 function controllerTarget(i){
  if(H?.mode==='manual'||H?.mode==='test')return H.sp/100;
@@ -120,7 +121,9 @@ function tickPanel(){
  }
  if(H.mode==='end'&&s.t-H.at>2)run()
 }
-function key(k){
+// Нажатие после обработки передаётся учебнику: запись своей операции или проверка шага.
+function key(k){keyCore(k);globalThis.Tutor?.onKey?.(k,k==='L'?'M':k,({M:'Mo',U:'▲',D:'▼',E:'Ent',L:'Mo 5 с'})[k])}
+function keyCore(k){
  H.message='';const e=k==='E',back=k==='M',d=k==='U'?1:k==='D'?-1:0;
  log(({M:'Mo',U:'▲',D:'▼',E:'Ent',L:'Mo 5 с'})[k]+' · '+screenText());
  if(H.mode==='boot'||H.mode==='end')return;
@@ -206,7 +209,7 @@ function clearHold(){clearTimeout(heldTimer);if(pressedKey)pressedKey.classList.
 function wirePanel(){
  $('indicators').innerHTML=split('DISP|MAN|MON|RUN|AUTO|PARM|TEST|LOCK').map(x=>'<i>'+x+'</i>').join('');
  $('terms').innerHTML=[['16\n15\n14','LIMIT 2'],['13\n12\n11','LIMIT 1'],['1 +\n2 −\n3 F','INPUT'],['4 +\n5 −','OUTPUT']].map(([n,t])=>'<div class="bank"><b>'+'<i></i>'.repeat(n.split('\n').length)+'</b><span>'+n+'</span><small>'+t+'</small></div>').join('');
- $('mission').onchange=()=>startJob($('mission').value);$('restart').onclick=() =>startJob(H.job);
+ $('mission').onchange=()=>startJob($('mission').value);$('restart').onclick=() =>startJob(H.task||H.job);
  for(const [id,k] of [['safe','safe'],['link','offline'],['hint','tips']])$(id).onclick=()=>{H.message='';H[k]=!H[k];drawPanel()};
  for(const b of document.querySelectorAll('[data-key]')){
   let k=b.dataset.key;

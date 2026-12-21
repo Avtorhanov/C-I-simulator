@@ -16,7 +16,7 @@ function base(dev){
  E.note=msg=>{E.H.message=msg};
  E.allow=()=>{if(E.H.safe)return true;E.err('Сначала подтвердите разрешение хода на учебном стенде.');return false};
  E.fresh=job=>({job,safe:false,offline:true,tips:true,errors:0,log:[],message:'',mode:'run',t0:s.t});
- E.press=k=>{E.H.message='';E.log((E.names[k]||k)+' · '+E.screenText());E.key(k);root.Tutor?.update()};
+ E.press=k=>{E.H.message='';E.log((E.names[k]||k)+' · '+E.screenText());E.key(k);root.Tutor?.onKey?.(k,/^L[A-Z]$/.test(k)?k[1]:k,E.names[k]||k);root.Tutor?.update()};
  E.hold=()=>null;E.repeat=()=>false;
  return E;
 }
@@ -648,9 +648,10 @@ function mount(dev){
  const old=document.querySelector('#hmi .case'),box=document.createElement('div');
  box.className='case '+E.cls;box.innerHTML=E.face;old.replaceWith(box);E.box=box;
  const sel=document.getElementById('mission');sel.replaceChildren(...E.jobs.map(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o}));
- const begin=job=>{E.start(job);sel.value=job;const ol=document.getElementById('log');if(ol)ol.replaceChildren();root.Tutor?.start(job);E.draw()};
+ // Своя операция (u:…) начинается со свободного режима.
+ const begin=job=>{E.task=job;E.start(String(job).startsWith('u:')?'free':job);sel.value=job;const ol=document.getElementById('log');if(ol)ol.replaceChildren();root.Tutor?.start(job);E.draw()};
  E.begin=begin;
- sel.onchange=()=>begin(sel.value);document.getElementById('restart').onclick=()=>begin(E.H.job);
+ sel.onchange=()=>begin(sel.value);document.getElementById('restart').onclick=()=>begin(E.task||E.H.job);
  for(const [i,k] of [['safe','safe'],['link','offline'],['hint','tips']])document.getElementById(i).onclick=()=>{E.H.message='';E.H[k]=!E.H[k];root.Tutor?.update();E.draw()};
  E.draw=()=>{
   const H=E.H;

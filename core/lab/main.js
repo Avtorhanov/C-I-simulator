@@ -105,7 +105,7 @@ function init(){
  $('fault').onchange=e=>{s.fault=e.target.value;refresh(true)};
  $('slow').onclick=()=>{s.slow=!s.slow;press($('slow'),s.slow)};
  $('pause').onclick=()=>{s.paused=!s.paused;refresh(true)};
- $('reset').onclick=()=>{s=initial();if(id==='asd'){const P=engine();if(P)P.begin(P.H.job);else startJob(H.job)}$('fault').value='ok';$('other').value=id==='fr'?0:35;press($('slow'),false);change(m[7])};
+ $('reset').onclick=()=>{s=initial();if(id==='asd'){const P=engine();if(P)P.begin(P.task||P.H.job);else startJob(H.task||H.job)}$('fault').value='ok';$('other').value=id==='fr'?0:35;press($('slow'),false);change(m[7])};
  $('labels').onclick=()=>{labels=!labels;refresh(true)};$('home').onclick=()=>{focusView(false);refresh(true)};
  $('focus').onclick=()=>{if(mode==='solid')toView('cut');focusView(!focused);refresh(true)};
  $('full').onclick=full;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&big)full()});

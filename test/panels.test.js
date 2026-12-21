@@ -142,3 +142,53 @@ test('Журнал копит записи разных приборов',()=>{
  p.start('inv');p.keys(['LM','M','U','M','U','M','LM']);
  assert.equal(p.r('Positioners.active.cfg.dir'),'rISE');
 });
+// ── Свои операции: запись → название → урок по записи ──
+const ops=p=>JSON.parse(p.store['cis.ops']||'[]');
+function record(p,keys,{safe=true,wait=6}={}){
+ p.r('Tutor.recStart()');
+ if(safe)p.r('(engine()?.H||H).safe=true');
+ p.keys(keys);p.wait(wait);
+ assert.ok(p.r('Tutor.recStop()'),'запись остановлена');
+}
+test('Своя операция Maxonic: запись инверсии, название, урок по шагам и журнал',()=>{
+ const p=rig('maxonic');p.start('free');
+ record(p,['LM','M','U','M','U','M','LM']);
+ const id=p.r("Tutor.recSave('Инверсия по записи')");
+ const [op]=ops(p);assert.equal(op.id,id);assert.equal(op.name,'Инверсия по записи');assert.equal(op.dev,'maxonic');
+ assert.deepEqual(op.steps.map(x=>x.t+(x.k?':'+x.k:'')),['safe','key:LM','key:M','key:U','key:M','key:U','key:M','key:LM']);
+ assert.equal(op.check.mA,4);assert.equal(op.check.x,1);
+ assert.equal(p.state().job,id);assert.equal(p.state().title,'Инверсия по записи');assert.equal(p.state().total,8);
+ assert.equal(p.r('Positioners.active.cfg.dir'),'FALL','урок начинается со свободного режима');
+ p.r('Positioners.active.H.safe=true');p.keys(['LM','M','U','M','U','M','LM']);
+ const e=finish(p,{mA:4});assert.equal(e.op,'Инверсия по записи');assert.equal(e.err,0);
+ assert.deepEqual([...p.r('Tutor.ops()').map(o=>o.name)],['Инверсия по записи']);
+});
+test('Своя операция: повтор одной кнопки и ожидание экрана после калибровки',()=>{
+ const p=rig('maxonic');p.start('free');
+ record(p,['LM','U','M','U','M'],{wait:11});
+ p.r("Tutor.recSave('Калибровка по записи')");
+ const st=ops(p)[0].steps;assert.equal(st.at(-1).t,'wait');assert.match(st.at(-2).screen,/STEP1/);
+ p.r('Positioners.active.H.safe=true');p.keys(['LM','U','M','U','M']);
+ assert.ok(p.state().i<p.state().total,'ждём окончания калибровки');p.wait(11);finish(p,{mA:4});
+});
+test('Своя операция: не та кнопка — ошибка и подсказка',()=>{
+ const p=rig('maxonic');p.start('free');record(p,['LM','M','U','M','U','M','LM']);p.r("Tutor.recSave('Инв')");
+ p.r('Positioners.active.H.safe=true');p.keys(['D']);
+ assert.match(p.state().msg,/нужна кнопка A\/M 3 с/);assert.equal(p.r('Positioners.active.H.errors'),1);assert.equal(p.state().i,1);
+});
+test('Своя операция: без нажатий и без названия не сохраняется; переименование и удаление',()=>{
+ const p=rig('maxonic');p.start('free');
+ p.r('Tutor.recStart()');assert.equal(p.r('Tutor.recStop()'),false);assert.equal(ops(p).length,0);
+ record(p,['LM','LM']);assert.equal(p.r("Tutor.recSave('   ')"),null);assert.equal(ops(p).length,0);
+ const id=p.r("Tutor.recSave('Вход и выход')");
+ p.r('Tutor.start(Tutor.state().job)');assert.equal(p.state().title,'Вход и выход');
+ p.r(`Tutor.remove('${id}')`);assert.equal(ops(p).length,0);assert.equal(p.state().job,'free');
+});
+test('Своя операция ASD-5000: запись по меню и прохождение',()=>{
+ const p=rig('asd');p.start('free');
+ record(p,'MEEDE'.split(''),{wait:3});
+ p.r("Tutor.recSave('ASD: LOCK OFF')");
+ const op=ops(p)[0];assert.equal(op.dev,'asd');assert.ok(op.steps.filter(x=>x.t==='key').length>=4);
+ assert.equal(p.r('H.task'),op.id);assert.equal(p.r('H.job'),'free');
+ p.r('H.safe=true');p.keys('MEEDE');const e=finish(p,{mA:4});assert.equal(e.op,'ASD: LOCK OFF');
+});

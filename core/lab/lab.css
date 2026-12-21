@@ -200,3 +200,7 @@ button{touch-action:manipulation;cursor:pointer}button:disabled{opacity:.42}
 #journal.open #ops li{font-size:13px}#journal.open #ops li b{font-size:15px}
 body.journalOpen{overflow:hidden}
 .lcdG small,.lcdG strong{color:inherit;opacity:1}
+#recBar{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 6px}#recBar button{flex:auto;padding:4px 8px;font-size:12px;min-height:34px}
+#recBtn[aria-pressed="true"]{background:var(--wire);color:var(--bg);border-color:transparent}
+#recName{margin:0 0 8px}#recInput{width:100%;box-sizing:border-box;min-height:40px;font:inherit;font-size:16px;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--panel,transparent);color:inherit;margin-bottom:6px}
+#recName .line{gap:6px}#recName button{flex:1;min-height:40px}#recSave{background:var(--fluid);color:var(--bg);border-color:transparent;font-weight:700}

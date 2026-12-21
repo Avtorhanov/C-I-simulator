@@ -257,6 +257,7 @@ def positioner(page,unit):
         assert 'STEP1' in page.inner_text('#hmi .mxRight')
         page.wait_for_function("document.querySelector('#tProg').textContent.startsWith('7 / 7')",timeout=30000)
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        own_operation(page)
     page.click('#jKeys')
     assert page.evaluate("!document.getElementById('log').hidden") and page.is_hidden('#jOpsBox')
     page.click('#jOps')
@@ -267,6 +268,41 @@ def positioner(page,unit):
     assert not page.evaluate("document.getElementById('journal').classList.contains('open')")
     if unit=='asd':
         page.click('[data-v="diagram"]')
+
+MX=[('M',3300),('M',0),('U',0),('M',0),('U',0),('M',0),('M',3300)]
+def own_operation(page):
+    """Своя операция: запись нажатий, название, пункт в списке заданий, прохождение, журнал, удаление."""
+    page.select_option('#mission','free')
+    page.click('#recBtn')
+    assert page.get_attribute('#recBtn','aria-pressed')=='true' and page.is_visible('#recAbort')
+    page.click('#safe')
+    for key,hold in MX:
+        page.click(f'#hmi [data-key="{key}"]',delay=hold)
+    assert page.locator('#tSteps li').count()==8,page.locator('#tSteps li').all_inner_texts()
+    page.click('#recBtn')
+    assert page.is_visible('#recInput') and page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    page.click('#recSave')
+    assert page.is_visible('#tMsg') and 'название' in page.inner_text('#tMsg')
+    page.fill('#recInput','Инверсия по записи')
+    page.press('#recInput','Enter')
+    assert page.input_value('#mission').startswith('u:')
+    assert page.locator('#mission optgroup[label="Мои операции"] option').all_inner_texts()==['Инверсия по записи']
+    assert page.inner_text('#tTitle')=='Инверсия по записи' and page.inner_text('#tProg')=='0 / 8'
+    before=page.locator('#ops li:not(.empty)').count()
+    page.click('#safe')
+    for key,hold in MX:
+        page.click(f'#hmi [data-key="{key}"]',delay=hold)
+    page.wait_for_function("document.querySelector('#tProg').textContent.startsWith('8 / 8')")
+    page.wait_for_function("parseFloat(document.querySelector('#actual').textContent.replace(',','.'))>98",timeout=20000)
+    page.click('#tConfirm')
+    page.wait_for_selector('#tDone',state='visible')
+    assert page.locator('#ops li:not(.empty)').count()==before+1 and 'Инверсия по записи' in page.inner_text('#ops')
+    page.click('#recRen')
+    page.fill('#recInput','Инверсия FV-217B')
+    page.click('#recSave')
+    assert page.locator('#mission optgroup option').all_inner_texts()==['Инверсия FV-217B']
+    page.click('#recDel');page.click('#recDel')
+    assert page.locator('#mission optgroup').count()==0 and page.input_value('#mission')=='free'
 
 def catalog(page,url):
     """Своя папка, перенос, название и тег карточки, переименование и удаление."""
