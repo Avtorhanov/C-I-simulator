@@ -193,7 +193,7 @@ function guidance(){
  return '▲ / ▼ — выбор. Ent — войти. Mo — назад.'
 }
 function drawPanel(){
- $('stemBar').firstChild.style.width=(s.x*100)+'%';put('travel',num(s.x*100)+' % · '+num(s.p,2)+' бар · PT '+num(outputMA(),2)+' мА');
+ $('stemBar').firstChild.style.width=(s.x*100)+'%';put('travel','PT '+num(outputMA(),2)+' мА');
  let v=config.PVRVDV,pc=(v==='REV'?1-s.x:v==='DEV'?s.target-s.x:s.x)*100;
  put('what',v);put('digits',H.mode==='boot'?'----':pc.toFixed(1));put('legendLCD',screenText());
  put('flags',(!H.offline?'♥  ':'')+(s.fault==='fail'?'⚠':s.err>.003?'▲':s.err<-.003?'▼':'○')+(H.mode==='run'&&config['SV%/MA']==='LOOP MA'?'  mA':''));

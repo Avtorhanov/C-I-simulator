@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="../../core/instruments/style.css">
 
 <link rel="stylesheet" href="../../core/lab/lab.css">
+<link rel="stylesheet" href="../../core/compact.css">
 </head>
 <body>
 <main>
@@ -18,35 +19,39 @@
 <div class="tools" id="views"><button data-v="diagram">Принцип</button><button data-v="solid">3D</button><button data-v="cut">Разрез</button><button data-v="hmi" hidden>Панель</button><button id="full" aria-label="На весь экран">⛶</button></div>
 <div id="stage"><canvas id="gl" hidden></canvas><svg id="scheme" viewBox="0 0 440 380" role="img"></svg><div id="marks" hidden></div></div>
 <div id="hmi" hidden>
-<div class="line"><select id="mission" aria-label="Задание"><option value="free">Свободный режим</option><option value="cal">Автокалибровка</option><option value="hart">Адрес HART → 00</option><option value="test">Ступенчатый тест</option><option value="install">Проверка монтажа</option><option value="inv">Инверсия входа 20-4mA</option></select><button id="restart">Заново</button></div>
+<div class="line" id="jobs"><select id="mission" aria-label="Задание"><option value="free">Свободный режим</option><option value="cal">Автокалибровка</option><option value="hart">Адрес HART → 00</option><option value="test">Ступенчатый тест</option><option value="install">Проверка монтажа</option><option value="inv">Инверсия входа 20-4mA</option></select><button id="restart" aria-label="Начать задание заново">↻</button></div>
 <div class="case"><div class="wires"><i></i><i></i><i></i></div><div id="terms"></div><div class="unitFace"><small>Mo · 5 s &nbsp; AUTO CALIBRATION</small>
 <div id="lcd" aria-label="Экран ASD-5000"><div id="indicators"></div><div id="reading"><div id="flags"></div><div class="pv"><span id="what">PV</span><strong id="digits">0.0</strong><small>%</small></div><div id="legendLCD"></div></div></div>
 <div class="keys"><button data-key="U" aria-label="Вверх">△</button><button data-key="D" aria-label="Вниз">▽</button><button data-key="M" aria-label="Mo">Mo</button><button data-key="E" aria-label="Ent">Ent</button></div>
 </div></div>
 <div class="bar"><div id="held"></div></div>
 <div class="line"><small id="crumb"></small><b id="score"></b></div>
-<div id="stroke"><span id="stemBar"><i></i></span><span id="travel"></span></div><div id="guide" role="status"></div>
-<div id="preflight"><button id="safe">Ход разрешён</button><button id="link">HART отключён</button><button id="hint">Подсказки</button></div>
-<section id="tutor" aria-live="polite"><div class="line"><b id="tTitle">Учебник</b><small id="tProg"></small></div><div id="recBar"><button id="recBtn">● Записать операцию</button><button id="recAbort" hidden>Отмена</button><button id="recRen" hidden>✎ Название</button><button id="recDel" hidden>Удалить</button></div><div id="recName" hidden><input id="recInput" maxlength="60" placeholder="Название операции" aria-label="Название операции" autocomplete="off"><div class="line"><button id="recSave">Сохранить</button><button id="recCancel">Отмена</button></div></div><p id="tGoal"></p><ol id="tSteps"></ol><div id="tCheck" hidden><p id="tCheckText"></p><select id="tAsk" aria-label="Ответ" hidden></select><button id="tConfirm">Подтвердить результат</button></div><p id="tMsg" role="alert" hidden></p><p id="tDone" hidden></p></section>
+<div id="stroke"><div><small>Ход штока</small><b id="stemValue"></b><span id="stemBar"><i></i></span></div><div><small>Давление</small><b id="airValue"></b><small id="travel"></small></div></div>
 </div>
 <div id="minimal"><button id="decrease" aria-label="Уменьшить">−</button><div class="slider"><div class="line"><small id="param"></small><output id="out"></output></div><input aria-label="Задание стенда" id="drive" type="range"></div><button id="increase" aria-label="Увеличить">+</button><button id="pause" aria-label="Пауза">Ⅱ</button></div>
+
+<div id="presets" class="tools"></div>
 <div id="options" class="tools"><button id="labels">Подписи</button><button data-v="xray">Рентген</button><button data-v="explode">Разнести</button><button id="focus" aria-label="Увеличить рабочий узел">Узел</button><button id="home" aria-label="Исходный ракурс">⟲</button></div>
 <div class="line" id="feedback"><b id="phase"></b><b id="pvmini"></b></div>
 <p id="explainNow"></p>
 </section>
 <aside>
-<section class="panel">
+<section class="panel" id="settings">
+<div id="preflight"><button id="safe">Ход разрешён</button><button id="link">HART отключён</button><button id="hint">Подсказки</button></div>
+
 <div class="line"><small id="model"></small><button id="slow">×0,25</button></div>
 <h1 id="device"></h1>
 <div class="line"><div class="hero"><span id="actual"></span> <i id="unit"></i></div><div class="read"><b id="secondary"></b><small id="caption"></small></div></div>
 <div class="bar"><div id="fill"></div></div>
-<div class="tools" id="presets"></div>
+
 <div class="line" id="extra"><label for="other" id="otherName"></label><output id="otherVal"></output></div><input type="range" id="other">
 <div id="typ" class="tools" hidden><button id="fr21">FR21 · ¼″</button><button id="fr31">FR31 · ½″</button></div>
 <div class="line"><label for="fault">Отказ</label><select id="fault"><option value="ok">Исправно</option><option id="bad" value="fail"></option></select></div>
 <p id="faultMsg"></p>
 <div class="tools"><button id="reset">Сброс стенда</button><button id="complex">Комплекс ↗</button></div>
 </section>
+<section id="book"><div id="guide" role="status"></div>
+<section id="tutor" aria-live="polite"><div class="line"><b id="tTitle">Учебник</b><small id="tProg"></small></div><div id="recBar"><button id="recBtn">● Записать операцию</button><button id="recAbort" hidden>Отмена</button><button id="recRen" hidden>✎ Название</button><button id="recDel" hidden>Удалить</button></div><div id="recName" hidden><input id="recInput" maxlength="60" placeholder="Название операции" aria-label="Название операции" autocomplete="off"><div class="line"><button id="recSave">Сохранить</button><button id="recCancel">Отмена</button></div></div><p id="tGoal"></p><ol id="tSteps"></ol><div id="tCheck" hidden><p id="tCheckText"></p><select id="tAsk" aria-label="Ответ" hidden></select><button id="tConfirm">Подтвердить результат</button></div><p id="tMsg" role="alert" hidden></p><p id="tDone" hidden></p></section></section>
 <section class="panel trend"><div class="line"><small id="traceName"></small><button id="csv">CSV ↓</button></div><svg id="plot" viewBox="0 0 330 90"><path d="M0 10H330M0 45H330M0 80H330" stroke="var(--line)" stroke-dasharray="4 4"/><path id="ref" fill="none" stroke="var(--wire)" stroke-width="1.5"/><path id="trace" fill="none" stroke="var(--fluid)" stroke-width="2.5"/></svg><div class="line"><small style="color:var(--wire)">Вход</small><small style="color:var(--fluid)">Отклик</small></div></section>
 <section class="panel trend" id="journal" hidden><div class="line jHead"><b>Журнал</b><span class="jTabs"><button id="jOps">Операции</button><button id="jKeys">Нажатия</button></span><button id="jFull" aria-label="Журнал на весь экран">⛶</button></div><div id="jOpsBox"><div class="line"><select id="jDev" aria-label="Фильтр по прибору"><option value="">Все приборы</option></select><small id="jCount"></small></div><ol id="ops"></ol><div class="tools"><button id="jCsv">CSV ↓</button><button id="jClear">Очистить</button></div></div><ol id="log" hidden></ol></section>
 </aside></div>
@@ -64,5 +69,6 @@
 <script src="../../core/lab/panels.js"></script>
 <script src="../../core/lab/tutor.js"></script>
 <script src="../../core/lab/main.js"></script>
+<script src="../../core/compact.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(()=>{})</script>
 </body></html>

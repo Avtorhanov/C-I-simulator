@@ -26,16 +26,23 @@ function toView(v){
  if(focused)focusView(false);
  if(v!=='diagram'&&v!=='hmi'&&!lab&&!failed)try{lab=makeKomoto3D($('gl'))}catch(e){fallback(e);return}
  if(failed&&v!=='hmi')v='diagram';mode=v;const panel=v==='hmi',three=!panel&&mode!=='diagram';
- $('stage').hidden=$('full').hidden=$('options').hidden=!($('hmi').hidden=$('journal').hidden=!panel);
+ $('stage').hidden=$('options').hidden=panel;
+ $('hmi').hidden=$('journal').hidden=$('book').hidden=$('preflight').hidden=!panel;
+ document.body.classList.toggle('panelMode',panel);
+ (panel?$('jobs'):$('views')).append($('full'));
+ if(panel)$('jobs').insertBefore($('pause'),$('restart'));else $('minimal').append($('pause'));
  $('scheme').toggleAttribute('hidden',three||panel);$('gl').hidden=!three;
  $('feedback').hidden=$('explainNow').hidden=panel;
  for(const b of document.querySelectorAll('[data-v]'))press(b,b.dataset.v===v);
  for(const b of document.querySelectorAll('#options button:not(#labels)'))b.hidden=!three;
  $('focus').hidden=!three||mode==='explode';
- if(three)lab.invalidate();if(!panel)$('options').before($('presets'));else $('fill').parentNode.after($('presets'));$('options').classList.toggle('flat',!three);refresh(true)
+ if(three)lab.invalidate();$('options').classList.toggle('flat',!three);refresh(true)
 }
 function fallback(e){console.warn(e);failed=true;for(const b of document.querySelectorAll('[data-v]'))if(!['diagram','hmi'].includes(b.dataset.v))b.disabled=true;toView('diagram')}
-function full(){big=!big;document.body.classList.toggle('big',big);$('scene').classList.toggle('full',big);$(big?'minimal':'views').append($('full'));put('full',big?'✕':'⛶');press($('full'),big);
+function full(){big=!big;document.body.classList.toggle('big',big);$('scene').classList.toggle('full',big);$(big?'minimal':mode==='hmi'?'jobs':'views').append($('full'));put('full',big?'✕':'⛶');press($('full'),big);
+ if(mode==='hmi'){
+  if(big)$('minimal').insertBefore($('pause'),$('full'));else $('jobs').insertBefore($('pause'),$('restart'));
+ }
  for(const n of document.querySelectorAll('header,nav,aside'))n.inert=big;
  $('full').focus({preventScroll:true});$('full').ariaLabel=big?'Свернуть':'На весь экран';refresh(true)}
 function refresh(force=false){
@@ -53,7 +60,7 @@ function refresh(force=false){
  if(s.paused)ph='Пауза';
  if(fail){txt=({fr:'Сечение фильтра уменьшено. Откройте расход и сравните OUT с уставкой.',asd:'Подача перекрыта. Пружина возвращает привод к 0 %.',sov:'При 24 В обрыв не даёт току пройти через обмотку. Пружина удерживает A → R.',booster:'Основной выхлоп перекрыт. Снизьте сигнал и проверьте, как влияет байпас.'})[id]||'Измените задание. Запорный орган остаётся на месте.'}
  put('phase',ph);put('pvmini',num(v,unit==='бар'?2:1)+' '+unit);put('explainNow',txt);
- put('actual',num(v,unit==='бар'?2:1));put('out',input);put('param',big?'Факт '+num(v,1):m[2]);put('unit',unit);
+ put('actual',num(v,unit==='бар'?2:1));put('out',input);put('param',big?'Факт '+num(v,1):id==='asd'?'Ток петли':m[2]);put('unit',unit);
  put('secondary',valve?num(pc)+' %':id==='asd'?bar(s.p):num(s.q+s.qBy,2)+' нл/с');
  put('caption',valve?'Доля хода':id==='asd'?'На приводе':'Поток к нагрузке');
  $('fill').style.width=100*v/end+'%';put('faultMsg',fail?txt:failed?'WebGL недоступен. Активна схема.':'');
@@ -63,7 +70,10 @@ function refresh(force=false){
  for(const b of $('presets').children)press(b,Number(b.dataset.vv)===s.cmd);
  $('marks').hidden=!labels||mode==='diagram'||mode==='hmi'||big;press($('labels'),labels);
  if(mode==='diagram')drawPneumatic($('scheme'),id,s,labels);
- else if(mode==='hmi')(engine()?.draw||drawPanel)();
+ else if(mode==='hmi'){
+  (engine()?.draw||drawPanel)();
+  put('stemValue',num(pc)+' %');put('airValue',bar(s.p));
+ }
  else if(lab)try{lab.render(s,{fraction:s.x,o:s.o,supply:s.supply,open:s.x>=.999,shut:s.x<=.001},mode,labels&&!big,force)}catch(e){fallback(e)}
  if(s.t-lastSample>=.09||lastSample>s.t||force){
   if(lastSample>s.t||s.t-lastSample>=.09){lastSample=s.t;s.hist.push([s.t,s.cmd,v]);if(s.hist.length>220)s.hist.shift()}
@@ -83,10 +93,9 @@ let custom={};try{custom=JSON.parse(localStorage.getItem('cis.catalog')||'{}').i
 function init(){
  try{
   const skin=JSON.parse(localStorage.getItem('cis.skin')??'"navy"');if(skin)document.documentElement.dataset.skin=skin;else delete document.documentElement.dataset.skin;
-  sessionStorage.setItem('cis.folder',custom.dir||(valve?'valves':'drives'));
   localStorage.setItem('cis.viewed.'+firstDevice,'1')
  }catch{}
- put('family',valve?'Клапаны':'Приводы');put('model',custom.tag?custom.tag+' · '+m[1]:m[1]);put('device',custom.title||m[0]);put('about',m[0]);put('bad',m[8]);put('traceName','Вход и отклик · нормированные шкалы');
+ put('family',custom.title||(valve?'Клапаны':id==='asd'?'Позиционер':'Приводы'));put('model',custom.tag?custom.tag+' · '+m[1]:m[1]);put('device',custom.title||m[0]);put('about',m[0]);put('bad',m[8]);put('traceName','Вход и отклик · нормированные шкалы');
  $('math').innerHTML=valve?'<p>'+explain[id]+'</p><p>Арматура с пневмоприводом. Воздушный сигнал и обвязка показаны на отдельном стенде комплекса. Профиль корпуса, посадки и каналы — учебная реконструкция. В разрезе размеры малых зазоров и меток потока увеличены. Прямое задание хода с постоянной времени 0,29 с. Частицы показывают только направление потока.</p>':'<p>'+about[id]+'</p><p>Изотермическая модель воздуха. dP/dt = (Pатм Qн − Pабс dV/dt) / V. Давление на шкалах избыточное. Расход через дроссель пропорционален √(P₁² − P₂²) в абсолютных давлениях, с ограничением при критическом отношении 0,528. Коэффициенты учебные.</p>';
  for(const [code,key] of Object.entries(codes))if(!!explain[key]===valve){let b=document.createElement('button');b.textContent=({'komoto-lv':'Плунжер','komoto-xzv':'Диск',ball:'Шар',fr:'ФР',booster:'AVB',sov:'ESV',asd:'ASD-5000',ts800:'TS800',samson:'3730-3',maxonic:'Maxonic'})[code];b.onclick=()=>navigate(code);press(b,codes[firstDevice]?code===firstDevice:key===id);$('tabs').append(b)}
  $('tabs').classList.toggle('many',$('tabs').children.length>4);

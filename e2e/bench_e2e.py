@@ -20,6 +20,7 @@ class Handler(SimpleHTTPRequestHandler):
 def komoto(page, unit):
     tag={'komoto-lv':'lv','komoto-xzv':'xzv','esd-ball-rp':'esd'}[unit]
     assert page.is_disabled('#three') == FALLBACK
+    page.click('#settingsDrawer summary')
     page.click('#hold')
     before=page.inner_text('#actual')
     page.click('#two')
@@ -94,6 +95,7 @@ def komoto(page, unit):
     t=page.inner_text('#clock')
     page.wait_for_timeout(300)
     assert t==page.inner_text('#clock')
+    page.click('#chartDrawer summary')
     with page.expect_download() as data:
         page.click('#csv')
     rows=data.value.path().read_text(encoding='utf-8-sig').splitlines()
@@ -141,6 +143,7 @@ def instrument(page,unit):
         assert page.locator('#v1').get_attribute('aria-pressed')=='true'
     page.click('#v1')
     page.click('#two')
+    page.click('#settingsDrawer summary')
     page.click('#practice')
     def task(n):
         page.wait_for_function("n=>document.querySelector('#task').innerText.includes(n)",arg=n,timeout=45000)
@@ -155,6 +158,7 @@ def instrument(page,unit):
     task('пройдена')
     page.select_option('#fault','open')
     page.wait_for_function("document.querySelector('#amps').innerText==='0,00'")
+    page.click('#chartDrawer summary')
     with page.expect_download() as download:
         page.click('#csv')
     rows=download.value.path().read_text(encoding='utf-8-sig').splitlines()
@@ -177,6 +181,7 @@ def gas(page,item):
         page.click('[data-channel="0"]')
         page.click('[data-channel="1"]')
         assert page.input_value('#drive')=='60'
+    page.click('#settingsDrawer summary')
     page.click('#practice')
     page.click('[data-v="15"]')
     page.wait_for_function("document.querySelector('#task').innerText.includes('50 %')")
@@ -191,7 +196,7 @@ def gas(page,item):
     assert page.inner_text('#amps')=='4,00'
 
 def folder(item):
-    return '[data-dir="'+{'Клапаны':'valves','Приводы':'drives','Приборы':'instruments','Газоанализаторы':'gas'}[item['category']]+'"]'
+    return '[data-dir="'+{'Позиционеры':'positioners','Клапаны':'valves','Приводы':'drives','Приборы':'instruments','Газоанализаторы':'gas'}[item['category']]+'"]'
 
 def mechanism(page,item):
     unit=item['id']
@@ -214,6 +219,7 @@ def mechanism(page,item):
     page.click('#pause')
     assert page.locator('#scheme [data-tracer]').count()==0
     page.click('#pause')
+    page.click('#settingsDrawer summary')
     page.select_option('#fault','fail')
     page.wait_for_function("document.querySelector('#faultMsg').textContent.length>0")
     page.click('#reset')
@@ -230,6 +236,15 @@ def positioner(page,unit):
         page.click('[data-v="hmi"]')
     else:
         assert page.is_hidden('#views') and page.is_hidden('#stage') and page.is_visible('#hmi')
+    assert page.is_hidden('#tutor')
+    assert page.evaluate("document.querySelector('#minimal').getBoundingClientRect().top >= document.querySelector('#hmi .case').getBoundingClientRect().bottom")
+    page.click('[data-vv="12"]')
+    assert page.input_value('#drive')=='12'
+    page.click('#full')
+    assert page.is_visible('#hmi .case') and page.is_visible('#increase')
+    page.click('#full')
+    if not page.is_visible('#safe'):
+        page.click('#settingsDrawer summary')
     page.select_option('#mission',job)
     assert page.locator('#hmi [data-key]').count()==keys and page.is_visible('#tutor')
     assert page.locator('#tSteps li').count()>2 and page.inner_text('#tProg').startswith('0 /')
@@ -249,6 +264,7 @@ def positioner(page,unit):
         page.click('#tConfirm')
         page.wait_for_selector('#tDone',state='visible')
         assert page.locator('#ops li:not(.empty)').count()==before+1
+        page.click('#journalDrawer summary')
         assert 'Инверсия Maxonic' in page.inner_text('#ops')
         page.select_option('#mission','cal')
         page.click('#safe')
@@ -258,6 +274,8 @@ def positioner(page,unit):
         page.wait_for_function("document.querySelector('#tProg').textContent.startsWith('7 / 7')",timeout=30000)
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         own_operation(page)
+    if not page.is_visible('#jKeys'):
+        page.click('#journalDrawer summary')
     page.click('#jKeys')
     assert page.evaluate("!document.getElementById('log').hidden") and page.is_hidden('#jOpsBox')
     page.click('#jOps')
@@ -273,6 +291,7 @@ MX=[('M',3300),('M',0),('U',0),('M',0),('U',0),('M',0),('M',3300)]
 def own_operation(page):
     """Своя операция: запись нажатий, название, пункт в списке заданий, прохождение, журнал, удаление."""
     page.select_option('#mission','free')
+    page.click('#bookDrawer summary')
     page.click('#recBtn')
     assert page.get_attribute('#recBtn','aria-pressed')=='true' and page.is_visible('#recAbort')
     page.click('#safe')
@@ -306,21 +325,28 @@ def own_operation(page):
 
 def catalog(page,url):
     """Своя папка, перенос, название и тег карточки, переименование и удаление."""
+    page.click('[data-dir="all"]')
+    page.click('#find')
+    page.fill('#query','maxonic')
+    assert page.locator('.unit:visible').count()==1
+    page.click('#find')
+    page.click('#prefs')
     page.click('#editCat')
     assert page.is_visible('#folderTools') and page.is_disabled('#delDir')
     page.click('#addDir')
     page.fill('#f_name','Установка 4150')
     page.click('#catOk')
     new=page.evaluate("Cat.state().dirs[0].id")
-    assert page.locator('#folders [data-dir]').count()==5 and page.is_visible(f'#{new} .empty')
-    page.click('[data-dir="drives"]')
+    assert page.locator('#folders [data-dir]').count()==7 and page.is_visible(f'#{new} .empty')
+    assert page.evaluate("document.getElementById('folders').scrollWidth > document.getElementById('folders').clientWidth")
+    page.click('[data-dir="positioners"]')
     page.click('a[data-id="ts800"]')
     page.fill('#f_title','Позиционер FV-217B')
     page.fill('#f_tag','FV-217B')
     page.select_option('#f_dir',label='Установка 4150')
     page.click('#catOk')
     assert page.is_visible(f'#{new} a[data-id="ts800"]') and page.inner_text('a[data-id="ts800"] .tag')=='FV-217B'
-    assert page.inner_text('[data-dir="drives"] span')=='7' and page.inner_text(f'[data-dir="{new}"] span')=='1'
+    assert page.inner_text('[data-dir="positioners"] span')=='3' and page.inner_text(f'[data-dir="{new}"] span')=='1'
     page.click('[data-dir="valves"]')
     page.click('#renDir')
     page.fill('#f_name','Арматура')
@@ -334,15 +360,18 @@ def catalog(page,url):
     page.click(f'[data-dir="{new}"]')
     page.click('a[data-id="ts800"]')
     page.wait_for_selector('#minimal')
+    assert page.inner_text('.modelPicker summary').startswith('FV-217B')
+    page.click('#settingsDrawer summary')
     assert page.inner_text('#model').startswith('FV-217B') and page.inner_text('#device')=='Позиционер FV-217B'
     page.click('.back')
     page.wait_for_url(url+'index.html')
     assert page.get_attribute(f'[data-dir="{new}"]','aria-pressed')=='true'
+    page.click('#prefs')
     page.click('#editCat')
     page.click('#delDir')
     page.click('#catOk')
-    assert page.locator(f'#{new}').count()==0 and page.locator('#drives a[data-id="ts800"]').count()==1
-    page.click('[data-dir="drives"]')
+    assert page.locator(f'#{new}').count()==0 and page.locator('#positioners a[data-id="ts800"]').count()==1
+    page.click('[data-dir="positioners"]')
     page.click('a[data-id="ts800"]')
     page.click('#catReset')
     page.click('[data-dir="valves"]')
@@ -388,7 +417,9 @@ def run(browser, url):
     page.goto(url)
     page.wait_for_function('navigator.serviceWorker.controller !== null')
     assert page.evaluate("caches.has('other-app')") and not page.evaluate("caches.has('ci-simulator:/:older')")
-    assert page.locator('.unit').count()==len(ITEMS)
+    assert page.locator('.unit:visible').count()==len(ITEMS)
+    assert page.get_attribute('[data-dir="all"]','aria-pressed')=='true'
+    assert page.evaluate("new Set([...document.querySelectorAll('#folders button')].map(b=>b.offsetTop)).size===2")
     ctx.set_offline(True)
     page.reload()
     for item in ITEMS:
@@ -450,6 +481,7 @@ def run(browser, url):
             assert item['title']==lab.locator('#title').inner_text()
         if item['kind']=='dp':
             assert item['title']==lab.locator('#title').inner_text()
+            lab.locator('.modelPicker summary').click()
             lab.locator('[data-k="L"]').click()
             assert lab.locator('#title').inner_text()=='Rosemount 3051L'
         lab.locator('.back').click()

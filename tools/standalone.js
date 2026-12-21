@@ -22,7 +22,7 @@ function bundle(){
  function route(){
   const item=[...document.querySelectorAll('.unit')].find(a=>a.dataset.id===location.hash.slice(1));
   if(!item){frame.remove();frame.srcdoc='';document.body.style.overflow='';refresh();return}
-  folder(item.closest('nav').id);
+  if(currentFolder!=='all')folder(item.closest('nav').id);
   const [p,k]=item.getAttribute('href').split('#');
   const html=pages[p].replace('<body>','<body data-initial="'+(k||'')+'">')
    .replace(/<!--LIB (.*?)-->/g,(_,key)=>'<script>'+files[key]+'<'+ '/script>');

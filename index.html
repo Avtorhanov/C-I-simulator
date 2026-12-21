@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>C&amp;I Simulator · Учебные стенды · 0.12.3</title>
+<title>C&amp;I Simulator · Учебные стенды · 0.13.0</title>
 <meta name="description" content="Интерактивные 3D-тренажёры КИПиА: преобразователи Rosemount 3051, регулирующие и отсечные клапаны, газоанализаторы.">
 <meta name="theme-color" content="#081421">
 <link rel="manifest" href="manifest.webmanifest">
@@ -13,71 +13,59 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--f-ui)}
-main{max-width:1080px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-header,footer,.row,.mark{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.mark{font:700 16px var(--f-mono);letter-spacing:-.04em}
+main{max-width:1080px;margin:auto;padding:max(14px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+header,footer,.row,.mark,.catTools,#folderTools{display:flex;align-items:center;gap:7px}
+header,footer{justify-content:space-between}
+.mark{font:750 17px var(--f-mono);letter-spacing:-.04em}
 .mark svg{color:var(--fluid);width:34px;height:34px}
-select{background:var(--panel);border:1px solid var(--line);color:var(--ink);padding:8px;border-radius:9px;font:500 13px var(--f-ui);max-width:42%}
-h1{margin:26px 0 4px;font-size:clamp(27px,4vw,38px);letter-spacing:-.04em;line-height:1.15}
-p{margin:0;color:var(--muted);font-size:14px}
-nav{display:grid;gap:12px;margin:22px 0}
-.unit{--accent:var(--air);display:grid;grid-template-columns:32% 1fr;align-items:center;text-decoration:none;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
-.unit:nth-child(2){--accent:var(--fluid)}
-.unit:nth-child(3){--accent:var(--wire)}
+button,input,select{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:600 13px var(--f-ui);min-height:40px;cursor:pointer}
+button:hover,button[aria-expanded=true]{border-color:var(--fluid);color:var(--fluid)}
+header button{display:grid;place-items:center;width:40px;padding:0}
+header svg,.folders svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#query{font-size:16px;width:100%;margin-top:10px}
+h1{margin:14px 0 12px;font-size:clamp(23px,5vw,32px);letter-spacing:-.035em;line-height:1.2}
+#total{font-size:.72em;color:var(--muted);letter-spacing:0}
+p,small{margin:0;color:var(--muted);font-size:13px}
+.folders{display:grid;grid-template-rows:repeat(2,1fr);grid-auto-flow:column;grid-template-columns:1fr 1fr 1.37fr;grid-auto-columns:minmax(124px,auto);gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;scrollbar-color:var(--fluid) transparent}
+#scrollTrack{margin:8px auto -5px;background:var(--line);border-radius:8px;width:62px;height:4px}
+#scrollTrack i{display:block;background:var(--fluid);height:100%;border-radius:8px}
+.folders button{min-width:max-content;display:flex;align-items:center;justify-content:center;gap:5px;font-size:clamp(11px,3.05vw,14px);padding:5px;min-height:42px;scroll-snap-align:start}
+.folders svg{color:var(--air);width:clamp(17px,5vw,22px)}
+.folders [aria-pressed=true]{color:var(--fluid);border-color:currentColor;background:color-mix(in srgb,var(--fluid) 10%,var(--panel))}
+.folders [aria-pressed=true] svg{color:inherit}
+.folders span{font:12px var(--f-mono);color:var(--muted)}
+.catTools,#folderTools{flex-wrap:wrap}
+.catTools{margin:10px 0}
+#editCat[aria-pressed=true]{color:var(--bg);background:var(--fluid)}
+#delDir{color:var(--wire)}button:disabled{opacity:.4}
+#editHint{margin-top:8px;color:var(--fluid)}
+body.editing .unit{border-style:dashed;border-color:var(--fluid)}
+.cards{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,324px),1fr));margin:16px 0}
+nav{display:contents}
+.unit{--accent:var(--air);position:relative;display:grid;grid-template-columns:31% minmax(0,1fr);align-items:center;text-decoration:none;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:14px;min-height:90px;overflow:hidden}
+.unit:nth-child(3n+2),.unit[data-id=maxonic],.unit[data-id=advant]{--accent:var(--fluid)}
+.unit:nth-child(3n),.unit[data-id="3051CD"]{--accent:var(--wire)}
 .unit:hover,.unit:focus-visible{border-color:var(--accent)}
-.art{align-self:stretch;display:grid;place-items:center;background:radial-gradient(circle at center,color-mix(in srgb,var(--accent) 13%,transparent),transparent 80%),radial-gradient(var(--line) .85px,transparent 1px);background-size:auto,14px 14px;color:var(--accent);padding:6px}
-.art svg{width:100%;max-height:165px;fill:var(--chip);stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.art{align-self:stretch;display:grid;place-items:center;background:radial-gradient(circle at center,color-mix(in srgb,var(--accent) 12%,transparent),transparent 80%),radial-gradient(var(--line) .8px,transparent 1px);background-size:auto,12px 12px;color:var(--accent)}
+.art svg{width:100%;height:88px;fill:var(--chip);stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .art .metal{fill:var(--steel2);stroke:var(--metal-ink);stroke-width:1.6}
 .art .lit{fill:currentColor;fill-opacity:.22}
-.copy{padding:14px 14px 16px 10px}
-.row{font:600 11px var(--f-mono);color:var(--accent);letter-spacing:.05em;text-transform:uppercase}
-.arrow{font:20px/1 var(--f-ui)}
-h2{margin:6px 0;font-size:clamp(17px,2vw,21px);line-height:1.18;letter-spacing:-.02em}
-.copy p{font-size:13px;line-height:1.4}
+.copy{padding:9px 24px 9px 8px;overflow-wrap:anywhere}
+.cards:not(.overview) .type{display:none}
+.overview .lbl{font-size:0}
+.overview .lbl:not(:has(.tag)){display:none}
+.overview .tag{margin-left:0}
+.row{font:750 10.5px var(--f-ui);color:var(--accent);letter-spacing:.04em;text-transform:uppercase}
+.arrow{position:absolute;right:9px;top:50%;transform:translateY(-50%);font:20px/1 var(--f-ui)}
+h2{margin:4px 0;font-size:clamp(16px,4.4vw,19px);line-height:1.15;letter-spacing:-.02em}
+.copy p{font-size:12px;line-height:1.35}
+.tag{display:inline-block;margin-left:6px;font:600 11px var(--f-mono);letter-spacing:0;text-transform:none;color:var(--ink)}
+.empty{grid-column:1/-1;padding:20px;border:1px dashed var(--line);border-radius:14px;text-align:center}
 footer{border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-size:12px;flex-wrap:wrap}
 #offline[data-ok]{color:var(--ok)}
-#offline:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin:0 7px 1px 0}
-small{display:block;color:var(--muted);font-size:12px}
-@media(min-width:780px){
-main{padding-top:5vh}nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:34px 0}
-.unit{display:flex;flex-direction:column;align-items:stretch}
-.art{padding:18px}.art svg{max-height:200px}.copy{padding:20px}.copy p{font-size:15px}
-h1{margin-top:8vh}
-}
-
-
-.folders{display:flex;gap:8px;margin-top:22px}
-.folders button{background:var(--panel);color:var(--muted);padding:13px;border:1px solid var(--line);border-radius:12px;font:600 15px var(--f-ui);flex:1}
-.folders span{margin-left:6px;opacity:.8;font:13px var(--f-mono)}
-.folders [aria-pressed=true]{color:var(--fluid);border-color:currentColor;background:color-mix(in srgb,var(--fluid) 10%,var(--panel))}
-nav{margin:16px 0 24px}h1{margin-top:32px}
-@media(min-width:780px){#instruments{grid-template-columns:repeat(6,1fr)}
-#instruments .unit{grid-column:span 2}
-#instruments .unit:nth-child(-n+2){display:grid;grid-column:span 3;grid-template-columns:36% 1fr}
-#instruments .art svg{max-height:150px}#instruments .art{padding:10px}}
-#gas{grid-template-columns:repeat(2,minmax(0,1fr))}
-#gas .unit{display:grid;grid-template-columns:36% 1fr}
-#gas .row{color:var(--ink)}
-@media(max-width:779px){#gas{grid-template-columns:1fr}.folders{gap:4px}.folders button{font-size:clamp(11px,3vw,14px);padding:12px 3px;flex:auto}.folders span{display:none}}
-@media(max-width:360px){main{padding-inline:9px}.mark{font-size:14px}.mark svg{width:26px}}
-</style>
-<style>
-@media(max-width:779px){.folders{display:grid;grid-template-columns:1fr 1fr;gap:6px}.folders button{font-size:14px;padding:11px 6px}.folders span{display:inline;font-size:12px}h1{margin-top:20px}}
-@media(min-width:780px){#drives{grid-template-columns:repeat(6,1fr)}#drives .unit{grid-column:span 2}#drives .unit:nth-child(n+4){display:grid;grid-template-columns:33% 1fr;grid-column:span 3}#drives .art{padding:10px}#drives svg{max-height:160px}}
-#drives .unit:last-child{--accent:var(--fluid);border-color:var(--fluid)}
-
-.catTools{display:flex;justify-content:flex-end;gap:6px;margin-top:10px;flex-wrap:wrap}
-.catTools button,.dlgBtns button{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font:600 13px var(--f-ui);min-height:38px}
-#folderTools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-#editCat[aria-pressed=true]{color:var(--bg);background:var(--fluid);border-color:transparent}
-#delDir{color:var(--wire)}#delDir:disabled{opacity:.4}
-#editHint{margin-top:8px;font-size:13px;color:var(--fluid)}
-body.editing .unit{border-style:dashed;border-color:var(--fluid)}
-body.editing .arrow{font-size:16px}
-.tag{display:inline-block;margin-left:6px;padding:1px 6px;border:1px solid currentColor;border-radius:6px;font:700 11px var(--f-mono);letter-spacing:0;text-transform:none;color:var(--ink);white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
-.row .lbl{min-width:0;overflow:hidden;text-overflow:ellipsis}
-nav .empty{grid-column:1/-1;padding:22px 14px;border:1px dashed var(--line);border-radius:16px;text-align:center}
-.folders button{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#offline:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin:0 6px 1px 0}
+@media(max-width:680px){.folders span{display:none}}
+@media(max-width:380px){main{padding-inline:7px}.folders{gap:4px}.folders button{gap:3px;padding-inline:3px}.mark{font-size:15px}}
 #catDlg{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(92vw,420px);padding:18px}
 #catDlg::backdrop{background:#010a18b0}
 #catDlg h2{margin:0 0 12px;font-size:18px}
@@ -92,13 +80,16 @@ nav .empty{grid-column:1/-1;padding:22px 14px;border:1px dashed var(--line);bord
 <main>
 <header>
 <div class="mark"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="1.5" width="33" height="33" rx="10"/><path d="M5 19h6l4-11 6 20 4-9h6"/></svg>C&amp;I Simulator</div>
-<select aria-label="Тема оформления" id="skin"><option value="navy">Морская</option><option value="light">Светлая</option><option value="dark">Тёмная</option><option value="contrast">Контраст</option><option value="">Системная</option></select>
+<div class="row"><button id="find" aria-label="Поиск стендов" aria-controls="query" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+<button id="prefs" aria-label="Тема и редактирование каталога" aria-expanded="false" aria-controls="catTools"><svg viewBox="0 0 24 24"><path d="M2 7h4m6 0h10M2 17h10m6 0h4"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></button></div>
 </header>
-<h1>Учебные стенды</h1>
-<p>КИПиА и автоматизация · интерактивные модели в 3D и 2D</p>
-<div class="folders" id="folders"><button data-dir="instruments">Приборы <span>5</span></button><button data-dir="valves">Клапаны <span>3</span></button><button data-dir="drives">Приводы <span>8</span></button><button data-dir="gas">Газоанализаторы <span>2</span></button></div>
-<div class="catTools"><button id="editCat" aria-pressed="false">✎ Изменить</button><span id="folderTools" hidden><button id="addDir">+ Папка</button><button id="renDir">Переименовать</button><button id="delDir">Удалить папку</button></span></div>
+<input hidden id="query" type="search" placeholder="Название, модель или тег" aria-label="Поиск по названию, модели или тегу">
+<div class="catTools" id="catTools" hidden><select aria-label="Тема оформления" id="skin"><option value="navy">Морская</option><option value="light">Светлая</option><option value="dark">Тёмная</option><option value="contrast">Контраст</option><option value="">Системная</option></select><button id="editCat" aria-pressed="false">Изменить</button><span id="folderTools" hidden><button id="addDir">+ Папка</button><button id="renDir">Переименовать</button><button id="delDir">Удалить папку</button></span></div>
+<h1>Учебные стенды <span id="total" aria-live="polite"></span></h1>
+<div class="folders" id="folders" role="group" aria-label="Разделы каталога"></div>
+<div id="scrollTrack" aria-hidden="true" hidden><i></i></div>
 <p id="editHint" hidden>Нажмите на карточку, чтобы изменить название, тег или папку.</p>
+<div class="cards" id="cards">
 <nav id="instruments" aria-label="Приборы">
 <a class="unit" href="units/instruments/index.html#CD" data-id="3051CD">
 <div class="art"><svg viewBox="0 0 140 140" aria-hidden="true">
@@ -157,12 +148,13 @@ nav .empty{grid-column:1/-1;padding:22px 14px;border:1px dashed var(--line);bord
 <circle cx="70" cy="48" r="29"/><rect x="49" y="38" width="42" height="18" rx="3"/><path d="M57 47H66M72 47H83M64 30h1m5 0h1m5 0h1M68 65H72"/></svg></div>
 <div class="copy"><div class="row">01 · IR · CH₄ <span class="arrow">→</span></div><h2>АТОМ</h2><p>Металлический фильтр, один Smart-сенсор и токовая петля</p></div></a>
 
-<a class="unit" style="--accent:#ffcd46" data-id="advant" href="units/gas/index.html#advant">
+<a class="unit" data-id="advant" href="units/gas/index.html#advant">
 <div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><path class="metal" d="M58 67H82V88H58Z"/><rect class="lit" x="48" y="85" width="44" height="41" rx="8"/><path d="M48 99H92M55 126L62 133H78L85 126M58 115h2m9 0h2m9 0h2"/>
 <path class="metal" d="M25 25H115V44H25Z"/><circle class="lit" cx="70" cy="48" r="37"/>
 <circle cx="70" cy="48" r="29"/><rect x="49" y="38" width="42" height="18" rx="3"/><path d="M57 47H66M72 47H83M64 30h1m5 0h1m5 0h1M68 65H72"/></svg></div>
 <div class="copy"><div class="row">02 · IR + EC · CH₄ и CO <span class="arrow">→</span></div><h2>ЭРИС Advant 2</h2><p>Два канала, общие пороговые реле и потеря связи с сенсором</p></div></a>
 </nav>
+</div><p class="empty" id="noMatch" hidden>Ничего не найдено. Измените запрос или выберите «Все».</p>
 <dialog id="catDlg"><form method="dialog" id="catForm"><h2 id="catHead"></h2><div id="catFields"></div><p id="catErr" role="alert"></p><div class="dlgBtns"><button value="cancel" formnovalidate>Отмена</button><button value="reset" id="catReset" formnovalidate>Сбросить</button><button value="ok" id="catOk">Сохранить</button></div></form></dialog>
 <footer><span id="offline" role="status">Проверка офлайн-доступа</span><span id="progress"></span></footer>
 <small>Учебные модели. Для работы на объекте используйте документацию производителя и регламенты предприятия.</small>
@@ -172,27 +164,62 @@ nav .empty{grid-column:1/-1;padding:22px 14px;border:1px dashed var(--line);bord
 // Хранится в браузере (cis.catalog). Исходные данные карточек не меняются.
 const Cat=(()=>{
  const KEY='cis.catalog',$=id=>document.getElementById(id),bar=$('folders');
- const base=[...bar.querySelectorAll('[data-dir]')].map(b=>({id:b.dataset.dir,name:b.firstChild.textContent.trim()}));
+ const base=[['drives','Приводы'],['instruments','Приборы'],['valves','Клапаны'],['positioners','Позиционеры'],['gas','Газоанализаторы']].map(([id,name])=>({id,name}));
+ const icons={
+  all:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  instruments:'M3 17a10 10 0 1 1 18 0l-2 3H5zM12 5v2M5 10l2 1m10 0 2-1M12 14l4-6M11 14a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
+  valves:'M2 10v11l20-11v11zM12 15V7M6 7a6 5 0 0 1 12 0z',
+  drives:'M2 5h20v10H2zM6 5v10M18 5v10M10 15v6h4v-6M9 5V2h6v3',
+  positioners:'M2 4h20v16H2zM5 12h3l2-4 3 6 2-3h4M6 17h1m4 0h1m4 0h1',
+  gas:'M12 7v4m-2 3-4 3m8-3 4 3M9 4a3 3 0 1 0 6 0 3 3 0 1 0-6 0M9 13a3 3 0 1 0 6 0 3 3 0 1 0-6 0M1 19a3 3 0 1 0 6 0 3 3 0 1 0-6 0M17 19a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+  folder:'M2 5h8l2 3h10v12H2z'
+ };
+ const positions=['asd','ts800','samson','maxonic'];
+ const first=['komoto-lv','maxonic','3051CD','booster','advant'];
  const units=[...document.querySelectorAll('.unit')];
  units.forEach((a,i)=>{const h=a.querySelector('h2'),row=a.querySelector('.row');
-  a.dataset.home=a.closest('nav').id;a.dataset.ord=i;a.dataset.title=h.textContent;
-  const lbl=document.createElement('span');lbl.className='lbl';lbl.append(...[...row.childNodes].filter(n=>!(n.classList&&n.classList.contains('arrow'))));row.prepend(lbl)});
- const foot=document.querySelector('footer');
+  a.dataset.home=positions.includes(a.dataset.id)?'positioners':a.closest('nav').id;a.dataset.ord=i;a.dataset.title=h.textContent;
+  const lbl=document.createElement('span');lbl.className='lbl';lbl.append(...[...row.childNodes].filter(n=>!(n.classList&&n.classList.contains('arrow'))));row.prepend(lbl);
+  const type=document.createElement('span');type.className='type';
+  type.textContent=({valves:'Клапан',positioners:'Позиционер',gas:'Газоанализатор',drives:'Привод',instruments:'Прибор'})[a.dataset.home];
+  if(a.dataset.id==='esd-ball-rp')type.textContent='Комплекс ПАЗ';
+  if(a.dataset.id==='3051CD')type.textContent='Перепад давления';
+  if(a.dataset.id==='booster')type.textContent='Пневматика';
+  lbl.before(type);
+ });
+ const query=$('query');
+ function track(){
+  const rail=$('scrollTrack');
+  rail.hidden=bar.scrollWidth<=bar.clientWidth+1;
+  rail.firstChild.style.width=100*bar.clientWidth/bar.scrollWidth+'%';
+  rail.firstChild.style.marginLeft=100*bar.scrollLeft/bar.scrollWidth+'%';
+ }
+ bar.addEventListener('scroll',track,{passive:true});
+ new ResizeObserver(track).observe(bar);
  let st=load(),editing=false;
  function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');return {dirs:Array.isArray(v.dirs)?v.dirs:[],names:v.names||{},items:v.items||{}}}catch{return {dirs:[],names:{},items:{}}}}
  function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}}
- const all=()=>[...base.map(d=>({id:d.id,name:st.names[d.id]||d.name,own:false})),...st.dirs.map(d=>({id:d.id,name:d.name,own:true}))];
- function nav(id){let n=$(id);if(!n){n=document.createElement('nav');n.id=id;n.hidden=true;foot.before(n)}return n}
+ // Сохраняем пользовательскую папку «Позиционеры», если она уже создана в 0.12.
+ const existing=()=>st.dirs.find(d=>d.name.toLowerCase()==='позиционеры');
+ const home=a=>a.dataset.home==='positioners'&&existing()?existing().id:a.dataset.home;
+ const all=()=>[...base.filter(d=>d.id!=='positioners'||!existing()).map(d=>({id:d.id,name:st.names[d.id]||d.name,own:false})),...st.dirs.map(d=>({id:d.id,name:d.name,own:true}))];
+ function nav(id){let n=$(id);if(!n){n=document.createElement('nav');n.id=id;n.hidden=true;$('cards').append(n)}return n}
  function layout(){
   const dirs=all(),ids=new Set(dirs.map(d=>d.id));
-  for(const d of dirs){
-   let b=bar.querySelector('[data-dir="'+d.id+'"]');
-   if(!b){b=document.createElement('button');b.dataset.dir=d.id;b.append(document.createTextNode(''),document.createElement('span'));bar.append(b)}
-   b.firstChild.textContent=d.name+' ';nav(d.id).setAttribute('aria-label',d.name);
+  const pos=existing();
+  if(pos)dirs.splice(3,0,...dirs.splice(dirs.findIndex(d=>d.id===pos.id),1));
+  bar.replaceChildren();
+  for(const d of [{id:'all',name:'Все'},...dirs]){
+   const b=document.createElement('button');b.dataset.dir=d.id;b.title=d.name;
+   const path=d.id===pos?.id?icons.positioners:d.own?icons.folder:icons[d.id];
+   b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
+   b.append(d.name,document.createElement('span'));bar.append(b);
+   if(d.id!=='all')nav(d.id).setAttribute('aria-label',d.name);
+   b.onclick=()=>folder(d.id);
   }
-  for(const b of [...bar.querySelectorAll('[data-dir]')])if(!ids.has(b.dataset.dir)){b.remove();$(b.dataset.dir)?.remove()}
+  for(const n of document.querySelectorAll('.cards nav'))if(!ids.has(n.id))n.remove();
   for(const a of units){
-   const it=st.items[a.dataset.id]||{},dir=ids.has(it.dir)?it.dir:a.dataset.home;
+   const it=st.items[a.dataset.id]||{},dir=ids.has(it.dir)?it.dir:home(a);
    a.querySelector('h2').textContent=it.title||a.dataset.title;
    let tag=a.querySelector('.tag');
    if(it.tag){if(!tag){tag=document.createElement('span');tag.className='tag';a.querySelector('.lbl').append(tag)}tag.textContent=it.tag}else tag?.remove();
@@ -204,13 +231,48 @@ const Cat=(()=>{
    if(!list.length){const p=document.createElement('p');p.className='empty';p.textContent=editing?'Папка пуста. Нажмите на карточку в другой папке и выберите эту.':'Папка пуста.';n.append(p)}
    bar.querySelector('[data-dir="'+d.id+'"] span').textContent=list.length;
   }
-  if(!ids.has(currentFolder))currentFolder=dirs[0].id;
-  if(typeof folder==='function')folder(currentFolder);
+  bar.firstChild.querySelector('span').textContent=units.length;
+  folder(ids.has(currentFolder)?currentFolder:'all');
+ }
+ function show(key){
+  const q=query.value.trim().toLowerCase();
+  $('cards').classList.toggle('overview',key==='all');
+  let count=0;
+  for(const btn of bar.children){
+   const active=key===btn.dataset.dir;
+   btn.setAttribute('aria-pressed',active);
+   if(active){
+    const x=btn.offsetLeft-bar.offsetLeft;
+    if(x<bar.scrollLeft||x+btn.offsetWidth>bar.scrollLeft+bar.clientWidth)bar.scrollLeft=x;
+   }
+  }
+  for(const n of document.querySelectorAll('.cards nav')){
+   n.hidden=key!=='all'&&n.id!==key;
+   const empty=n.querySelector('.empty');if(empty)empty.hidden=key==='all'||!!q;
+  }
+  for(const a of units){
+   const rank=first.indexOf(a.dataset.id);
+   a.style.order=key==='all'&&rank>=0?rank-first.length:0;
+   a.hidden=!!q&&![a.textContent,a.dataset.title,a.dataset.id].some(t=>t.toLowerCase().includes(q));
+   if(!a.hidden&&!a.parentElement.hidden)count++;
+  }
+  track();
+  $('total').textContent=count;$('noMatch').hidden=!!count||!q;
   tools();
  }
+ query.oninput=()=>show(currentFolder);
+ $('find').onclick=()=>{
+  query.hidden=!query.hidden;$('find').setAttribute('aria-expanded',!query.hidden);
+  if(query.hidden){query.value='';show(currentFolder)}else query.focus();
+ };
+ $('prefs').onclick=()=>{
+  const t=$('catTools');t.hidden=!t.hidden;$('prefs').setAttribute('aria-expanded',!t.hidden);
+  if(t.hidden&&editing){editing=false;layout()}
+ };
  function tools(){
   document.body.classList.toggle('editing',editing);$('editCat').setAttribute('aria-pressed',editing);$('editCat').textContent=editing?'✓ Готово':'✎ Изменить';
   $('folderTools').hidden=$('editHint').hidden=!editing;
+  $('renDir').disabled=currentFolder==='all';
   const own=st.dirs.some(d=>d.id===currentFolder);$('delDir').disabled=!own;$('delDir').title=own?'':'Встроенный раздел удалить нельзя, только переименовать';
  }
  // Диалог с полями
@@ -236,17 +298,17 @@ const Cat=(()=>{
   ask('Карточка «'+a.dataset.title+'»',[
    {k:'title',label:'Название',value:it.title||a.dataset.title,max:48},
    {k:'tag',label:'Тег позиции',value:it.tag||'',ph:'например FV-217B',max:24,note:'Тег видно на карточке и в шапке стенда.'},
-   {k:'dir',label:'Папка',value:all().some(d=>d.id===it.dir)?it.dir:a.dataset.home,options:all().map(d=>[d.id,d.name])}],
+   {k:'dir',label:'Папка',value:all().some(d=>d.id===it.dir)?it.dir:home(a),options:all().map(d=>[d.id,d.name])}],
    v=>{if(!v.title)return 'Название не может быть пустым.';
-    const n={};if(v.title!==a.dataset.title)n.title=v.title;if(v.tag)n.tag=v.tag;if(v.dir!==a.dataset.home)n.dir=v.dir;
+    const n={};if(v.title!==a.dataset.title)n.title=v.title;if(v.tag)n.tag=v.tag;if(v.dir!==home(a))n.dir=v.dir;
     if(Object.keys(n).length)st.items[id]=n;else delete st.items[id];currentFolder=v.dir},
-   ()=>{delete st.items[id];currentFolder=a.dataset.home});
+   ()=>{delete st.items[id];currentFolder=home(a)});
  }
- const unique=(name,self)=>all().some(d=>d.id!==self&&d.name.toLowerCase()===name.toLowerCase());
+ const unique=(name,self)=>name.toLowerCase()==='все'||all().some(d=>d.id!==self&&d.name.toLowerCase()===name.toLowerCase());
  $('editCat').onclick=()=>{editing=!editing;layout()};
  $('addDir').onclick=()=>ask('Новая папка',[{k:'name',label:'Название папки',ph:'например Установка 4150',max:28}],v=>{
   if(!v.name)return 'Введите название.';if(unique(v.name))return 'Папка с таким названием уже есть.';
-  const id='u'+Date.now().toString(36);st.dirs.push({id,name:v.name});currentFolder=id});
+  const id='u'+Date.now().toString(36);st.dirs.push({id,name:v.name});query.value="";currentFolder=id});
  $('renDir').onclick=()=>{const d=all().find(x=>x.id===currentFolder);ask('Переименовать папку',[{k:'name',label:'Название папки',value:d.name,max:28}],v=>{
   if(!v.name)return 'Введите название.';if(unique(v.name,d.id))return 'Папка с таким названием уже есть.';
   if(d.own)st.dirs.find(x=>x.id===d.id).name=v.name;else{const def=base.find(x=>x.id===d.id).name;if(v.name===def)delete st.names[d.id];else st.names[d.id]=v.name}},
@@ -257,7 +319,7 @@ const Cat=(()=>{
  document.addEventListener('click',e=>{const a=editing&&e.target.closest('.unit');if(!a)return;e.preventDefault();e.stopPropagation();editUnit(a)},true);
  addEventListener('storage',e=>{if(e.key===KEY){st=load();layout()}});
  for(const d of st.dirs)nav(d.id);
- return {layout,state:()=>st};
+ return {layout,show,state:()=>st};
 })();
 </script>
 <script>
@@ -268,17 +330,12 @@ function theme(v) {
 }
 skin.onchange=()=>{theme(skin.value);try{localStorage.setItem('cis.skin',JSON.stringify(skin.value))}catch{}};
 function folder(key){
- for(const btn of document.querySelectorAll('[data-dir]')){
-  const active=key===btn.dataset.dir;
-  btn.setAttribute('aria-pressed',active);
-  document.getElementById(btn.dataset.dir).hidden=!active;
-  btn.onclick=()=>folder(btn.dataset.dir);
- }
  currentFolder=key;
+ Cat.show(key);
  try{sessionStorage.setItem('cis.folder',key)}catch{}
 }
-let currentFolder='valves';
-try{const dir=sessionStorage.getItem('cis.folder');if(document.getElementById(dir)?.tagName==='NAV')currentFolder=dir}catch{}
+let currentFolder='all';
+try{currentFolder=sessionStorage.getItem('cis.folder')||'all'}catch{}
 Cat.layout();
 function refresh(){
   let count=0;
@@ -286,7 +343,7 @@ function refresh(){
     theme(JSON.parse(localStorage.getItem('cis.skin')??'"navy"'));
     for(const a of document.querySelectorAll('.unit')){
       const done=localStorage.getItem('cis.passed.'+a.dataset.id)==='1'||localStorage.getItem('cis.viewed.'+a.dataset.id)==='1';
-      a.querySelector('.arrow').textContent=done?'✓':'→';
+      a.querySelector('.arrow').textContent=done?'✓':'›';
       if(done)count++;
     }
   }catch{}

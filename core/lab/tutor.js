@@ -379,7 +379,7 @@ function tab(v){view=v;press(el('jOps'),v==='ops');press(el('jKeys'),v==='keys')
 function full(on){
  const j=el('journal');j.classList.toggle('open',on);document.body.classList.toggle('journalOpen',on);
  el('jFull').textContent=on?'✕':'⛶';el('jFull').setAttribute('aria-label',on?'Свернуть журнал':'Журнал на весь экран');press(el('jFull'),on);
- for(const n of document.querySelectorAll('header,nav,#scene,aside>section:not(#journal)'))n.inert=on;
+ for(const n of document.querySelectorAll('header,nav,#scene,aside>details:not(:has(#journal)),aside>details:has(#journal)>summary'))n.inert=on;
  el('jFull').focus({preventScroll:true});
 }
 function csv(){

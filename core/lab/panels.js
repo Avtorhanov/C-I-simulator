@@ -656,7 +656,7 @@ function mount(dev){
  E.draw=()=>{
   const H=E.H;
   document.getElementById('stemBar').firstChild.style.width=(s.x*100)+'%';
-  put('travel','Шток '+num(s.x*100)+' % · '+num(s.p,2)+' бар'+(E.outMA?' · OUT '+num(E.outMA(),2)+' мА':''));
+  put('travel',E.outMA?'OUT '+num(E.outMA(),2)+' мА':'');
   put('crumb',E.crumb());put('score','Ошибок '+H.errors);
   put('guide',E.guidance());document.getElementById('guide').style.color=H.message?'var(--wire)':'var(--ink)';
   press(document.getElementById('link'),H.offline);put('link',H.offline?'HART отключён':'Отключить HART');

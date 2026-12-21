@@ -16,7 +16,12 @@ function sceneDock({scene,read,adjust,pause}){
  function sync(){
   bar.classList.toggle("binary",!!read().binary);
   const {value,paused,low,high,binary}=read();
-  if(el('miniValue').textContent!==value)el('miniValue').textContent=value;
+  const output=el('miniValue');
+  if(output.dataset.value!==value){
+   output.dataset.value=value;
+   if(scene.id==='studio')output.textContent=value;
+   else output.replaceChildren(...value.split('\n').map(text=>Object.assign(document.createElement('span'),{textContent:text})));
+  }
   for(const [button,disabled,label] of [[dec,low,binary?'Закрыть':'Уменьшить'],[inc,high,binary?'Открыть':'Увеличить']]){
    const symbol=binary?label:button===inc?'+':'−';
    if(button.textContent!==symbol)button.textContent=symbol;
