@@ -250,6 +250,13 @@ def positioner(page,unit):
         page.wait_for_selector('#tDone',state='visible')
         assert page.locator('#ops li:not(.empty)').count()==before+1
         assert 'Инверсия Maxonic' in page.inner_text('#ops')
+        page.select_option('#mission','cal')
+        page.click('#safe')
+        for key,hold in [('M',3300),('U',0),('M',0),('U',0),('M',0)]:
+            page.click(f'#hmi [data-key="{key}"]',delay=hold)
+        assert 'STEP1' in page.inner_text('#hmi .mxRight')
+        page.wait_for_function("document.querySelector('#tProg').textContent.startsWith('7 / 7')",timeout=30000)
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.click('#jKeys')
     assert page.evaluate("!document.getElementById('log').hidden") and page.is_hidden('#jOpsBox')
     page.click('#jOps')

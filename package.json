@@ -1,6 +1,6 @@
 {
   "name": "c-i-simulator",
-  "version": "0.12.1",
+  "version": "0.12.2",
   "private": true,
   "description": "C&I Simulator — учебные стенды КИПиА и АСУ ТП",
   "scripts": {

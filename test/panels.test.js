@@ -118,6 +118,25 @@ test('Maxonic: 09 SdIr FALL → rISE по видео, при 4 мА клапан
  const p=rig('maxonic');p.start('inv');p.keys(['LM','M','U','M','U','M','LM']);
  assert.equal(p.r('Positioners.active.cfg.dir'),'rISE');finish(p,{mA:4});
 });
+test('Maxonic: калибровка 01 INIt → Strt по видео, ход по сигналу восстановлен',()=>{
+ const p=rig('maxonic');p.start('cal');p.mA(12);p.wait(4);
+ assert.ok(Math.abs(p.r('s.x')-.5)>.01,'до калибровки ход сбит');
+ p.keys(['LM','U','M','U']);assert.match(p.r('Positioners.active.screenText()'),/Strt 01 INIt/);
+ p.keys(['M']);assert.equal(p.r('Positioners.active.H.mode'),'cal');assert.match(p.r('Positioners.active.screenText()'),/STEP1/);
+ p.wait(11);assert.equal(p.r('Positioners.active.H.cals'),1);assert.equal(p.r('Positioners.active.H.mode'),'run');
+ assert.ok(p.r('Positioners.active.cfg.vz')<.003&&p.r('Positioners.active.cfg.ve')>.997);
+ const e=finish(p,{mA:12});assert.match(e.op,/Калибровка Maxonic/);assert.equal(e.err,0);
+});
+test('Maxonic: без разрешения хода и без воздуха калибровка не проходит',()=>{
+ let p=rig('maxonic');p.start('cal');p.r('Positioners.active.H.safe=false');p.keys(['LM','U','M','U','M']);
+ assert.equal(p.r('Positioners.active.H.mode'),'par');assert.equal(p.r('Positioners.active.H.errors'),1);
+ p=rig('maxonic');p.start('cal');p.r("s.fault='fail'");p.keys(['LM','U','M','U','M']);p.wait(8);
+ assert.equal(p.r('Positioners.active.H.mode'),'run');assert.equal(p.r('Positioners.active.H.cals'),0);assert.ok(p.r('Positioners.active.H.calError'));
+});
+test('Maxonic: значение no не запускает калибровку',()=>{
+ const p=rig('maxonic');p.start('free');p.keys(['LM','U','M','M']);
+ assert.equal(p.r('Positioners.active.H.mode'),'par');assert.equal(p.r('Positioners.active.H.cals'),0);
+});
 test('Журнал копит записи разных приборов',()=>{
  const p=rig('maxonic');p.start('inv');p.keys(['LM','M','U','M','U','M','LM']);finish(p,{mA:4});
  p.start('inv');p.keys(['LM','M','U','M','U','M','LM']);

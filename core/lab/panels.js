@@ -2,7 +2,7 @@
 // Источники на Диске пользователя:
 //  TS800 — РЭ TS800RU-11/2024 (п. 6.2–6.7, 7.1–7.2) и PM-TS800EN-12/2022;
 //  SAMSON — перечень кодов EB 8387-3 RU (коды 0–48, ошибки 50–81), карточка 3730-3 по EB 8384-3;
-//  Maxonic — только видео «Инверсия максоник» (28 с). Остальное меню не восстановлено.
+//  Maxonic — только видео «Инверсия максоник» (28 с) и «Калибровка» (21 с). Остальное меню не восстановлено.
 // Время калибровок сжато. Коэффициенты регулятора учебные.
 (function(root){
 'use strict';
@@ -514,51 +514,112 @@ function SAMSON(){
 }
 
 /* ───────────── Maxonic: кнопки A/M, ▼, ▲. Только то, что видно на видео ───────────── */
+// Видео «Инверсия максоник» (28 с): P2 › 09 SdIr. Видео «Калибровка» (21 с): P1 › 01 INIt, no → Strt, затем STEP1.
 function MAXONIC(){
  const E=base('maxonic');
  E.names={M:'A/M',U:'▲',D:'▼',LM:'A/M 3 с'};
  E.title='Maxonic';E.cls='mxCase';
- E.jobs=[['free','Свободный режим'],['inv','Инверсия, параметр 09']];
- E.start=job=>{resetRig(4);E.cfg={dir:'FALL'};E.H=Object.assign(E.fresh(job),{g:1,draft:null,saved:0})};
- E.target=i=>{if(!E.H)return 0;const w=cl((i-4)/16);return E.cfg.dir==='rISE'?1-w:w};
+ E.jobs=[['free','Свободный режим'],['cal','Калибровка, параметр 01'],['inv','Инверсия, параметр 09']];
+ // Параметр группы: номер, подпись, ключ конфигурации, значения.
+ const par={1:['01','INIt','init',['no','Strt']],2:['09','SdIr','dir',['FALL','rISE']]};
+ const DUR=3,goals=[0,1,.5];
+ E.start=job=>{
+  resetRig(4);E.cfg={dir:'FALL',init:'no',vz:0,ve:1};
+  E.H=Object.assign(E.fresh(job),{g:1,draft:null,keep:null,saved:0,cals:0});
+  if(job==='cal'){E.cfg.vz=.05;E.cfg.ve=.92}
+ };
+ const P=()=>par[E.H.g];
+ const pv=()=>(s.x-E.cfg.vz)/Math.max(.05,E.cfg.ve-E.cfg.vz)*100;
+ E.target=i=>{
+  const H=E.H,c=E.cfg;if(!H)return 0;
+  if(H.mode==='cal')return H.goal;
+  let w=cl((i-4)/16);if(c.dir==='rISE')w=1-w;
+  return c.vz+(c.ve-c.vz)*w;
+ };
  E.ctl=()=>({db:.003,gain:8,ki:.5,d1:1.6,d2:1.6});
  E.outMA=null;
- E.tick=()=>{};
+ function startCal(){
+  if(!E.allow())return false;
+  Object.assign(E.H,{mode:'cal',at:s.t,stage:1,goal:goals[0],min:1,max:0,keep:null});
+  E.log('01 INIt = Strt: калибровка запущена');return true;
+ }
+ function calEnd(ok){
+  const H=E.H,c=E.cfg;H.mode='run';H.g=1;c.init='no';
+  if(!ok){H.calError=true;E.err('Калибровка не завершена: клапан не прошёл ход. Проверьте воздух и механику.');return}
+  c.vz=+cl(H.min,0,.2).toFixed(4);c.ve=+cl(H.max,.8,1).toFixed(4);H.cals++;H.calError=false;
+  E.log('Калибровка завершена: ноль '+fix(c.vz*100)+' %, конец '+fix(c.ve*100)+' % по датчику');
+ }
+ E.tick=()=>{
+  const H=E.H;if(!H||H.mode!=='cal')return;
+  H.min=Math.min(H.min,s.x);H.max=Math.max(H.max,s.x);
+  const k=Math.floor((s.t-H.at)/DUR)+1;
+  if(k!==H.stage){
+   if(H.stage===2&&H.max-H.min<.4)return calEnd(false);
+   if(k>goals.length)return calEnd(true);
+   H.stage=k;H.goal=goals[k-1];
+  }
+ };
  E.key=k=>{
   const H=E.H,m=H.mode;
+  if(m==='cal')return E.note('Кнопки во время калибровки в видео не показаны. Дождитесь окончания.');
   if(k==='LM'){
    if(m==='run'){H.mode='grp';H.g=1;return}
-   const v=m==='edit'?H.draft:(H.keep||E.cfg.dir);
-   if(v!==E.cfg.dir){if(!E.allow())return;E.cfg.dir=v;H.saved++;E.log('Сохранено 09 SdIr = '+v)}
+   const [,name,key]=P(),v=m==='edit'?H.draft:(H.keep||E.cfg[key]);
+   if(key==='dir'&&v!==E.cfg.dir){if(!E.allow())return;E.cfg.dir=v;H.saved++;E.log('Сохранено 09 SdIr = '+v)}
    H.mode='run';H.keep=null;return
   }
   if(m==='run'){if(k==='M')return E.note('Короткое нажатие A/M в видео не показано. Удерживайте A/M 3 с — вход в конфигурацию.');return E.note('▲ / ▼ в рабочем режиме в видео не показаны.')}
-  if(m==='grp'){if(k==='M'){H.g=H.g===1?2:1;return}if(H.g===2){H.mode='par';return}H.mode='unk';return}
-  if(m==='unk'){if(k==='M'){H.mode='grp'}return}
-  if(m==='par'){if(k==='M'){H.mode='edit';H.draft=E.cfg.dir;return}return E.note('Другие параметры группы P2 в видео не показаны.')}
-  if(m==='edit'){if(k==='U'||k==='D'){H.draft=H.draft==='FALL'?'rISE':'FALL';return}if(k==='M'){H.keep=H.draft;H.mode='par';E.note('Значение принято. Удерживайте A/M 3 с — сохранить и выйти.')}return}
+  if(m==='grp'){if(k==='M'){H.g=H.g===1?2:1;return}H.mode='par';H.keep=null;return}
+  if(m==='par'){
+   if(k==='M'){H.mode='edit';H.draft=H.keep||E.cfg[P()[2]];return}
+   return E.note('Другие параметры группы P'+H.g+' в видео не показаны.');
+  }
+  if(m==='edit'){
+   const vals=P()[3];
+   if(k==='U'||k==='D'){H.draft=vals[(vals.indexOf(H.draft)+1)%2];return}
+   if(k==='M'){
+    if(P()[2]==='init'){
+     if(H.draft==='Strt'){E.cfg.init='Strt';if(!startCal()){E.cfg.init='no';H.mode='par'}return}
+     H.mode='par';return E.note('no — калибровка не запускается.');
+    }
+    H.keep=H.draft;H.mode='par';E.note('Значение принято. Удерживайте A/M 3 с — сохранить и выйти.');
+   }
+  }
  };
  E.hold=k=>k==='M'?{ms:3000,code:'LM'}:null;
  function view(){
   const H=E.H,m=H.mode;
-  if(m==='run')return {big:fix(cl(s.x*100,0,100)),small:'A',right:String(Math.round(E.target(s.cmd)*100))};
+  if(m==='run')return {big:fix(cl(pv(),0,100)),small:'A',right:String(Math.round(cl((s.cmd-4)/16)*100))};
+  if(m==='cal')return {big:'P '+fix(cl(s.x*100,0,100)),small:'',right:'STEP'+H.stage};
   if(m==='grp')return {big:'P'+H.g,small:'CONF',right:''};
-  if(m==='unk')return {big:'----',small:'P1',right:''};
-  if(m==='par')return {big:H.keep||E.cfg.dir,small:'09',right:'SdIr'};
-  if(m==='edit')return {big:H.draft,small:'09',right:'SdIr',blink:true};
+  const [n,name,key]=P();
+  if(m==='par')return {big:H.keep||E.cfg[key],small:n,right:name};
+  if(m==='edit')return {big:H.draft,small:n,right:name,blink:true};
   return {big:'',small:'',right:''};
  }
  E.screenText=()=>{const v=view();return [v.big,v.small,v.right].filter(Boolean).join(' ')};
- E.crumb=()=>({run:'RUN · A',grp:'CONF › P'+E.H.g,unk:'CONF › P1',par:'CONF › P2 › 09',edit:'CONF › P2 › 09 › правка'})[E.H.mode];
+ E.crumb=()=>{const H=E.H,m=H.mode;if(m==='run')return 'RUN · A';if(m==='cal')return 'Калибровка · STEP'+H.stage;if(m==='grp')return 'CONF › P'+H.g;const [n]=P();return 'CONF › P'+H.g+' › '+n+(m==='edit'?' › правка':'')};
  E.guidance=()=>{
-  const H=E.H,m=H.mode;
+  const H=E.H,m=H.mode,c=E.cfg;
   if(H.message)return H.message;
-  if(m==='run'&&H.job==='inv'&&E.cfg.dir==='rISE')return 'Направление rISE сохранено. Подайте 4 мА и проверьте ход.';
-  if(m==='run')return H.job==='inv'?'Смените направление 09 SdIr: FALL → rISE.'+(H.safe?' Удерживайте A/M 3 с.':' Разрешите ход.'):'Удерживайте A/M 3 с — вход в конфигурацию (по видео).';
-  if(m==='grp')return H.g===1?'A/M — следующая группа P2.':'▲ — открыть группу P2, параметр 09.';
-  if(m==='unk')return 'Состав группы P1 по видео не установлен. A/M — назад.';
-  if(m==='par')return E.H.keep&&E.H.keep!==E.cfg.dir?'Удерживайте A/M 3 с — сохранить и выйти.':'A/M — изменить значение (мигает).';
-  if(m==='edit')return '▲ / ▼ — FALL или rISE. A/M — принять.';
+  if(m==='cal')return 'Калибровка: клапан проходит ход до упоров. Время сжато. Кнопки не нажимайте.';
+  if(m==='run'&&H.job==='inv'&&c.dir==='rISE')return 'Направление rISE сохранено. Подайте 4 мА и проверьте ход.';
+  if(m==='run'&&H.job==='cal'&&H.cals)return 'Калибровка выполнена. Подайте 12 мА и проверьте ход 50 %.';
+  if(m==='run'){
+   if(H.job==='inv')return 'Смените направление 09 SdIr: FALL → rISE.'+(H.safe?' Удерживайте A/M 3 с.':' Разрешите ход.');
+   if(H.job==='cal')return 'После перемонтажа ход сбит: при 20 мА клапан не доходит до упора. Запустите калибровку 01 INIt.'+(H.safe?' Удерживайте A/M 3 с.':' Разрешите ход.');
+   return 'Удерживайте A/M 3 с — вход в конфигурацию (по видео).';
+  }
+  const want=H.job==='inv'?2:H.job==='cal'?1:0;
+  if(m==='grp'){
+   if(want&&H.g!==want)return 'A/M — следующая группа P'+want+'.';
+   return '▲ — открыть группу P'+H.g+', параметр '+P()[0]+'.';
+  }
+  if(m==='par'){
+   if(want&&H.g!==want)return 'Удерживайте A/M 3 с — выход. Нужен параметр группы P'+want+'.';
+   return H.keep&&H.keep!==c[P()[2]]?'Удерживайте A/M 3 с — сохранить и выйти.':'A/M — изменить значение (мигает).';
+  }
+  if(m==='edit')return P()[2]==='init'?'▲ / ▼ — no или Strt. A/M — принять (Strt запускает калибровку).':'▲ / ▼ — FALL или rISE. A/M — принять.';
   return '';
  };
  E.face=`<div class="mxFace"><div class="lcdG mxLcd"><strong class="mxBig"></strong><div class="mxRow"><small class="mxSmall"></small><small class="mxRight"></small></div></div>
@@ -568,7 +629,7 @@ function MAXONIC(){
   const v=view(),q=x=>box.querySelector(x);
   put2(q('.mxBig'),v.big);put2(q('.mxSmall'),v.small);put2(q('.mxRight'),v.right);q('.mxBig').classList.toggle('blink',!!v.blink);
  };
- E.about='<p>Maxonic — смарт-позиционер с кнопками A/M, ▼, ▲ и ЖК: крупная строка — положение или значение, малая — режим и задание или номер параметра.</p><p>РЭ Maxonic на Диске не найдено. Панель восстановлена по видео «Инверсия максоник» (28 с): удержание A/M → P1 CONF, A/M → P2 CONF, ▲ → параметр 09 SdIr, значение FALL меняется на rISE, удержание A/M — выход. После rISE при 4 мА клапан открылся на 100 %.</p><p>Порядок нажатий между кадрами видео, назначение короткого нажатия A/M в рабочем режиме, состав группы P1 и других параметров не подтверждены. Сверьте с РЭ или экспертом. Не заменяет РЭ производителя.</p>';
+ E.about='<p>Maxonic — смарт-позиционер с кнопками A/M, ▼, ▲ и ЖК: крупная строка — положение или значение, малая — режим и задание или номер параметра.</p><p>РЭ Maxonic на Диске нет. Панель восстановлена по двум видео с объекта.</p><p>«Инверсия максоник» (28 с): удержание A/M → P1 CONF, A/M → P2 CONF, ▲ → параметр 09 SdIr, значение FALL меняется на rISE, удержание A/M — выход. После rISE при 4 мА клапан открылся на 100 %.</p><p>«Калибровка» (21 с): удержание A/M около 5 с → P1 CONF, ▲ → параметр 01 INIt со значением no, A/M, ▲ → Strt. Примерно через 2,5 с на экране «P 84.1» и STEP1, клапан пошёл. На STEP1 видео заканчивается.</p><p>Не подтверждено: какой кнопкой Strt запускает калибровку (на стенде — A/M, как при принятии значения в инверсии), шаги после STEP1, их число и экран окончания, коды ошибок. На стенде после STEP1 условно идут STEP2 и STEP3: ход до упоров и середина, время сжато до 9 с. Назначение короткого нажатия A/M в рабочем режиме и другие параметры групп не установлены. Сверьте с РЭ или экспертом. Не заменяет РЭ производителя.</p>';
  return E;
 }
 
