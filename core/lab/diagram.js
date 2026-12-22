@@ -1,7 +1,7 @@
 function drawPneumatic(el,id,s,labels=true){
  const I='var(--ink)',M='var(--muted)',A='var(--air)',B='var(--bg)',C='var(--fluid)',D='var(--line)',Y='var(--wire)',R='var(--alarm)',S='url(#steel)',G='url(#gold)',H='url(#hatch)',P='var(--panel)';
  const f=(v,d=1)=>Number(v).toFixed(d).replace('.',','),b=v=>f(v,2)+' бар',n=Math.min(1,Math.sqrt(Math.abs(s.q||0)/2)),flow=Math.abs(s.q)>.012,fill=s.q>.012,vent=s.q<-.012,x=s.x,p=s.p,r=s.o,off=-s.t*92;
- let a='<defs><linearGradient id="steel"><stop stop-color="#637993"/><stop offset=".26" stop-color="#dce8f3"/><stop offset=".56" stop-color="#94a7b9"/><stop offset="1" stop-color="#51677f"/></linearGradient><linearGradient id="gold"><stop stop-color="#bc7128"/><stop offset=".34" stop-color="#ffe29a"/><stop offset="1" stop-color="#ce862f"/></linearGradient><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(42)"><rect width="7" height="7" fill="#6c8298"/><path d="M0 0V7" stroke="#bfd3e4" stroke-width="2"/></pattern></defs>';
+ let a='<defs><linearGradient id="bore" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1c2b3d"/><stop offset=".5" stop-color="#46596e"/><stop offset="1" stop-color="#1c2b3d"/></linearGradient><linearGradient id="steel"><stop stop-color="#637993"/><stop offset=".26" stop-color="#dce8f3"/><stop offset=".56" stop-color="#94a7b9"/><stop offset="1" stop-color="#51677f"/></linearGradient><linearGradient id="gold"><stop stop-color="#bc7128"/><stop offset=".34" stop-color="#ffe29a"/><stop offset="1" stop-color="#ce862f"/></linearGradient><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(42)"><rect width="7" height="7" fill="#6c8298"/><path d="M0 0V7" stroke="#bfd3e4" stroke-width="2"/></pattern></defs>';
  function path(d,c,w=2,f='none',attr=''){a+='<path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'" fill="'+f+'" stroke-linecap="round" stroke-linejoin="round" '+attr+'/>'}
  function rect(x,y,w,h,c,rad=4,st='none'){a+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rad+'" fill="'+c+'" stroke="'+st+'" stroke-width="1.6"/>'}
  function cir(x,y,r,c,st='none'){a+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" stroke="'+st+'" stroke-width="2"/>'}
@@ -144,6 +144,10 @@ function drawPneumatic(el,id,s,labels=true){
     const y=219-u*54;
     path('M12 152H125Q149 104 178 101V80H262V101Q294 107 315 152H428V279H315C286 341 155 341 125 279H12Z',M,1,H);
     path('M9 164H134C158 106 185 115 205 115V72H235V115C265 116 280 118 306 164H431V267H306C280 327 161 327 134 267H9Z',B,0,B);
+    // Среда: полость под седлом под давлением, над седлом — по мере открытия.
+    const wet=(d,o)=>path(d,'none',0,C,'opacity="'+o.toFixed(2)+'"');
+    wet('M9 164H134L151 140V223H290V287L272 303C235 322 160 315 134 267H9Z',.24);
+    wet('M151 140C163 121 189 115 205 115H235C265 116 280 118 306 164H431V267H306L290 287V223H151Z',.04+.2*Math.min(1,Math.max(0,u)));
     for(const xx of [78,362])flange(xx,215);
     path('M151 130V223H186M254 223H290V287',M,12);
     rect(181,219,16,15,G,1);rect(243,219,16,15,G,1);
@@ -164,6 +168,10 @@ function drawPneumatic(el,id,s,labels=true){
      path('M12 137H133V123H307V137H428V265H307V279H133V265H12Z',M,1,H);
      rect(10,148,420,106,B,0);
     }
+    // Среда: до затвора труба под давлением всегда, после — по мере открытия.
+    const open=Math.max(0,Math.min(1,ball?gap/76:u)),wet=(d,o)=>path(d,'none',0,C,'opacity="'+o.toFixed(2)+'"');
+    if(ball){wet('M10 148H137V254H10Z',.24);wet('M303 148H430V254H303Z',.04+.2*open)}
+    else{const e=52*Math.cos(t),h=52*Math.sin(t);wet('M10 148H'+(220-e)+'V'+(201-h)+'L'+(220+e)+' '+(201+h)+'V254H10Z',.24);wet('M'+(220-e)+' 148H430V254H'+(220+e)+'V'+(201+h)+'L'+(220-e)+' '+(201-h)+'Z',.04+.2*open)}
     for(const xx of [81,359])flange(xx,201);
     if(ball){
      const Rb=89,W=Rb*76/128,dx=Math.sqrt(Rb*Rb-W*W);
@@ -171,18 +179,19 @@ function drawPneumatic(el,id,s,labels=true){
       rect(220+(k<0?-94:71),134,23,14,G,2);rect(220+(k<0?-94:71),254,23,14,G,2);
      }
      a+='<g transform="translate(220 201) rotate('+rot+')">';
-     for(const k of [-1,1]){
-      a+='<g transform="scale(1 '+k+')">';
-      path('M-'+dx+' '+W+' A89 89 0 0 0 '+dx+' '+W+'Z','#c2d3e2',1,S);
-      path('M-'+dx+' '+(W+1)+'H'+dx,'#536479',2);
-      a+='</g>'
-     }
+     // Шар цельный: дальняя стенка канала видна за средой и связывает обе «щеки».
+     cir(0,0,Rb,S);
+     path('M-'+dx+' -'+W+'H'+dx+'A89 89 0 0 1 '+dx+' '+W+'H-'+dx+'A89 89 0 0 1 -'+dx+' -'+W+'Z','none',0,'url(#bore)');
+     path('M-'+dx+' -'+W+'H'+dx+'M-'+dx+' '+W+'H'+dx,'#536479',2);
+     for(const k of [-1,1])path('M'+k*dx+' -'+W+'Q'+k*(dx-13)+' 0 '+k*dx+' '+W,'#9db2c6',1.4,'none','opacity=".55"');
+     path('M-'+dx+' -'+W+'H'+dx+'A89 89 0 0 1 '+dx+' '+W+'H-'+dx+'A89 89 0 0 1 -'+dx+' -'+W+'Z','none',0,C,'opacity="'+(running?.16:.08)+'"');
+     cir(0,0,Rb,'none','#c2d3e2');
      a+='</g>';
      if(running){
       const zz=Rb*Math.sin(t/2),ww=Rb*Math.cos(t/2),span=Math.min(W-zz,W);
-      for(let j=-1;j<=1;j++){
-       const inlet=201-zz+j*span*.62,outlet=201+zz+j*span*.62;
-       streak('M15 '+(201+j*22)+'H70C104 '+(201+j*22)+' 115 '+inlet+' '+(220-ww)+' '+inlet+'L'+(220+ww)+' '+outlet+'C328 '+outlet+' 337 '+(201+j*22)+' 377 '+(201+j*22)+'H425',C,Math.min(3.4,span*.52),1,j*8);
+      for(let j=-2;j<=2;j++){
+       const lane=201+j*20,inlet=201-zz+j*span*.4,outlet=201+zz+j*span*.4;
+       streak('M15 '+lane+'H70C104 '+lane+' 115 '+inlet+' '+(220-ww)+' '+inlet+'L'+(220+ww)+' '+outlet+'C328 '+outlet+' 337 '+lane+' 377 '+lane+'H425',C,Math.min(3.2,span*.36),1,j*13);
       }
      }
      call(16,54,220+71*Math.sin(t),201-71*Math.cos(t),'Шар',Y);
@@ -190,9 +199,9 @@ function drawPneumatic(el,id,s,labels=true){
     }else{
      rect(136,136,168,12,S,2);rect(136,254,168,12,S,2);
      const z=Math.cos(t)*52,tip=Math.sin(t)*52;
-     if(running)for(const k of [-1,1]){
-       const dy=k*(53+tip)*.5;
-       streak('M14 '+(201+26*k)+'H113C161 '+(201+26*k)+' 154 '+(201+dy)+' '+(220+k*z)+' '+(201+dy)+'S280 '+(201+26*k)+' 336 '+(201+26*k)+'H425',C,Math.min(3.4,Math.max(0,53-tip)*.5),1,k*8);
+     if(running)for(const k of [-1,1])for(const j of [0,1]){
+       const slot=Math.max(0,53-tip),dy=k*(tip+slot*(.32+.38*j)),lane=201+k*(14+25*j),X=220+k*z;
+       streak('M14 '+lane+'H113C'+(X-50)+' '+lane+' '+(X-34)+' '+(201+dy)+' '+X+' '+(201+dy)+'S'+(X+70)+' '+lane+' '+(X+100)+' '+lane+'H425',C,Math.min(3.2,slot*.3),1,k*8+j*15);
      }
      a+='<g transform="translate(220 201) rotate('+rot+')">';
      path('M-53 0Q-25 -14 0 -12Q25 -14 53 0Q25 14 0 12Q-25 14 -53 0',M,1,G);
