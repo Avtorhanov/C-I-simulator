@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru" data-skin="navy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<title>AMS Trex · Коммуникаторы · C&amp;I Simulator</title>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="stylesheet" href="../../core/communicators/style.css">
+</head>
+<body>
+<header><a class="back" href="../../index.html" aria-label="К каталогу">←</a><strong id="title">AMS Trex</strong><b>HART LAB</b><button class="push" id="learn"></button><button id="reset"></button></header>
+<main><section id="left"><div class="rail" id="models"></div>
+<div id="scene"><div id="view"></div><div class="tag" id="tag"></div><div id="readout"></div><div class="tools" id="tools"></div></div>
+<div id="panel"><div class="measure"><span id="label"></span><b id="val"></b><button class="push" id="fault"></button></div><div class="ctrl"><button id="sub" aria-label="Уменьшить">−</button><input id="slider" type="range"><button id="add" aria-label="Увеличить">+</button></div><div class="row" id="presets"></div></div></section>
+<section id="right"><div id="trex"><div class="top"><strong>AMS <span>Trex</span></strong><small>СИМУЛЯЦИЯ</small><span id="mini"></span><button class="push" id="fold"></button><button id="big"></button></div>
+<div id="screen"><div class="status"><span>Field Communicator</span><span id="link"></span></div><div class="titlebar" id="bar"></div><div id="content"></div><nav id="nav"></nav></div></div></section></main>
+<dialog id="dialog"></dialog><div role="status" id="toast"></div>
+<script src="../../core/komoto/three.r170.js"></script>
+<script src="../../core/komoto/kit.js"></script>
+<script src="../../core/communicators/model.js"></script>
+<script src="../../core/communicators/view.js"></script>
+<script src="../../core/communicators/ui.js"></script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(()=>{});</script>
+</body>
+</html>

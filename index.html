@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>C&amp;I Simulator · Учебные стенды · 0.13.0</title>
+<title>C&amp;I Simulator · Учебные стенды · 0.14.0</title>
 <meta name="description" content="Интерактивные 3D-тренажёры КИПиА: преобразователи Rosemount 3051, регулирующие и отсечные клапаны, газоанализаторы.">
 <meta name="theme-color" content="#081421">
 <link rel="manifest" href="manifest.webmanifest">
@@ -154,6 +154,17 @@ footer{border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-s
 <circle cx="70" cy="48" r="29"/><rect x="49" y="38" width="42" height="18" rx="3"/><path d="M57 47H66M72 47H83M64 30h1m5 0h1m5 0h1M68 65H72"/></svg></div>
 <div class="copy"><div class="row">02 · IR + EC · CH₄ и CO <span class="arrow">→</span></div><h2>ЭРИС Advant 2</h2><p>Два канала, общие пороговые реле и потеря связи с сенсором</p></div></a>
 </nav>
+<nav id="communicators" aria-label="Коммуникаторы" hidden>
+<a class="unit" data-id="trex" href="units/communicators/index.html" data-keywords="Emerson Трекс Харт 3051T DVC 6200">
+<div class="art"><svg viewBox="0 0 140 140" aria-hidden="true">
+<path fill="none" d="M56 19v-5q0-9-13-9H29Q14 5 14 21v60q0 12 11 12h7M84 19v-5q0-9 13-9h12q17 0 17 17v38q0 12-10 12h-9"/>
+<path class="metal" d="M51 12h10v12H51zm28 0h10v12H79z"/>
+<rect x="32" y="19" width="76" height="111" rx="11"/><rect class="lit" x="40" y="29" width="60" height="68" rx="5"/>
+<path fill="none" d="M46 66a24 24 0 0 1 48 0M70 66l12-15M49 78h42M49 86h26"/>
+<circle cx="70" cy="66" r="3"/><circle class="metal" cx="70" cy="113" r="9"/><path d="M43 109h11m-11 7h11m32-7h11m-11 7h11"/>
+</svg></div>
+<div class="copy"><div class="row">01 · HART <span class="arrow">→</span></div><h2>AMS Trex</h2><p>HART · Rosemount 3051 и Fisher DVC6200</p></div></a>
+</nav>
 </div><p class="empty" id="noMatch" hidden>Ничего не найдено. Измените запрос или выберите «Все».</p>
 <dialog id="catDlg"><form method="dialog" id="catForm"><h2 id="catHead"></h2><div id="catFields"></div><p id="catErr" role="alert"></p><div class="dlgBtns"><button value="cancel" formnovalidate>Отмена</button><button value="reset" id="catReset" formnovalidate>Сбросить</button><button value="ok" id="catOk">Сохранить</button></div></form></dialog>
 <footer><span id="offline" role="status">Проверка офлайн-доступа</span><span id="progress"></span></footer>
@@ -164,7 +175,7 @@ footer{border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-s
 // Хранится в браузере (cis.catalog). Исходные данные карточек не меняются.
 const Cat=(()=>{
  const KEY='cis.catalog',$=id=>document.getElementById(id),bar=$('folders');
- const base=[['drives','Приводы'],['instruments','Приборы'],['valves','Клапаны'],['positioners','Позиционеры'],['gas','Газоанализаторы']].map(([id,name])=>({id,name}));
+ const base=[['drives','Приводы'],['instruments','Приборы'],['valves','Клапаны'],['positioners','Позиционеры'],['gas','Газоанализаторы'],['communicators','Коммуникаторы']].map(([id,name])=>({id,name}));
  const icons={
   all:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   instruments:'M3 17a10 10 0 1 1 18 0l-2 3H5zM12 5v2M5 10l2 1m10 0 2-1M12 14l4-6M11 14a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
@@ -172,16 +183,17 @@ const Cat=(()=>{
   drives:'M2 5h20v10H2zM6 5v10M18 5v10M10 15v6h4v-6M9 5V2h6v3',
   positioners:'M2 4h20v16H2zM5 12h3l2-4 3 6 2-3h4M6 17h1m4 0h1m4 0h1',
   gas:'M12 7v4m-2 3-4 3m8-3 4 3M9 4a3 3 0 1 0 6 0 3 3 0 1 0-6 0M9 13a3 3 0 1 0 6 0 3 3 0 1 0-6 0M1 19a3 3 0 1 0 6 0 3 3 0 1 0-6 0M17 19a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+  communicators:'M6 4h12v18H6zM9 4V1m6 3V1M9 7h6v7H9zM9 18h1m4 0h1',
   folder:'M2 5h8l2 3h10v12H2z'
  };
  const positions=['asd','ts800','samson','maxonic'];
- const first=['komoto-lv','maxonic','3051CD','booster','advant'];
+ const first=['komoto-lv','maxonic','3051CD','booster','advant','trex'];
  const units=[...document.querySelectorAll('.unit')];
  units.forEach((a,i)=>{const h=a.querySelector('h2'),row=a.querySelector('.row');
   a.dataset.home=positions.includes(a.dataset.id)?'positioners':a.closest('nav').id;a.dataset.ord=i;a.dataset.title=h.textContent;
   const lbl=document.createElement('span');lbl.className='lbl';lbl.append(...[...row.childNodes].filter(n=>!(n.classList&&n.classList.contains('arrow'))));row.prepend(lbl);
   const type=document.createElement('span');type.className='type';
-  type.textContent=({valves:'Клапан',positioners:'Позиционер',gas:'Газоанализатор',drives:'Привод',instruments:'Прибор'})[a.dataset.home];
+  type.textContent=({valves:'Клапан',positioners:'Позиционер',gas:'Газоанализатор',communicators:'Коммуникатор',drives:'Привод',instruments:'Прибор'})[a.dataset.home];
   if(a.dataset.id==='esd-ball-rp')type.textContent='Комплекс ПАЗ';
   if(a.dataset.id==='3051CD')type.textContent='Перепад давления';
   if(a.dataset.id==='booster')type.textContent='Пневматика';
@@ -199,19 +211,26 @@ const Cat=(()=>{
  let st=load(),editing=false;
  function load(){try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');return {dirs:Array.isArray(v.dirs)?v.dirs:[],names:v.names||{},items:v.items||{}}}catch{return {dirs:[],names:{},items:{}}}}
  function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}}
- // Сохраняем пользовательскую папку «Позиционеры», если она уже создана в 0.12.
- const existing=()=>st.dirs.find(d=>d.name.toLowerCase()==='позиционеры');
- const home=a=>a.dataset.home==='positioners'&&existing()?existing().id:a.dataset.home;
- const all=()=>[...base.filter(d=>d.id!=='positioners'||!existing()).map(d=>({id:d.id,name:st.names[d.id]||d.name,own:false})),...st.dirs.map(d=>({id:d.id,name:d.name,own:true}))];
+ // Если одноимённая папка уже создана пользователем, сохраняем её ID и содержимое.
+ function existing(d){
+  if(!['positioners','communicators'].includes(d.id))return;
+  return st.dirs.find(v=>v.name.toLowerCase()===d.name.toLowerCase());
+ }
+ const home=a=>existing(base.find(d=>d.id===a.dataset.home))?.id||a.dataset.home;
+ function all(){
+  const dirs=base.map(d=>{
+   const user=existing(d);
+   return user?{...user,own:true,icon:d.id}:{id:d.id,name:st.names[d.id]||d.name,own:false};
+  });
+  return dirs.concat(st.dirs.filter(d=>!dirs.some(v=>v.id===d.id)).map(d=>({id:d.id,name:d.name,own:true})));
+ }
  function nav(id){let n=$(id);if(!n){n=document.createElement('nav');n.id=id;n.hidden=true;$('cards').append(n)}return n}
  function layout(){
   const dirs=all(),ids=new Set(dirs.map(d=>d.id));
-  const pos=existing();
-  if(pos)dirs.splice(3,0,...dirs.splice(dirs.findIndex(d=>d.id===pos.id),1));
   bar.replaceChildren();
   for(const d of [{id:'all',name:'Все'},...dirs]){
    const b=document.createElement('button');b.dataset.dir=d.id;b.title=d.name;
-   const path=d.id===pos?.id?icons.positioners:d.own?icons.folder:icons[d.id];
+   const path=icons[d.icon||(d.own?'folder':d.id)];
    b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
    b.append(d.name,document.createElement('span'));bar.append(b);
    if(d.id!=='all')nav(d.id).setAttribute('aria-label',d.name);
@@ -253,7 +272,7 @@ const Cat=(()=>{
   for(const a of units){
    const rank=first.indexOf(a.dataset.id);
    a.style.order=key==='all'&&rank>=0?rank-first.length:0;
-   a.hidden=!!q&&![a.textContent,a.dataset.title,a.dataset.id].some(t=>t.toLowerCase().includes(q));
+   a.hidden=!!q&&![a.textContent,a.dataset.title,a.dataset.id,a.dataset.keywords||''].some(t=>t.toLowerCase().includes(q));
    if(!a.hidden&&!a.parentElement.hidden)count++;
   }
   track();

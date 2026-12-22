@@ -196,7 +196,7 @@ def gas(page,item):
     assert page.inner_text('#amps')=='4,00'
 
 def folder(item):
-    return '[data-dir="'+{'Позиционеры':'positioners','Клапаны':'valves','Приводы':'drives','Приборы':'instruments','Газоанализаторы':'gas'}[item['category']]+'"]'
+    return '[data-dir="'+{'Позиционеры':'positioners','Клапаны':'valves','Приводы':'drives','Приборы':'instruments','Газоанализаторы':'gas','Коммуникаторы':'communicators'}[item['category']]+'"]'
 
 def mechanism(page,item):
     unit=item['id']
@@ -323,6 +323,29 @@ def own_operation(page):
     page.click('#recDel');page.click('#recDel')
     assert page.locator('#mission optgroup').count()==0 and page.input_value('#mission')=='free'
 
+def communicator(lab):
+    def tap(key):
+        lab.locator(f'[data-a="{key}"]').first.click()
+    lab.locator('#num2').wait_for()
+    assert lab.locator('#num2').inner_text()=='12.00'
+    assert lab.locator('#view canvas').count()==int(not FALLBACK)
+    for key in ('analog','range','upper20','send'):
+        tap(key)
+    assert lab.locator('#num2').inner_text()=='8.00'
+    tap('pick1')
+    tap('rootmenu')
+    tap('exercise')
+    assert lab.locator('#num2').inner_text()=='32.0'
+    lab.locator('#health.bad').wait_for(timeout=20000)
+    tap('alerts')
+    assert 'Travel Deviation Alert' in lab.locator('#content').inner_text()
+    lab.locator('#fold').click()
+    assert not lab.locator('#screen').is_visible()
+    lab.locator('#fold').click()
+    tap('pick0')
+    assert lab.locator('#num2').inner_text()=='8.00'
+
+
 def catalog(page,url):
     """Своя папка, перенос, название и тег карточки, переименование и удаление."""
     page.click('[data-dir="all"]')
@@ -337,7 +360,7 @@ def catalog(page,url):
     page.fill('#f_name','Установка 4150')
     page.click('#catOk')
     new=page.evaluate("Cat.state().dirs[0].id")
-    assert page.locator('#folders [data-dir]').count()==7 and page.is_visible(f'#{new} .empty')
+    assert page.locator('#folders [data-dir]').count()==8 and page.is_visible(f'#{new} .empty')
     assert page.evaluate("document.getElementById('folders').scrollWidth > document.getElementById('folders').clientWidth")
     page.click('[data-dir="positioners"]')
     page.click('a[data-id="ts800"]')
@@ -427,6 +450,12 @@ def run(browser, url):
         unit=item['id']
         page.click(folder(item))
         page.click(f'a[data-id="{unit}"]')
+        if item['kind']=='communicator':
+            communicator(page)
+            page.click('.back')
+            page.wait_for_url(url+'index.html')
+            assert page.get_attribute(folder(item),'aria-pressed')=='true'
+            continue
         page.wait_for_selector('#stage',state='attached')
         page.wait_for_selector('#minimal')
         if unit in POS and unit!='asd':
@@ -464,11 +493,12 @@ def run(browser, url):
         page.wait_for_url(url+'index.html')
     assert f'{len(ITEMS)} из {len(ITEMS)}' in page.inner_text('#progress')
     catalog(page,url)
-    for unit in UNITS+['instruments','gas']:
+    for unit in UNITS+['instruments','gas','communicators']:
         page.goto(url+'units/'+unit+'/?offline')
-        page.wait_for_selector('#stage')
+        target='#view' if unit=='communicators' else '#stage'
+        page.wait_for_selector(target)
         page.goto((ROOT/'dist'/(unit+'.html')).as_uri())
-        page.wait_for_selector('#stage')
+        page.wait_for_selector(target)
         assert page.locator('.back, script[src],link[rel=stylesheet]').count()==0
     page.goto((ROOT/'dist'/'CI-Simulator.html').as_uri())
     for item in ITEMS:
@@ -476,7 +506,10 @@ def run(browser, url):
         page.click(folder(item))
         page.click(f'a[data-id="{item["id"]}"]')
         lab=page.frame_locator('iframe')
-        lab.locator('#stage').wait_for(state='attached')
+        if item['kind']=='communicator':
+            communicator(lab)
+        else:
+            lab.locator('#stage').wait_for(state='attached')
         if item['kind']=='gas':
             assert item['title']==lab.locator('#title').inner_text()
         if item['kind']=='dp':

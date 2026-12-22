@@ -438,11 +438,11 @@ const GEO = {
 }
 function studioEnvironment(renderer, theme) {
   // a softbox studio: big top light, a key strip, two rim strips, and black flags so metals keep contrast
-  const paper = theme === 'paper'
+  const paper = theme === 'paper' || theme === 'hart'
   const s = new THREE.Scene()
-  const room = new THREE.Mesh(new THREE.SphereGeometry(30, 32, 16), new THREE.MeshBasicMaterial({ color: paper ? 0x9c9a95 : 0x0a0b0d, side: THREE.BackSide }))
+  const room = new THREE.Mesh(new THREE.SphereGeometry(30, 32, 16), new THREE.MeshBasicMaterial({ color: theme === "hart" ? 0x595f6a : paper ? 0x9c9a95 : 0x0a0b0d, side: THREE.BackSide }))
   s.add(room)
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 32), new THREE.MeshBasicMaterial({ color: paper ? 0xd8d6d0 : 0x141517 }))
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 32), new THREE.MeshBasicMaterial({ color: theme === "hart" ? 0x515c6b : paper ? 0xd8d6d0 : 0x141517 }))
   floor.rotation.x = -Math.PI / 2; floor.position.y = -2; s.add(floor)
   const box = (w, h, x, y, z, k, tint = [1, 1, 1]) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(...tint).multiplyScalar(k), side: THREE.DoubleSide }))
@@ -462,10 +462,13 @@ function studioEnvironment(renderer, theme) {
 }
 
 
-function section(enabled){
-  const z = enabled ? 0.002 : 1e5
+function section(enabled, side=0){
+  // При side = ±1 открываем четверть корпуса справа или слева.
+  CUT.b.value.set(side,0,side ? 0 : -1,0)
+  LAB_PLANES[1].normal.set(side,0,side ? 0 : -1)
+  const z = enabled ? (side ? 0.0001 : 0.002) : 1e5
   CUT.a.value.w = CUT.b.value.w = z
   LAB_PLANES[0].constant = LAB_PLANES[1].constant = z
 }
-return {GEO,MAT,section,studioEnvironment,clamp}
+return {GEO,MAT,section,studioEnvironment,clamp,setCaps}
 })()
