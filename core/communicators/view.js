@@ -1,4 +1,10 @@
 // Общая геометрия, освещение и материалы из MachineKit. Единицы чертежей — мм.
+// 3051T. По РЭ 00809-0100-4001: двухкамерный корпус, плата электроники на двух невыпадающих
+// винтах, ЖКИ на межплатных штырях, перемычки ALARM/SECURITY, клеммный блок PWR/COMM и TEST,
+// шлейф сенсора с внутренней заглушкой. Места и типы микросхем условные.
+// DVC6200. Общеизвестный состав: корпус, основной модуль с платой, преобразователем I/P,
+// пневмореле и манометрами, отдельная клеммная коробка (LOOP, TALK), бесконтактный датчик
+// положения с магнитной сборкой на штоке. Форма, размеры, разводка и цвета жил условные.
 function HartView(canvas, context, host, tools, icon, refresh) {
   const T = THREE,
     { MAT: M, GEO: G, studioEnvironment, clamp, section, setCaps } = MachineKit;
@@ -137,14 +143,173 @@ function HartView(canvas, context, host, tools, icon, refresh) {
       return true;
     };
   }
+  // Узлы с собственным вскрытием: общая плоскость их либо не задевает, либо закрывает платы.
+  function ownCut(planes) {
+    const uniforms = planes.map(() => ({ value: new T.Vector4(0, 0, -1, 1e5) }));
+    return {
+      wrap(m) {
+        const patch = m.onBeforeCompile;
+        m.onBeforeCompile = (sh) => {
+          patch(sh);
+          sh.uniforms.uCutA = uniforms[0];
+          sh.uniforms.uCutB = uniforms.at(-1);
+        };
+        m.clippingPlanes = planes;
+        m.clipIntersection = true;
+        return m;
+      },
+      set(list) {
+        planes.forEach((p, i) => {
+          if (list) p.setComponents(...list[i]);
+          else p.constant = 1e5;
+          uniforms[i].value.set(p.normal.x, p.normal.y, p.normal.z, p.constant);
+        });
+      },
+      planes,
+    };
+  }
+  const headCut = ownCut([new T.Plane(new T.Vector3(-1, 0, 0), 1e5)]),
+    dvcCut = ownCut([
+      new T.Plane(new T.Vector3(1, 0, 0), 1e5),
+      new T.Plane(new T.Vector3(0, 0, -1), 1e5),
+    ]);
+  // Плата или собранный узел из общего конструктора: миллиметры, лицо к +z.
+  function mount(group, p, off, turn = [0, 0, 0]) {
+    group.position.set(...V(p));
+    group.rotation.set(...turn);
+    group.scale.setScalar(0.001);
+    lab.parts.push({ obj: group, base: group.position.clone(), off: new T.Vector3(...V(off)) });
+    lab.machine.add(group);
+    return group;
+  }
+  const kit = (o) => MachineKit.board({ traces: 0, px: 18, ...o });
+  // Общий конструктор печатает одну сторону: обратную добавляем тонким слоем.
+  function twoSided(group, back) {
+    back.rotation.y = Math.PI;
+    back.position.z = -0.86;
+    group.add(back);
+    return group;
+  }
+  function mainBoard() {
+    const b = MachineKit.board({
+      r: 38,
+      seed: 31,
+      px: 20,
+      traces: 120,
+      holes: [
+        [-33, 0, 1.9],
+        [33, 0, 1.9],
+      ],
+      name: 'Плата электроники',
+    });
+    b.qfp(-11, 8, { size: 12, n: 14, label: ['MCU', '16 бит'] })
+      .crystal(-11, 21.5, { label: '3.6864' })
+      .soic(7, -3, { n: 16, h: 6, label: ['HART', 'МОДЕМ'] })
+      .soic(-19, -11, { n: 8, rot: 90, label: ['ЦАП', '4–20'] })
+      .qfp(-5, -16, { size: 8, n: 9, label: ['ASIC', 'АЦП'] })
+      .soic(7, 21, { n: 8, label: 'EEPROM' })
+      .soic(7, 11, { n: 8, label: 'ИОН 2,5В' })
+      .elcap(25, -13, { r: 3.8, h: 7, label: '47 µF' })
+      .tant(14, -14, { label: '22' })
+      .tant(14, -19, { label: '10' })
+      .box(-27, 14, 6.4, 6, 2.4, 0x1b1e21, { label: 'VT1', ink: '#cfd6da' })
+      .box(-27, 18.2, 5.4, 2.4, 0.7, 0xd3d8db, { metal: true })
+      .header(23, 8, 6, { rows: 2, rot: 90, shroud: false, z: 21 })
+      .header(0, 31, 3, { rows: 1, shroud: false, z: 7 })
+      .header(0, -31, 3, { rows: 1, shroud: false, z: 7 })
+      .text(0, 34.6, 'ALARM', 2)
+      .text(0, -34.6, 'SECURITY', 2)
+      .screw(-33, 0)
+      .screw(33, 0)
+      .fill(30);
+    for (const x of [-33, 33]) b.post(x, 0, { h: 12.6 });
+    const back = MachineKit.board({ r: 38, t: 0.1, seed: 44, px: 14, traces: 70 });
+    back
+      .box(0, -25.5, 18, 6.4, 3.2, 0x22272b)
+      .text(0, -19, 'СЕНСОР', 2)
+      .coil(0, 12, { size: 9, label: '470' })
+      .soic(-15, 10, { n: 8, label: 'TVS' })
+      .fill(14);
+    for (const d of [-1, 1]) back.box(d * 8.8, -25.5, 1.6, 5, 4.2, 0xd8d2bc).cyl(d * 12, -8, 3, 3.6, 0x15181a);
+    return twoSided(b.build(), back.build());
+  }
+  function displayBoard() {
+    const b = MachineKit.board({ r: 33.5, color: 'blue', seed: 12, traces: 60, name: 'Плата ЖКИ' });
+    b.soic(-2, 6, { n: 20, h: 6, label: ['ДРАЙВЕР', 'ЖКИ'] })
+      .soic(-6, -10, { n: 8, label: 'РЕГ. 3 В' })
+      .box(-23, 8, 6, 17, 6.4, 0x15181a)
+      .fill(14);
+    const g = b.build();
+    g.traverse((o) => {
+      if (!o.isMesh) return;
+      const cut = (m) => {
+        m = m.clone();
+        m.clippingPlanes = headCut.planes;
+        if (!m.transparent) m.side = T.DoubleSide;
+        return m;
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(cut) : cut(o.material);
+    });
+    return g;
+  }
+  // Залитый клеммный блок: три винта под шайбу, барьеры, выводы кабеля.
+  function terminalBlock() {
+    const a = 0.6,
+      shape = new T.Shape(),
+      ink = '#f1f3ee';
+    shape.absarc(0, 0, 37, a, Math.PI - a, true);
+    shape.closePath();
+    const b = kit({ r: 37, t: 12, color: 'black', outline: shape, name: 'Клеммный блок' });
+    b.box(0, 3, 39, 18, 5, 0x1d2225);
+    for (const x of [-18.8, -6.3, 6.3, 18.8]) b.box(x, 3, 1.7, 18, 11, 0x23292d);
+    for (const x of [-12.5, 0, 12.5])
+      b.box(x, 2.5, 9.6, 14, 0.9, 0xcfd4d7, { z: 11, metal: true })
+        .box(x, 4, 8.6, 8.6, 1.1, 0xb9c0c4, { z: 12.4, metal: true })
+        .cyl(x, 4, 3.7, 2.2, 0xd9dde0, { z: 13.5, metal: true })
+        .box(x, 4, 5.6, 0.9, 0.12, 0x1c2124, { z: 15.66 })
+        .box(x, 4, 0.9, 5.6, 0.12, 0x1c2124, { z: 15.66 });
+    b.text(-12.5, -10, '+', 6, ink)
+      .text(0, -10, '−', 6, ink)
+      .text(12.5, -10, '+', 6, ink)
+      .text(-6.3, -15.5, 'PWR / COMM', 3.1, ink)
+      .text(12.5, -15.5, 'TEST', 3.1, ink)
+      .screw(-31.5, -1, { r: 3 })
+      .screw(17.5, -27, { r: 3 });
+    // Блок повёрнут назад, его +x — это −x корпуса: ввод с кабелем на половине, целой в разрезе.
+    b.wire([[43, 15, 11], [35, 19, 14], [22, 19.5, 18.5], [4, 18, 20], [-9, 13, 18], [-12.5, 7.4, 14.4]], 0xd3382c, 1.15)
+      .wire([[43, 12.4, 11], [35, 15.4, 14.5], [22, 15.8, 19.5], [8, 14.4, 19.5], [1, 11, 17], [0, 7.4, 14.4]], 0x262b33, 1.15);
+    for (const x of [-12.5, 0]) b.box(x, 7.6, 3.4, 4, 0.8, 0xe0b75a, { z: 13.6, metal: true });
+    return b.build();
+  }
+  const hBlue = headCut.wrap(M.paint({ color: 0x186bc3 })),
+    hRim = headCut.wrap(M.paint({ color: 0x215698 })),
+    hMetal = headCut.wrap(M.stainless()),
+    hDark = headCut.wrap(M.steelDark()),
+    hBlack = headCut.wrap(M.rubber()),
+    whole = (m) => {
+      m.clippingPlanes = null;
+      m.side = T.FrontSide;
+      return m;
+    },
+    coal = whole(M.plastic({ color: 0x0f1214 })),
+    pin = whole(M.brass()),
+    ceramic = whole(M.ceramic()),
+    bright = whole(M.steel());
   // Rosemount 3051T, process connection at y = 44 mm
+  const U = 100,
+    up = [0, U, 0],
+    HY = 181;
   disc('Трубопровод', pipeMat, [0, 0, 0], 31, 420, 'x', undefined, true, 25);
   for (let n of [-1, 1]) {
     disc('Сварной шов', metal, [n * 101, 0, 0], 32, 6, 'x', undefined, true, 25);
     disc('Хомут', dark, [n * 112, 0, 0], 35, 11, 'x', [0, -7, 0], true, 31);
-    disc('Гнездо кабеля', blue, [n * 47, 181, 0], 15, 19, 'x', [n * 17, 0, 0], true, 8);
-    disc('Гайка ввода', silver, [n * 59, 181, 0], 14, 10, 'x', [n * 21, 0, 0], false, 0, 6);
-    disc('Пробка', dark, [n * 65, 181, 0], 10, 5, 'x', [n * 25, 0, 0], false, 0, 8);
+    const side = [n * 24, U, 0];
+    // Оба ввода открываются в клеммный отсек за перегородкой.
+    disc('Гнездо кабеля', hBlue, [n * 49, HY + 14, -26], 14.5, 24, 'x', up, true, 9);
+    disc('Проход ввода', hBlack, [n * 39.6, HY + 14, -26], 8.6, 3, 'x', up, true, 6);
+    disc('Гайка ввода', hMetal, [n * 66, HY + 14, -26], 12, 9, 'x', side, true, n < 0 ? 5 : 0, 6);
+    if (n < 0) disc('Кабель', coal, [-84, HY + 14, -26], 4.8, 42, 'x', side);
+    else disc('Пробка', hDark, [72, HY + 14, -26], 7, 4, 'x', side, true, 0, 6);
   }
   disc('Бобышка', metal, [0, 36, 0], 19, 21, 'y', undefined, true, 5);
   disc('Штуцер', silver, [0, 56, 0], 13, 22, 'y', [0, 4, 0], false, 4);
@@ -166,29 +331,98 @@ function HartView(canvas, context, host, tools, icon, refresh) {
     [0, 9, 0],
     true,
   );
-  disc('Мембрана', gold, [0, 90, 0], 18, 1, 'y', [0, 12, 0]);
-  disc('Чувствительный элемент', dark, [0, 100, 0], 14, 16, 'y', [0, 16, 0]);
-  disc('Плата', pcb, [0, 111, 0], 18, 3, 'y', [0, 21, 0]);
-  disc('Контакты', gold, [0, 125, 0], 6, 27, 'y', [0, 23, 0]);
-  disc('Горловина', blue, [0, 131, 0], 26, 25, 'y', [0, 27, 0], true, 11);
-  disc('Фиксатор', dark, [0, 121, 0], 24, 3, 'y', [0, 19, 0], true, 18);
-  disc('Корпус', blue, [0, 181, 0], 47, 82, 'z', [0, 29, 0], true, 40);
-  disc('Плата преобразователя', pcb, [0, 181, 12], 39, 5, 'z', [0, 29, 15]);
-  disc('Клеммник', black, [0, 181, -28], 38, 12, 'z', [0, 29, -18]);
-  for (let x of [-16, 16]) disc('Клемма', gold, [x, 181, -37], 6, 7, 'z', [0, 29, -20]);
-  for (let n of [-1, 1]) {
-    let o = [0, 29, n * 47];
-    disc('Крышка', blue, [0, 181, 51 * n], 50, 23, 'z', o, true, n > 0 ? 35 : 0);
-    disc('Кольцо', rim, [0, 181, 41 * n], 49, 4, 'z', o, true, 41);
-    const rib = G.rbox(0.005, 0.007, 0.016, 0.001, 2).translate(0, 0.049, 0);
-    for (let j = 0; j < 24; j++)
-      add('Рёбра крышки', rib, blue, [0, 181, n * 52], 'y', o, true).rotation.z = (j * Math.PI) / 12;
+  disc('Мембрана', gold, [0, 90, 0], 18, 1, 'y', [0, 44, 0]);
+  disc('Чувствительный элемент', dark, [0, 97, 0], 14, 11, 'y', [0, 50, 0]);
+  for (let n of [-1, 0, 1]) disc('Гермоввод', pin, [n * 6, 107, 4], 0.7, 11, 'y', [0, 50, 0]);
+  {
+    // Плата сенсорного модуля: АЦП и память характеристик, шлейф к плате электроники.
+    const b = MachineKit.board({ r: 17.5, color: 'blue', seed: 5, px: 24, traces: 40, name: 'Плата сенсора' });
+    b.qfp(-6, -4, { size: 8, n: 9, label: ['АЦП', '24 бит'] })
+      .soic(7, -6, { n: 8, label: 'ПАМЯТЬ' })
+      .ffc(0, 9, 11, { rot: 180, pitch: 1.05 })
+      .res(12, 3, { label: 't°' })
+      .fill(6)
+      .ribbon([[0, 10.6, 2.4], [0, 10, 6], [0, 2, 11], [0, -5, 17], [0, -6, 26], [0, -8, 36], [0, -10.4, 43]], 12);
+    mount(b.build(), [0, 112, 0], [0, 60, 0], [-Math.PI / 2, 0, 0]);
   }
-  disc('Обод стекла', silver, [0, 181, 62], 37, 2, 'z', [0, 29, 47], true, 34);
-  disc('Рамка ЖКИ', black, [0, 181, 52], 34.5, 17, 'z', [0, 29, 28], true);
-  box('Экран', dark, [0, 181, 60], 56, 33, 2, 0.8, [0, 29, 28], true);
-  const lcd = textPlate([0, 181, 61.1], 51, 27, [0, 29, 28], true);
-  textPlate([0, 203, 60.9], 32, 6, [0, 29, 28], false)('ROSEMOUNT', '3051');
+  disc('Горловина', hBlue, [0, 127, 0], 26, 17, 'y', up, true, 14);
+  disc('Фиксатор', hDark, [0, 121, 0], 24, 3, 'y', up, true, 18);
+  box('Внутренняя заглушка шлейфа', coal, [0, 137, 6.4], 20, 13, 11, 2, up);
+  // Двухкамерный корпус: +z — электроника и ЖКИ, −z — клеммы, между ними перегородка.
+  const cup = (n, pts, z, o, back) => {
+    const m = lathe(n, hBlue, [0, HY, z], pts, o, true);
+    m.rotation.x = back ? -Math.PI / 2 : Math.PI / 2;
+    return m;
+  };
+  cup('Корпус', [[42, -40.5], [47.3, -40.5], [48, -39.8], [48, 39.8], [47.3, 40.5], [42, 40.5], [42, 0], [0, 0], [0, -8], [42, -8]], 0, up);
+  for (let n of [-1, 1]) {
+    const o = [0, U, n > 0 ? 112 : -104],
+      b = n > 0 ? 36 : 0;
+    disc('Уплотнение', hBlack, [0, HY, n * 41.3], 46, 1.6, 'z', up, true, 42);
+    cup('Крышка', [[b, 63], [49.5, 63], [51, 61.5], [51, 42.3], [42.5, 42.3], [42.5, 57], [b, 57]], 0, o, n < 0);
+    disc('Кольцо', hRim, [0, HY, 63.6 * n], 49, 2, 'z', o, true, b);
+    // Рёбра одной геометрией.
+    const list = [];
+    for (let j = 0; j < 24; j++)
+      list.push(G.rbox(0.005, 0.005, 0.016, 0.001, 1).translate(0, 0.0505, 0).rotateZ((j * Math.PI) / 12));
+    const rib = new T.BufferGeometry();
+    for (const [k, size] of [['position', 3], ['normal', 3], ['uv', 2]])
+      rib.setAttribute(k, new T.Float32BufferAttribute(list.flatMap((g) => Array.from(g.attributes[k].array)), size));
+    add('Рёбра крышки', rib, hBlue, [0, HY, n * 52], 'y', o, true);
+  }
+  for (let x of [-12, 12]) {
+    disc('Проходной изолятор', ceramic, [x, HY - 8, -4], 4.6, 10.6, 'z', up);
+    disc('Проходной штырь', pin, [x, HY - 8, -0.4], 1.2, 21, 'z', up);
+  }
+  disc('Винт заземления', bright, [2, HY + 29, -11], 4.6, 7, 'z', up);
+  box('Шлиц', coal, [2, HY + 29, -14.7], 7, 1, 0.3, 0.1, up);
+  mount(terminalBlock(), [0, HY, -15.2], [0, U, -46], [0, Math.PI, 0]);
+  mount(mainBoard(), [0, HY, 14], [0, U, 46]);
+  const display = [0, U, 76];
+  mount(displayBoard(), [0, HY, 37], display, [0, Math.PI, 0]).userData.screen = true;
+  disc('Рамка ЖКИ', headCut.wrap(M.plastic({ color: 0x14181b })), [0, HY, 42.8], 37.5, 9.6, 'z', display, true);
+  {
+    // Лицевая панель ЖКИ с гнёздами перемычек сверху и снизу.
+    const c = document.createElement('canvas'),
+      g = c.getContext('2d');
+    c.width = c.height = 512;
+    g.fillStyle = '#151d23';
+    g.fillRect(0, 0, 512, 512);
+    g.strokeStyle = '#55636c';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(256, 256, 247, 0, 7);
+    g.stroke();
+    g.fillStyle = '#070b0e';
+    g.fillRect(60, 142, 392, 228);
+    g.fillStyle = '#dde6ea';
+    g.textAlign = 'center';
+    g.font = 'bold 24px Arial';
+    g.fillText('ALARM', 256, 118);
+    g.fillText('SECURITY', 256, 412);
+    g.fillText('HI', 178, 60);
+    g.fillText('LO', 336, 60);
+    g.fillText('ON', 178, 472);
+    g.fillText('OFF', 338, 472);
+    const map = new T.CanvasTexture(c);
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 4;
+    add(
+      'Панель ЖКИ',
+      new T.CircleGeometry(mm(35.6), 64),
+      new T.MeshBasicMaterial({ map, toneMapped: false, clippingPlanes: headCut.planes }),
+      [0, HY, 47.75],
+      'y',
+      display,
+      true,
+    );
+  }
+  for (let d of [-1, 1]) {
+    box('Перемычка', headCut.wrap(M.plastic({ color: 0x2a6fd6 })), [1.3 * d, HY + 28.5 * d, 50], 5, 2.6, 4.4, 0.4, display);
+    disc('Винт ЖКИ', hMetal, [32.5 * d, HY, 48.4], 2.7, 2.4, 'z', display, true);
+  }
+  const lcd = textPlate([0, HY, 48.2], 51, 27, display, true);
+  lab.parts.at(-1).obj.material.clippingPlanes = headCut.planes;
   // Generic single-acting valve. Seat datum 0 mm, stem, plate and plug coupled.
   lab = labs[1];
   for (let n of [-1, 1]) {
@@ -313,20 +547,175 @@ function HartView(canvas, context, host, tools, icon, refresh) {
   let arr = flex.geometry.attributes.position,
     orig = arr.array.slice();
   // DVC front 148 x 132 mm with terminal compartment and gauges
-  let o = [92, 20, 42],
-    p = [147, 263, 78];
-  box('Кронштейн', metal, [103, 263, 20], 98, 74, 23, 3, [52, 20, 0]);
-  box('DVC6200', dark, p, 148, 132, 98, 10, o, true);
-  box('Крышка DVC', grey, [147, 263, 135], 148, 132, 26, 12, o, true);
-  box('Модуль', dark, [127, 263, 151], 100, 96, 24, 10, o, true);
-  textPlate([127, 263, 163.1], 84, 36, o, false)('FIELDVUE', 'FISHER   DVC6200');
-  disc('Клеммная коробка', dark, [46, 293, 87], 36, 74, 'z', o, true);
-  disc('Крышка клемм', grey, [46, 293, 128], 37, 17, 'z', o, true);
-  for (let y of [228, 263, 298]) {
-    disc('Манометр', silver, [195, y, 154], 17, 15, 'z', o);
-    disc('Шкала прибора', white, [195, y, 162], 14, 2, 'z', o);
-    box('Стрелка', dark, [195, y, 164], 1.6, 17, 1, 0.3, o).rotation.z = y / 13;
+  const o = [92, 20, 42],
+    step = (z, x = 0, y = 0) => [o[0] + x, o[1] + y, o[2] + z],
+    dvcDark = dvcCut.wrap(M.paint({ color: 0x3a434a, roughness: 0.6, clearcoat: 0.15 })),
+    dvcGrey = dvcCut.wrap(M.paint({ color: 0x74828b })),
+    castF = whole(M.aluminium({ color: 0x9aa6ad, roughness: 0.6 })),
+    CX = 147,
+    CY = 263;
+  // Рамка корпуса: прямоугольник со скруглением и окном, вытянутый по z.
+  function frame(n, m, x, y, z, w, h, d, r, wall, off) {
+    const path = (P, W, H, q) => {
+      P.moveTo(-W / 2 + q, -H / 2);
+      P.lineTo(W / 2 - q, -H / 2);
+      P.quadraticCurveTo(W / 2, -H / 2, W / 2, -H / 2 + q);
+      P.lineTo(W / 2, H / 2 - q);
+      P.quadraticCurveTo(W / 2, H / 2, W / 2 - q, H / 2);
+      P.lineTo(-W / 2 + q, H / 2);
+      P.quadraticCurveTo(-W / 2, H / 2, -W / 2, H / 2 - q);
+      P.lineTo(-W / 2, -H / 2 + q);
+      P.quadraticCurveTo(-W / 2, -H / 2, -W / 2 + q, -H / 2);
+      return P;
+    };
+    const shape = path(new T.Shape(), mm(w), mm(h), mm(r));
+    if (wall) shape.holes.push(path(new T.Path(), mm(w - 2 * wall), mm(h - 2 * wall), mm(Math.max(1, r - wall))));
+    const g = new T.ExtrudeGeometry(shape, { depth: mm(d), bevelEnabled: false, curveSegments: 8 });
+    return add(n, g, m, [x, y, z], 'y', off, true);
   }
+  box('Кронштейн', metal, [103, 263, 20], 98, 74, 23, 3, [52, 20, 0]);
+  frame('Задняя стенка DVC6200', dvcDark, CX, CY, 29.5, 148, 132, 8.5, 9, 0, o);
+  frame('Корпус DVC6200', dvcDark, CX, CY, 38, 148, 132, 86, 9, 7, o);
+  // Основание модуля с пневмоканалами; на нём плата, I/P, реле и манометры.
+  {
+    const b = kit({ w: 130, h: 114, t: 12, color: 'black', px: 8, name: 'Основание модуля' });
+    b.box(0, 0, 130, 114, 0.6, 0x7e8b93, { z: 6 });
+    for (const x of [-59, 59]) for (const y of [-51, 51]) b.cyl(x, y, 4.4, 3.4, 0xc9cfd3, { z: 6.6, metal: true }).cyl(x, y, 2, 0.1, 0x15191c, { z: 9.98 });
+    b.box(-18, 27, 90, 60, 19, 0x1d2327, { z: 6.6 }).box(-18, 27, 84, 54, 0.4, 0x2c343a, { z: 25.5 });
+    mount(b.build(), [CX, CY, 58], step(70));
+  }
+  {
+    const b = MachineKit.board({ w: 86, h: 56, seed: 23, px: 16, traces: 130, holes: [[-39, 24, 1.8], [39, 24, 1.8], [-39, -24, 1.8], [39, -24, 1.8]], name: 'Плата PWB' });
+    b.qfp(-8, 8, { size: 13, n: 14, label: ['MCU', '32 бит'] })
+      .crystal(-8, 21, { label: '7.3728' })
+      .soic(12, 12, { n: 16, h: 6, label: ['HART', 'МОДЕМ'] })
+      .soic(11, 0, { n: 8, label: ['ЦАП', 'I/P'] })
+      .soic(-25, 9, { n: 8, label: 'EEPROM' })
+      .soic(-25, 0, { n: 8, label: ['АЦП', 'ХОД'] })
+      .elcap(28, 0, { r: 4, h: 8, label: '100 µF' })
+      .coil(29, 14, { size: 8, label: '221' })
+      .tant(-26, -8, { label: '22' })
+      .dip(-6, -10, 2, { on: [0, 1] })
+      .text(-6, -16.2, 'PT-PT / MULTI', 1.8)
+      .box(-22, 20, 8, 8, 5, 0xdfe3e4, { label: 'P ПИТ', ink: '#26323a' })
+      .box(-33, 20, 8, 8, 5, 0xdfe3e4, { label: 'P ВЫХ', ink: '#26323a' })
+      .plug(-31, -20, 2, { wires: [0xd3382c, 0x262b33], path: [[-39, -20, 17], [-45, -18, 14], [-49, -10, 6], [-50, 3, -8]] })
+      .text(-31, -15, 'LOOP', 1.9)
+      .plug(8, -20, 2, { wires: [0xe9c12f, 0x2f7fe0], path: [[2, -24, 17], [-8, -31, 15], [-19, -39, 9], [-24, -46, 4]] })
+      .text(8, -15, 'I/P', 1.9)
+      .plug(27, -20, 3, { wires: [0xd3382c, 0xe8ecee, 0x2f9e58], path: [[33, -24, 17], [40, -30, 10], [43, -34, -6], [43, -34, -26]] })
+      .text(27, -15, 'ДАТЧИК ХОДА', 1.9)
+      .fill(26);
+    for (const x of [-39, 39]) for (const y of [-24, 24]) b.screw(x, y, { r: 2.6 });
+    mount(b.build(), [CX - 18, CY + 27, 86], step(170, 0, 24));
+  }
+  {
+    // Преобразователь I/P: катушка, сопло-заслонка под крышкой, фильтр воздуха.
+    const b = kit({ w: 40, h: 40, t: 5, color: 'black', name: 'Преобразователь I/P' });
+    b.box(0, 0, 38, 38, 9, 0xa9b3b9, { metal: true })
+      .cyl(-2, 5, 12.5, 13, 0xc4ccd0, { z: 11.5, metal: true })
+      .cyl(-2, 5, 10.6, 0.7, 0xb5622b, { z: 24.5 })
+      .cyl(-2, 5, 6, 1.6, 0xd9dee1, { z: 24.8, metal: true })
+      .cyl(-2, 5, 1.5, 1.2, 0x15191c, { z: 26 })
+      .box(0, -13.6, 26, 7, 3, 0x20272b, { z: 11.5, label: 'I / P', ink: '#e8eef1' })
+      .cyl(14.5, 0, 2.6, 5, 0xd9b54a, { z: 11.5, metal: true });
+    for (const x of [-15, 15]) for (const y of [-15.5, 15.5]) b.cyl(x, y, 2.4, 2, 0x363d42, { z: 11.5, metal: true });
+    b.box(-6, 17, 9, 3.6, 5, 0xf1efe4, { z: 13 });
+    mount(b.build(), [CX - 42, CY - 32, 67.2], step(118, 0, -14));
+  }
+  {
+    // Пневмореле: корпус с крышкой, регулировочный диск, каналы ПИТ / A / B.
+    const b = kit({ w: 48, h: 42, t: 5, color: 'black', name: 'Пневмореле' });
+    b.box(0, 0, 46, 40, 14, 0x8d989f, { metal: true })
+      .box(0, 0, 40, 34, 8, 0xe5e8e7, { z: 16.5 })
+      .box(0, 11.5, 32, 7, 0.1, 0xe5e8e7, { z: 24.5, label: 'ПНЕВМОРЕЛЕ', ink: '#22303a' })
+      .cyl(0, -3, 9.6, 4, 0x2a3136, { z: 24.5 })
+      .cyl(0, -3, 7.8, 0.3, 0xc9cfd3, { z: 28.5, metal: true })
+      .box(0, -3, 12, 1.6, 0.2, 0x15191c, { z: 28.8 });
+    for (const x of [-20.6, 20.6]) for (const y of [-17.4, 17.4]) b.cyl(x, y, 2.2, 2.4, 0x363d42, { z: 16.5, metal: true });
+    mount(b.build(), [CX + 5, CY - 32, 67.2], step(118, 8, -14));
+  }
+  // Крышка модуля и паспортная табличка.
+  const lid = step(250, -6, -104);
+  frame('Крышка DVC', dvcGrey, CX, CY, 124, 148, 132, 20, 11, 7, lid);
+  frame('Лист крышки', dvcGrey, CX, CY, 143.5, 148, 132, 5.5, 11, 0, lid);
+  frame('Накладка', dvcDark, 129, CY, 148.8, 92, 96, 7, 9, 0, lid);
+  textPlate([129, 263, 156], 80, 34, lid, false)('FIELDVUE', 'FISHER   DVC6200');
+  lab.parts.at(-1).obj.material.clippingPlanes = dvcCut.planes;
+  lab.parts.at(-1).obj.material.clipIntersection = true;
+  for (let x of [-67, 67])
+    for (let y of [-59, 59]) disc('Винт крышки', dvcCut.wrap(M.steel()), [CX + x, CY + y, 150], 4, 4, 'z', lid, true, 0, 6);
+  // Манометры стоят на модуле и выходят через крышку.
+  const dial = (() => {
+    const c = document.createElement('canvas'),
+      g = c.getContext('2d');
+    c.width = c.height = 256;
+    g.fillStyle = '#f7f8f4';
+    g.fillRect(0, 0, 256, 256);
+    g.translate(128, 128);
+    g.strokeStyle = g.fillStyle = '#1b262d';
+    for (let i = 0; i <= 20; i++) {
+      const a = ((i / 20) * 270 - 225) * (Math.PI / 180);
+      g.lineWidth = i % 5 ? 3 : 6;
+      g.beginPath();
+      g.moveTo(108 * Math.cos(a), 108 * Math.sin(a));
+      g.lineTo((i % 5 ? 92 : 84) * Math.cos(a), (i % 5 ? 92 : 84) * Math.sin(a));
+      g.stroke();
+    }
+    g.textAlign = 'center';
+    g.font = 'bold 34px Arial';
+    g.fillText('бар', 0, 78);
+    const map = new T.CanvasTexture(c);
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 4;
+    return new T.MeshBasicMaterial({ map });
+  })();
+  const gauges = step(120, 96);
+  for (let y of [226, 263, 300]) {
+    disc('Штуцер манометра', pin, [198, y, 107], 4, 86, 'z', gauges);
+    disc('Гайка манометра', bright, [198, y, 72], 8, 10, 'z', gauges, false, 0, 6);
+    disc('Манометр', silver, [198, y, 155], 17, 11, 'z', gauges, false, 0);
+    add('Шкала прибора', new T.CircleGeometry(mm(14.8), 40), dial, [198, y, 160.7], 'y', gauges);
+    box('Стрелка', coal, [198, y, 161.4], 1.4, 17, 0.8, 0.3, gauges).rotation.z = y / 13;
+    disc('Ось стрелки', pin, [198, y, 161.6], 1.8, 1.2, 'z', gauges);
+  }
+  // Клеммная коробка: отдельный отсек, LOOP и TALK, внутренний винт заземления.
+  const tbox = step(0, -26),
+    TX = 41,
+    TY = 293;
+  const pot = (n, m, pts, off) => {
+    const q = lathe(n, m, [TX, TY, 0], pts, off, true);
+    q.rotation.x = Math.PI / 2;
+    return q;
+  };
+  pot('Клеммная коробка', dvcDark, [[0, 50], [35, 50], [36, 51], [36, 118], [31, 118], [31, 57], [0, 57]], tbox);
+  pot('Крышка клемм', dvcGrey, [[0, 134], [35, 134], [37, 132], [37, 118.3], [31.5, 118.3], [31.5, 128], [0, 128]], step(120, -30, -118));
+  disc('Переход коробки', dvcDark, [74, TY - 14, 76], 8, 14, 'x', o, true, 4);
+  {
+    const b = kit({ r: 30, t: 5, color: 'black', px: 22, name: 'Клеммная плата' });
+    b.terminal(0, 4, 4, { pitch: 9, depth: 14, z: 12, color: 0x2b3338, wires: [0xd3382c, 0x262b33] })
+      .text(-13.5, 15, '+', 5)
+      .text(-4.5, 15, '−', 5)
+      .text(4.5, 15, '+', 5)
+      .text(13.5, 15, '−', 5)
+      .text(-9, 20.5, 'LOOP', 3.6)
+      .text(9, 20.5, 'TALK', 3.6)
+      .cyl(20, -13, 4, 4, 0x4b9b5b, { metal: true })
+      .box(20, -13, 6, 1, 0.1, 0x15191c, { z: 6.5 })
+      .wire([[-13.5, -10, 6.6], [-13, -16, 8], [-6, -22, 9], [-2, -30, 6]], 0xd3382c, 1.5)
+      .wire([[-4.5, -10, 6.6], [-4, -16, 9], [0, -22, 9], [2, -30, 6]], 0x262b33, 1.5)
+      .screw(-25, 0, { r: 2.6 })
+      .screw(25, 3, { r: 2.6 });
+    mount(b.build(), [TX, TY, 68], step(84, -34));
+  }
+  disc('Ввод кабеля', dvcCut.wrap(M.stainless()), [TX, TY - 40, 76], 12, 14, 'y', tbox, true, 5, 6);
+  disc('Кабель петли', coal, [TX, TY - 56, 76], 5, 40, 'y', tbox);
+  // Датчик положения без механической связи: магниты на штоке, датчик Холла в корпусе.
+  box('Датчик положения', coal, [62.5, 226, 42], 22, 38, 16, 2, o);
+  box('Окно датчика', ceramic, [51.2, 226, 42], 0.8, 26, 9, 0.2, o);
+  move(box('Держатель магнитов', castF, [41, 248, 29], 9, 13, 24, 1, [0, 10, 0]));
+  for (let n of [-1, 1])
+    move(box('Магнит', whole(M.paint({ color: n > 0 ? 0xc8372d : 0x2d62b8 })), [41, 226 + n * 14, 42], 9, 27.5, 11, 1, [0, 10, 0]));
   tube(
     [
       [218, 286, 62],
@@ -341,15 +730,16 @@ function HartView(canvas, context, host, tools, icon, refresh) {
   );
   disc('Фитинг', gold, [222, 286, 62], 11, 22, 'x', o, false, 0, 6);
   const sets = [
-      ['ЖКИ', 0, 181, 52],
-      ['Сенсор', 0, 97, 20],
-      ['Штуцер', 0, 60, 8],
+      ['ЖКИ', 0, 203, 48, display],
+      ['Клеммы', -30, 158, -30, [0, U, -46], true],
+      ['Сенсор', 0, 97, 14, [0, 50, 0]],
+      ['Штуцер', 0, 60, 8, [0, 4, 0]],
     ],
     vsets = [
-      ['Привод', 0, 522, 90],
-      ['Шток', 0, 220, 10],
-      ['DVC6200', 146, 265, 154],
-      ['Седло', 0, 0, 0],
+      ['Привод', 0, 522, 90, [0, 125, 0]],
+      ['Шток', 0, 214, 10, [0, 8, 0]],
+      ['DVC6200', 129, 292, 90, step(170, 0, 24)],
+      ['Седло', 0, 0, 0, [0, -4, 0]],
     ];
   let which = -1,
     dirty = true,
@@ -359,13 +749,15 @@ function HartView(canvas, context, host, tools, icon, refresh) {
   const center = new T.Vector3(),
     orbit = new T.Spherical(),
     fingers = new Map();
+  let near = 0,
+    tap = null;
   function turn() {
     cam.position.setFromSpherical(orbit).add(center);
     cam.lookAt(center);
     dirty = true;
   }
   function scale(ratio) {
-    orbit.radius = clamp(orbit.radius * ratio, 0.2, 5);
+    orbit.radius = clamp(orbit.radius * ratio, 0.14, 5);
     turn();
   }
   function gap() {
@@ -376,20 +768,58 @@ function HartView(canvas, context, host, tools, icon, refresh) {
     swing.stop();
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, e);
+    tap = fingers.size > 1 ? null : e;
   };
   canvas.onpointermove = (e) => {
     const prev = fingers.get(e.pointerId);
     if (!prev) return;
     const pinch = fingers.size === 2 ? gap() : 0;
     fingers.set(e.pointerId, e);
-    if (pinch) {
-      scale(pinch / Math.max(1, gap()));
+    if (tap && Math.hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) > 6) tap = null;
+    if (pinch || e.shiftKey) {
+      // Щипок меняет масштаб, общий сдвиг двух пальцев двигает кадр.
+      const k = (orbit.radius * 0.4617) / Math.max(1, host.clientHeight) / (pinch ? 2 : 1),
+        side = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0),
+        top = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+      center.addScaledVector(side, (prev.clientX - e.clientX) * k).addScaledVector(top, (e.clientY - prev.clientY) * k);
+      center.clampScalar(-0.6, 0.75);
+      if (pinch) scale(pinch / Math.max(1, gap()));
+      else turn();
       return;
     }
     orbit.theta -= (e.clientX - prev.clientX) * 0.011;
     orbit.phi = clamp(orbit.phi - (e.clientY - prev.clientY) * 0.011, 0.03, Math.PI * 0.64);
     turn();
   };
+  // Нажатие на прибор в разрезе приближает электронику, повторное — отсек клемм, третье — общий вид.
+  const ray = new T.Raycaster();
+  canvas.addEventListener('pointerup', (e) => {
+    if (!tap || !states.cut || states.explode) return;
+    tap = null;
+    const b = canvas.getBoundingClientRect();
+    ray.setFromCamera(
+      new T.Vector2((2 * (e.clientX - b.left)) / b.width - 1, 1 - (2 * (e.clientY - b.top)) / b.height),
+      cam,
+    );
+    const hit = ray.intersectObject(labs[which].machine, true)[0];
+    if (!hit) return;
+    const p = hit.point.multiplyScalar(1000);
+    if (which ? p.x < 5 || p.y < 180 || p.y > 340 || p.z < 25 : p.y < 120) return;
+    if (near === 2) return camera(true);
+    const next = near + 1,
+      before = pose(),
+      wide = Math.max(1, 1 / cam.aspect);
+    swing.start(
+      before,
+      which
+        ? next === 1
+          ? { x: 0.139, y: 0.263, z: 0.085, az: -0.2, ph: 1.36, rad: 0.4 * wide }
+          : { x: 0.045, y: 0.286, z: 0.08, az: -0.12, ph: 1.36, rad: 0.23 * wide }
+        : { x: 0, y: 0.181, z: 0, az: next === 1 ? 0.8 : 2.35, ph: 1.4, rad: 0.33 * wide },
+    );
+    near = next;
+    dirty = true;
+  });
   canvas.onpointerup =
     canvas.onlostpointercapture =
     canvas.onpointercancel =
@@ -413,12 +843,14 @@ function HartView(canvas, context, host, tools, icon, refresh) {
     let h = which ? 0.857 : 0.322,
       ctr = which ? 0.26 : 0.096;
     if (states.explode) {
-      h *= 1.22;
-      ctr += which ? 0.057 : 0.015;
+      h *= which ? 1.22 : 1.36;
+      ctr += which ? 0.057 : 0.05;
     }
     let dist = (h / 2 / Math.tan((13 * Math.PI) / 180)) * Math.max(1, 0.95 / cam.aspect);
     center.set(0, ctr, 0);
-    orbit.setFromVector3(new T.Vector3(which ? -0.32 : 0.39, 0.14, 1).normalize().multiplyScalar(dist));
+    const az = which ? (states.explode ? -0.8 : -0.31) : states.explode ? 0.8 : states.cut ? 0.9 : 0.37;
+    orbit.set(dist, 1.434, az);
+    near = 0;
     turn();
     if (smooth) {
       swing.start(before, pose());
@@ -441,6 +873,16 @@ function HartView(canvas, context, host, tools, icon, refresh) {
     if (which < 0) return;
     lab = labs[which];
     section(states.cut, which ? 1 : -1);
+    headCut.set(states.cut && !which ? [[-1, 0, 0, 1e-4]] : null);
+    // У позиционера снята передняя часть до z = 60 мм, манометры справа остаются в крышке.
+    dvcCut.set(
+      states.cut && which
+        ? [
+            [1, 0, 0, mm(-177)],
+            [0, 0, -1, mm(60)],
+          ]
+        : null,
+    );
     for (let p of lab.parts) {
       let m = p.obj;
       if (m.userData.outer) {
@@ -459,14 +901,17 @@ function HartView(canvas, context, host, tools, icon, refresh) {
           m.material = m.userData.ghostmat;
         } else m.material = m.userData.orig;
       }
-      if (m.material.isMeshBasicMaterial) m.visible = which === 1 || !states.cut;
+      if (m.userData.screen) m.visible = !states.xray;
     }
     for (let el of labels) el.remove();
+    sets[0][3] = states.cut ? 16 : 48;
     labels = states.labels
-      ? (which ? vsets : sets).map(([name]) => {
+      ? (which ? vsets : sets).map(([name, , , , , hidden]) => {
           let x = document.createElement('div');
           x.className = 'call';
           x.textContent = states.cut && name === 'ЖКИ' ? 'Плата' : name;
+          // Клеммы видны только на разрезе и в разносе.
+          x.hidden = !!hidden && !states.cut && !states.explode;
           host.append(x);
           return x;
         })
@@ -498,7 +943,7 @@ function HartView(canvas, context, host, tools, icon, refresh) {
         states[k] = !states[k];
         if (k === 'xray' || k === 'cut') states[k === 'xray' ? 'cut' : 'xray'] = false;
         modes();
-        if (k === 'explode') camera(true);
+        if (k === 'explode' || k === 'cut') camera(true);
       }
       refresh();
     };
@@ -546,8 +991,8 @@ function HartView(canvas, context, host, tools, icon, refresh) {
     r.render(scene, cam);
     dirty = false;
     labels.forEach((el, j) => {
-      let [n, x, y, z] = (which ? vsets : sets)[j],
-        v = new T.Vector3(...V([x, y, z])).project(cam);
+      let [, x, y, z, off] = (which ? vsets : sets)[j],
+        v = new T.Vector3(...V([x + off[0] * out, y + off[1] * out, z + off[2] * out])).project(cam);
       el.style.left =
         clamp(
           ((v.x + 1) * host.clientWidth) / 2 + Math.min(host.clientWidth * 0.1, 48),
