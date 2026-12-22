@@ -141,48 +141,38 @@ window.makeKomoto3D = function(canvas) {
   }
   // Visual markers are short tangential dashes, in mm. Each route is a piecewise
   // straight polyline through the machined bores. No Catmull overshoot at a bend.
-  const flashMat=new Map(),axisZ=new T.Vector3(0,0,1);
+  // Воздух в каналах: несколько линий тока вокруг оси канала, разброс не выходит за радиус метки.
+  let trailSeed=1;
   function trail(p,color=0x5dffda,count=21,r=1.5,len=10){
-    if(!flashMat.has(color))flashMat.set(color,new T.MeshBasicMaterial({color,toneMapped:false}));
-    const im=instanced(p,count,flashMat.get(color));im.visible=false;im.userData.flow=true;
-    const a=new T.Vector3(),v=new T.Vector3();let phase=0;
-    return function(dt,q,pts,scale=1){
-     im.visible=Number.isFinite(q)&&Math.abs(q)>.0001&&scale>.02;
-     if(!im.visible)return;
-     let total=0;const dist=[0];
-     for(let i=1;i<pts.length;i++){
-      const b=pts[i],c=pts[i-1];total+=Math.hypot(b[0]-c[0],b[1]-c[1],(b[2]||0)-(c[2]||0));dist.push(total);
-     }
-     phase=(phase+Math.sign(q)*dt*(.16+.56*Math.sqrt(Math.min(1,Math.abs(q))))+1)%1;
-     for(let i=0;i<count;i++){
-      const d=(phase+i/count)%1*total;let j=1;
-      while(j<pts.length-1&&dist[j]<d)j++;
-      const l=pts[j-1],b=pts[j],h=Math.max(.00001,dist[j]-dist[j-1]);
-      a.set(l[0],l[1],l[2]||0);v.set(b[0]-l[0],b[1]-l[1],(b[2]||0)-(l[2]||0)).normalize();
-      tmp.position.copy(a).addScaledVector(v,d-dist[j-1]);
-      tmp.quaternion.setFromUnitVectors(axisZ,v);
-      const thick=r*scale;
-      tmp.scale.set(thick,thick,Math.min(len,total/count*.31,Math.max(thick,Math.min(d-dist[j-1],dist[j]-d))));
-      tmp.updateMatrix();im.setMatrixAt(i,tmp.matrix);
-     }
-     tmp.quaternion.identity();im.instanceMatrix.needsUpdate=true
-    }
+    const lanes=3,flow=MachineKit.stream(p,{lanes,per:Math.ceil(count*.8),r:r*.62,len:len*.8,color,fast:0xffffff,round:Math.max(1.2,r*1.4),seed:trailSeed++});
+    flow.mesh.userData.flow=true;
+    return (dt,q,pts,scale=1)=>flow.update(dt,q,l=>{const a=l*2*pi/lanes,k=r*.62;return pts.map(([x,y,z=0])=>[x,y+k*Math.cos(a),z+k*Math.sin(a)])},{scale});
   }
+  // Среда в арматуре. Линии тока строит CIFlow, скорость в щели растёт обратно пропорционально просвету.
+  const poolShape={
+   ball:{w:1228,h:290,inside:'(abs(x)>99.&&abs(y)<75.5)||(length(p)<138.5&&abs(x)<97.)',up:'x<-97.'},
+   plug:{w:628,h:236,inside:'(length(p)<79.&&y<78.)||(abs(x)>60.&&abs(y)<40.8)||(abs(x)<37.&&y>0.&&y<82.)',up:'x<-51.||(x<34.&&y<0.)'},
+   disc:{w:930,h:300,inside:'abs(y)<149.',up:'x<0.'}};
   function processStream(p,kind){
-   const traces=[-1,0,1].map((j,i)=>trail(p,[0x39cdbd,0x83ffde,0x39cdbd][i],kind==='plug'?25:29,kind==='plug'?1.9:kind==='ball'?3.9:4.2,kind==='plug'?8:13));
-   return (dt,x,disabled)=>{
-    for(let i=0;i<3;i++){
-     const {q,pts,scale}=CIFlow.valve(kind,x,i);
-     traces[i](dt,disabled?0:q,pts,scale)
-    }
-   }
+   const wide=kind==='ball'?2.6:kind==='disc'?3.2:1.7,span=kind==='ball'?128:kind==='disc'?150:46;
+   const flow=MachineKit.stream(p,{lanes:kind==='plug'?9:13,per:24,r:wide,len:kind==='plug'?8:17,color:0x2fd6c4,fast:0xf2fffc,round:kind==='plug'?5:9,seed:5});
+   const fill=MachineKit.pool(p,poolShape[kind]);
+   const run=(dt,x,disabled)=>{
+    const {q,scale}=CIFlow.valve(kind,x,1),open=Math.max(.05,q),jet=Math.min(2.6,1/Math.sqrt(open));
+    fill.update(dt,disabled?0:q);
+    flow.update(dt,disabled?0:q,(l,n)=>CIFlow.valve(kind,x,2*l/(n-1)).pts,{scale,key:x.toFixed(4),
+     speed:(X,Y,Z)=>1+(jet-1)*Math.exp(-((X/span)**2)*1.1),
+     // Завихрения гаснут вниз по потоку и исчезают при полном открытии.
+     swirl:X=>X<span*1.02?0:(1-q)*(kind==='plug'?7:15)*Math.exp(-(X-span)/(span*1.7))*Math.min(1,(X-span)/40)});
+   };
+   run.flow=flow;run.fill=fill;return run
   }
 
   // Бусины воздуха по трубке. speed > 0 — по ходу кривой, < 0 — обратно (сброс).
   function airStream(p,tube,n=7,seed=3){
-    const curve=tube.userData.curve,im=instanced(p,n,beadMat),R=rand(seed),U=[];
+    n=Math.max(18,n*4);const curve=tube.userData.curve,im=instanced(p,n,beadMat),R=rand(seed),U=[];
     for(let i=0;i<n;i++)U.push((i+R()*.4)/n);
-    const P=new T.Vector3(),r=tube.userData.r*.66;
+    const P=new T.Vector3(),D=new T.Vector3(),ahead=new T.Vector3(0,0,1),r=tube.userData.r*.4;
     if(tube.material){
       const skin=tube.material.clone();skin.transparent=true;skin.depthWrite=false;skin.opacity=.29;
       tube.userData.wallSkin=skin;tube.userData.steel=tube.material;
@@ -195,9 +185,9 @@ window.makeKomoto3D = function(canvas) {
       const v=Math.sign(q)*(.12+.55*Math.sqrt(k));
       for(let i=0;i<n;i++){
         U[i]=((U[i]+v*dt)%1+1)%1;
-        curve.getPointAt(U[i],P);tmp.position.copy(P);tmp.scale.setScalar(r*(.8+.4*Math.sin(i*1.7)));tmp.updateMatrix();im.setMatrixAt(i,tmp.matrix);
+        curve.getPointAt(U[i],P);curve.getTangentAt(U[i],D);const a=i*2.4;tmp.position.copy(P);tmp.position.x+=r*.8*Math.cos(a)*(1-D.x*D.x);tmp.position.y+=r*.8*Math.sin(a)*(1-D.y*D.y);tmp.position.z+=r*.8*Math.cos(a+1)*(1-D.z*D.z);tmp.quaternion.setFromUnitVectors(ahead,D);const b=r*(.8+.3*Math.sin(i*1.7));tmp.scale.set(b,b,b*(2+3*k));tmp.updateMatrix();im.setMatrixAt(i,tmp.matrix);
       }
-      im.instanceMatrix.needsUpdate=true;
+      tmp.quaternion.identity();im.instanceMatrix.needsUpdate=true;
     }
     return {update,im};
   }
@@ -228,10 +218,10 @@ window.makeKomoto3D = function(canvas) {
     const root=group(scene);root.scale.setScalar(.001);
     const base=group(root),drive=group(root),head=group(root),detail=group(root);
     const cover=group(head), extern=group(detail), L=rot?465:314, R=rot?150:41;
-    const flange=rot?77:153,F=rot?215:89;
+    const flange=rot?77:153,F=rot?215:89,spools=[],valve=[];
     for(const sign of [-1,1]){
       const spool=group(base);spool.userData.pull=sign;
-      spool.scale.x=sign;
+      spool.scale.x=sign;spools.push(spool);
       casting(spool,rot?'discPipe':'globePipe',cast);
       for(const x of [flange-31.5,flange+31.5])bolts(spool,F-15,rot?12:8,rot?12:9,13,x,0,'x',pi/(rot?12:8));
       if(rot&&sign>0)bolts(spool,F-15,12,8,104,0,0,'x',pi/12);
@@ -239,8 +229,7 @@ window.makeKomoto3D = function(canvas) {
     }
     let move,sig;
     if(!rot){
-      casting(base,'globe',cast);
-      mesh(base,G.tube(34,27,12,64),brass,0,-6,0,'y',true);
+      valve.push(casting(base,'globe',cast),mesh(base,G.tube(34,27,12,64),brass,0,-6,0,'y',true));
       casting(base,'bonnet',cast);
       bolts(base,62,8,8,12,0,120);
       cylinder(base,graphite,12,40,0,139,0,'y',8.4,true);
@@ -312,6 +301,8 @@ window.makeKomoto3D = function(canvas) {
         if(!only){const [dial,supply,feedGauge]=extern.userData.dials;
         dial.rotation.z=2.3-4.6*s.p/2.5;
         supply.rotation.z=feedGauge.rotation.z=2.3-4.6*o.supply/6}
+        // Корпус уходит вниз, седло остаётся на полпути: видны плунжер и посадочная поверхность.
+        valve[0].position.y=-165*e;valve[1].position.y=-6-52*e;for(const a of spools)a.position.set(a.userData.pull*95*e,-165*e,0);
         drive.position.y=e*37;head.position.y=e*90;cover.position.y=e*115;
         detail.position.x=86*e;detail.position.z=75*e;
       };
@@ -388,6 +379,7 @@ window.makeKomoto3D = function(canvas) {
         crank.rotation.y=shaft.rotation.y-pi/4;
         slide.position.x=52*(2*s.x-1);
         spring.position.x=217+slide.position.x;spring.scale.y=(199-slide.position.x)/200;
+        shaft.position.z=330*e;for(const a of spools)a.position.x=a.userData.pull*150*e;
         head.position.y=e*98;cover.position.x=e*160;detail.position.y=e*219;
       };
     }
@@ -405,7 +397,7 @@ window.makeKomoto3D = function(canvas) {
     root.traverse(a=>{if(a.isMesh && a.material.clippingPlanes && a.material!==lens && !a.isInstancedMesh)covers.push([a,a.material])});
     return {root,move,extern,covers,
       live:()=>settle>0,
-      frame:rot?{center:only?.196:.25,r:1.08,width:1.12,az:-.48,el:.19}:{center:.245,r:.815,width:.74,az:.5,el:.18},
+      frame:rot?{center:only?.196:.25,r:1.08,width:1.12,az:-.48,el:.19}:{center:.245,r:.815,width:.74,az:.5,el:.18,shift:.012,exp:.44},
       marks:rot?[[3,4,'Цилиндр'],[67,4,'Пружина'],[4,88,'Затвор']]
         :[[2,4,'Мембрана'],[74,42,(s,o,m)=>only||m==='cut'||m==='xray'?'Шток':'Позиционер'],[3,89,'Плунжер']],
       mounts:(s,o,e)=>rot?[[-.26,.49+.098*e,0],[.32+.16*e,.49+.098*e,0],[0,0,0]]
@@ -693,7 +685,7 @@ window.makeKomoto3D = function(canvas) {
     // Трубопровод и ответные фланцы
     for(const k of [-1,1]){
       const first=base.children.length;
-      casting(base,'ballTail',cast).scale.x=k;
+      const tail=casting(base,'ballTail',cast);tail.scale.x=k;tail.userData.pull=k;
       bolts(base,135,12,9.5,124,203*k,0,'x',pi/12);
       for(const x of [141,265])bolts(base,135,12,16,20,x*k,0,'x',pi/12);
       for(const m of base.children.slice(first))if(Math.abs(m.position.x)>201)m.userData.pull=k;
@@ -714,11 +706,23 @@ window.makeKomoto3D = function(canvas) {
     // Шар SS316 с проходом Ø152, сёдла, шток
     const ball=group(base);
     const arc=[];for(let i=0;i<=24;i++){const y=-103+206*i/24;arc.push([Math.sqrt(128*128-y*y),y])}
-    mesh(ball,G.lathe([[76,-103],...arc,[76,103]],72),metal,0,0,0,'x',true);
+    // Шар всегда целый: сечение вскрывает только корпус, поэтому поворот виден на всей сфере.
+    // Фаска прохода и риска по экватору показывают, куда смотрит отверстие.
+    const sphereMat=M.stainless({roughness:.36,color:[.74,.77,.80],metalness:.62,clearcoat:.5,clearcoatRoughness:.18}),bore=M.steel({roughness:.5,color:[.40,.44,.48]});
+    const profile=arc.slice(1,-1);
+    mesh(ball,G.lathe([[79,-100.6],...profile.filter(([,y])=>Math.abs(y)<100.6),[79,100.6],[76.2,102],[76.2,-102]],96),sphereMat,0,0,0,'x');
+    mesh(ball,G.tube(76.6,75.6,202,96),bore,0,0,0,'x');
+    for(const k of [-1,1])mesh(ball,G.lathe([[75.6,98.8*k],[79.4,100.7*k],[78.4,102.4*k],[75.6,101.6*k]],96),polish,0,0,0,'x');
+    cylinder(ball,sphereMat,26,20,0,-129,0);
+    // Проход за стенкой шара: контур и поток видны на разрезе и рентгене как прозрачный слой.
+    const veil=(color,opacity)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthTest:false,depthWrite:false,toneMapped:false});
+    const channel=mesh(ball,new T.CylinderGeometry(76,76,204,48,1,true),veil(0x2fd6c4,.10),0,0,0,'x');
+    const rims=[-1,1].map(k=>{const a=new T.Mesh(new T.TorusGeometry(76,1.1,6,72),veil(0x9ffff0,.55));a.rotation.y=pi/2;a.position.x=101*k;ball.add(a);return a});
+    root.userData.ghosts=[channel,...rims];
     block(ball,polish,34,26,60,0,118,0,3);
     cylinder(ball,bright,24,200,0,198,0);
     block(ball,bright,30,14,36,0,293,0,3);
-    for(const k of [-1,1]){mesh(base,G.tube(112,80,15,48),bright,109.5*k,0,0,'x',true);mesh(base,G.tube(92,80,3,48),ptfe,100.5*k,0,0,'x',true)}
+    const seats=[-1,1].map(k=>{const g=group(base);g.userData.k=k;mesh(g,G.tube(112,80,15,48),bright,109.5*k,0,0,'x',true);mesh(g,G.tube(92,80,3,48),ptfe,100.5*k,0,0,'x',true);return g});
     // Кронштейн и муфта
     for(const k of [-1,1])block(drive,metal,14,34,170,92*k,290,0,3,true);
     for(const y of [280,306])cylinder(drive,metal,120,14,0,y,0,'y',34,true);
@@ -754,16 +758,24 @@ window.makeKomoto3D = function(canvas) {
     cylinder(shaft,bright,22,340,0,20,0);
     if(!only)cylinder(shaft,bright,14,100,0,240,0);
     const gas=processStream(base,'ball');
+    const inside=new T.InstancedMesh(gas.flow.mesh.geometry,veil(0x7dfff0,.5),gas.flow.mesh.count);
+    inside.instanceMatrix=gas.flow.mesh.instanceMatrix;inside.frustumCulled=false;inside.userData.flow=true;inside.renderOrder=3;base.add(inside);
+    // Повторно рисуются только метки внутри сферы, остальные и так на виду.
+    inside.material.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vIn;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vIn=(instanceMatrix*vec4(transformed,1.)).xyz;');sh.fragmentShader='varying vec3 vIn;\n'+sh.fragmentShader.replace('void main() {','void main() {\n if(length(vIn)>126.)discard;')};
+    root.userData.ghosts.push(inside);
     function actuate(x,e,dt,pa){
       const th=x*pi/2,d=60*th;
       inscription.visible=extern.visible;
+      // Разбор: патрубки в стороны, шар со штоком и сёдлами вперёд из корпуса.
+      for(const m of base.children)if(m.userData.pull){m.userData.x0??=m.position.x;m.position.x=m.userData.x0+m.userData.pull*150*e}
+      ball.position.z=430*e;for(const g of seats)g.position.set(g.userData.k*75*e,0,430*e);
       ball.rotation.y=pi/2-th;coupling.rotation.y=shaft.rotation.y=-th;
       pistons[0].position.x=-(d+176);pistons[1].position.x=d+176;
       for(const [sp,k] of springs){sp.position.x=(199+d)*k;sp.scale.y=(521-d)/521}
       chamber.scale.y=2*(153+d);chamber.material.opacity=.04+.32*clamp01(pa/5);
       const q=(x-prevX)/Math.max(.001,dt);prevX=x;
       inlet(dt,e?0:q,[[-78,Y-182],[-78,Y-47]]);
-      gas(dt,x,e);drive.position.y=e*60;head.position.y=e*150;capL.position.x=-e*170;capR.position.x=e*170;
+      gas(dt,x,e);inside.userData.on=gas.flow.mesh.visible;drive.position.y=e*60;head.position.y=e*150;capL.position.x=-e*170;capR.position.x=e*170;
     }
     if(only){
       (function(){const cap=cylinder(head,blue,44,12,0,Y+163,0,'y',23,true);
@@ -998,6 +1010,8 @@ window.makeKomoto3D = function(canvas) {
     if(canvas.width!==Math.floor(w*dpr)||canvas.height!==Math.floor(h*dpr))renderer.setSize(Math.floor(w*dpr),Math.floor(h*dpr),false);
     const cut=mode==='cut';
     section(cut);for(const section of a.cuts)section(cut);
+    // Прозрачный слой прохода нужен только со стороны вскрытия.
+    const see=!e&&(mode==='xray'||cut&&Math.cos(az)>0);
     a.extern.visible=!cut && mode!=='xray';
     highlight(a,null);
     for(const [m,original] of a.covers)m.material=mode==='xray'?xglass:original;
@@ -1007,6 +1021,7 @@ window.makeKomoto3D = function(canvas) {
       for(const im of a.flows)im.visible=false;
       a.root.traverse(m=>{if(m.userData.steel)m.material=m.userData.steel});
     }
+    for(const g of a.root.userData.ghosts||[])g.visible=see&&(!g.isInstancedMesh||g.userData.on&&!s.paused);
     const f=a.frame,center=f.center+pan+(f.shift??(.095*f.r/1.2))*e;
     camera.aspect=w/h;
     const r=Math.max(f.r,(f.width||f.r)/camera.aspect)*(1+(f.exp??.25)*e)/zoom;

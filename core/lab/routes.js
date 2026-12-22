@@ -9,7 +9,8 @@
    if(kind==='ball'){
     q=clamp01(free/76);scale=clamp01(free/10);
     const y=lane*Math.max(0,free)*.58,z=128*Math.sin(phi/2),a=128*Math.cos(phi/2);
-    pts=[[-614,y,0],[-260,y,0],[-126,y,z],[-a,y,z],[a,y,-z],[126,y,-z],[260,y,0],[614,y,0]];
+    const Y=lane*56,near=Math.max(Math.abs(y),Math.min(56*Math.abs(lane),30*Math.abs(lane)))*Math.sign(lane);
+    pts=[[-614,Y,0],[-265,Y,0],[-165,near,z*.55],[-126,y,z],[-a,y,z],[a,y,-z],[126,y,-z],[190,y,-z*.8],[330,near,0],[614,Y,0]];
    }else if(kind==='plug'){
     q=clamp01(h/13.5);scale=clamp01(h/10);const z=-i*5,side=23-i*3;
     const gap=h*(.26+.2*i);
@@ -20,7 +21,7 @@
     const y=lane*22,limit=Math.sqrt(146**2-y*y),tip=Z+10.5*Math.sin(th);
     const z=-(tip+limit)/2;
     q=1-Math.cos(th);scale=clamp01((limit-tip)/14);
-    pts=[[-460,y,-41],[-227,y,-57],[-L-37,y,z],[-L+11*Math.cos(th),y,z],[11,y,-Math.max(42,-z*.83)],[20+L*.3,y,-Math.max(42,-z*.67)],[L+32,y,-52],[459,y,-41]];
+    const Y=lane*82;pts=[[-460,Y,-41],[-300,Y,-41],[-227,(y+Y)/2,-57],[-L-37,y,z],[-L+11*Math.cos(th),y,z],[11,y,-Math.max(42,-z*.83)],[20+L*.3,y,-Math.max(42,-z*.67)],[L+32,y,-52],[330,Y,-41],[459,Y,-41]];
    }
   return {q,pts,scale};
  }

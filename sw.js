@@ -6,7 +6,7 @@ const files = [
   'index.html', 'manifest.webmanifest', 'units/index.json',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'units/komoto-lv/index.html', 'units/komoto-xzv/index.html', 'units/esd-ball-rp/index.html',
-  ...['style.css','three.r170.js','kit.js','pcb.js','esd-model.js','esd.js','model.js','diagram.js','view3d.js','ui.js'].map(x=>'core/komoto/'+x),
+  ...['style.css','three.r170.js','kit.js','pcb.js','flow.js','esd-model.js','esd.js','model.js','diagram.js','view3d.js','ui.js'].map(x=>'core/komoto/'+x),
   ...['komoto-lv','komoto-xzv','esd-ball-rp'].map(id=>'units/drives/'+id+'/index.html'),
   'units/instruments/index.html',
   ...['style.css','model.js','cell.js','view.js','ui.js'].map(x=>'core/instruments/'+x),
