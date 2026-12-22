@@ -1,7 +1,7 @@
 // Версия меняется вместе с набором файлов. Кэш ограничен текущим каталогом приложения.
 const scope = new URL(self.registration.scope);
 const prefix = 'ci-simulator:' + scope.pathname + ':';
-const version = prefix + '0.14.0-maxonic.1';
+const version = prefix + '0.14.0-sg004a.1';
 const files = [
   'index.html', 'manifest.webmanifest', 'units/index.json',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
@@ -12,7 +12,7 @@ const files = [
   ...['style.css','model.js','cell.js','view.js','ui.js'].map(x=>'core/instruments/'+x),
   'units/lab/index.html','core/dock.css','core/compact.css','core/compact.js',
   ...['castings.js','routes.js','model.js','diagram.js','hmi.js','panels.js','tutor.js','main.js','lab.css'].map(x=>'core/lab/'+x),
-  'units/communicators/index.html',
+  'units/communicators/index.html', 'units/communicators/sg004a.html',
   ...['style.css','model.js','view.js','ui.js'].map(x=>'core/communicators/'+x),
   'units/gas/index.html', 'core/fullscreen.js',
   ...['model.js','diagram.js','view.js','ui.js'].map(x=>'core/gas/'+x),

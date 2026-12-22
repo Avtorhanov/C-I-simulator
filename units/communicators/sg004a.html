@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FNIRSI SG-004A · Коммуникаторы · C&amp;I Simulator</title>
+<link rel="manifest" href="../../manifest.webmanifest">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#091322;color:#edf4ff;font:15px/1.45 system-ui,-apple-system,Arial,sans-serif;--mint:#5ff0cf;--muted:#a0b3ca;--edge:#283c53;--panel:#112136;--gold:#ffda61;color-scheme:dark}button,input,select{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;font:inherit;color:inherit}button,select{background:#1b3049;border:1px solid #324760;border-radius:11px;padding:9px 14px;cursor:pointer;touch-action:manipulation;font-weight:600}button:hover,select:hover{background:#27435f}button:active{transform:translateY(1px)}:focus-visible{outline:3px solid #80bfff;outline-offset:3px}button.on,.primary{background:var(--mint);color:#082522;border-color:transparent}.on:hover,.primary:hover{background:#89ffe2}button.ghost{background:none;border-color:transparent;color:var(--muted)}button.ghost:hover{color:white;background:#ffffff0b}
+header,.row,.tabs,.bar,nav,.top{display:flex;align-items:center;gap:10px}.row,.top,header{justify-content:space-between}header{max-width:1180px;padding:16px 26px;margin:auto}header b{font-size:19px;letter-spacing:-.4px}.brand{display:flex;gap:13px;align-items:center}.brand svg{color:var(--mint);width:38px}.brand span{color:var(--muted);font-size:11px;letter-spacing:1.75px;display:block;font-weight:700}header button{font-size:14px;white-space:nowrap}nav{gap:6px}nav button{display:flex;align-items:center;gap:7px;justify-content:center}svg{vertical-align:middle}#book{background:#173942;color:var(--mint);border-color:#25515a}#info{border-radius:50%;width:38px;height:38px;padding:0}
+main{width:min(1128px,calc(100% - 48px));margin:0 auto 20px;display:grid;grid-template-columns:1.16fr 1fr;gap:18px}
+#stage,article{border-radius:21px;border:1px solid var(--edge);overflow:hidden}#stage{min-height:660px;position:relative;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 45%,#29436188,transparent 70%),radial-gradient(circle,#40537160 1px,transparent 1.4px) center/20px 20px,#0d1b2c}
+#rig{position:absolute;height:min(97%,820px);aspect-ratio:440/770;max-width:100%;display:flex;align-items:center;justify-content:center}
+#plate{width:min(100%,440px);aspect-ratio:440/770;position:relative;max-height:100%}
+#face{width:100%;height:100%;display:block;touch-action:manipulation}
+#pad{position:absolute;inset:0}#pad button{position:absolute;background:transparent;border:0;padding:0;border-radius:10px;touch-action:manipulation}
+#pad button:active{background:#00223d26}#pad button:hover{box-shadow:inset 0 0 0 2px #63efde91}
+#pad button.hint{animation:light 1.5s ease-in-out infinite;outline:3px solid #61ffdb;box-shadow:0 0 0 5px #003d47,0 0 23px #00ffd7b3}#pad .socket{border-radius:50%}#pad button.hint:after{content:"";position:absolute;top:-7px;right:-6px;background:#60ffdc;border:2px solid #123747;width:10px;height:10px;border-radius:100%}
+@keyframes light{50%{box-shadow:0 0 0 5px #003d47,0 0 0 9px #0df7bb47,0 0 22px #00ffd790}}
+.corner{position:absolute;left:15px;bottom:15px;border-color:#445978;color:#d4e4f6;padding:8px 11px;background:#14253b;font-size:13px}#expand{bottom:15px;right:15px;left:auto}
+aside{display:flex;flex-direction:column;gap:14px}article{background:var(--panel);padding:21px 23px}#course{flex:1;display:flex;flex-direction:column;gap:15px}h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,2.1vw,30px);letter-spacing:-.7px;line-height:1.16}h2{font-size:20px}h3{font-size:16px}p,.muted,small{color:var(--muted)}.cap{font:700 11px/1.3 system-ui;letter-spacing:1.4px;text-transform:uppercase;color:var(--mint)}#index{cursor:pointer;padding:7px 0;background:none;border:0}#repeat{padding:5px 8px;font-size:13px}#steps{display:flex;gap:4px;margin:0}#steps i{height:4px;flex:1;border-radius:5px;background:#2d435b}#steps .past{background:var(--mint)}#steps .now{background:var(--gold)}
+#coach{background:#192d45;border-radius:14px;padding:16px;border:1px solid #314960;min-height:126px}#coach b{font-size:18px;letter-spacing:-.3px;display:block;line-height:1.3;margin:7px 0}#coach p{font-size:14px;color:#c4d4e5}#coach .cap{color:var(--gold)}#coach.done{background:#123a38;border-color:#1d6259}#coach.done .cap{color:var(--mint)}#coach button{margin-top:11px;font-size:14px}#coach.warn{border-color:#ff9974}#coach.warn .cap{color:#ff9974}
+#details{font-size:14px;line-height:1.5}#bottom{display:flex;gap:8px;margin-top:auto;flex-wrap:wrap}#bottom button{font-size:13px;flex:1;padding:9px;white-space:nowrap}
+#monitor{display:grid;gap:12px}#monitor h3{display:flex;align-items:center;gap:9px}#status{font-size:12px;color:var(--muted);text-align:right}#status.live{color:var(--mint)}#status.bad,#fault.bad{color:#ff987c}#read{font:500 34px/1.15 ui-monospace,monospace;letter-spacing:-1.6px;color:var(--mint)}#read em{font:500 18px system-ui;letter-spacing:0}#formula{font-size:13px;color:#bdd1e7;text-align:right;max-width:54%}#trace{width:100%;height:67px;background:#0a182a;border-radius:9px}#slider{display:grid;gap:6px}#slider .row{font-size:13px}input[type=range]{accent-color:var(--mint);margin:0;width:100%;cursor:pointer;height:23px}#fault{font-size:12px;padding:6px 9px}#feedback{font-size:13px;color:var(--gold)}#feedback:empty{display:none}
+dialog{background:#101f33;color:#edf4ff;border:1px solid #354d68;border-radius:19px;max-width:min(660px,96vw);width:100%;padding:0;max-height:90dvh}dialog::backdrop{background:#030913c9;backdrop-filter:blur(5px)}.top{padding:15px 20px;background:#11243a;position:sticky;top:0;z-index:2;border-bottom:1px solid var(--edge)}.top button{padding:5px 11px}#content{padding:17px 21px 26px}#content p{margin:7px 0 14px}#content h3{margin-top:15px}#content a{color:var(--mint)}#content .row{font-size:14px}#content .item{display:flex;align-items:center;gap:13px;width:100%;text-align:left;margin:6px 0;padding:10px 12px;font-size:15px}#content .item small{font-weight:500;display:block}#content .item i{font:600 14px monospace;color:var(--mint);margin-left:auto}.item.active{border-color:var(--mint);background:#143541}.item span{color:#adbed2;font:500 13px monospace}.tabs{gap:5px;flex-wrap:wrap}.tabs button{font-size:13px;padding:7px 10px}.key{font-family:monospace;color:var(--gold)}.calc{padding:14px;border:1px solid #34516e;background:#0c192a;border-radius:12px;margin:10px 0;white-space:pre-line}.cable{height:5px;width:40px;border-radius:3px;display:inline-block;margin:0 9px;box-shadow:0 0 0 1px #9998}
+[hidden]{display:none!important}
+@media(min-width:851px){#stage{height:clamp(680px,calc(100dvh - 106px),850px);align-self:stretch;min-height:100%}#course{min-height:366px}#plate{width:100%}}
+@media(max-width:850px){header{padding:9px 13px}.brand span,.brand svg,.long{display:none}.brand b{font-size:16px}header button,nav button{padding:8px 10px;font-size:13px}#info{height:33px;width:33px}main{width:min(100% - 18px,600px);display:flex;flex-direction:column;gap:8px}#stage{height:clamp(427px,61dvh,667px);min-height:0}#rig{height:100%}aside,#course{gap:8px}article{border-radius:15px;padding:13px 15px}#course{display:grid;grid-template-columns:1fr auto;align-items:center}#course>.row{display:contents}#index{grid-row:1;grid-column:1;justify-self:start;text-align:left;padding:0;font-size:10px}#repeat{grid-row:1/3;grid-column:2;padding:6px}#course h1{grid-row:2;grid-column:1;font-size:19px;margin-top:-3px}#steps,#coach,#details,#bottom,#feedback{grid-column:1/-1}#coach{padding:10px 12px;min-height:0}#coach b{font-size:16px;margin:3px 0}#coach p,#details{font-size:13px}#coach .cap{font-size:10px}#details{order:6}#bottom button{font-size:12px}#stage{border-radius:15px}.corner{bottom:8px;left:8px;padding:6px 8px;font-size:12px}#expand{right:8px;bottom:8px}#content{padding:12px}.top{padding:11px 12px}#monitor{gap:7px}}
+@media(max-width:380px){header{padding:7px 9px}.brand b{font-size:14px}nav button{padding:7px}#book svg{display:none}#stage{height:415px}#course{padding:10px}#repeat{font-size:11px}#bottom button{padding:7px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+body.zoom #stage{height:calc(100dvh - 12px);position:fixed;inset:6px;z-index:4;background-color:#0d1b2c}body.zoom{overflow:hidden}body.zoom #rig{height:min(98%,170vw)}body.zoom #plate{width:100%}#fault.on{box-shadow:0 0 0 3px #68ffd080}
+
+.back{font-size:21px;text-decoration:none;color:var(--mint);padding:3px 4px;line-height:1.4}
+#rig{height:100%}
+#stage{height:clamp(710px,calc(100dvh - 94px),940px)}
+@media(max-width:850px){
+ #stage{height:min(170vw,clamp(420px,68dvh,765px))}
+ .brand{gap:4px}.brand b{font-size:14px}nav{gap:4px}header{padding:7px 10px}
+ #course{gap:6px;padding:10px 12px}#coach{padding:9px 11px}
+ #course h1{font-size:18px}#repeat{font-size:12px}
+}
+@media(max-width:365px){.brand b{font-size:13px}.brand{gap:2px}header{gap:3px;padding:6px}nav button{padding:7px 6px;font-size:12px}}
+@media(max-width:335px){.brand b{font-size:0}.brand b:after{content:"SG-004A";font-size:14px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><a class="back" href="../../index.html" aria-label="К каталогу">←</a><svg viewBox="0 0 40 36" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M1 22H9L14 5L22 31L28 14L32 22H39"/></svg><div><span>C&amp;I / СТЕНД СИГНАЛОВ</span><b>FNIRSI SG-004A</b></div></div>
+<nav><button id="book"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 6Q8 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q16 3 12 6V21"/></svg>Уроки <span id="score" class="long"></span></button><button id="free">Практика</button><button id="info" aria-label="Справка">?</button></nav></header>
+<main><section id="stage"><div id="rig"><div id="plate"><canvas id="face" width="880" height="1540" aria-label="Панель прибора и учебная нагрузка"></canvas><div id="pad"></div></div></div><button id="expand" class="corner" aria-label="Крупный вид"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></section>
+<aside><article id="course"><div class="row"><button id="index" class="cap"></button><button id="repeat" class="ghost">↻ Сначала</button></div><h1 id="title"></h1><div id="steps"></div><div id="coach" aria-live="polite"></div><div id="feedback" role="status"></div><p id="details"></p><div id="bottom"><button id="scheme">Схема цепи</button><button id="notes">Разбор</button><button id="journal">Журнал · 0</button></div></article>
+<article id="monitor"><div class="row"><h3 id="monTitle"></h3><span id="status"></span></div><div class="row"><div id="read"></div><div id="formula"></div></div><canvas id="trace" width="800" height="148"></canvas><div id="slider"><div class="row"><label for="level" id="sl"></label><strong id="sv"></strong></div><input id="level" type="range"></div><div class="row"><small id="legend"></small><button id="fault">Обрыв цепи</button></div></article></aside></main>
+<dialog id="modal"><div class="top"><h2 id="modalTitle"></h2><button onclick="this.closest('dialog').close()" aria-label="Закрыть">✕</button></div><div id="content"></div></dialog>
+
+
+<script>
+/* SG-004A | учебная модель. Габариты по FNIRSI 0.082 × 0.112 × 0.027 м, 4 отверстия Ø0.004 м.
+   Лицевая накладка, силикон, защитная рамка, контакты, ЖК-модуль, плата и аккумулятор.
+   Внутренние размеры и компоновка условны. U=IR; x=(I-4)/16; T=1/f; RPM=60f/N.
+   Обрыв размыкает расчётную цепь. Нагрузка активного источника в этом стенде ≤750 Ом.
+*/
+const $=id=>document.getElementById(id), clamp=(x,a,b)=>Math.max(a,Math.min(x,b)), f=(x,n=2)=>Number(x).toFixed(n), ru=(x,n=2)=>f(x,n).replace('.',','), two=i=>String(i).padStart(2,'0')
+const scale={mA:[0,24,3,'mA'],V:[0,24,3,'V'],XMT:[0,24,3,'mA'],Hz:[0,9999,0,'Hz'],mV:[-10,100,2,'mV'],'24V':[0,24,2,'mA'],RES:[0,390,1,'Ω'],Pt100:[-200,650,1,'°C'],Cu50:[-20,150,1,'°C'],K:[0,1320,0,'°C'],PWM:[1,99,1,'%'],RPM:[0,599940,0,'rpm'],Count:[0,99999,0,'imp']}
+const modes={IN:['mA','V','Hz','mV','Ω'],OUT:['mA','V','XMT','Hz','mV','24V','Ω']},groups={'Ω':['Pt100','Cu50','RES'],Hz:['Hz','PWM','RPM','Count'],mV:['mV','K']}
+const section=m=>Object.keys(groups).find(k=>groups[k].includes(m))||m
+const contact=['COM','OUT','IN−','IN+'],colors=['#303845','#fa4947','#449cff','#ffda32'],ink=['#cbd6e8','#ff8279','#6fbaff','#ffe268']
+const rtd=(t,k)=>k==='Pt100'?100*(1+3.9083e-3*t-5.775e-7*t*t+(t<0?-4.183e-12*(t-100)*t**3:0)):50*(1+.00428*t+(t<0?-6.2032e-7*t*(t+6.7)+8.5154e-10*t**3:0))
+function emf(t){return [-.017600413686,.038921204975,.000018558770032,-9.9457592874e-8,3.1840945719e-10,-5.6072844889e-13,5.6075059059e-16,-3.2020720003e-19,9.7151147152e-23,-1.2104721275e-26].reduceRight((p,c)=>p*t+c,0)+.1185976*Math.exp(-.0001183432*(t-126.9686)**2)}
+const amp=['Сопротивление входа ПЛК',50,750,250,10,'Ω'],volt=['Нагрузка',1000,10000,5000,100,'Ω'],temp=['Температура',-200,650,100,1,'°C'],src=['Сигнал источника',0,24,12,.1,'mA'],freq=['Частота генератора',1,9999,50,1,'Hz'],press=['Давление',0,10,5,.1,'бар']
+const L=[]
+function lesson(group,dir,mode,name,target,load,slider,desc,math,kind=''){
+ L.push({group,dir,mode,name,target,load,slider,desc,math,kind,ports:kind==='conv'?[3,2,1,0]:kind==='aux'?[2,3]:dir==='IN'?[3,2]:[1,0]})
+}
+lesson(0,'OUT','mA','Активная подача тока',12,'Вход ПЛК · AI',amp,'Пассивный токовый вход ПЛК получает питание сигнала от SG-004A. Уставку меняйте по разрядам.','В шкале 4–20 мА доля равна (I − 4) / 16. При 12 мА это 50 %. На входе 250 Ом падение напряжения составит 0,012 × 250 = 3 В.')
+lesson(0,'IN','mA','Измерить ток',12,'Источник тока · AO',src,'На стенде есть активный источник. Амперметр включён последовательно. Питание 24 В на синей клемме отключено.','Измеряется ток замкнутой петли. При 12 мА на входном сопротивлении 100 Ом падает 1,2 В. Для имитации сигнала измените ток источника ползунком.')
+lesson(0,'OUT','XMT','Пассивная подача тока',12,'Активный AI · 24 В',amp,'Вход ПЛК сам питает петлю. SG-004A в режиме XMT регулирует ток как двухпроводный преобразователь.','Внешние 24 В распределяются между нагрузкой и имитатором. При 12 мА и 250 Ом на нагрузке 3 В, на имитаторе 21 В. Не соединяйте два активных источника.')
+lesson(0,'OUT','24V','Запитать датчик от OUT',12,'Датчик · 0–10 бар',press,'Двухпроводный датчик на стенде отключён от внешнего питания. SG-004A питает петлю и читает её ток в области OUT.','Модель датчика линейная. I = 4 + 16 × P / 10 мА. При 5 бар датчик задаёт 12 мА. В этом режиме меняйте давление, ток задаёт датчик.','loop')
+lesson(0,'IN','mA','Петля 24 В через IN−',12,'Датчик · 0–10 бар',press,'Во второй схеме синий порт становится плюсом 24 В. Ток возвращается через жёлтый IN+. Выход OUT остаётся выключенным.','Независимые 24 В включаются отдельно в параметрах 24V. Вход настраивается на mA. При работе с другими входами сначала отключите независимое питание.','aux')
+lesson(1,'OUT','V','Подать 5 В',5,'Вход ПЛК · 0–10 В',volt,'Канал OUT работает как источник постоянного напряжения. На входе 0–10 В середине шкалы соответствуют 5 В.','Для резистивного входа I = U / R. При 5 В и 5 кОм течёт 1 мА. Инженерная шкала этого упражнения составляет 0–100 %.')
+lesson(1,'IN','V','Измерить напряжение',12,'Источник DC',['Напряжение DC',0,24,12,.1,'V'],'Вольтметр подключается параллельно источнику. На стенде установлен источник постоянного напряжения.','При 12 В и входном сопротивлении 500 кОм ток через измеритель равен 24 мкА. В учебной модели выходное сопротивление источника равно нулю.')
+lesson(1,'OUT','mV','Подать 20 мВ',20,'Вход милливольтметра',null,'Выберите mV и оставьте показания в милливольтах. Подключён приёмник постоянного напряжения.','20 мВ = 0,020 В. Режим mV задаёт напряжение напрямую, без пересчёта температуры.')
+lesson(1,'IN','mV','Измерить милливольты',10,'Источник ЭДС',['Напряжение',-10,100,10,.01,'mV'],'Сигнал малой амплитуды подан на вход IN. В модели используется идеальный источник ЭДС.','1 мВ = 0,001 В. Знак сигнала зависит от полярности. Сравните показание прибора с уровнем источника.')
+lesson(2,'OUT','RES','Имитировать 150 Ом',150,'Измеритель R',null,'Приёмник подаёт измерительный ток. Выход SG-004A имитирует сопротивление. На вкладке Ω выберите RES.','Виртуальный измеритель использует 1 мА. Для R = 150 Ом он измерит 150 мВ. Это условие стенда, допустимый ток конкретного приёмника проверяют отдельно.')
+lesson(2,'IN','RES','Измерить сопротивление',250,'Магазин R',['Сопротивление',0,390,250,.1,'Ω'],'На вход подключён изолированный резистор без внешнего питания. Выберите Ω, затем RES.','Для задания используется двухпроводная схема без сопротивления проводов. Реальный прибор видит сумму сопротивлений резистора и двух проводов.')
+lesson(2,'OUT','Pt100','Имитировать Pt100',100,'Вход RTD · Pt100',null,'Приёмник настроен на платиновый термометр Pt100. Задайте температуру и сравните эквивалентное сопротивление.','Для t ≥ 0 °C используем R = 100(1 + A·t + B·t²). При 100 °C получаем 138,5055 Ом. Для отрицательных температур включается поправка C·(t − 100)·t³.')
+lesson(2,'IN','Pt100','Измерить Pt100',100,'Термометр Pt100',temp,'Двухпроводный Pt100 подключён без внешнего питания. Стенд рассчитывает сопротивление для заданной температуры.','Датчик моделируется уравнением Каллендара — Ван Дюзена. Прибор восстанавливает температуру обратным расчётом. Номинал при 0 °C равен 100 Ом.')
+lesson(2,'IN','Cu50','Измерить Cu50',50,'Термометр Cu50',['Температура',-20,150,50,1,'°C'],'Для этого упражнения принята медная характеристика 50 Ом при 0 °C и α = 0,00428 °C⁻¹.','По ГОСТ 6651-2009, п. 5.2.3, для положительных температур R = 50(1 + 0,00428t). При 50 °C это 60,7 Ом. Точная кривая прошивки не подтверждена.')
+lesson(2,'OUT','K','Имитировать термопару K',100,'Вход TC-K · 0 °C',null,'Откройте mV и выберите TC-K. Для примера на обеих сторонах задан опорный спай 0 °C.','ЭДС = Eₖ(t) − Eₖ(0). По полиному ITS-90 при 100 °C получается около 4,096 мВ. Компенсация температуры клемм здесь фиксирована.')
+lesson(2,'IN','K','Измерить термопару K',100,'Термопара K',['Температура',0,1320,100,1,'°C'],'Термопара K создаёт ЭДС. Опорный спай на стенде равен 0 °C. Тип K в учебном профиле выбран заранее.','Стенд вычисляет ЭДС по ITS-90 и решает обратную задачу для показаний температуры. Другие типы термопар в модель не включены.')
+lesson(3,'OUT','Hz','Подать 100 Гц',100,'Частотомер',null,'Стенд формирует прямоугольный сигнал 0–5 В с заполнением 50 %. Приёмник измеряет частоту.','T = 1 / f. При 100 Гц период равен 10 мс. Импульс и пауза для заполнения 50 % длятся по 5 мс.')
+lesson(3,'IN','Hz','Измерить частоту',50,'Генератор импульсов',freq,'На вход подана последовательность прямоугольных импульсов с уровнем 5 В.','При 50 Гц период равен 20 мс. Форма сигнала ниже показана на интервале четырёх периодов.')
+lesson(3,'OUT','PWM','Задать ШИМ 60 %',60,'Анализатор ШИМ',null,'Удерживайте OUT для перехода к PWM. В этом упражнении частота задана 100 Гц, а менять нужно заполнение.','Коэффициент заполнения D = t₁ / T × 100 %. При 100 Гц и 60 % время высокого уровня 6 мс. Скважность в строгом смысле равна T / t₁.')
+lesson(3,'IN','PWM','Измерить заполнение',40,'Генератор ШИМ',['Заполнение',1,99,40,1,'%'],'Измерьте коэффициент заполнения импульсов с частотой 100 Гц. Короткая IN переключает представление входа.','При 40 % длительность высокого уровня равна 4 мс из 10 мс. Среднее напряжение идеального сигнала 0–5 В равно 2 В.')
+lesson(3,'IN','RPM','Измерить обороты',3000,'Датчик оборотов',['Частота',1,9999,50,1,'Hz'],'На один оборот приходится один импульс. Переключите вход Hz в режим скорости.','n = 60f / N. При 50 Гц и N = 1 двигатель делает 3000 об/мин. Для другого числа зубьев N нужно изменить настройку.')
+lesson(3,'IN','Count','Считать импульсы',0,'Датчик расхода',['Частота',1,100,5,1,'Hz'],'Счётчик увеличивается по переднему фронту. Удержание IN сбрасывает накопленное число импульсов.','Каждый передний фронт добавляет единицу. При 5 Гц за 10 секунд получится 50 импульсов.','count')
+lesson(4,'OUT','mA','Быстрые уставки',20,'Вход ПЛК · AI',amp,'Четыре уставки стенда записаны заранее. Активируйте RCVK и подайте верхнюю точку.','В профиле стенда ← 4 мА, ↓ 8 мА, ↑ 12 мА, → 20 мА. На реальном приборе значения назначает пользователь.','preset')
+lesson(4,'OUT','mA','Прогон 4–20 мА',4,'Вход ПЛК · AI',amp,'Программа поднимает и снижает ток с шагом 4 мА каждую секунду. На графике можно увидеть весь цикл.','Цикл стенда 4 → 8 → 12 → 16 → 20 → 16 → 12 → 8 → 4 мА. В AUTO используйте ↑ для запуска, → для паузы, ↓ для сброса.','auto')
+lesson(4,'OUT','mA','Преобразовать Гц в мА',12,'Генератор + AI',['Частота',0,1000,500,10,'Hz'],'Генератор подключён к IN, пассивный вход 250 Ом к OUT. Включите линейное преобразование 0–1000 Гц в 4–20 мА.','I = 4 + 16 × f / 1000. При 500 Гц получаем 12 мА. Стрелки при преобразовании заблокированы.','conv')
+lesson(4,'OUT','mA','Запись и график',12,'Вход ПЛК · AI',amp,'Запишите несколько точек выходного сигнала и посмотрите тренд на экране прибора.','Запись стенда хранит до 600 отсчётов с периодом 0,25 с. В журнале доступна выгрузка CSV.','curve')
+lesson(4,'OUT','mA','Найти обрыв петли',12,'Вход ПЛК · AI',amp,'Сравните заданный ток и сигнал на входе ПЛК при разрыве петли. Перед восстановлением цепи отключите выход.','При обрыве ток в нагрузке равен нулю даже при заданных 12 мА. После восстановления цепи должно вернуться 3 В на 250 Ом.','break')
+const categories=['Ток и питание','Напряжение','Сопротивление и температура','Частота и импульсы','Дополнительные режимы']
+let s,l,id,course=true,done=new Set,steps,logs=[],history=[],clock=0,alertText='',flash=0,pressed='',stamp=0
+try{done=new Set(JSON.parse(localStorage.getItem('sg004.training.2')||'[]'))}catch{}
+const now=()=>steps[s.step], studying=()=>course&&!!now(), setting=()=>s.menu||'OUT'
+const valrange=[99.999,999.99,9999,200000]
+function limits(){
+ if(s.OUT==='Hz')return [0,valrange[s.band],[3,2,0,0][s.band],'Hz']
+ return scale[s.OUT]
+}
+function def(m){return ({mA:4,XMT:4,V:0,RES:100,PWM:50,Count:10})[m]||0}
+function change(m){s.OUT=m;s.value=def(m);s.power=false;s.pos=0;s.altOut=false;s.mode='manual';s.running=false;s.phase=0;s.freq=100;s.edFreq=false;s.sent=0;s.period=100;s.one=false;s.flashOpen=false}
+function pick(d,m){s[d]=m;if(d==='OUT')change(m);else{s.altIn=false;s.count=0;s.elapsed=0}}
+function makeSteps(){
+ let a=[],add=(k,t,u)=>a.push({k,t,u})
+ function select(d,m,start){
+ add('FN','Нажмите FN',a.length?'При красной FN откройте настройки '+d+'.':'Перед настройкой проверьте OFF. ON/OFF включает выход и синий RUN. Повторное нажатие гасит RUN и отключает выход.'+(l.dir==='IN'?' Для измерения оставьте OFF.':''))
+ add(d,'Нажмите '+d,'Откройте выбор типа сигнала. Нужна вкладка '+section(m)+'.')
+ let ix=modes[d],diff=ix.indexOf(section(m))-ix.indexOf(start)
+ for(let i=0;i<Math.abs(diff);i++)add(diff>0?'R':'L',(diff>0?'Вправо':'Влево')+' до '+section(m),'После нажатия будет выбрана вкладка '+ix[ix.indexOf(start)+Math.sign(diff)*(i+1)]+'.')
+ if(m!=='aux')add('FN','Вернитесь через FN','Выбранный тип сигнала сохранится. Клавиша FN вернётся к белой подсветке.')
+ let list=groups[section(m)]||[m]
+ for(let i=0;i<list.indexOf(m);i++){let hold=d==='OUT'&&section(m)==='Hz';add(hold?'OUT!':d,(hold?'Удерживайте ':'Нажмите ')+d,'Переключите '+section(m)+' на '+list[i+1]+(hold?'. Удерживайте около 0,6 с.':'.'))}
+ }
+ let kind=l.kind
+ if(kind==='conv')select('IN','Hz','mA')
+ select(l.dir,l.mode,l.mode==='mA'?'V':'mA')
+ if(kind==='aux'){
+ add('FN','Нажмите FN','Откройте настройки независимого питания.')
+ add('OUT','Откройте OUT','Нужна вкладка 24V. Основной выход оставьте отключённым.')
+ for(let k=1;k<=5;k++)add('R','Вправо до 24V','Следующая вкладка — '+modes.OUT[k]+'.')
+ }
+ for(let p of l.ports)add('p'+p,'Подключите '+contact[p]+(kind==='aux'&&p===2?' / 24V':''),'Коснитесь '+['чёрного','красного','синего','жёлтого'][p]+' гнезда. '+wire(p)+'.')
+ if(l.dir==='OUT'&&!kind&&['mA','XMT'].includes(l.mode)){
+ add('OK','ON/OFF · включите выход','Сейчас OFF. Нажмите центральную кнопку. На выходе будет 4 мА, а над SG-004A загорится синий RUN.')
+ add('OK','RUN горит · отключите выход','Убедитесь, что на входе ПЛК 4 мА. Повторно нажмите ON/OFF. Индикатор погаснет, уставка сохранится.')
+ }
+ if(kind==='aux'){add('D','Выберите Independent 24V','Синяя клемма станет источником питания. Убедитесь, что у датчика нет другого питания.');add('OK','Включите независимые 24 В','Подтвердите клавишей ON/OFF. Жёлтая клемма измеряет ток.');add('FN','Вернитесь на главный экран','Проверьте ток в строке IN. Кнопка RUN основного выхода не горит.')}
+ if(kind==='count')add('IN!','Удерживайте IN','Сбросьте счётчик перед началом нового отсчёта.')
+ if(l.dir==='IN'&&l.mode==='mA'&&kind!=='aux')add('IN','Переключитесь на проценты','Проверьте долю диапазона 4–20 мА при токе 12 мА.')
+ if(l.dir==='OUT'){
+ if(['preset','auto','conv'].includes(kind)){
+ add('FN','Нажмите FN','Включите альтернативные функции стрелок.')
+ add({preset:'U',auto:'L',conv:'D'}[kind],{preset:'↑  RCVK',auto:'←  AUTO',conv:'↓  CONVRET'}[kind],{preset:'Стрелки станут зелёными.',auto:'Стрелки станут синими.',conv:'Стенд пересчитает входную частоту в ток.'}[kind])
+ if(kind==='preset')add('R','Вызовите 20 мА через →','Для этого упражнения правая кнопка хранит верхнюю точку.')
+ }else if(kind!=='loop'){
+ let diff=l.target-def(l.mode),pos=0
+ for(let i=3;i>=0;i--){
+ let n=Math.floor(Math.abs(diff)/10**i);if(!n)continue
+ while(pos<i){add('L','Выберите разряд ←','Переместите жёлтый курсор влево. Задача — '+l.target+' '+scale[l.mode][3]+'.');pos++}
+ while(pos>i){add('R','Выберите разряд →','Переместите курсор к младшему разряду.');pos--}
+ for(let j=0;j<n;j++){diff-=Math.sign(diff)*10**i;add(l.target>def(l.mode)?'U':'D',(l.target>def(l.mode)?'Увеличьте ↑':'Уменьшите ↓')+' до '+(l.target-diff)+' '+scale[l.mode][3],'Шаг выбранного разряда равен '+10**i+'. Выход пока отключён.')}
+ }
+ }
+ add('OK','Включите выход ON/OFF',kind==='loop'?'Подайте питание на преобразователь и прочитайте ток в OUT.':'Проверьте уставку и включите выход. Загорится RUN.')
+ if(kind==='auto')add('U','Начните цикл ↑','Запустите программу. Следите за изменением тока на входе ПЛК.')
+ if(kind==='curve'){add('FN','Нажмите FN','Перейдите к записи.');add('OK','Начните запись','При красной FN кнопка ON/OFF управляет записью.');add('U','Прибавьте 1 мА','Сравните новую точку с исходной.');add('FN','Нажмите FN','Теперь включите тренд.');add('R','Откройте CURVE →','Красная линия показывает выход.');add('FN','Нажмите FN','Для остановки записи.');add('OK','Остановите запись','Откройте журнал под подсказкой.')}
+ if(kind==='break'){add('fault','Создайте обрыв','Нажмите «Обрыв цепи» под графиком.');add('OK','Отключите выход','На нагрузке 0 мА. Уставка осталась 12 мА.');add('fault','Восстановите цепь','Нажмите «Восстановить» под графиком.');add('OK','Снова включите выход','Проверьте ток и падение напряжения.')}
+ }
+ return a
+}
+function start(i){
+ id=i;l=L[i];s={IN:'mA',OUT:'mA',value:4,menu:'',fn:false,pos:0,band:2,ports:[],power:false,ind:false,auxRow:false,mode:'manual',step:0,x:l.slider?.[3]||0,count:0,elapsed:0,curve:false,rec:false,broken:false,altIn:false,altOut:false,freq:100,running:false,phase:0,period:100,sent:0}
+ if(l.mode==='mA'){s[l.dir]='V';if(l.dir==='OUT')s.value=0}
+ if(!course){if(l.kind==='conv')pick('IN','Hz');pick(l.dir,l.mode);s.ports=[...l.ports];if(l.kind==='aux')pick('OUT','24V');if(l.dir==='OUT'&&l.mode!=='24V')s.value=l.target}
+ steps=makeSteps();history=[];clock=0;alertText='';pressed='';$('modal').close();$('slider').hidden=!l.slider
+ if(l.slider){let [n,min,max,v,step]=l.slider;Object.assign($('level'),{min,max,step,value:v});$('sl').textContent=n}
+ refresh();window.scrollTo(0,0)
+}
+function wire(p){
+ let e=l.kind==='aux'?['','','плюс датчика','минус датчика']:l.kind==='conv'?['AI−','AI+','генератор −','генератор +']:l.kind==='loop'?['минус датчика','плюс датчика']:l.mode==='XMT'?['возврат в активный AI','плюс активного AI']:l.dir==='IN'?['','','источник / вывод −','источник / вывод +']:['приёмник −','приёмник +']
+ return (p===2&&l.kind==='aux'?'24V':contact[p])+' ↔ '+e[p]
+}
+function inv(x,m){let [a,b]=scale[m],fn=t=>m==='K'?emf(t)-emf(0):rtd(t,m)
+ if(x<fn(a)-1e-6||x>fn(b)+1e-6)return NaN
+ for(let i=0;i<38;i++){let c=(a+b)/2;if(fn(c)>x)b=c;else a=c}
+ return Math.abs(a)<1e-7?0:a}
+const metric=(x,m)=>['mA','24V','XMT'].includes(m)?(x-4)*6.25:m==='V'?x*10:x
+const isR=m=>section(m)==='Ω',isF=m=>section(m)==='Hz'
+function solve(){
+ let {x,IN:i,OUT:o,power,broken,ind,ports}=s,{kind,mode:m,dir}=l
+ let input=dir==='IN'||kind==='conv',out=dir==='OUT',aux=kind==='aux',ic=input&&[2,3].every(p=>ports.includes(p)),oc=out&&[0,1].every(p=>ports.includes(p))
+ let okI=(!input||section(i)===(kind==='conv'?'Hz':section(m)))&&(aux?ind:!ind),okO=!out||section(o)===section(m)
+ let ii=ic&&okI&&(!broken||kind==='conv'),oo=oc&&okO&&power&&!broken,live=out?oo:ii
+ let ri=isR(m)?m==='RES'?x:rtd(x,m):0,ei=m==='K'?emf(x)-emf(0):x,fi=m==='PWM'?100:x,duty=m==='PWM'?x:50
+ let vin=ii?(aux?4+1.6*x:isR(i)?i==='RES'?ri:inv(ri,i):i==='K'?inv(ei,i):i==='mV'?ei:i==='RPM'?60*fi:i==='PWM'?duty:i==='Count'?s.count:i==='Hz'?fi:x):0
+ let setting=s.mode==='conv'?4+.016*clamp(ii?fi:0,0,1000):o==='24V'?4+1.6*x:s.value
+ let vout=oo?setting:0, v=out?vout:vin,u=scale[out?o:i][3],freq=out?(o==='RPM'?vout/60:o==='PWM'?s.freq:o==='Count'?1000/s.period:vout):fi
+ let mod=out?o:i,formula='',r=kind==='conv'?250:x, dutyV=out?o==='PWM'?vout:50:duty
+ let val=v,unit=u
+ if(['mA','24V','XMT'].includes(mod)){
+  formula=out&&!['loop'].includes(kind)?ru(v*r/1000,3)+' В на '+r+' Ом':ru(v*.1,3)+' В на 100 Ом'
+  if(mod==='XMT'&&oo)formula+=' · '+ru(24-v*r/1000)+' В на XMT'
+  if(aux||kind==='loop')formula='Питание '+((aux?ind:power)?'24':'0')+' В · '+ru(x,1)+' бар'
+  if(kind==='conv')formula=ru(ii?fi:0,0)+' Гц → '+ru(v,2)+' мА'
+ }else if(mod==='V')formula=out?ru(v*1000/r,3)+' мА через нагрузку':ru(v*2,2)+' мкА через вход'
+ else if(isR(mod)){let R=out?mod==='RES'?v:rtd(v,mod):ri
+ formula=mod==='RES'?(out?ru(R,1)+' мВ при 1 мА':'Два провода · без питания'):ru(out?v:x,1)+' °C · '+mod
+ if(mod!=='RES'){val=R;unit='Ω'}}
+ else if(mod==='K'){val=out?emf(v)-emf(0):ei;unit='mV';formula=ru(v,1)+' °C · TC-K'}
+ else if(isF(mod)){formula=live&&freq>0?ru(1000/freq,3)+' мс · '+ru(dutyV,1)+' %':'Нет импульсов';if(mod==='Count'){val=out?s.sent:s.count;formula=ru(freq,1)+' Гц · фронт ↑'}}
+ else formula=ru(v/1000,5)+' В'
+ if(!Number.isFinite(val)&&live){live=false;val=0;okI=false}
+ if(!live||!Number.isFinite(val)){val=0;formula=broken?'Ток через разрыв равен нулю':!okI||!okO?'Проверьте режим':!(out?oc:ic)?'Подключите обе клеммы':'Нет сигнала'}
+ if(!(out?oc:ic)&&!broken){unit=scale[m][3];formula='Подключите провода'}
+ let status=broken?'Обрыв':!(out?oc:ic)?'Цепь разомкнута':!okI||!okO?aux&&!ind?'Нет питания':'Другой режим':!(out?oc:ic)?'Нет соединения':live?'Цепь замкнута':'Выход выключен'
+ return {ii,oo,vin,vout,setting,live,okI,okO,val,unit,formula,status,freq,dutyV,input,out,mod,fi,duty}
+}
+function record(){let q=solve();logs.push([id+1,ru(clock,2),s.IN,q.ii?ru(q.vin,3):'—',s.OUT,ru(q.setting,3),q.oo?ru(q.vout,3):'—',q.status]);if(logs.length>600)logs.shift()}
+function stepProgram(){s.phase=(s.phase+1)%8;s.value=4+4*(4-Math.abs(4-s.phase))}
+function handle(k){
+ if(k==='fault'){s.broken=!s.broken;return}
+ if(k.startsWith('p')){
+ if(s.power||s.ind)return 'Сначала отключите выход и независимые 24 В.'
+ let p=+k[1];if(!l.ports.includes(p))return 'Эта клемма не входит в выбранную схему. Откройте «Схема цепи».'
+ if(s.ports.includes(p))s.ports=s.ports.filter(q=>q!==p);else s.ports.push(p)
+ return}
+ if(s.menu){
+ if(k==='FN'){s.menu='';s.auxRow=false;return}
+ if(s.menu==='OUT'&&s.OUT==='24V'&&['D','U','OK'].includes(k)){
+ if(k==='OK'){if(s.auxRow){if(!s.ind&&l.kind!=='aux')return 'Для независимых 24 В выберите урок «Петля 24 В через IN−».'
+ s.ind=!s.ind}}
+ else s.auxRow=!s.auxRow;return}
+ if(k==='R'||k==='L'){
+ if(s.ind)return 'Отключите Independent 24V перед сменой режима.'
+ let d=s.menu,a=modes[d],m=a[(a.indexOf(section(s[d]))+(k==='L'?-1:1)+a.length)%a.length];pick(d,groups[m]?.[0]||m);s.auxRow=false;return}
+ return 'Тип сигнала выбирается стрелками ← →. Вернитесь клавишей FN.'
+ }
+ if(k==='FN'){s.fn=!s.fn;return}
+ if(s.fn){
+ s.fn=false
+ if(k==='IN'||k==='OUT'){if(s.power)return 'Отключите выход клавишей ON/OFF перед сменой режима.';s.menu=k;return}
+ if(k==='R'){s.curve=!s.curve;return}
+ if(k==='OK'){s.rec=!s.rec;return}
+ if(!['U','L','D'].includes(k))return
+ if(s.OUT!=='mA'||l.dir!=='OUT'||l.mode!=='mA')return 'В этом профиле расширенные режимы доступны для выхода mA.'
+ if(k==='D'&&(s.IN!=='Hz'||l.kind!=='conv'))return 'Для преобразования выберите стенд «Преобразовать Гц в мА».'
+ let mode={L:'auto',D:'conv',U:'preset'}[k];s.mode=mode===s.mode?'manual':mode;s.running=false;s.phase=0;if(s.mode==='auto')s.value=4;return
+ }
+ if(k==='OK'){
+ if(!s.power&&(l.dir!=='OUT'||!solve().okO||s.ind))return 'Выход заблокирован стендом. Выберите подходящую нагрузку и тип OUT.'
+ s.power=!s.power;if(!s.power)s.running=false;return}
+ if(k==='IN!'&&s.IN==='Count'){s.count=s.elapsed=0;return}
+ if(['IN','OUT','OUT!'].includes(k)){
+ let d=k.slice(0,3),m=s[d],g=groups[section(m)]
+ if(g){
+ if(isF(m)&&d==='OUT'&&k!=='OUT!'){
+ if(m==='Hz'){s.band=(s.band+1)%4;s.value=+f(Math.min(s.value,limits()[1]),limits()[2]);s.pos=0}
+ else if(m==='PWM'||m==='Count'){s.edFreq=!s.edFreq;s.pos=0}
+ return}
+ if(d==='OUT'&&s.power)return 'Сначала отключите выход.'
+ pick(d,g[(g.indexOf(m)+1)%g.length]);return}
+ if(d==='IN')s.altIn=!s.altIn;else s.altOut=!s.altOut
+ return}
+ if(s.mode==='conv')return 'В режиме преобразования выход следует за входом.'
+ if(s.mode==='preset'){s.value={U:12,D:8,L:4,R:20}[k];return}
+ if(s.mode==='auto'){
+ if(k==='D'){s.running=false;s.value=4;s.phase=0}
+ if(k==='L'){s.running=false;stepProgram()}
+ if(k==='R'||k==='U'){if(!s.power)return 'Включите выход ON/OFF.';s.running=k==='U'||!s.running;s.acc=0}
+ return}
+ if(s.OUT==='24V')return 'Ток определяет датчик. Меняйте давление на стенде.'
+ if(s.OUT==='Count'&&s.power){
+ if(k==='D'){s.running=false;s.sent=0}
+ if(k==='R'){if(s.sent>=s.value)s.sent=0;s.running=!s.running;s.acc=0}
+ if(k==='U')s.sent++;return}
+ let name=s.edFreq?s.OUT==='Count'?'period':'freq':'value',[a,b,n]=s.edFreq?[1,9999,0]:limits()
+ if(k==='L')s.pos=Math.min(Math.floor(Math.log10(b)),s.pos+1)
+ else if(k==='R')s.pos=Math.max(-n,s.pos-1)
+ else if(k==='U'||k==='D')s[name]=clamp(+f(s[name]+(k==='U'?1:-1)*10**s.pos,n),a,b)
+}
+function hit(k){
+ alertText=''
+ if(studying()&&now().k!==k){alertText=now().k===k+'!'?'Удерживайте клавишу чуть дольше.':'Сейчас нужен другой шаг. Следуйте подсветке или перейдите в практику.';refresh();return}
+ let a=handle(k)
+ if(a)alertText=a
+ else if(studying()){
+ s.step++
+ if(!now()){s.result=verdict();done.add(id);try{localStorage.setItem('cis.viewed.sg004a','1');localStorage.setItem('sg004.training.2',JSON.stringify([...done]))}catch{}}
+ }
+ if(s.rec)record();refresh()
+ if(now()?.k==='fault'&&course)$('fault').scrollIntoView({block:'nearest',behavior:'smooth'})
+ if(k==='fault'&&studying()&&now().k==='OK')$('stage').scrollIntoView({block:'nearest'})
+}
+function tick(dt){
+ clock+=dt;let q=solve()
+ if(s.IN==='Count'&&q.ii){s.elapsed+=dt*q.fi;let n=Math.floor(s.elapsed);s.count+=n;s.elapsed-=n}
+ if(s.running&&s.power){
+ s.acc+=dt
+ if(s.mode==='auto'){while(s.acc>=1){s.acc--;stepProgram()}}
+ if(s.OUT==='Count'){let n=Math.floor(s.acc*1000/s.period);s.sent=Math.min(s.value,s.sent+n);s.acc-=n*s.period/1000;if(s.sent>=s.value)s.running=false}
+ }
+ q=solve();history.push([q.ii?q.vin:0,q.oo?q.vout:0,q.val]);if(history.length>80)history.shift()
+ if(s.rec)record();paint(q)
+}
+function refresh(){
+ let h=studying()?now():null; if(h?.k==='fault')document.body.classList.remove('zoom')
+ $('free').className=course?'':'on';$('free').textContent=course?'Практика':'К уроку'
+ $('index').textContent=(course?'Урок '+two(id+1)+' / '+L.length:'Практика')+' · '+categories[l.group]+' ⌄'
+ $('score').textContent=done.size+'/'+L.length;$('title').textContent=l.name
+ $('steps').innerHTML=course?steps.map((_,j)=>'<i class="'+(j<s.step?'past':j===s.step?'now':'')+'"></i>').join(''):''
+ $('coach').className=!h&&course?'done':''
+ $('coach').innerHTML=h?'<div class="cap">Шаг '+(s.step+1)+' из '+steps.length+'</div><b>'+h.t+'</b><p>'+h.u+'</p>':course?'<div class="cap">✓ Задание выполнено · результат</div><b>'+s.result+'</b><p>Теперь можно менять сигнал, проверить обрыв или перейти дальше.</p><button class="primary" id="next">'+(id===L.length-1?'Все уроки':'Следующий урок →')+'</button>':'<div class="cap">Без подсказок</div><b>'+l.load+'</b><p>Выберите схему в уроках. FN → IN или OUT открывает настройки. Короткая FN возвращает на экран. Стрелки меняют разряд и значение.</p><button id="next">Выбрать схему</button>'
+ if($('next'))$('next').onclick=()=>course&&id<L.length-1?start(id+1):catalog()
+ $('details').textContent=l.desc;$('feedback').textContent=alertText
+ $('monTitle').textContent=l.load;$('fault').textContent=s.broken?'Восстановить':'Обрыв цепи'
+ $('fault').className=(s.broken?'bad ':'')+(h?.k==='fault'?'on':'')
+ $('level').disabled=!!h;$('journal').textContent='Журнал · '+logs.length
+ document.querySelectorAll('#pad button').forEach(b=>b.classList.toggle('hint',h?.k.replace('!','')===b.dataset.k))
+ paint(solve())
+}
+function verdict(){
+ if(l.kind==='auto')return 'Цикл запущен · 4–20 мА'
+ if(l.kind==='curve')return 'Точки сохранены в журнале'
+ if(l.kind==='count')return 'Счётчик сброшен и работает'
+ let q=solve(),m=l.mode,v=l.dir==='IN'?q.vin:q.vout
+ return ru(v,scale[m][2])+' '+scale[m][3]+(['mA','XMT','24V'].includes(m)?'  ·  '+ru(metric(v,m),0)+' %':isR(m)&&m!=='RES'?'  ·  '+ru(q.val,2)+' Ом':'')
+}
+function graph(c,x,y,w,h,arr,col,max,min=0){
+ c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.lineWidth=w>500?1:.6;c.strokeStyle=w>500?'#223b52':'#859daf'
+ for(let i=0;i<=12;i++){c.beginPath();c.moveTo(x+w*i/12,y);c.lineTo(x+w*i/12,y+h);c.stroke()}
+ for(let i=0;i<=4;i++){c.beginPath();c.moveTo(x,y+h*i/4);c.lineTo(x+w,y+h*i/4);c.stroke()}
+ c.strokeStyle=col;c.lineWidth=w>500?3.5:2;c.beginPath();arr.forEach((v,j)=>{if(Number.isFinite(v))c.lineTo(x+w*j/(arr.length-1),y+h*(.92-.84*(v-min)/(max-min||1))) });c.stroke();c.restore()
+}
+function paint(q){
+ $('status').textContent=q.status;$('status').className=s.broken?'bad':q.live?'live':''
+ $('read').innerHTML=(q.live&&Number.isFinite(q.val)?ru(q.val,q.unit==='mV'?3:q.unit==='imp'||q.unit==='rpm'?0:2):s.broken&&q.unit==='mA'?'0,00':'—')+' <em>'+q.unit+'</em>'
+ $('formula').textContent=q.formula
+ if(l.slider)$('sv').textContent=String(s.x).replace('.',',')+' '+l.slider[5]
+ $('journal').textContent='Журнал · '+logs.length
+ let c=$('trace').getContext('2d');c.clearRect(0,0,800,148)
+ let wave=isF(q.mod)&&q.mod!=='Count'&&q.freq>0&&q.live
+ let list=wave?Array.from({length:801},(_,i)=>(i%200)<q.dutyV*2?5:0):Array(80-history.length).fill(0).concat(history.map(a=>a[2]))
+ if(!wave)list[79]=q.val
+ let max=wave?5:Math.max(...list.filter(Number.isFinite),1),min=wave?0:Math.min(...list.filter(Number.isFinite),0)
+ graph(c,0,0,800,148,list,'#5ff0cf',max,min)
+ $('legend').textContent=wave?'0–5 В · 4 периода':'Тренд · 20 с · '+q.unit
+ draw(q)
+}
+const cv=$('face'),c=cv.getContext('2d',{willReadFrequently:true}),keyRects={IN:[103,546,62,43],OUT:[103,596,62,43],FN:[103,646,62,43],U:[190,544,140,43],L:[180,589,42,61],R:[295,589,42,61],D:[190,652,140,40],OK:[223,591,71,56]}
+const px=p=>85+p*90
+for(let p=0;p<4;p++)keyRects['p'+p]=[px(p)-27,173,54,54]
+const names={IN:'IN',OUT:'OUT',FN:'FN',U:'Вверх · RCVK',D:'Вниз · CONVRET',L:'Влево · AUTO',R:'Вправо · CURVE',OK:'ON/OFF',p0:'COM',p1:'OUT красное гнездо',p2:'IN− или 24 В',p3:'IN+'}
+for(let [k,[x,y,w,h]] of Object.entries(keyRects)){
+ let b=document.createElement('button');b.dataset.k=k;b.className=k[0]==='p'?'socket':'';b.setAttribute('aria-label',names[k]);b.title=names[k]
+ Object.assign(b.style,{left:x/4.4+'%',top:y/7.7+'%',width:w/4.4+'%',height:h/7.7+'%'})
+ b.oncontextmenu=e=>e.preventDefault()
+ b.onpointerdown=e=>{stamp=performance.now();pressed=k;draw(solve());b.setPointerCapture(e.pointerId)}
+ b.onpointercancel=()=>{pressed='';draw(solve())}
+ b.onclick=e=>{let dur=e.detail?performance.now()-stamp:0;pressed='';hit(k+(['IN','OUT'].includes(k)&&dur>550?'!':''))}
+ b.onpointerleave=()=>{pressed='';draw(solve())}
+ $('pad').appendChild(b)
+}
+const grad=(x,y,x2,y2,...cols)=>{let g=c.createLinearGradient(x,y,x2,y2);cols.forEach((v,i)=>g.addColorStop(i/(cols.length-1),v));return g}
+function box(x,y,w,h,r,fill,edge=null,lw=1){c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill();if(edge){c.strokeStyle=edge;c.lineWidth=lw;c.stroke()}}
+function disc(x,y,r,fill,edge=null,lw=1){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=fill;c.fill();if(edge){c.strokeStyle=edge;c.lineWidth=lw;c.stroke()}}
+function txt(t,x,y,size,color='#e9f1fb',weight=600,align='center',family='Arial',max=450){
+ c.font=weight+' '+size+'px '+family;c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';c.fillText(t,x,y,max)}
+function poly(coords,fill,edge){c.beginPath();coords.forEach(([x,y])=>c.lineTo(x,y));c.closePath();c.fillStyle=fill;c.fill();if(edge){c.lineWidth=2;c.strokeStyle=edge;c.stroke()}}
+function screw(x,y,r){disc(x,y,r,grad(x-r,y-r,x+r,y+r,'#8193a6','#eef4f7','#647783'),'#09111d',1.5);c.save();c.translate(x,y);c.rotate(-.64);box(-.74*r,-1.35,1.48*r,2.7,1,'#293440');c.restore()}
+const segs=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg']
+function digits(t,x,y,h,cursor=null,max=190){
+ if(!/^-?[\d.]+$/.test(t)){txt(t,x,y+h*.54,h*.72,'#233546',700,'center','monospace',max);return}
+ let w=[...t].reduce((a,d)=>a+(d==='.'?.19:.67),0)*h
+ c.save();c.translate(x,y);c.scale(Math.min(1,max/w),1);let left=-w/2
+ let pt=t.includes('.')?t.indexOf('.'):t.length
+ for(let [i,d] of [...t].entries()){
+ let sel=cursor!==null&&(pt>i?pt-1-i:pt-i)===cursor&&d!=='-'&&d!=='.'
+ let hue='#142330'
+ if(d==='.'){disc(left+.06*h,.93*h,h*.063,hue);left+=h*.19;continue}
+ if(sel)box(left-1,-1,.64*h,h*1.07,3,'#ffdb37')
+ let arr=d==='-'?'g':segs[+d]
+ c.save();c.translate(left+.025*h,0);c.scale(h/100,h/100)
+ for(let [a,xx,yy,rot] of [['a',5,5,0],['b',51,6,1],['c',51,52,1],['d',5,95,0],['e',5,52,1],['f',5,6,1],['g',5,50,0]]){
+ c.save();c.translate(xx,yy);if(rot)c.rotate(Math.PI/2);poly([[1,0],[6,-5],[39,-5],[44,0],[39,5],[6,5]],arr.includes(a)?hue:'#52657816');c.restore()}
+ c.restore();left+=h*.67
+ }
+ c.restore()
+}
+const modeName={mA:'Current',V:'Voltage',XMT:'Passive',RES:'RES',Hz:'Frequency',K:'TC-K',mV:'Millivolt','24V':'24V Loop',RPM:'Speed',PWM:'PWM',Count:'Count',Pt100:'Pt100',Cu50:'Cu50'}
+function screen(q){
+ let dark='#233541',line='#7591a6',fg='#112431',hi='#ffdc45'
+ box(94,321,252,195,5,'#050a0e','#59616a',1)
+ box(98,325,244,187,2,grad(98,325,280,540,'#e1f4ff','#c6dcec','#ecf6fb'))
+ c.save();c.translate(98,325)
+ const lab=(t,x,y,size=12,align='left',max=240,col=dark)=>txt(t,x,y,size,col,700,align,'Arial',max)
+ lab('T  '+two(Math.floor(clock/60)%60)+':'+two(Math.floor(clock%60)),6,11,13);lab('25°C',80,11,12)
+ lab(s.rec?'● REC':s.fn?'FN':s.mode.toUpperCase(),195,11,11,'right',75,s.fn||s.rec?'#c41830':dark)
+ box(202,4,34,14,2,'#62d583',line);lab('100',219,12,11,'center')
+ box(0,21,244,1,0,line)
+ if(s.menu){
+ let d=s.menu,ms=modes[d],bw=207/ms.length
+ box(0,22,37,26,0,dark);lab(d,18,36,13,'center',33,'#fff')
+ ms.forEach((m,j)=>{box(37+j*bw,22,bw,26,0,m===section(s[d])?hi:'#b8ccd9',line,.6);lab(m,37+j*bw+bw/2,36,13,'center',bw-3)})
+ let m=s[d],ar=d==='OUT'?limits():scale[m]
+ lab('Basic',9,66,14);box(0,80,244,1,0,line)
+ lab(modeName[m],231,66,15,'right')
+ if(m==='24V'){
+ box(6,89,232,34,3,s.auxRow?hi:'#c6dbe8',line)
+ lab('Independent 24V',12,107,14);lab(s.ind?'☑ ON':'□ OFF',230,107,14,'right')
+ lab('↓ Select    ↵ ON/OFF',12,145,13)
+ }else{
+ lab('Range',10,103,13);lab(ar[0]+' … '+ar[1]+' '+ar[3],234,103,15,'right')
+ lab('Mode',10,138,13);lab(m==='mA'&&d==='OUT'?'Actual · 24 V':m==='Hz'?'5 V · 50 %':m==='mV'?'mV / TC-K':isR(m)?'Pt100 / Cu50 / RES':'Actual',234,138,14,'right',164)}
+ box(0,161,244,26,0,'#acbfcd');lab('◀  Type  ▶',10,175,13);lab('FN  ↩',233,175,13,'right')
+ }else if(s.curve){
+ lab('IN  '+(q.ii?f(q.vin,2):'—'),8,38,13,'left',105,'#1264b9')
+ lab('OUT  '+f(q.vout,2),234,38,13,'right',115,'#c02b2e')
+ for(let j=0;j<2;j++){let ar=Array(80-history.length).fill(0).concat(history.map(a=>a[j]));graph(c,5,53,234,103,ar,j?'#d4343b':'#136bc2',Math.max(1,...ar.filter(Number.isFinite)),Math.min(0,...ar.filter(Number.isFinite)))}
+ lab('20 s    FN + →   Exit',9,174,13)
+ }else{
+ let i=s.IN,o=s.OUT,ar=scale[i],or=limits(),open=s.power&&!q.oo
+ lab(modeName[i]+' Input',5,33,12);lab(s.altIn?'%':ar[3],156,33,12,'right')
+ box(161,22,1,51,0,line);lab(isF(i)?'Signal':isR(i)?'RTD':'Range',169,33,11)
+ digits(!q.ii?(isR(i)?'OL':s.broken&&i==='mA'?'0.000':'—'):!Number.isFinite(q.vin)?'OL':f(s.altIn?metric(q.vin,i):q.vin,s.altIn?1:ar[2]),80,43,26,null,147)
+ lab(q.ii?isF(i)?q.fi+' Hz':isR(i)?i:i==='K'?'TC-K':i==='mV'?'mV':f(s.altIn?q.vin:metric(q.vin,i),1)+(s.altIn?ar[3]:'%'):'—',202,56,16,'center',74)
+ box(0,74,244,1,0,line)
+ box(0,75,111,17,1,dark);lab(modeName[o]+' Output',4,84,12,'left',105,'#ecf6fe')
+ lab(open?'OPEN':s.ind?'IN−  +24V':s.mode==='auto'?(s.running?'AUTO ▶':'AUTO Ⅱ'):o==='Hz'?'≤ '+valrange[s.band]+' Hz':'',236,84,12,'right',119,open?'#c1292f':fg)
+ let edit=o!=='24V'&&!s.altOut&&s.mode==='manual'&&!s.edFreq
+ let vv=o==='24V'?q.vout:q.setting
+ let valueText=f(s.altOut?metric(vv,o):vv,s.altOut?1:or[2]);if(edit){let len=Math.floor(Math.log10(or[1]))+1+(or[2]?or[2]+1:0);valueText=(vv<0?'-':'')+valueText.replace('-','').padStart(len,'0')}
+ digits(valueText,107,96,39,edit?s.pos:null,189)
+ lab(s.altOut?'%':or[3],236,125,16,'right',36)
+ box(0,140,244,1,0,line)
+ let extra=o==='PWM'?s.freq+' Hz':o==='Count'?s.period+' ms':o==='Hz'?(vv?f(1000/vv,3)+' ms':'—'):isR(o)?o:o==='K'?'TC-K':o==='mV'?'DC':o==='RPM'?'1 imp/rev':f(s.altOut?vv:metric(vv,o),2)+(s.altOut?' '+or[3]:' %')
+ lab(s.edFreq?'Edit ▶':isF(o)?'Pulse':'Range',7,153,13)
+ if(s.edFreq)digits(String(o==='PWM'?s.freq:s.period).padStart(4,'0'),150,144,17,s.pos,118)
+ else lab(extra,160,154,17,'center',150)
+ box(0,166,244,1,0,line);lab(s.mode==='manual'?'IN   /   OUT':s.mode.toUpperCase(),7,177,12)
+ box(193,168,48,17,1,s.power?'#50e387':'#58dddd');lab(s.power?'ON':'OFF',217,178,13,'center')
+ }
+ c.restore()
+}
+function draw(q){
+ c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,440,770)
+ c.save();c.shadowColor='#020813bf';c.shadowBlur=42;c.shadowOffsetY=16
+ box(28,14,384,100,14,'#0a111c');box(40,217,360,535,52,'#03080f');c.restore()
+ box(28,10,384,99,13,grad(0,10,0,111,'#5c6e7c','#2d4051','#1c2a38'),'#748493')
+ box(39,20,362,77,8,grad(0,20,0,100,'#1c2d40','#2b4052'),'#101c29',2)
+ screw(48,30,5);screw(392,30,5)
+ txt(l.load,220,38,16,'#ebf3fa',700,'center','Arial',262)
+ box(128,54,184,34,5,'#0a1922','#42576c',1)
+ txt(q.live?ru(q.val,q.unit==='imp'?0:2)+' '+q.unit:q.status,220,72,q.live?22:14,q.live?'#6dfcdb':'#9db6c9',600,'center','monospace',176)
+ let ends=l.ports.length===4?[365,326,114,75]:l.kind==='aux'?[86,354]:[354,86]
+ l.ports.forEach((p,j)=>{
+ let x=ends[j];disc(x,72,17,'#16202a',ink[p],2);screw(x,72,11)
+ txt(l.ports.length===4?contact[p]:j===0?'+':'−',x,43,16,ink[p])
+ })
+ box(42,193,356,554,52,grad(42,0,398,0,'#4e4f50','#111720','#161c25','#626875'),'#11141c',2)
+ box(42,211,356,531,46,grad(42,0,397,0,'#ac7305','#faca14','#ffdd34','#ffe151','#ffcf17','#c3820c'))
+ box(50,223,340,512,41,grad(0,223,0,736,'#fff092','#ffdd20','#ffcb13','#ffdf38','#e3a209'))
+ box(48,166,344,86,33,grad(0,166,0,252,'#5b6673','#1a2028','#10151d'),'#0b111a',3)
+ for(let p=0;p<4;p++){
+ let x=px(p);disc(x,200,23,'#0b0c0f','#424a55',2);disc(x,200,20,colors[p],ink[p],1.2)
+ disc(x,200,13,grad(x-9,189,x+12,212,'#666870','#f3f5f5','#777c84','#d6dbe2'));disc(x,200,9,'#0a0d13')
+ txt(p===2?'IN−/24V':contact[p],x,236,14,ink[p],700)
+ }
+ for(let p of s.ports){
+ let x=px(p),z=ends[l.ports.indexOf(p)]
+ c.save();c.lineCap='round'
+ let n=s.broken&&p===(l.kind==='conv'?1:l.ports[0])
+ for(let [w,color,offset] of [[12,'#080e16',0],[9,colors[p],0],[2,'#ffffff50',-2]]){
+ c.beginPath();c.moveTo(z+offset,72);c.bezierCurveTo(z+offset,143,x+offset,108,x+offset,n?142:197);c.lineWidth=w;c.strokeStyle=color;c.stroke()}
+ c.restore()
+ disc(z,72,10,colors[p],'#07080f',2);disc(z,72,6,colors[p],ink[p])
+ if(n){txt('×',x,156,22,'#ff774b');continue}
+ box(x-11,164,22,35,7,grad(x-11,0,x+11,0,'#101722',colors[p],ink[p],colors[p],'#142033'))
+ for(let y=166;y<182;y+=4)box(x-10,y,20,1,0,'#11172266')
+ disc(x,200,15,colors[p],'#121925',2);disc(x,200,10,colors[p],ink[p])
+ }
+ for(let d of [0,1]){
+ let x=d?385:39;box(x,328,16,366,8,'#20242c')
+ for(let j=0;j<12;j++)box(x-1,347+j*28,18,12,3,grad(0,347+j*28,0,359+j*28,'#505962','#171c23','#0c1017'))
+ }
+ box(62,260,316,456,34,grad(62,260,378,716,'#34393e','#161c21','#0a0f15'),'#e5ad0a',3)
+ box(69,269,302,437,28,grad(82,265,366,690,'#2d3237','#171a20','#101318'))
+ c.save()
+ if(s.power){c.shadowColor='#008cff';c.shadowBlur=23}
+ box(96,271,23,11,5,s.power?'#0084ff':'#121b24',s.power?'#54beff':'#56616b',1.2)
+ if(s.power){c.shadowBlur=8;box(99,273,17,5,3,'#58caff')}
+ c.restore()
+ $('face').setAttribute('aria-label','SG-004A · RUN '+(s.power?'включён, выход ON':'выключен, выход OFF'))
+ txt('RUN',136,277,11);txt('SG-004A',98,302,21,'#eee',700,'left');txt('COM    OUT    IN−/24V    IN+',340,284,10,'#eee',700,'right')
+ box(210,295,131,12,2,'#9b9d9f');txt('SIGNAL PORT',275,302,10,'#25272a',700)
+ screen(q)
+ box(88,533,264,168,22,grad(88,533,352,701,'#fff08a','#ffde25','#ffbb00'),'#100e0a',2)
+ const keyColor=k=>s.fn&&k==='FN'?'#ff7376':k==='FN'||k==='IN'||k==='OUT'?'#e4e6e7':s.mode==='auto'?'#78b6ff':s.mode==='preset'?'#7aeaac':s.mode==='conv'?'#939ba2':'#eef1f0'
+ for(let k of ['IN','OUT','FN','U','L','R','D','OK']){
+ let [x,y,w,h]=keyRects[k],a=keyColor(k),black='#171f28',g=grad(x,y,x+w*.25,y+h,a,'#bcc2c4',a,'#969fa5')
+ if(k===pressed)g='#67f6d4'
+ if(k==='U'||k==='D'){let top=k==='U'?544:692,bot=k==='U'?590:648
+ poly([[181,top],[336,top],[294,bot],[223,bot]],g,black)}
+ else if(k==='L'||k==='R'){let side=k==='L'?179:338,mid=k==='L'?222:295;poly([[side,545],[mid,590],[mid,647],[side,691]],g,black)}
+ else{box(x-2,y-1,w+4,h+4,11,'#23252a');box(x,y,w,h,10,g,'#535756');box(x+3,y+3,w-6,h-6,7,'#ffffff08','#ffffff55')}
+ let xx=x+w/2,yy=y+h/2
+ if(k==='FN'){box(xx-6,yy-9,15,3,1,black);box(xx+6,yy-16,3,8,1,black);poly([[xx-11,yy-8],[xx-3,yy-14],[xx-3,yy-2]],black);txt('FN',xx,yy+9,13,black,800)}
+ else if(k==='IN'||k==='OUT')txt(k,xx,yy,15,black,800)
+ else{
+ let text={U:['▲  | ▷','RCVK'],L:['◀︎','AUTO'],D:['▼  | ■','CONVRET'],R:['▶︎','CURVE'],OK:['↵','ON/OFF']}[k]
+ if(k==='L'||k==='R'){let d=k==='L'?-1:1;poly([[xx-d*6,yy-15],[xx+d*6,yy-8],[xx-d*6,yy-2]],black)}else txt(text[0],xx,yy-8,k==='OK'?26:15,black,800);box(xx-w*.27,yy+1,w*.54,1.5,0,black);txt(text[1],xx,yy+10,k==='L'||k==='R'?10:11,black,800)
+ }}
+ poly([[124,725],[151,702],[289,702],[316,725]],'#ffda26')
+ txt('FNIRSI',220,718,21,'#10131c',900,'center','Arial')
+
+}
+function modal(t,html){$('modalTitle').textContent=t;$('content').innerHTML=html;if(!$('modal').open)$('modal').showModal();$('modal').scrollTop=0}
+function catalog(group=-1){
+ modal(course?'Уроки · '+done.size+' / '+L.length:'Выбор схемы', '<div class="tabs">'+['Все','мА','В / мВ','Ω / °C','Гц','Ещё'].map((a,i)=>'<button data-g="'+(i-1)+'" class="'+(group===i-1?'on':'')+'">'+a+'</button>').join('')+'</div>'+categories.map((g,j)=>group!==-1&&group!==j?'':'<h3>'+g+'</h3>'+L.map((a,i)=>a.group!==j?'':'<button class="item '+(id===i?'active':'')+'" data-i="'+i+'"><span>'+two(i+1)+'</span><div>'+a.name+'<small>'+a.load+'</small></div><i>'+(done.has(i)?'✓ ':'')+a.dir+' · '+a.mode+'</i></button>').join('')).join(''))
+ $('content').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>start(+b.dataset.i))
+ $('content').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>catalog(+b.dataset.g))
+}
+function schematic(){
+ let a=l.kind==='aux',m=l.mode,k=l.kind,ext=k==='loop'||a?'Двухпроводный датчик':l.load
+ let power=a?'IN− / 24V → датчик + → датчик − → IN+':k==='loop'?'OUT (+24 В) → датчик + → датчик − → COM':m==='XMT'?'Внешние +24 В → OUT → XMT → COM → вход AI → 0 В':l.dir==='IN'?(m==='mA'?'Источник + → IN+ → шунт → IN− → источник −':m==='RES'||isR(m)?'IN+ → сопротивление → IN−':'IN+ и IN− параллельно выходу источника'):k==='conv'?'Генератор → IN+ и IN−. Выход OUT → AI+ → AI− → COM.':isR(m)?'Измерительный вход RTD ↔ OUT и COM':'OUT → приёмник + → приёмник − → COM'
+ modal('Схема цепи','<p>'+l.desc+'</p><div class="row"><b>SG-004A</b><b>'+ext+'</b></div>'+l.ports.map(p=>{let [a,b]=wire(p).split(' ↔ ');return '<div class="row" style="margin:15px 0"><strong style="color:'+ink[p]+'">'+a+'</strong><span style="flex:1;background:'+ink[p]+';height:3px"></span><span>'+b+'</span></div>'}).join('')+'<div class="calc">'+power+'</div><p>На панели коснитесь указанных гнёзд. Второй конец провода подключается автоматически. В режиме практики касание снимает провод при выключенном питании.</p><h3>Перед работой с реальным прибором</h3><p>Проверьте назначение клемм и наличие внешнего питания по документации обоих устройств. В обычном режиме IN− соединён с COM. При включении независимых 24 В на синей клемме появляется плюс относительно COM. Учебная схема рассчитана на изолированный стенд.</p>')
+}
+function help(){
+ modal('Справочник SG-004A','<h3>Как пройти урок</h3><p>Прибор уже включён. На главном экране при белой FN кнопка ON/OFF управляет основным выходом. При ON синий RUN светится, при OFF гаснет. Уставка сохраняется. В меню эта кнопка подтверждает выбор, а при красной FN управляет записью. Независимые 24 В на синей клемме включаются отдельно. Нажимайте подсвеченные кнопки и гнёзда. Удержание распознаётся через 0,55 с. Это порог тренажёра. После последнего шага станут доступны ползунок и свободное управление. В практике цепь подготовлена, выход выключен. Переключение между уроком и практикой перезапускает упражнение.</p><div class="calc">FN → IN или OUT · выбор канала\n← → · тип сигнала в меню, разряд на экране\n↑ ↓ · изменение значения\nFN · возврат из меню\nON/OFF · выход или подтверждение\nIN / OUT · представление сигнала\nFN → ↑ · RCVK, быстрые уставки\nFN → ← · AUTO, программа\nFN → ↓ · CONVRET, преобразование\nFN → → · CURVE, график\nFN → ON/OFF · запись</div><p>С клавиатуры используйте F, I, O, стрелки и Enter. Удерживайте OUT на вкладке Hz для смены режима, коротко нажмите OUT в PWM для выбора частоты. Нажмите IN в режиме Ω для перехода между Pt100, Cu50 и RES. В записи используются секунды с начала упражнения. Журнал хранится до закрытия страницы.</p><h3>Границы модели</h3><p>Учебная реализация основных команд. Состав меню сокращён. Уставки, программа, питание и преобразование подготовлены под урок. Напряжение источника тока принято 24 В, нагрузка до 750 Ом. Диапазон мВ от −10 до 100. Вход частоты до 9999 Гц. Для выхода предусмотрены диапазоны из раздела 4.5 приложенной инструкции, включая 200 кГц. На сайте указан общий предел 9999 Гц. Сверяйте диапазоны с версией своего прибора.</p><p>Сопротивление ограничено 0–390 Ом по таблице характеристик. В кратком перечне входов производителя указано 400 Ом. Представлены два провода без их сопротивления, идеальные источники, без моделирования точности, шумов и переходных процессов. Показания температуры корпуса и заряда условны. Это учебная модель, она не управляет оборудованием. По инструкции прибор запрещено применять во взрывоопасной среде.</p><h3>Материалы для сверки</h3><p>Приложенный fnirsi_sg_004_manual.pdf, стр. 3–14. Кнопки на стр. 5–7, подключение на стр. 4, 11 и 14. Дополнения из следующих источников.</p><p><a href="https://www.fnirsi.com/products/sg-004a" target="_blank" rel="noopener">FNIRSI · SG-004A</a> — габариты, диапазоны и сопротивления входов.</p><p><a href="https://storage.eleshop.eu/files/004A.pdf" target="_blank" rel="noopener">Operating Manual · §§ 2.1, 4.8, 6</a> — сопротивление, термометры и схема.</p><p><a href="https://www.td-etalon.com/files/394/gost-6651-2009-termopreob.pdf" target="_blank" rel="noopener">ГОСТ 6651-2009 · раздел 5</a> — Pt100 и принятая характеристика Cu50.</p><p><a href="https://srdata.nist.gov/its90/" target="_blank" rel="noopener">NIST ITS-90</a> — термопара K, положительная ветвь.</p><p>Для перехода по внешним ссылкам нужен интернет.</p>')
+}
+$('book').onclick=$('index').onclick=()=>catalog()
+$('free').onclick=()=>{course=!course;start(id)}
+$('repeat').onclick=()=>start(id)
+$('expand').onclick=()=>{document.body.classList.toggle('zoom');$('expand').textContent=document.body.classList.contains('zoom')?'Готово':'⛶'}
+$('fault').onclick=()=>hit('fault')
+$('level').oninput=e=>{s.x=+e.target.value;paint(solve())}
+$('notes').onclick=()=>modal(l.name,'<p>'+l.desc+'</p><div class="calc">'+l.math+'</div><h3>Порядок действий</h3><p>'+steps.map((v,j)=>'<span style="color:'+(j<s.step?'#62ebcf':j===s.step?'#ffda61':'#a9bdd3')+'">'+(j+1)+'. '+v.t+'</span>').join('<br>')+'</p><p>Руководство SG-004A, разделы 3–5. Все параметры источника и нагрузки этого урока заданы для учебного примера.</p>')
+$('scheme').onclick=schematic;$('info').onclick=help
+$('journal').onclick=()=>{
+ modal('Журнал · '+logs.length,'<p>FN → ON/OFF запускает и останавливает запись. Время в секундах от начала урока. IN и OUT указаны в единицах выбранного режима.</p>'+(logs.length?'<button id="save">Сохранить CSV</button><div class="calc" style="font:12px/1.8 monospace;overflow:auto;white-space:pre">'+['Урок | с | IN | вход | OUT | задание | цепь | статус',...logs.slice().reverse().map(v=>v.join(' | '))].join('\n')+'</div>':'<b>Записей пока нет</b>'))
+ if($('save'))$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeffУрок;Секунды;IN;Вход;OUT;Уставка;Сигнал;Статус\r\n'+logs.map(q=>q.join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='SG004A.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+}
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey||$('modal').open||$('model').open||e.target.tagName==='INPUT')return
+ let a={f:'FN',i:'IN',o:'OUT',arrowup:'U',arrowdown:'D',arrowleft:'L',arrowright:'R',enter:'OK'}[e.key.toLowerCase()]
+ if(a){e.preventDefault();if(!e.repeat||!course)hit(a+(['IN','OUT'].includes(a)&&e.shiftKey?'!':''))}
+ if(e.key==='Escape')document.body.classList.remove('zoom')
+})
+
+start(0)
+let lastTick=performance.now();setInterval(()=>{const t=performance.now();if(!document.hidden)tick(Math.min((t-lastTick)/1000,1));lastTick=t},250)
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(()=>{});</script>
+</body></html>

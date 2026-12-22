@@ -188,5 +188,15 @@
     "path": "units/communicators/index.html",
     "status": "beta",
     "version": "0.14.0"
+  },
+  {
+    "id": "sg004a",
+    "title": "FNIRSI SG-004A",
+    "subtitle": "27 уроков · ток, напряжение, Ω, частота и ШИМ",
+    "kind": "communicator",
+    "category": "Коммуникаторы",
+    "path": "units/communicators/sg004a.html",
+    "status": "beta",
+    "version": "0.14.0"
   }
 ]
