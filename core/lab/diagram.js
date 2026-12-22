@@ -1,5 +1,5 @@
 function drawPneumatic(el,id,s,labels=true){
- const I='var(--ink)',M='var(--muted)',A='var(--air)',B='var(--bg)',C='var(--fluid)',D='var(--line)',Y='var(--wire)',R='var(--alarm)',S='url(#steel)',G='url(#gold)',H='url(#hatch)',P='var(--panel)';
+ const I='var(--ink)',M='var(--muted)',A='var(--air)',B='var(--bg)',C='var(--fluid)',D='var(--line)',Y='var(--wire)',YY=Y,R='var(--alarm)',S='url(#steel)',G='url(#gold)',H='url(#hatch)',P='var(--panel)';
  const f=(v,d=1)=>Number(v).toFixed(d).replace('.',','),b=v=>f(v,2)+' бар',n=Math.min(1,Math.sqrt(Math.abs(s.q||0)/2)),flow=Math.abs(s.q)>.012,fill=s.q>.012,vent=s.q<-.012,x=s.x,p=s.p,r=s.o,off=-s.t*92;
  let a='<defs><linearGradient id="bore" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1c2b3d"/><stop offset=".5" stop-color="#46596e"/><stop offset="1" stop-color="#1c2b3d"/></linearGradient><linearGradient id="steel"><stop stop-color="#637993"/><stop offset=".26" stop-color="#dce8f3"/><stop offset=".56" stop-color="#94a7b9"/><stop offset="1" stop-color="#51677f"/></linearGradient><linearGradient id="gold"><stop stop-color="#bc7128"/><stop offset=".34" stop-color="#ffe29a"/><stop offset="1" stop-color="#ce862f"/></linearGradient><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(42)"><rect width="7" height="7" fill="#6c8298"/><path d="M0 0V7" stroke="#bfd3e4" stroke-width="2"/></pattern></defs>';
  function path(d,c,w=2,f='none',attr=''){a+='<path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'" fill="'+f+'" stroke-linecap="round" stroke-linejoin="round" '+attr+'/>'}
@@ -79,17 +79,40 @@ function drawPneumatic(el,id,s,labels=true){
   call(426,334,240,246+h,'Впуск',A);text(47,104,'EXH',vent?R:M);
   text(220,363,'Δp  '+f(s.cmd-p,2)+' бар',I,16);
  }else if(id==='sov'){
-  const d=s.pass?-24:0;
-  rect(129,33,182,268,H,19);rect(142,46,156,242,B,11);rect(191,55,58,153,S,9);rect(199,55,42,148,B);spring(220,56,123+d,14,5);
-  for(const z of [150,255])for(let i=0;i<15;i++)rect(z,61+i*8,35,6,s.cmd&&!s.pass&&s.fault==='fail'?R:G,3);
-  for(const y of [212,258]){rect(143,y,60,8,S);rect(237,y,61,8,S)}
-  pressure(144,220,152,38,p,C);pipe('M25 280H220V264',A,fill,14);pipe('M246 238H418',C,flow,16,vent?-1:1);
-  pipe('M207 199H39',R,vent,10);rect(202,123+d,36,65,S);rect(215,182+d,10,75,S);
-  rect(197,244+d,46,14,G);
-  if(fill)streak('M220 270H232V238H252',C,3);if(vent)streak('M247 238H230V232H209V199',R,3);
-  text(50,257,'P  ·  1',A);text(387,217,'A  ·  2',C);text(386,273,b(p),C,16);text(63,178,'R  ·  3',s.pass?M:R);
-  text(220,22,s.cmd+' В DC',s.cmd?Y:M);text(246,348,s.pass?'P → A':'A → R',s.pass?C:R,24);
-  call(14,79,165,94,'Катушка',Y);call(426,54,229,82,'Пружина');call(426,141,228,149+d,'Якорь');
+  // ESV-31: сердечник открывает сопло, пилотный воздух двигает поршень с золотником. Состав — по РЭ, пропорции условные.
+  const X=v=>22+(v+52)*2.18,Y=v=>196-v*2.3,on=s.pass,d=on?-10:0,k=on?3:0,hot=s.cmd&&s.fault==='ok';
+  const slot=(x1,x2,y1,y2,c,rad=0)=>rect(X(x1),Y(y2),(x2-x1)*2.18,(y2-y1)*2.3,c,rad);
+  slot(-51,-42,-21,21,S,3);slot(-42,42,-22,22,H,3);slot(42,58,-22,22,H,3);slot(58,110,-22,22,H,5);slot(107,116,-24,24,S,3);
+  // Каналы: P и R сверху, A снизу
+  slot(-20.5,-13.5,8,24,B);slot(13.5,20.5,8,24,B);slot(-3.5,3.5,-24,-8,B);
+  slot(-46,42,-8,8,B);slot(-21,-10,-12,12,B);slot(10,21,-12,12,B);slot(-3.5,3.5,-12,12,B);slot(30.5,52,-13,13,B);
+  const tint=(x1,x2,y1,y2,c,v)=>{a+='<g opacity="'+(.12+.42*Math.min(1,v/6)).toFixed(2)+'">';slot(x1,x2,y1,y2,c);a+='</g>'};
+  tint(-21,-10,-12,12,A,s.supply);tint(-20.5,-13.5,12,24,A,s.supply);tint(-3.5,3.5,-24,-8,C,p);
+  tint(on?-14:-4,on?4:14,-8,8,C,p);tint(-3.5,3.5,8,12,C,p);
+  pipe('M'+X(-17)+' 82V'+Y(24),A,fill,14);pipe('M'+X(17)+' 104V'+Y(24),R,vent,14);pipe('M'+X(0)+' '+Y(-24)+'V318H418',C,flow,14,vent?-1:1);
+  // Пилотная линия от P к соплу и к поршню
+  const pl='M'+X(-17)+' '+Y(-11)+'V'+Y(-17)+'H'+X(54)+'V'+Y(0)+'H'+X(60);
+  path(pl,'var(--hole)',7);path(pl,A,4,'none','opacity=".45"');if(on)streak(pl,A,2.6);
+  if(on){tint(37,52,-13,13,A,s.supply);streak('M'+X(60)+' '+Y(0)+'V'+Y(8)+'H'+X(50),A,2.6)}
+  // Золотник с поршнем, возвратная пружина
+  a+='<g transform="translate('+(X(-49)+1)+' '+Y(0)+') rotate(-90)">';spring(0,0,X(-28+d)-X(-49)-1,12,on?4:5);a+='</g>';
+  slot(-28+d,42+d,-3.6,3.6,S,1);for(const [x1,x2] of [[-28,-22.4],[-9.6,-4.4],[14.4,19.6]])slot(x1+d,x2+d,-7.8,7.8,S,2);
+  slot(42+d,47+d,-12.6,12.6,S,2);for(const [x,q] of [[-26,8.2],[-7,8.2],[17,8.2],[44.5,13.2]])for(const u of [-1,1])rect(X(x+d)-3,Y(u*q)-(u>0?0:4),6,4,'#11161a',1.5);
+  if(fill)streak('M'+X(-17)+' '+Y(24)+'V'+Y(9)+'Q'+X(-15)+' '+Y(5.6)+' '+X(-9)+' '+Y(5.6)+'H'+X(1)+'V'+Y(-24),C,3);
+  if(vent)streak('M'+X(-1)+' '+Y(-24)+'V'+Y(5.6)+'H'+X(9)+'Q'+X(16)+' '+Y(5.6)+' '+X(17)+' '+Y(12)+'V'+Y(24),R,3);
+  // Катушка, сопло и сердечник
+  slot(59.5,104,-7.4,7.4,B);
+  for(const u of [-1,1]){slot(66,104,u>0?8.6:-19,u>0?19:-8.6,'#e9edf0',2);for(let i=0;i<9;i++)for(let j=0;j<3;j++)cir(X(69.6+i*3.8),Y(u*(11+j*2.9)),2.9,s.cmd&&s.fault==='fail'?R:hot?'#ffb35c':G)}
+  slot(55,60,-2.6,2.6,G,1);slot(60.4+k,86+k,-6,6,S,2);slot(60.4+k,62+k,-3.6,3.6,'#11161a',1);slot(92,112,-7,7,S,2);
+  a+='<g transform="translate('+X(86+k)+' '+Y(0)+') rotate(-90)">';spring(0,0,X(92)-X(86+k),6,3);a+='</g>';
+  // Клеммная коробка и выводы катушки
+  slot(74,96,22,46,H,4);slot(77,93,25,43,B,2);slot(78,92,28,35,'#2a7f4c',2);
+  for(const [x,c] of [[82,'#d3382c'],[88,'#262b33']]){path('M'+X(x)+' '+Y(28)+'V'+Y(18),c,2.6);cir(X(x),Y(31.5),3.4,S)}
+  text(X(-17),70,'P · 1',A);text(X(17),92,'R · 3',on?M:R);text(330,350,'A · 2 · '+b(p),C,16);
+  text(X(85),80,s.cmd+' В DC',s.cmd?YY:M,17);text(58,350,on?'P → A':'A → R',on?C:R,24);
+  if(vent)arrow(X(17),108,-90,R);if(flow)arrow(fill?412:X(0)+60,318,fill?0:180,C);
+  call(9,112,X(-38),Y(5),'Пружина');call(9,292,X(d),Y(-3),'Золотник',YY);call(430,278,X(73+k),Y(-4),'Сердечник',YY);call(430,40,X(90),Y(14),'Катушка',YY);
+  call(176,38,X(44.5+d),Y(9),'Поршень');
  }else if(id==='asd'){
   node(10,36,108,'Петля',f(s.cmd,2)+' мА',Y);
   node(166,36,110,'Задание',f(100*s.target)+' %',Y);
