@@ -594,7 +594,6 @@
     v = +slider.value;
     if (i) s.I = v / 1000;
     else s.p = v * 1e5;
-    slider.style.setProperty('--f', (100 * (v - slider.min)) / (slider.max - slider.min) + '%');
     $('val').textContent = F(v) + (i ? ' мА' : ' бар');
     $('presets')
       .querySelectorAll('button')
@@ -930,8 +929,8 @@
     ['reset', 'Сброс', 'reset'],
     ['learn', 'Справка', 'help'],
   ]) {
-    $(id).innerHTML = icon(k, 18) + '<span>' + name + '</span>';
-    $(id).title = name;
+    $(id).innerHTML = icon(k, 22);
+    $(id).title = $(id).ariaLabel = name;
   }
   $('learn').onclick = help;
   $('reset').onclick = () =>
@@ -984,11 +983,11 @@
         prev = key;
         const d = i ? s.x * 1000 : 0;
         host.innerHTML =
-          '<svg width="100%" height="100%" viewBox="0 0 360 200" xmlns="http://www.w3.org/2000/svg"><g stroke-width="2" stroke="#90bada" fill="#162e48">' +
+          '<svg width="100%" height="100%" viewBox="0 0 360 200" xmlns="http://www.w3.org/2000/svg"><g stroke-width="2" stroke="var(--steel)" fill="var(--steel2)">' +
           (i
-            ? `<path d="M92 159H268v28H92z"/><path d="M145 158l70 30v-30l-70 30z" fill="#80b8de"/><path d="M149 151V91h62v60M124 90v-8a56 69 0 0 1 112 0v8Z" fill="#134d44" stroke="#4ccf99"/><path d="M126 ${75 - d}H234L234 89H126Z" fill="#249cd3" stroke="none"/><path d="M180 18v4l-20 ${(51 - d) / 6} 40 ${(51 - d) / 6} -40 ${(51 - d) / 6} 40 ${(51 - d) / 6} -40 ${(51 - d) / 6} 20 ${(51 - d) / 6}" fill="none"/><path d="M180 ${75 - d}V${158 - d}m-11 0h22" stroke="#ffac46" stroke-width="6"/><path d="M127 ${75 - d}h106" stroke="#bce4ff" stroke-width="4"/><path d="M208 109h56v38h-56zM234 128h-54" fill="#071829"/><path d="M248 109V81h-13" stroke="#58cbff"/>`
+            ? `<path d="M92 159H268v28H92z"/><path d="M145 158l70 30v-30l-70 30z" fill="#80b8de"/><path d="M149 151V91h62v60M124 90v-8a56 69 0 0 1 112 0v8Z" fill="#134d44" stroke="#4ccf99"/><path d="M126 ${75 - d}H234L234 89H126Z" fill="#249cd3" stroke="none"/><path d="M180 18v4l-20 ${(51 - d) / 6} 40 ${(51 - d) / 6} -40 ${(51 - d) / 6} 40 ${(51 - d) / 6} -40 ${(51 - d) / 6} 20 ${(51 - d) / 6}" fill="none"/><path d="M180 ${75 - d}V${158 - d}m-11 0h22" stroke="#ffac46" stroke-width="6"/><path d="M127 ${75 - d}h106" stroke="#bce4ff" stroke-width="4"/><path d="M208 109h56v38h-56zM234 128h-54" fill="var(--panel)"/><path d="M248 109V81h-13" stroke="#58cbff"/>`
             : `<path d="M90 161H270v26H90zM171 161v-31h18v31Z"/><rect x="162" y="106" width="36" height="27" rx="6"/><circle cx="180" cy="63" r="52" stroke="#399bed" stroke-width="7"/><rect x="138" y="42" width="84" height="42" rx="6" fill="#c6d9cd"/><path d="M235 64h21v52h-21" stroke="#4ccf99" fill="none"/>`) +
-          '</g><g font-family="Arial" font-size="13" fill="#d2ebff" text-anchor="middle">' +
+          '</g><g font-family="Arial" font-size="13" fill="var(--ink)" text-anchor="middle">' +
           (i
             ? `<text x="284" y="68">${v.pa}</text><text x="237" y="124">DVC</text><text x="237" y="141">${v.mm}</text>`
             : `<text x="180" y="68" fill="#132137" font-weight="bold">${v.p}</text><text x="281" y="133">${v.out}</text>`) +

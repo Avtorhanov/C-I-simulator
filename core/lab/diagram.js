@@ -13,7 +13,10 @@ function drawPneumatic(el,id,s,labels=true){
  }
  function pipe(d,c,v,w=10,sign=1){
   if(id==='chain'){path(d,D,w*.68);if(v)streak(d,c,3.8,sign);return}
-  path(d,B,w+3);if(v)streak(d,c,Math.min(3.6,w*.49),sign)
+  // Просвет трубы и подкраска по давлению в ней; сброс не подкрашиваем.
+  const bar={[A]:s.supply,[C]:p,[Y]:s.cmd}[c]||0;
+  path(d,'var(--hole)',w+3);if(bar>.05)path(d,c,w-1,'none','opacity="'+(.14+.34*Math.min(1,bar/6)).toFixed(2)+'"');
+  if(v)streak(d,c,Math.min(3.6,w*.49),sign)
  }
  function spring(x,y,z,w=24,k=6){let d='M'+x+' '+y;for(let i=0;i<k*2;i++)d+='L'+(x+(i%2?1:-1)*w)+' '+(y+(z-y)*(i+.5)/(2*k));d+='L'+x+' '+z;path(d,B,8);path(d,G,5)}
  function arrow(x,y,ang,c){if(s.paused)return;path('M-7 -6L1 0L-7 6',c,3,'none','transform="translate('+x+' '+y+') rotate('+ang+')"')}

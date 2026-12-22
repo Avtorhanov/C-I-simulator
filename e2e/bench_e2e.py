@@ -11,6 +11,9 @@ from playwright.sync_api import sync_playwright
 FALLBACK = os.getenv('TEST_2D') == '1'
 ROOT = Path(__file__).resolve().parents[1]
 ITEMS = json.loads((ROOT / 'units/index.json').read_text())
+# E2E_PART=2/4 — вторая из четырёх частей списка стендов, чтобы гонять части параллельно.
+PART = [int(x) for x in os.getenv('E2E_PART','1/1').split('/')]
+TODO = ITEMS[PART[0]-1::PART[1]]
 UNITS = ['komoto-lv','komoto-xzv','esd-ball-rp']
 
 class Handler(SimpleHTTPRequestHandler):
@@ -270,7 +273,7 @@ def positioner(page,unit):
         page.click('#safe')
         for key,hold in [('M',3300),('U',0),('M',0),('U',0),('M',0)]:
             page.click(f'#hmi [data-key="{key}"]',delay=hold)
-        assert 'STEP1' in page.inner_text('#hmi .mxRight')
+        assert 'STEP1' in page.get_attribute('#hmi .mxLcd','aria-label')
         page.wait_for_function("document.querySelector('#tProg').textContent.startsWith('7 / 7')",timeout=30000)
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         own_operation(page)
@@ -322,6 +325,21 @@ def own_operation(page):
     assert page.locator('#mission optgroup option').all_inner_texts()==['Инверсия FV-217B']
     page.click('#recDel');page.click('#recDel')
     assert page.locator('#mission optgroup').count()==0 and page.input_value('#mission')=='free'
+
+def calibrator(lab):
+    """SG-004A: первый урок по подсказкам на кнопках прибора, ток в цепи и обрыв."""
+    lab.locator('#face').wait_for()
+    for _ in range(17):
+        lab.locator('#pad .hint').click()
+    assert lab.locator('#pad .hint').count()==0 and 'done' in lab.locator('#coach').get_attribute('class')
+    assert lab.locator('#read').inner_text().startswith('12,00')
+    lab.locator('#fault').click()
+    assert not lab.locator('#read').inner_text().startswith('12,00')
+    lab.locator('#expand').click()
+    assert lab.locator('#expand').get_attribute('aria-label')=='Свернуть'
+    lab.locator('#expand').click()
+    lab.locator('#free').click()
+    assert lab.locator('#pad .hint').count()==0
 
 def communicator(lab):
     def tap(key):
@@ -445,13 +463,13 @@ def run(browser, url):
     assert page.evaluate("new Set([...document.querySelectorAll('#folders button')].map(b=>b.offsetTop)).size===2")
     ctx.set_offline(True)
     page.reload()
-    for item in ITEMS:
+    for item in TODO:
         print('Стенд',item['id'],flush=True)
         unit=item['id']
         page.click(folder(item))
         page.click(f'a[data-id="{unit}"]')
         if item['kind']=='communicator':
-            communicator(page)
+            (calibrator if item['id']=='sg004a' else communicator)(page)
             page.click('.back')
             page.wait_for_url(url+'index.html')
             assert page.get_attribute(folder(item),'aria-pressed')=='true'
@@ -491,8 +509,9 @@ def run(browser, url):
         print('✓ Офлайн и упражнение', unit,flush=True)
         page.click('.back')
         page.wait_for_url(url+'index.html')
-    assert f'{len(ITEMS)} из {len(ITEMS)}' in page.inner_text('#progress')
-    catalog(page,url)
+    assert f'{len(TODO)} из {len(ITEMS)}' in page.inner_text('#progress')
+    if PART[0]==1:
+        catalog(page,url)
     for unit in UNITS+['instruments','gas','communicators']:
         page.goto(url+'units/'+unit+'/?offline')
         target='#view' if unit=='communicators' else '#stage'
@@ -501,13 +520,13 @@ def run(browser, url):
         page.wait_for_selector(target)
         assert page.locator('.back, script[src],link[rel=stylesheet]').count()==0
     page.goto((ROOT/'dist'/'CI-Simulator.html').as_uri())
-    for item in ITEMS:
+    for item in TODO:
         print('Стенд',item['id'],flush=True)
         page.click(folder(item))
         page.click(f'a[data-id="{item["id"]}"]')
         lab=page.frame_locator('iframe')
         if item['kind']=='communicator':
-            communicator(lab)
+            (calibrator if item['id']=='sg004a' else communicator)(lab)
         else:
             lab.locator('#stage').wait_for(state='attached')
         if item['kind']=='gas':
@@ -524,7 +543,8 @@ def run(browser, url):
     ctx.close()
 
 if __name__=='__main__':
-    subprocess.run(['npm','run','build'],cwd=ROOT,check=True)
+    if not os.getenv('E2E_NOBUILD'):
+        subprocess.run(['npm','run','build'],cwd=ROOT,check=True)
     with ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=str(ROOT))) as server, sync_playwright() as p:
         threading.Thread(target=server.serve_forever,daemon=True).start()
         browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--disable-webgl'] if FALLBACK else ['--enable-unsafe-swiftshader'])

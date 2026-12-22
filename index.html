@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>C&amp;I Simulator · Учебные стенды · 0.14.0</title>
+<title>C&amp;I Simulator · Учебные стенды · 0.15.0</title>
 <meta name="description" content="Интерактивные 3D-тренажёры КИПиА: преобразователи Rosemount 3051, регулирующие и отсечные клапаны, газоанализаторы.">
 <meta name="theme-color" content="#081421">
 <link rel="manifest" href="manifest.webmanifest">
@@ -43,13 +43,11 @@ body.editing .unit{border-style:dashed;border-color:var(--fluid)}
 .cards{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,324px),1fr));margin:16px 0}
 nav{display:contents}
 .unit{--accent:var(--air);position:relative;display:grid;grid-template-columns:31% minmax(0,1fr);align-items:center;text-decoration:none;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:14px;min-height:90px;overflow:hidden}
-.unit:nth-child(3n+2),.unit[data-id=maxonic],.unit[data-id=advant]{--accent:var(--fluid)}
-.unit:nth-child(3n),.unit[data-id="3051CD"]{--accent:var(--wire)}
+.unit[data-home=positioners],.unit[data-home=communicators]{--accent:var(--fluid)}
+.unit[data-home=instruments],.unit[data-home=gas]{--accent:var(--wire)}
 .unit:hover,.unit:focus-visible{border-color:var(--accent)}
-.art{align-self:stretch;display:grid;place-items:center;background:radial-gradient(circle at center,color-mix(in srgb,var(--accent) 12%,transparent),transparent 80%),radial-gradient(var(--line) .8px,transparent 1px);background-size:auto,12px 12px;color:var(--accent)}
-.art svg{width:100%;height:88px;fill:var(--chip);stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.art .metal{fill:var(--steel2);stroke:var(--metal-ink);stroke-width:1.6}
-.art .lit{fill:currentColor;fill-opacity:.22}
+.art{align-self:stretch;display:grid;place-items:center;background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--accent) 20%,transparent),transparent 78%);color:var(--accent)}
+.art img{display:block;width:100%;height:96px;padding:5px 4px;object-fit:contain;filter:drop-shadow(0 4px 5px #0005)}
 .copy{padding:9px 24px 9px 8px;overflow-wrap:anywhere}
 .cards:not(.overview) .type{display:none}
 .overview .lbl{font-size:0}
@@ -92,83 +90,53 @@ footer{border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-s
 <div class="cards" id="cards">
 <nav id="instruments" aria-label="Приборы">
 <a class="unit" href="units/instruments/index.html#CD" data-id="3051CD">
-<div class="art"><svg viewBox="0 0 140 140" aria-hidden="true">
-<path class="metal" d="M53 51h34v20h12v9H41v-9h12Z"/><path d="M56 77v41H35m49-41v41h21"/><path class="metal" d="M41 88h58v11H41Z"/><circle cx="35" cy="118" r="6"/><circle cx="105" cy="118" r="6"/>
-<path d="M36 28H104V43H36Z"/><circle class="lit" cx="70" cy="36" r="27"/><circle cx="70" cy="36" r="20"/><path d="M56 27h28v17H56Z M61 39l5-8 5 8h-10m14 2V31q8 0 5 5h-5M55 64h30" fill="none"/></svg></div>
+<div class="art"><img src="icons/units/3051CD.webp" width="240" height="200" alt="" decoding="async"></div>
 <div class="copy"><div class="row">01 · Перепад давления <span class="arrow">→</span></div><h2>Rosemount 3051CD</h2><p>Копланарный фланец · HP и LP, ток 4–20 мА</p></div></a>
 
 <a class="unit" href="units/instruments/index.html#L" data-id="3051L">
-<div class="art"><svg viewBox="0 0 140 140" aria-hidden="true">
-<path class="metal" d="M53 51h34v20h12v9H41v-9h12Z"/><path d="M70 76v28H49M85 78v32h36V34H98"/><path d="M19 48H47V127H19Z"/><path class="lit" d="M19 82h28v45H19Z"/><path class="metal" d="M47 88H55v30H47Z"/>
-<path d="M36 28H104V43H36Z"/><circle class="lit" cx="70" cy="36" r="27"/><circle cx="70" cy="36" r="20"/><path d="M56 27h28v17H56Z M61 39l5-8 5 8h-10m14 2V31q8 0 5 5h-5M55 64h30" fill="none"/></svg></div>
+<div class="art"><img src="icons/units/3051L.webp" width="240" height="200" alt="" decoding="async"></div>
 <div class="copy"><div class="row">02 · Уровень <span class="arrow">→</span></div><h2>Rosemount 3051L</h2><p>Фланцевый разделитель · закрытый сосуд с сухой линией LP</p></div></a>
 
 <a class="unit" href="units/instruments/index.html#CFA" data-id="3051CFA">
-<div class="art"><svg viewBox="0 0 140 140" aria-hidden="true">
-<path class="metal" d="M53 51h34v20h12v9H41v-9h12Z"/><path class="metal" d="M8 92H132V124H8Z"/><path d="M66 74H74V121H66Z M69 97v3m0 5v3m0 5v3 M20 108h28l-6 -6m6 6-6 6"/>
-<path d="M36 28H104V43H36Z"/><circle class="lit" cx="70" cy="36" r="27"/><circle cx="70" cy="36" r="20"/><path d="M56 27h28v17H56Z M61 39l5-8 5 8h-10m14 2V31q8 0 5 5h-5M55 64h30" fill="none"/></svg></div>
+<div class="art"><img src="icons/units/3051CFA.webp" width="240" height="200" alt="" decoding="async"></div>
 <div class="copy"><div class="row">03 · Расход <span class="arrow">→</span></div><h2>Rosemount 3051CFA</h2><p>Зонд Annubar · отбор давления по сечению трубы</p></div></a>
 
 <a class="unit" href="units/instruments/index.html#CFC" data-id="3051CFC">
-<div class="art"><svg viewBox="0 0 140 140" aria-hidden="true">
-<path class="metal" d="M53 51h34v20h12v9H41v-9h12Z"/><path d="M70 69v19"/><circle class="metal" cx="70" cy="107" r="26"/><circle cx="61" cy="98" r="6"/><circle cx="61" cy="116" r="6"/><circle cx="79" cy="98" r="6"/><circle cx="79" cy="116" r="6"/>
-<path d="M36 28H104V43H36Z"/><circle class="lit" cx="70" cy="36" r="27"/><circle cx="70" cy="36" r="20"/><path d="M56 27h28v17H56Z M61 39l5-8 5 8h-10m14 2V31q8 0 5 5h-5M55 64h30" fill="none"/></svg></div>
+<div class="art"><img src="icons/units/3051CFC.webp" width="240" height="200" alt="" decoding="async"></div>
 <div class="copy"><div class="row">04 · Расход <span class="arrow">→</span></div><h2>Rosemount 3051CFC</h2><p>Стабилизирующая диафрагма 405C · четыре отверстия</p></div></a>
 
 <a class="unit" href="units/instruments/index.html#CFP" data-id="3051CFP">
-<div class="art"><svg viewBox="0 0 140 140" aria-hidden="true">
-<path class="metal" d="M53 51h34v20h12v9H41v-9h12Z"/><path class="metal" d="M7 98H133V115H7Z"/><path d="M60 75v23m20-23v23M25 92h5v29h-5ZM110 92h5v29h-5Z"/><circle cx="70" cy="107" r="20"/><circle class="lit" cx="70" cy="107" r="8"/>
-<path d="M36 28H104V43H36Z"/><circle class="lit" cx="70" cy="36" r="27"/><circle cx="70" cy="36" r="20"/><path d="M56 27h28v17H56Z M61 39l5-8 5 8h-10m14 2V31q8 0 5 5h-5M55 64h30" fill="none"/></svg></div>
+<div class="art"><img src="icons/units/3051CFP.webp" width="240" height="200" alt="" decoding="async"></div>
 <div class="copy"><div class="row">05 · Расход <span class="arrow">→</span></div><h2>Rosemount 3051CFP</h2><p>Встроенная диафрагма · трубопровод 1 дюйм</p></div></a>
 </nav>
 <nav id="valves" hidden>
-<a class="unit" data-id="komoto-lv" href="units/lab/index.html#komoto-lv"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><path class="metal" d="M5 63h130v32H5ZM25 54h9v50h-9ZM106 54h9v50h-9Z"/><circle cx="70" cy="79" r="32"/><path class="lit" d="M65 16h10v45l11 12H54l11-12zM42 81h56v7H42z"/><path d="M45 52V34H95V52M70 34V57" fill="none"/><rect x="40" y="6" width="60" height="28" rx="10" fill="#155aba" stroke="#75b5f4"/><path d="M36 21H104" stroke="#7fb8ff" stroke-width="4"/></svg></div><div class="copy"><div class="row">01 · Плунжерный<span class="arrow">→</span></div><h2>2135-LV-301</h2><p>Мембранный привод · ход 30 мм</p></div></a>
-<a class="unit" data-id="komoto-xzv" href="units/lab/index.html#komoto-xzv"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><path class="metal" d="M5 63h130v32H5ZM25 54h9v50h-9ZM106 54h9v50h-9Z"/><path d="M66 20h8v46h-8z"/><circle cx="70" cy="79" r="35"/><ellipse class="lit" cx="70" cy="79" rx="14" ry="31" transform="rotate(32 70 79)"/><rect x="18" y="12" width="98" height="26" rx="7" fill="#155aba" stroke="#75b5f4"/><rect x="55" y="9" width="30" height="32" rx="4" fill="#184485" stroke="#75b5f4"/><path d="M23 16H50M23 33H50M70 42V48" stroke="#bdd5fa"/></svg></div><div class="copy"><div class="row">02 · Дисковый<span class="arrow">→</span></div><h2>2146-XZV-708</h2><p>Поворот диска от 0 до 90°</p></div></a>
-<a class="unit" data-id="ball" href="units/lab/index.html#ball"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><path class="metal" d="M5 63h130v32H5ZM25 54h9v50h-9ZM106 54h9v50h-9Z"/><path d="M64 20h12v46H64z"/><circle class="lit" cx="70" cy="79" r="36"/><circle cx="70" cy="79" r="26"/><path d="M49 66h42v26H49z"/><rect x="9" y="12" width="122" height="26" rx="7" fill="#155aba" stroke="#75b5f4"/><rect x="45" y="11" width="50" height="28" rx="3" class="metal"/><path d="M70 39V46" stroke="#bdd5fa"/></svg></div><div class="copy"><div class="row">03 · Шаровой<span class="arrow">→</span></div><h2>31-XZV-700</h2><p>Шар с проходным отверстием · 6″</p></div></a></nav>
+<a class="unit" data-id="komoto-lv" href="units/lab/index.html#komoto-lv"><div class="art"><img src="icons/units/komoto-lv.webp" width="240" height="200" alt="" decoding="async"></div><div class="copy"><div class="row">01 · Плунжерный<span class="arrow">→</span></div><h2>2135-LV-301</h2><p>Мембранный привод · ход 30 мм</p></div></a>
+<a class="unit" data-id="komoto-xzv" href="units/lab/index.html#komoto-xzv"><div class="art"><img src="icons/units/komoto-xzv.webp" width="240" height="200" alt="" decoding="async"></div><div class="copy"><div class="row">02 · Дисковый<span class="arrow">→</span></div><h2>2146-XZV-708</h2><p>Поворот диска от 0 до 90°</p></div></a>
+<a class="unit" data-id="ball" href="units/lab/index.html#ball"><div class="art"><img src="icons/units/ball.webp" width="240" height="200" alt="" decoding="async"></div><div class="copy"><div class="row">03 · Шаровой<span class="arrow">→</span></div><h2>31-XZV-700</h2><p>Шар с проходным отверстием · 6″</p></div></a></nav>
 <nav id="drives" hidden>
-<a class="unit" data-id="fr" href="units/lab/index.html#fr"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><path class="metal" d="M39 54h62v22H39zM48 54V35q0-12 22-12t22 12v19M48 76h44v32q0 12-22 12t-22-12ZM65 23V9h10v14M65 120v9h10v-9M19 58h20v14H19zM101 58h20v14h-20z"/><circle cx="70" cy="65" r="23"/><path d="M53 68a17 17 0 1 1 34 0M70 66l-10-10M58 90v20m24-20v20"/></svg></div><div class="copy"><div class="row">01 · Подготовка воздуха<span class="arrow">→</span></div><h2>Фильтр-регулятор</h2><p>FR21 / FR31 · фильтр, мембрана и седло</p></div></a>
-<a class="unit" data-id="asd" href="units/lab/index.html#asd"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><rect class="metal" x="9" y="30" width="122" height="80" rx="9"/><rect x="16" y="38" width="108" height="64" rx="6"/><path class="lit" d="M51 46h64v32H51zM24 46h16v48H24z"/><path d="M25 57h15M25 70h15M25 82h15M60 66h10l4-11 5 15 6-10h18"/><circle cx="58" cy="90" r="4" fill="currentColor"/><circle cx="75" cy="90" r="4" fill="currentColor"/><circle cx="92" cy="90" r="4" fill="currentColor"/><circle cx="109" cy="90" r="4" fill="currentColor"/></svg></div><div class="copy"><div class="row">02 · Управление ходом<span class="arrow">→</span></div><h2>Позиционер</h2><p>ASD-5000 · I/P, обратная связь, учебник и журнал</p></div></a>
-<a class="unit" data-id="ts800" href="units/lab/index.html#ts800"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><rect class="metal" x="9" y="30" width="122" height="80" rx="9"/><rect x="16" y="38" width="108" height="64" rx="6"/><path class="lit" d="M51 46h64v32H51zM24 46h16v48H24z"/><path d="M25 57h15M25 70h15M25 82h15M60 66h10l4-11 5 15 6-10h18"/><circle cx="58" cy="90" r="4" fill="currentColor"/><circle cx="75" cy="90" r="4" fill="currentColor"/><circle cx="92" cy="90" r="4" fill="currentColor"/><circle cx="109" cy="90" r="4" fill="currentColor"/></svg></div><div class="copy"><div class="row">02 · Смарт-позиционер<span class="arrow">→</span></div><h2>Позиционер TS800</h2><p>UP, DOWN, ENTER, ESC · автокалибровка, PST, инверсия</p></div></a>
-<a class="unit" data-id="samson" href="units/lab/index.html#samson"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><rect class="metal" x="9" y="30" width="122" height="80" rx="9"/><rect x="16" y="38" width="108" height="64" rx="6"/><path class="lit" d="M51 46h64v32H51zM24 46h16v48H24z"/><path d="M25 57h15M25 70h15M25 82h15M60 66h10l4-11 5 15 6-10h18"/><circle cx="58" cy="90" r="4" fill="currentColor"/><circle cx="75" cy="90" r="4" fill="currentColor"/><circle cx="92" cy="90" r="4" fill="currentColor"/><circle cx="109" cy="90" r="4" fill="currentColor"/></svg></div><div class="copy"><div class="row">02 · Смарт-позиционер<span class="arrow">→</span></div><h2>SAMSON 3730-3</h2><p>Поворотная кнопка и INIT · коды 0–48, адрес HART</p></div></a>
-<a class="unit" data-id="maxonic" href="units/lab/index.html#maxonic"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><rect class="metal" x="9" y="30" width="122" height="80" rx="9"/><rect x="16" y="38" width="108" height="64" rx="6"/><path class="lit" d="M51 46h64v32H51zM24 46h16v48H24z"/><path d="M25 57h15M25 70h15M25 82h15M60 66h10l4-11 5 15 6-10h18"/><circle cx="58" cy="90" r="4" fill="currentColor"/><circle cx="75" cy="90" r="4" fill="currentColor"/><circle cx="92" cy="90" r="4" fill="currentColor"/><circle cx="109" cy="90" r="4" fill="currentColor"/></svg></div><div class="copy"><div class="row">02 · Смарт-позиционер<span class="arrow">→</span></div><h2>Maxonic</h2><p>A/M, ▼, ▲ · калибровка и инверсия по видео</p></div></a>
-<a class="unit" data-id="booster" href="units/lab/index.html#booster"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><path class="metal" d="M22 55q0-19 38-23V17h20v15q38 4 38 23v39H22zM7 72h15v16H7zM118 72h15v16h-15zM46 94h48v15H46z"/><path class="lit" d="M18 53h104v14H18z"/><path d="M70 67v15m-12 0h24M52 115v7m18-7v10m18-10v7"/></svg></div><div class="copy"><div class="row">03 · Расход воздуха<span class="arrow">→</span></div><h2>Усилитель расхода</h2><p>AVB-1133 · сигнал, подача и выхлоп</p></div></a>
-<a class="unit" data-id="sov" href="units/lab/index.html#sov"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><rect class="metal" x="32" y="17" width="76" height="65" rx="10"/><path d="M24 82h92v32H24zM7 91h17v15H7zM116 91h17v15h-17zM63 114h14v14H63z"/><path class="lit" d="M63 27h14v69H63z"/><path d="M47 36h46L47 46h46L47 56h46L47 66h46"/></svg></div><div class="copy"><div class="row">04 · Распределение<span class="arrow">→</span></div><h2>Соленоид 3/2</h2><p>ESV-31C · 24 В DC, нормально закрытый</p></div></a>
-<a class="unit" data-id="esd-ball-rp" href="units/drives/esd-ball-rp/index.html"><div class="art"><svg viewBox="0 0 140 140" aria-hidden="true">
-<rect class="lit" x="8" y="22" width="30" height="34" rx="6"/><rect class="lit" x="102" y="22" width="30" height="34" rx="6"/>
-<path class="metal" d="M36 24h68v30H36z"/><path d="M14 39l4-7 5 14 5-14 5 14 4-7M107 39l4-7 5 14 5-14 5 14 4-7" fill="none"/>
-<rect x="58" y="6" width="24" height="12" rx="3"/><circle cx="70" cy="39" r="8"/>
-<path class="metal" d="M65 54h10v22H65zM6 92h128v24H6z"/>
-<circle cx="70" cy="104" r="24" class="metal"/><circle cx="70" cy="104" r="15"/><path d="M58 104h24"/>
-<rect x="14" y="66" width="18" height="18" rx="3"/><rect x="98" y="66" width="24" height="16" rx="3"/>
-</svg></div><div class="copy"><div class="row">05 · Сборка · ПАЗ<span class="arrow">→</span></div><h2>Комплекс пневмоклапана</h2><p>31-XZV-700 · вся цепь, PST и 15 отказов</p></div></a></nav><nav id="gas" aria-label="Газоанализаторы" hidden>
+<a class="unit" data-id="fr" href="units/lab/index.html#fr"><div class="art"><img src="icons/units/fr.webp" width="240" height="200" alt="" decoding="async"></div><div class="copy"><div class="row">01 · Подготовка воздуха<span class="arrow">→</span></div><h2>Фильтр-регулятор</h2><p>FR21 / FR31 · фильтр, мембрана и седло</p></div></a>
+<a class="unit" data-id="asd" href="units/lab/index.html#asd"><div class="art"><img src="icons/units/asd.webp" width="240" height="200" alt="" decoding="async"></div><div class="copy"><div class="row">02 · Управление ходом<span class="arrow">→</span></div><h2>Позиционер</h2><p>ASD-5000 · I/P, обратная связь, учебник и журнал</p></div></a>
+<a class="unit" data-id="ts800" href="units/lab/index.html#ts800"><div class="art"><img src="icons/units/ts800.webp" width="240" height="200" alt="" decoding="async"></div><div class="copy"><div class="row">02 · Смарт-позиционер<span class="arrow">→</span></div><h2>Позиционер TS800</h2><p>UP, DOWN, ENTER, ESC · автокалибровка, PST, инверсия</p></div></a>
+<a class="unit" data-id="samson" href="units/lab/index.html#samson"><div class="art"><img src="icons/units/samson.webp" width="240" height="200" alt="" decoding="async"></div><div class="copy"><div class="row">02 · Смарт-позиционер<span class="arrow">→</span></div><h2>SAMSON 3730-3</h2><p>Поворотная кнопка и INIT · коды 0–48, адрес HART</p></div></a>
+<a class="unit" data-id="maxonic" href="units/lab/index.html#maxonic"><div class="art"><img src="icons/units/maxonic.webp" width="240" height="200" alt="" decoding="async"></div><div class="copy"><div class="row">02 · Смарт-позиционер<span class="arrow">→</span></div><h2>Maxonic</h2><p>A/M, ▼, ▲ · калибровка и инверсия по видео</p></div></a>
+<a class="unit" data-id="booster" href="units/lab/index.html#booster"><div class="art"><img src="icons/units/booster.webp" width="240" height="200" alt="" decoding="async"></div><div class="copy"><div class="row">03 · Расход воздуха<span class="arrow">→</span></div><h2>Усилитель расхода</h2><p>AVB-1133 · сигнал, подача и выхлоп</p></div></a>
+<a class="unit" data-id="sov" href="units/lab/index.html#sov"><div class="art"><img src="icons/units/sov.webp" width="240" height="200" alt="" decoding="async"></div><div class="copy"><div class="row">04 · Распределение<span class="arrow">→</span></div><h2>Соленоид 3/2</h2><p>ESV-31C · 24 В DC, нормально закрытый</p></div></a>
+<a class="unit" data-id="esd-ball-rp" href="units/drives/esd-ball-rp/index.html"><div class="art"><img src="icons/units/esd-ball-rp.webp" width="240" height="200" alt="" decoding="async"></div><div class="copy"><div class="row">05 · Сборка · ПАЗ<span class="arrow">→</span></div><h2>Комплекс пневмоклапана</h2><p>31-XZV-700 · вся цепь, PST и 15 отказов</p></div></a></nav><nav id="gas" aria-label="Газоанализаторы" hidden>
 
-<a class="unit" style="--accent:#58b6ff" data-id="atom" href="units/gas/index.html#atom">
-<div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><path class="metal" d="M56 77H84V117H56Z"/><path d="M56 99H84M62 105V113M70 105V113M78 105V113"/>
-<path class="metal" d="M25 25H115V44H25Z"/><circle class="lit" cx="70" cy="48" r="37"/>
-<circle cx="70" cy="48" r="29"/><rect x="49" y="38" width="42" height="18" rx="3"/><path d="M57 47H66M72 47H83M64 30h1m5 0h1m5 0h1M68 65H72"/></svg></div>
+<a class="unit" data-id="atom" href="units/gas/index.html#atom">
+<div class="art"><img src="icons/units/atom.webp" width="240" height="200" alt="" decoding="async"></div>
 <div class="copy"><div class="row">01 · IR · CH₄ <span class="arrow">→</span></div><h2>АТОМ</h2><p>Металлический фильтр, один Smart-сенсор и токовая петля</p></div></a>
 
 <a class="unit" data-id="advant" href="units/gas/index.html#advant">
-<div class="art"><svg viewBox="0 0 140 140" aria-hidden="true"><path class="metal" d="M58 67H82V88H58Z"/><rect class="lit" x="48" y="85" width="44" height="41" rx="8"/><path d="M48 99H92M55 126L62 133H78L85 126M58 115h2m9 0h2m9 0h2"/>
-<path class="metal" d="M25 25H115V44H25Z"/><circle class="lit" cx="70" cy="48" r="37"/>
-<circle cx="70" cy="48" r="29"/><rect x="49" y="38" width="42" height="18" rx="3"/><path d="M57 47H66M72 47H83M64 30h1m5 0h1m5 0h1M68 65H72"/></svg></div>
+<div class="art"><img src="icons/units/advant.webp" width="240" height="200" alt="" decoding="async"></div>
 <div class="copy"><div class="row">02 · IR + EC · CH₄ и CO <span class="arrow">→</span></div><h2>ЭРИС Advant 2</h2><p>Два канала, общие пороговые реле и потеря связи с сенсором</p></div></a>
 </nav>
 <nav id="communicators" aria-label="Коммуникаторы" hidden>
 <a class="unit" data-id="trex" href="units/communicators/index.html" data-keywords="Emerson Трекс Харт 3051T DVC 6200">
-<div class="art"><svg viewBox="0 0 140 140" aria-hidden="true">
-<path fill="none" d="M56 19v-5q0-9-13-9H29Q14 5 14 21v60q0 12 11 12h7M84 19v-5q0-9 13-9h12q17 0 17 17v38q0 12-10 12h-9"/>
-<path class="metal" d="M51 12h10v12H51zm28 0h10v12H79z"/>
-<rect x="32" y="19" width="76" height="111" rx="11"/><rect class="lit" x="40" y="29" width="60" height="68" rx="5"/>
-<path fill="none" d="M46 66a24 24 0 0 1 48 0M70 66l12-15M49 78h42M49 86h26"/>
-<circle cx="70" cy="66" r="3"/><circle class="metal" cx="70" cy="113" r="9"/><path d="M43 109h11m-11 7h11m32-7h11m-11 7h11"/>
-</svg></div>
+<div class="art"><img src="icons/units/trex.webp" width="240" height="200" alt="" decoding="async"></div>
 <div class="copy"><div class="row">01 · HART <span class="arrow">→</span></div><h2>AMS Trex</h2><p>HART · Rosemount 3051 и Fisher DVC6200</p></div></a>
 <a class="unit" data-id="sg004a" href="units/communicators/sg004a.html" data-keywords="Фнирси SG004 SG-004 калибратор 4–20 мА XMT генератор сигналов Pt100 ШИМ">
-<div class="art"><svg viewBox="0 0 140 140" aria-hidden="true">
-<rect x="28" y="13" width="84" height="116" rx="14"/><path d="M43 13V6h6v7m10 0V6h6v7m10 0V6h6v7m10 0V6h6v7"/>
-<rect class="lit" x="39" y="29" width="62" height="47" rx="4"/><path fill="none" d="M45 55h9V43h12v17h12V43h11v12h7M41 88h13m-13 12h13m-13 12h13"/>
-<rect class="metal" x="65" y="84" width="36" height="32" rx="5"/><circle cx="83" cy="100" r="6"/></svg></div>
+<div class="art"><img src="icons/units/sg004a.webp" width="240" height="200" alt="" decoding="async"></div>
 <div class="copy"><div class="row">02 · 4–20 мА <span class="arrow">→</span></div><h2>FNIRSI SG-004A</h2><p>27 уроков · ток, напряжение, Ω, частота и ШИМ</p></div></a>
 </nav>
 </div><p class="empty" id="noMatch" hidden>Ничего не найдено. Измените запрос или выберите «Все».</p>

@@ -20,30 +20,31 @@ button{touch-action:manipulation;cursor:pointer}button:disabled{opacity:.42}
 #log{font:12px/1.6 var(--f-mono);max-height:270px;overflow:auto}
 #hmi{margin-top:10px}
 #mission{flex:1;min-height:38px}
-.case{isolation:isolate;position:relative;display:grid;grid-template-columns:9% 29% 62%;background:linear-gradient(125deg,#453f47,#281f2b 82%);border:6px solid #53606a;border-radius:16px;box-shadow:inset 0 0 0 3px #10131a,0 6px 12px #02070c70;padding:9px 5px 10px 0;margin:11px auto 0;max-width:610px;overflow:hidden;container-type:inline-size}
-.unitFace{background:linear-gradient(120deg,#51454e,#302731);border:2px solid #655964;box-shadow:-5px 3px 4px #140f18;border-radius:5px;padding:1.9cqw 2cqw;min-width:0;text-align:center}
-.unitFace>small{font:600 2.3cqw var(--f-mono);color:#e1d7d2;display:block;margin-bottom:1.6cqw}
-#lcd{display:grid;grid-template-columns:19% 81%;color:#17251f;border:1cqw solid #211c22;background:linear-gradient(125deg,#abb596,#dee3c3 58%,#adb59c);box-shadow:inset 1px 3px 6px #1921148c;font-family:var(--f-mono);padding:1cqw;min-height:29cqw}
-#indicators{display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:bold 2.7cqw/1.12 var(--f-mono);opacity:.97}
-#indicators i{font-style:normal;opacity:.08}#indicators .lit{opacity:1}
-#reading{min-width:0;text-align:right}
-.pv{display:flex;justify-content:space-between;align-items:end;line-height:1.2}
-#what,.pv small{font:bold 3.4cqw var(--f-mono);color:inherit}
-#digits{font:500 10cqw/1.2 var(--f-mono);letter-spacing:-.8cqw;transform:skew(-4deg);margin-right:1cqw}
-#flags{min-height:4cqw;font-size:3cqw;line-height:1;white-space:pre}
-#legendLCD{border-top:1px solid #56604e;margin-top:1cqw;padding-top:1cqw;font:550 6.7cqw/1.25 var(--f-mono);letter-spacing:-.38cqw;white-space:pre;transform:skew(-3deg)}
-.keys{display:flex;margin-top:1cqw;gap:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.keys button{width:25%;background:none;color:#eee;border:0;padding:0;font:600 4.1cqw system-ui;min-height:44px;touch-action:none}
-.keys button:after{content:'';display:block;width:10.3cqw;height:10.3cqw;border-radius:50%;margin:1cqw auto 0;background:linear-gradient(140deg,#ff953b,#d75606);box-shadow:0 2px 3px #0f0b0c,inset 1px 1px 2px #ffc063,0 0 0 1px #46260f}
-.keys button:active:after,.keys button.down:after{transform:translateY(2px);background:#ffbb5b;box-shadow:0 0 10px #ff8e27}
-#terms{display:flex;flex-direction:column;justify-content:space-evenly}
-.bank{display:flex;align-items:center;font:3cqw/1.16 var(--f-mono);color:#ddd;gap:1.7cqw}
-.bank span{white-space:pre-line}.bank small{writing-mode:vertical-rl;font-size:2.55cqw;color:#e3dfe4}
-.bank b{padding:.45cqw 1cqw;background:linear-gradient(90deg,#2c543c,#58955b);box-shadow:0 0 0 1px #1e2823}
-.bank i{display:block;margin:.56cqw;width:3cqw;height:3cqw;border-radius:50%;background:linear-gradient(45deg,#7e8d8a,#b8c2b9 40%,#293732 41% 56%,#b1bdb7 57%,#626a60);box-shadow:0 0 0 1px #1d3930}
-.wires{background:#12131b;position:relative;z-index:-1}
-.wires i{position:absolute;top:-2%;left:-55%;width:190%;height:62%;border:1.75cqw solid #b1b6b5;border-radius:0 0 0 70%;border-top:none;border-right:none}
-.wires i:nth-child(2){height:70%;border-color:#b5342b;left:-88%}.wires i:nth-child(3){height:77%;border-color:#cbbb5b;left:-104%;width:209%}
+/* Лицевые панели: рисунок SVG, поверх — живой ЖК и прозрачные кнопки. Поле рисунка 1000 единиц = 100cqw */
+.case{isolation:isolate;position:relative;margin:11px auto 0;max-width:610px;overflow:hidden;container-type:inline-size;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.fpCase{border-radius:16px;filter:drop-shadow(0 6px 9px #0008)}
+.fp{position:relative}
+.fpArt{display:block;width:100%;height:auto;pointer-events:none}
+.fpKeys{position:absolute;display:flex}
+#hmi .fpKeys button{flex:1;min-width:0;min-height:0;margin:0;padding:0;background:none;border:0;box-shadow:none;border-radius:2.4cqw;touch-action:none;position:relative}
+#hmi .fpKeys button:focus-visible{outline:3px solid var(--fluid);outline-offset:-3px}
+.fpKey .cap{transition:transform 70ms}
+.fp:has([data-key=U]:is(.down,:active)) [part=kU] .cap,.fp:has([data-key=D]:is(.down,:active)) [part=kD] .cap,.fp:has([data-key=M]:is(.down,:active)) [part=kM] .cap,.fp:has([data-key=E]:is(.down,:active)) [part=kE] .cap,.fp:has([data-key=X]:is(.down,:active)) [part=kX] .cap,.fp:has([data-key=P]:is(.down,:active)) [part=kP] .cap,.fp:has([data-key=I]:is(.down,:active)) [part=kI] .cap{transform:translateY(4px);filter:brightness(.78)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.seg{display:block;height:1em;width:auto;margin-left:auto;stroke:#20332d;fill:#20332d;stroke-width:7;stroke-linecap:round}
+.seg circle{stroke:none}
+
+/* ASD-5000 */
+.asdKeys{left:32.9cqw;top:40.2cqw;width:61.2cqw;height:15.6cqw}
+#lcd{left:34.8cqw;top:13.4cqw;width:57.2cqw;height:23.6cqw;display:grid;grid-template-columns:18% 82%;padding:.9cqw 1.3cqw}
+#indicators{display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:bold 2.45cqw/1.08 var(--f-mono)}
+#indicators i{font-style:normal;opacity:.12}#indicators .lit{opacity:1}
+#reading{min-width:0;display:flex;flex-direction:column;justify-content:space-between}
+#flags{min-height:3cqw;font-size:2.9cqw;line-height:1;white-space:pre;text-align:right}
+.pv{display:flex;align-items:flex-end;gap:1.2cqw}
+#what,.pv small{font:bold 3.3cqw/1 var(--f-mono);color:inherit}
+.pv #digits{flex:1;min-width:0;font:600 9.4cqw/1 var(--f-mono);text-align:right}
+#legendLCD{border-top:1px solid #2b3f3866;padding-top:.6cqw;font:600 5.7cqw/1.12 var(--f-mono);letter-spacing:-.2cqw;white-space:pre;text-align:right}
 #held{height:100%;background:var(--wire);width:0}
 #guide{padding:9px 10px;min-height:4.5em;margin:6px 0;border-radius:8px;background:var(--bg);font-size:13px;line-height:1.42}
 #preflight{display:flex;gap:4px;margin-bottom:8px}
@@ -90,79 +91,48 @@ button{touch-action:manipulation;cursor:pointer}button:disabled{opacity:.42}
 #tabs.many button:nth-child(-n+3){grid-column:span 4}
 
 /* Общий ЖК и подсказки по кнопкам */
-.lcdG{color:#17251f;border:1cqw solid #211c22;background:linear-gradient(125deg,#abb596,#dee3c3 58%,#adb59c);box-shadow:inset 1px 3px 6px #1921148c;font-family:var(--f-mono);padding:1.2cqw 1.6cqw;min-width:0;overflow:hidden}
+.lcdG{color:#1d302a;background:none;font-family:var(--f-mono);min-width:0;overflow:hidden}
+.fpLcd{position:absolute}
+.fpLcd:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(160deg,#fff2 0 38%,#fff0 38.5%);box-shadow:inset 1px 2px 5px #1119}
 .blink{animation:lcdBlink 1s steps(1) infinite}
 @keyframes lcdBlink{50%{opacity:.15}}
 #hmi [data-key].cue{outline:3px solid var(--fluid);outline-offset:2px;border-radius:12px;animation:cue 1.4s ease-in-out infinite}
 @keyframes cue{50%{outline-color:transparent}}
 @media(prefers-reduced-motion:reduce){.blink,#hmi [data-key].cue{animation:none}}
 
-/* TS800: светлый корпус, клеммы слева, ЖК и четыре кнопки справа */
-.case.tsCase{grid-template-columns:33% 13% 54%;background:linear-gradient(125deg,#eef0f2,#c8cdd3);border-color:#8f98a1;box-shadow:inset 0 0 0 3px #b2b9c0,0 6px 12px #02070c70;padding:2.2cqw 2cqw 1.4cqw;color:#3a4148;gap:1cqw 0}
-.tsTerm{display:flex;flex-direction:column;gap:1.6cqw;min-width:0}
-.tsAl{display:grid;grid-template-columns:1fr 1fr;font:600 2.6cqw var(--f-mono);text-align:center}
-.tsAl b{grid-column:1/-1;display:flex;justify-content:space-around;background:linear-gradient(#5fb36d,#2f7f43);padding:1cqw;border-radius:.6cqw;box-shadow:0 1px 0 #1d4f2a}
-.tsAl small{grid-column:1/-1;font-size:2.4cqw}
-.tsBlk{display:flex;gap:1.4cqw;align-items:stretch}
-.tsBlk b{display:flex;flex-direction:column;justify-content:space-between;background:#16181b;padding:1cqw;border-radius:.6cqw}
-.tsBlk span{font:600 2.6cqw/2.05 var(--f-mono)}
-.tsAl i,.tsBlk i,.smBank i,.mxBank i{display:block;width:3.4cqw;height:3.4cqw;border-radius:50%;background:radial-gradient(circle,#4a4f55 18%,#c8ced3 22% 55%,#7f868c 60%);box-shadow:0 0 0 1px #0007}
-.tsBlk i{margin:.4cqw 0}
-.tsNote{font:2.2cqw/1.3 var(--f-mono);opacity:.8}
-.tsMid{display:flex;flex-direction:column;align-items:center;gap:2cqw;font:600 2.4cqw var(--f-mono);padding-top:2cqw}
-.tsShaft{width:7cqw;height:7cqw;border-radius:50%;background:radial-gradient(circle,#c7ccd0 20%,#1f5b3c 24% 70%,#11351f 74%);margin-top:3cqw}
-.tsFace{min-width:0}
-.tsLcd{min-height:24cqw;display:flex;flex-direction:column;gap:.5cqw}
-.tsIcons{display:flex;flex-wrap:wrap;gap:.4cqw 1.2cqw;font:700 1.9cqw var(--f-mono)}
-.tsIcons i,.smIcons i{font-style:normal;opacity:.1}.tsIcons .lit,.smIcons .lit{opacity:1}
-.tsTop{display:flex;justify-content:space-between;font:600 2.3cqw var(--f-mono);min-height:2.8cqw}
-.tsMain{display:flex;justify-content:flex-end;align-items:baseline;gap:1cqw;min-height:8cqw}
-.tsVal{font:500 8.4cqw/1 var(--f-mono);letter-spacing:-.5cqw;transform:skew(-4deg)}
-.tsUnit{font:700 2.6cqw var(--f-mono);min-width:3cqw}
-.tsBar{height:1.1cqw;background:#0001;border-radius:1cqw;overflow:hidden}.tsBar i{display:block;height:100%;width:0;background:#17251f}
-.tsText{font:600 5.2cqw/1.1 var(--f-mono);letter-spacing:-.2cqw;white-space:pre;text-align:center;border-top:1px solid #56604e;padding-top:.6cqw;min-height:6cqw}
-.tsKeys{display:flex;margin-top:1.4cqw;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.tsKeys button{flex:1;min-width:0;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:0;padding:0;color:#2d343b;font:700 4.6cqw system-ui;touch-action:none;background:radial-gradient(circle at 50% 38%,#fff 0 22%,#e3e7ea 23% 40%,transparent 41%)}
-.tsKeys span{font:600 2.2cqw var(--f-mono);margin-top:.4cqw}
-.tsKeys button.down,.tsKeys button:active{background:radial-gradient(circle at 50% 40%,#d4dadf 0 40%,transparent 41%)}
-.tsWarn{grid-column:1/-1;margin:0;font:2.3cqw/1.3 var(--f-ui);color:#4a3a14}
+/* TS800 */
+.tsLcd{left:46.8cqw;top:8cqw;width:46.4cqw;height:26cqw;padding:1.1cqw 1.3cqw .8cqw;display:flex;flex-direction:column;justify-content:space-between}
+.tsIcons,.smIcons{display:flex;justify-content:space-between;font:700 2.7cqw/1.15 var(--f-mono);letter-spacing:-.12cqw}
+.tsIcons i,.smIcons i{font-style:normal;opacity:.12}.tsIcons .lit,.smIcons .lit{opacity:1}
+.tsMain{display:flex;align-items:flex-end;gap:.9cqw}
+.tsTop{display:grid;align-content:space-between;align-self:stretch;font:700 2.7cqw/1.15 var(--f-mono);min-height:9cqw;white-space:nowrap}
+.tsTop small{font:inherit}
+.tsVal{flex:1;min-width:0;font:600 9cqw/1 var(--f-mono);text-align:right}
+.tsUnit{font:700 3cqw/1 var(--f-mono);min-width:3.6cqw}
+.tsBar,.smBar{height:1.1cqw;background:#1d302a1c;border-radius:1cqw;overflow:hidden}.tsBar i,.smBar i{display:block;height:100%;width:0;background:#1d302a}
+.tsText{font:700 5.6cqw/1.12 var(--f-mono);letter-spacing:-.1cqw;white-space:pre;text-align:center;border-top:1px solid #2b3f3866;padding-top:.4cqw;min-height:6.6cqw}
+.tsKeys{left:43.6cqw;top:38.4cqw;width:52.8cqw;height:15.8cqw}
+.tsWarn{margin:0;padding:1.6cqw 3cqw 1.8cqw;font:600 max(11px,2.5cqw)/1.35 var(--f-ui);color:#ffd98a;background:#2a2415}
 
-/* SAMSON 3730-3: клеммы и дроссель слева, ЖК, поворотная кнопка, INIT и переключатель */
-.case.smCase{grid-template-columns:26% 74%;background:linear-gradient(125deg,#5d6872,#2c3640);border-color:#6f7d88;padding:2.2cqw 2cqw 2cqw 1.5cqw;color:#e8edf1;gap:0 2cqw}
-.smTerm{display:flex;flex-direction:column;justify-content:space-between;gap:2cqw}
-.smBank,.mxBank{display:flex;align-items:center;gap:1.4cqw;font:600 2.6cqw/1.6 var(--f-mono)}
-.smBank b,.mxBank b{display:flex;flex-direction:column;gap:1cqw;padding:1cqw;background:linear-gradient(90deg,#2c543c,#58955b);border-radius:.6cqw}
-.smBank small,.mxBank small{writing-mode:vertical-rl;font-size:2.2cqw;opacity:.85}
-.smBank.dim{opacity:.45}
-.smQ{display:flex;align-items:center;gap:1.4cqw;font:700 2.8cqw var(--f-mono)}
-.smQ i{width:6cqw;height:6cqw;border-radius:50%;background:radial-gradient(circle,#2b3339 0 18%,#a9b3bb 20% 60%,#59636b 64%);box-shadow:0 1px 2px #000a}
-.smFace{min-width:0;display:flex;flex-direction:column;gap:2cqw}
-.smLcd{min-height:20cqw;display:flex;flex-direction:column;gap:.8cqw;transition:transform .3s}
+/* SAMSON 3730-3 */
+.smLcd{left:29.2cqw;top:8cqw;width:62.8cqw;height:19.6cqw;padding:1.1cqw 1.8cqw;display:flex;flex-direction:column;justify-content:space-between;transition:transform .3s}
 .smLcd.rot{transform:rotate(180deg)}
-.smIcons{display:flex;gap:1.6cqw;flex-wrap:wrap;font:700 2.2cqw var(--f-mono)}
-.smRow{display:flex;align-items:baseline;gap:1.4cqw}
-.smCode{font:700 2.8cqw var(--f-mono);min-width:10cqw}
-.smVal{flex:1;text-align:right;font:500 9cqw/1.05 var(--f-mono);letter-spacing:-.4cqw;transform:skew(-4deg);white-space:nowrap}
-.smUnit{font:700 3cqw var(--f-mono);min-width:3cqw}
-.smBar{height:1.2cqw;background:#0001;border-radius:1cqw;overflow:hidden}.smBar i{display:block;height:100%;width:0;background:#17251f}
-.smCtl{display:flex;align-items:center;justify-content:space-between;gap:2cqw}
-.smKnob{position:relative;display:flex;align-items:center;width:34cqw;height:22cqw;border-radius:11cqw;background:radial-gradient(circle at 50% 45%,#4f5a63,#1e262d 70%);box-shadow:0 2px 5px #000b,inset 0 1px 1px #fff3;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.smKnob button{flex:1;height:100%;min-height:44px;background:none;border:0;color:#e9eef2;font:700 6cqw system-ui;touch-action:none;padding:0}
-.smKnob .smPress{flex:0 0 13cqw;height:13cqw;min-height:44px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#8f9ba4,#38434c);font-size:3.4cqw;box-shadow:0 2px 3px #000a}
-.smKnob button.down,.smKnob button:active{color:var(--fluid)}
-.smKnob .smPress.down,.smKnob .smPress:active{transform:translateY(1px);background:#6f7b84}
-.smSide{display:flex;flex-direction:column;align-items:stretch;gap:2cqw;min-width:0;flex:1}
-.smInit{min-height:44px;border-radius:2cqw;background:#1b2228;color:#ffd257;border:2px solid #44515a;font:700 3.2cqw var(--f-mono);touch-action:none}
-.smInit.down,.smInit:active{background:#3a4650}
-.smSlide{position:relative;display:grid;grid-template-columns:1fr 6cqw 1fr;align-items:center;gap:1cqw;min-height:44px;padding:1cqw;background:#1b2228;border:1px solid #44515a;border-radius:2cqw;color:#e8edf1;font:600 2.1cqw/1.1 var(--f-mono);touch-action:manipulation}
-.smSlide i{height:4cqw;border-radius:2cqw;background:#55616b;position:relative}
-.smSlide i:after{content:'';position:absolute;top:-.4cqw;left:-.2cqw;width:3.2cqw;height:4.8cqw;border-radius:1cqw;background:#ffd257;transition:left .2s}
-.smSlide.atc i:after{left:3cqw}
-.smSlide span:first-child{opacity:1}.smSlide span:last-child{opacity:.4}
-.smSlide.atc span:first-child{opacity:.4}.smSlide.atc span:last-child{opacity:1}
+.smIcons{font-size:2.9cqw}
+.smRow{display:flex;align-items:flex-end;gap:1.4cqw}
+.smCode{font:700 3.4cqw/1 var(--f-mono);min-width:13cqw}
+.smVal{flex:1;min-width:0;text-align:right;font:600 9.6cqw/1 var(--f-mono);letter-spacing:-.3cqw;white-space:nowrap}
+.smUnit{font:700 3.4cqw/1 var(--f-mono);min-width:3.4cqw}
+.smKnob{left:27cqw;top:34.6cqw;width:41.8cqw;height:22cqw}
+#hmi .smKnob .smPress{flex:0 0 15.4cqw;border-radius:5cqw}
+.smSide{left:70.6cqw;top:32.2cqw;width:23.4cqw;height:27.2cqw;flex-direction:column;gap:1cqw}
+#hmi .smSlide{display:grid;grid-template-columns:1fr 5.6cqw 1fr;align-items:center;gap:.5cqw;padding:0 .7cqw;color:#e8edf1;font:700 2.1cqw/1.2 var(--f-ui)}
+.smSlide i{height:4cqw;border-radius:2cqw;background:#080a0c;box-shadow:inset 0 1px 2px #000,0 1px 0 #fff3;position:relative}
+.smSlide i:after{content:'';position:absolute;top:-.3cqw;left:0;width:2.8cqw;height:4.6cqw;border-radius:.8cqw;background:linear-gradient(90deg,#c9971c,#ffe08a 45%,#d79f1e);box-shadow:0 1px 2px #000;transition:left .2s}
+.smSlide.atc i:after{left:2.8cqw}
+.smSlide span:last-child{opacity:.4}.smSlide.atc span:first-child{opacity:.4}.smSlide.atc span:last-child{opacity:1}
 
 /* Maxonic — лицевая панель по фото, область кадра 985 × 654 */
-.case.mxCase{display:block;width:100%;padding:0;border:0;border-radius:6px;background:#15171a;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.case.mxCase{display:block;width:100%;padding:0;border:0;border-radius:6px;background:#15171a;}
 .mxFace{display:block;width:100%;height:auto;pointer-events:none}
 .mxKeys{position:absolute;inset:54% 24.7% 13% 37.9%;display:flex}
 #hmi .mxKeys button{flex:1;min-width:0;min-height:0;margin:0;padding:0;background:transparent;border:0;box-shadow:none;touch-action:none;position:relative}

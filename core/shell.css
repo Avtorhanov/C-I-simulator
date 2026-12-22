@@ -1,0 +1,83 @@
+/* Единый вид стендов. Подключается последним, после стилей стенда.
+   Правила: выбранный режим — сплошная заливка; включаемый слой (подписи, замедление) — контур;
+   служебные кнопки — иконки из одного набора; показания — моноширинные цифры. */
+:root{
+ --r-card:14px;--r-btn:10px;--tap:44px;
+ --accent:var(--fluid);--on-accent:var(--bg);
+ --tint:color-mix(in srgb,var(--accent) 12%,var(--panel));
+ --edge:color-mix(in srgb,var(--accent) 60%,var(--line));
+}
+
+/* Шапка: назад · название и раздел · справка */
+header.shell{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:4px;margin:0 0 8px;padding:0;min-height:46px;height:auto;max-width:none}
+header.shell .headTitle{grid-column:2;text-align:center;min-width:0;line-height:1.25}
+header.shell .headTitle :is(b,strong){display:block;margin:0;padding:0;border:0;font:700 18px/1.25 var(--f-ui);letter-spacing:-.02em;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header.shell .headTitle small{display:block;font:500 12px/1.3 var(--f-ui);letter-spacing:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header.shell .headTools{display:flex;gap:4px;justify-content:flex-end}
+header :is(.back,#info){min-height:42px;min-width:42px;margin:0}
+
+/* Иконки служебных кнопок. Текст остаётся в разметке, рисунок берётся по aria-label. */
+:where(a.back,#info,button[aria-label]){--i:none}
+a.back{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12H4m7-7-7 7 7 7'/%3E%3C/svg%3E")}
+#info{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5.5M12 7.5v.1'/%3E%3C/svg%3E")}
+button[aria-label="На весь экран"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'/%3E%3C/svg%3E")}
+button[aria-label="Свернуть"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4v5H4M15 4v5h5M15 20v-5h5M9 20v-5H4'/%3E%3C/svg%3E")}
+button:is([aria-label="Исходный ракурс"],[aria-label="Начальный вид"]){--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 3 8 4.5v9L12 21l-8-4.5v-9ZM4 7.500l8 4.500 8-4.500M12 12v9'/%3E%3C/svg%3E")}
+button[aria-label="Приблизить"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.500' cy='10.500' r='6.500'/%3E%3Cpath d='m15.500 15.500 5 5M10.500 7.800v5.400M7.800 10.500h5.400'/%3E%3C/svg%3E")}
+button[aria-label="Отдалить"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.500' cy='10.500' r='6.500'/%3E%3Cpath d='m15.500 15.500 5 5M7.800 10.500h5.400'/%3E%3C/svg%3E")}
+button[aria-label="Пауза"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M8.500 6v12M15.500 6v12'/%3E%3C/svg%3E")}
+button[aria-label="Продолжить"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23000' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M8 5.500v13l10.500-6.500Z'/%3E%3C/svg%3E")}
+button[aria-label="Начать задание заново"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19.500 12a7.500 7.500 0 1 1-2.200-5.300L20 9.400M20 4.500v5h-5'/%3E%3C/svg%3E")}
+:is(a.back,#info,button:is([aria-label="На весь экран"],[aria-label="Свернуть"],[aria-label="Исходный ракурс"],[aria-label="Начальный вид"],[aria-label="Приблизить"],[aria-label="Отдалить"],[aria-label="Пауза"],[aria-label="Продолжить"],[aria-label="Начать задание заново"])){position:relative;font-size:0!important;line-height:0;text-decoration:none}
+:is(a.back,#info,button:is([aria-label="На весь экран"],[aria-label="Свернуть"],[aria-label="Исходный ракурс"],[aria-label="Начальный вид"],[aria-label="Приблизить"],[aria-label="Отдалить"],[aria-label="Пауза"],[aria-label="Продолжить"],[aria-label="Начать задание заново"]))::before{content:"";position:absolute;inset:0;margin:auto;width:20px;height:20px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+:is(a.back,#info)::before{width:23px;height:23px}
+header :is(a.back,#info){background:none;border:0;color:var(--ink);padding:0}
+header :is(a.back,#info):hover{color:var(--accent)}
+
+/* Панель вида над сценой: одинаковая высота, кнопки управления камерой прижаты вправо */
+#scene>.tools:first-child,#studio>.tools:first-child{justify-content:flex-start;gap:5px;min-height:38px}
+:is(#scene,#studio)>.tools:first-child :is(#labels,#home,#full,.zoom button,#zoom button){min-height:38px;min-width:36px}
+#scene>.tools:first-child #labels{margin-left:auto}
+#scene>.tools:first-child .zoom,#studio #zoom{gap:4px;background:none;border:0;padding:0}
+#studio #zoom button{background:var(--chip)!important;border:1px solid var(--line)!important}
+#scene>.tools:first-child :is(#three,#two){min-width:44px;min-height:38px;font-size:13px}
+#studio>.tools:first-child .right{margin-left:auto}
+#studio .switch{gap:5px;padding:0;border:0;background:none}
+#studio .switch button{min-height:38px;min-width:44px;background:var(--chip)!important;border:1px solid var(--line)!important}
+#studio .switch button[aria-pressed=true]{background:var(--accent)!important;border-color:transparent!important}
+
+/* Слой включён — контур, режим выбран — заливка */
+button:is(#labels,#slow,#link,#hint,#focus,#safe,[data-v=xray],[data-v=explode])[aria-pressed=true],
+#studio button#labels[aria-pressed=true]{background:var(--tint);color:var(--accent);border-color:var(--edge)}
+#studio #parts button[aria-pressed=true]{background:var(--tint)!important;color:var(--accent);box-shadow:inset 0 0 0 1px var(--edge)}
+#studio :is(#modes,#parts){gap:4px;padding:0;border:0;background:none}
+#studio :is(#modes,#parts) button{background:var(--chip)!important;border:1px solid var(--line)!important;border-radius:var(--r-btn);min-height:37px}
+#studio #modes button[aria-pressed=true]{background:var(--accent)!important;border-color:transparent!important}
+
+/* Показания: один шрифт цифр во всех стендах */
+:is(.hero,#amps,#readout,#mini,output,.metric strong,#percent,#stemValue,#airValue,#pvmini,.read b){font-variant-numeric:tabular-nums}
+.metric strong,.hero{font-family:var(--f-ui)!important;font-weight:700!important;letter-spacing:-.03em!important}
+.metric strong{font-size:clamp(32px,9vw,46px);line-height:1.1}
+aside .eyebrow{letter-spacing:.04em}
+.esdcmd{margin:10px 0}
+
+/* Карточки и поля */
+:is(#scene,#studio):not(.full),.panel,aside>section,footer section{border-radius:var(--r-card)}
+:is(button,select){border-radius:var(--r-btn)}
+
+/* Ползунок */
+input[type=range]{--track:color-mix(in srgb,var(--ink) 16%,var(--panel));-webkit-appearance:none;appearance:none;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--accent) var(--fill,0%),var(--track) var(--fill,0%))}
+input[type=range]::-moz-range-track{height:6px;border-radius:6px;background:var(--track)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:6px;background:var(--accent)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:var(--accent);border:3px solid var(--panel);box-shadow:0 0 0 1.5px var(--accent)}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--accent);border:3px solid var(--panel);box-shadow:0 0 0 1.5px var(--accent)}
+
+/* Сцена: мягкий свет и пол, одинаковые для 3D и схем */
+:root{--stage:radial-gradient(ellipse 78% 58% at 50% 42%,color-mix(in srgb,var(--air) 20%,var(--panel)),transparent 72%),linear-gradient(color-mix(in srgb,var(--air) 4%,var(--panel)),var(--panel) 62%,color-mix(in srgb,var(--bg) 45%,var(--panel)))}
+#marks :is(span,b){border-radius:7px}
+dialog{border-radius:16px}
+@media(max-width:370px){#scene>.tools:first-child :is(#three,#two){min-width:36px}:is(#scene,#studio)>.tools:first-child :is(#home,#full,.zoom button,#zoom button){min-width:31px}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* Панель ASD-5000: отступ между вкладками вида и строкой задания */
+.panelMode #views:not([hidden]){margin-bottom:8px}

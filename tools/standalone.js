@@ -4,6 +4,10 @@ const read=p=>fs.readFileSync(path.resolve(__dirname,'..',p),'utf8');
 let catalog=read('index.html').replace(/<link [^>]+>/g,'')
  .replace('</head>',()=>'<style>'+read('core/theme.css')+'</style></head>')
  .replace(/function unavailable\(\)[\s\S]*?<\/script>/,"statusEl.textContent='Автономная версия';statusEl.dataset.ok='';</script>");
+for(const item of JSON.parse(read('units/index.json'))){
+ const file='icons/units/'+item.id+'.webp';
+ catalog=catalog.replace('"'+file+'"',()=>'"data:image/webp;base64,'+fs.readFileSync(path.resolve(__dirname,'..',file)).toString('base64')+'"');
+}
 const files={},pages={};
 for(const item of JSON.parse(read('units/index.json'))){
  const p=item.path.split('#')[0],dir=path.posix.dirname(p);

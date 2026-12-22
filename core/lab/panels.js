@@ -21,11 +21,124 @@ function base(dev){
  return E;
 }
 
+/* ───────────── Общая графика лицевых панелей: металл, винты, клеммы, ЖК ───────────── */
+const grad=(id,colors,axis='x')=>'<linearGradient id="mx-'+id+'" '+(axis==='y'?'x2="0" y2="1"':axis==='d'?'x2="1" y2="1"':'')+'>'+colors.split(' ').map((c,i,a)=>'<stop offset="'+i/(a.length-1)+'" stop-color="#'+c+'"/>').join('')+'</linearGradient>';
+const range=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
+const paint=c=>c.startsWith('#')?c:'url(#mx-'+c+')';
+const rect=(x,y,w,h,r,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${paint(c)}"/>`;
+const dot=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${paint(c)}"/>`;
+const wire=(d,c,w=10)=>`<g stroke-linecap="round" fill="none"><path d="${d}" transform="translate(0 4)" stroke="#0008" stroke-width="${w+3}"/><path d="${d}" stroke="#1119" stroke-width="${w+1}"/><path d="${d}" stroke="${c}" stroke-width="${w-1}"/><path d="${d}" transform="translate(0 ${-w*.18})" stroke="#fff5" stroke-width="${w*.26}"/></g>`;
+const screw=(x,y,a=0)=>`<g transform="translate(${x} ${y}) rotate(${a})">${dot(0,0,20,'#08090a')+dot(0,0,17,'metal')+dot(0,0,14,'steel')}<path d="M-10 -3H-3V-10H3V-3H10V3H3V10H-3V3H-10Z" fill="#24231f" stroke="#eee9"/></g>`;
+const plug=(x,y,colors,side=1)=>`<g transform="translate(${x} ${y}) scale(${side} 1)">${rect(-35,-19,55,colors.length*17+22,4,'#0a0c0d')+rect(-24,-15,37,colors.length*17+13,3,'ivory')+range(colors.length,i=>rect(-25,i*17-6,29,13,2,'#645f54'))+rect(4,-13,7,colors.length*17+8,1,'#fffef1')}</g>`;
+const slot=(x,y,a=0,r=15)=>`<g transform="translate(${x} ${y}) rotate(${a})">${dot(0,0,r+3,'#0007')+dot(0,0,r,'metal')+dot(0,0,r-3,'steel')}<path d="M${4-r} 0H${r-4}" stroke="#2b2a26" stroke-width="${r*.27}"/></g>`;
+const label=(x,y,text,size=30,fill='#fff',anchor='start',extra='')=>`<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" ${extra}>${text}</text>`;
+// Колодка из n винтов с шагом step; c — цвет корпуса: green или black.
+const block=(x,y,n,c='green',step=44,flat=false)=>{
+ const w=flat?n*step:54,h=flat?54:n*step,edge=c==='green'?'#1d4931':'#0b0c0e',face=c==='green'?'#6fae82':'#33373c';
+ return `<g filter="url(#mx-soft)">${rect(x,y,w,h,5,edge)+rect(x+2,y+2,w-4,h-4,4,c)}${range(n,i=>{const cx=flat?x+step*(i+.5):x+27,cy=flat?y+27:y+step*(i+.5);
+  return rect(cx-(flat?step/2-3:23),cy-(flat?23:step/2-3),flat?step-6:46,flat?46:step-6,3,face)+dot(cx,cy,17,edge)+slot(cx,cy,(i*47+x)%90-45,14)})}</g>`};
+// Рамка ЖК. Текст ложится поверх живой разметкой.
+const lcdFrame=(x,y,w,h)=>`<g filter="url(#mx-soft)">${rect(x,y,w,h,12,'lip')+rect(x+3,y+3,w-6,h-6,10,'bezel')+rect(x+15,y+15,w-30,h-30,5,'#0b0d0e')}</g>${rect(x+20,y+20,w-40,h-40,3,'glass')}`;
+const defs=()=>`<defs>
+${grad('metal','37393b dcd5c7 858582 555558 f3eee1 686967','d')}
+${grad('steel','747576 f5f3ed b5b2a7 737371 c3c4be','y')}
+${grad('lip','87888b 29292c 07080a 404246','y')}
+${grad('bezel','545659 17191b 0b0c0e 292a2d','d')}
+${grad('glass','667971 9aaa99 aab6a5 94a493','y')}
+${grad('green','2c6a47 7fca95 58a575 398654 2b5f43')}
+${grad('black','3a3e43 23262a 17191c 2a2d31')}
+${grad('alu','f7f8f9 dfe3e6 c3c9ce d9dde1 a9b0b7','d')}
+${grad('alu2','ffffff e9ecee d5dade','y')}
+${grad('blue','6b7884 46525d 323d47 495661 2a343d','d')}
+${grad('blue2','566370 3d4954 333e48','y')}
+${grad('plum','5e525b 41363f 2c232b 453b44 241c24','d')}
+${grad('plum2','5b4e57 40353e 362c34','y')}
+<radialGradient id="mx-white" cx=".38" cy=".28" r=".85"><stop stop-color="#fff"/><stop offset=".55" stop-color="#e6eaed"/><stop offset="1" stop-color="#a7afb6"/></radialGradient>
+<radialGradient id="mx-orange" cx=".36" cy=".26" r=".85"><stop stop-color="#ffc27a"/><stop offset=".42" stop-color="#f98a2c"/><stop offset=".86" stop-color="#cf5607"/><stop offset="1" stop-color="#8d3703"/></radialGradient>
+<radialGradient id="mx-knob" cx=".36" cy=".28" r=".85"><stop stop-color="#a9b4bd"/><stop offset=".45" stop-color="#5f6b75"/><stop offset="1" stop-color="#252d34"/></radialGradient>
+<filter id="mx-soft" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="1" dy="4" stdDeviation="3" flood-opacity=".55"/></filter>
+<filter id="mx-shade" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="1" dy="6" stdDeviation="5" flood-opacity=".7"/></filter>
+<filter id="mx-grain"><feTurbulence baseFrequency=".67" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+</defs>`;
+// Корпус с фаской; правые винты закрыты лицевой накладкой, поле 1000 × h.
+const shell=(h,c,well)=>rect(3,3,994,h-6,44,'metal')+rect(8,8,984,h-16,40,c)+rect(24,24,952,h-48,28,'lip')+rect(27,27,946,h-54,26,well)
+ +rect(27,27,946,h-54,26,'#000').replace('/>',' filter="url(#mx-grain)" opacity=".07"/>')
+ +[[50,50,20],[50,h-50,65]].map(a=>slot(a[0],a[1],a[2],14)).join('');
+const face=(h,body)=>`<svg class="fpArt" viewBox="0 0 1000 ${h}" font-family="Arial,sans-serif" font-weight="600" aria-hidden="true">${defs()+body}</svg>`;
+// Кнопка: обод, подвижная шляпка, знак. Нажатие двигает .cap (lab.css).
+const key=(id,x,y,r,cap,icon='',rim='metal')=>`<g class="fpKey" part="k${id}">${dot(x,y+2,r+6,'#0008')+dot(x,y,r+4,rim)+dot(x,y,r,'#17191b')}<g class="cap">${dot(x,y-1,r-3,cap)+icon}</g></g>`;
+const stroke=(d,c,w=5)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+const SEG={'0':'abcdef','1':'bc','2':'abdeg','3':'abcdg','4':'bcfg','5':'acdfg','6':'acdefg','7':'abc','8':'abcdefg','9':'abcdfg','-':'g',' ':''};
+const segPaths=['M5 4H31','M33 7V33','M33 41V67','M5 70H31','M3 41V67','M3 7V33','M5 37H31'];
+// Число — семисегментное, с бледными погашенными сегментами. Остальное остаётся текстом.
+// Сам текст всегда в разметке: его читают тесты и экранный диктор.
+function seg(el,v,cells=5){
+ v=String(v??'');if(el.dataset.v===v)return;el.dataset.v=v;
+ if(!/^[-\d. ]+$/.test(v)){el.textContent=v;return}
+ const chars=[...v].filter(c=>c!=='.').length,all=v.padStart(v.length+Math.max(0,cells-chars),' ');let out='',k=0;
+ for(const c of all){
+  if(c==='.'){out+=`<circle cx="${k*46-5}" cy="70" r="4.4"/>`;continue}
+  out+=`<g transform="translate(${k*46} 0)">`+range(7,i=>`<path d="${segPaths[i]}" opacity="${SEG[c].includes('abcdefg'[i])?.93:.055}"/>`)+'</g>';k++;
+ }
+ el.innerHTML=`<span class="sr">${v}</span><svg class="seg" aria-hidden="true" viewBox="-2 -2 ${k*46-4} 78"><g transform="skewX(-5) translate(6 0)">${out}</g></svg>`;
+}
+
+/* ASD-5000: клеммы 16–11, 1–5 слева, ЖК и четыре кнопки справа */
+function asdArt(){
+ const rows=[[70,3,['16','15','14'],'LIMIT 2'],[206,3,['13','12','11'],'LIMIT 1'],[342,3,['1  +','2  −','3  F'],'INPUT'],[478,2,['4  +','5  −'],'OUTPUT']],x=122;
+ return face(620,shell(620,'alu','plum')
+  +'<path d="M27 60H92V560H27Z" fill="#120e13"/><path d="M92 60V560" stroke="#7a6d76" stroke-width="2"/>'
+  +wire('M28 214 C70 220 74 352 136 362','#c9cdcd',13)+wire('M28 306 C66 320 80 398 136 404','#c4372e',13)+wire('M28 402 C62 420 84 442 136 446','#d8bf4c',13)
+  +rows.map(([y,n,names,name])=>block(x,y,n,'green',42)+names.map((s,i)=>label(x+66,y+31+i*42,s,28,'#f0eaed','start','xml:space="preserve"')).join('')
+   +`<path d="M${x+126} ${y+6}V${y+n*42-6}" stroke="#ffffff38" stroke-width="2"/>`+label(0,0,name,n===2?19:23,'#d5cbd1','middle',`transform="translate(${x+150} ${y+n*21}) rotate(-90)"`)).join('')
+  +`<g filter="url(#mx-shade)">${rect(304,56,660,510,14,'lip')+rect(307,59,654,504,12,'plum2')}</g>`
+  +label(634,94,'Mo · 5 s     AUTO CALIBRATION',24,'#e9dfe4','middle','xml:space="preserve"')
+  +lcdFrame(326,112,616,280)
+  +[['U',405,'△'],['D',557,'▽'],['M',711,'Mo'],['E',863,'Ent']].map(([k,cx,s])=>key(k,cx,506,41,'orange')
+   +(k==='U'?`<path d="M${cx-15} 442h30L${cx} 416Z" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>`:k==='D'?`<path d="M${cx-15} 418h30L${cx} 444Z" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>`:label(cx,442,s,34,'#fff','middle'))).join(''));
+}
+/* TS800: клеммы A1/A2 и IN–OUT, вал обратной связи, ЖК и четыре кнопки */
+function tsArt(){
+ const ink='#2b333a',soft='#57616a',xs=[502,634,766,898];
+ return face(600,shell(600,'alu','alu2')
+  +label(114,76,'A1',28,ink,'middle')+label(210,76,'A2',28,ink,'middle')+block(66,88,4,'green',48,true)
+  +range(4,i=>label(90+i*48,170,'+−'[i%2],28,ink,'middle'))
+  +block(66,204,5,'black',62)
+  +['IN +','IN −','F.G','OUT +','OUT −'].map((s,i)=>label(134,246+i*62,s,28,ink)).join('')
+  +stroke('M226 226h10v78h-10',soft,2.5)+stroke('M226 412h10v78h-10',soft,2.5)
+  +label(246,274,'4–20 мА',24,soft)+label(246,446,'9–28 В',24,soft)+label(246,474,'DC',24,soft)
+  +[['LS1',98],['LS2',150]].map(([s,y])=>`<g filter="url(#mx-soft)">${rect(342,y-20,66,32,4,'#f4f2ea')+rect(347,y-15,56,22,2,'#c9c5b8')+range(3,i=>rect(353+i*17,y-9,9,10,1,'#5b574c'))}</g>`+label(334,y+4,s,24,ink,'end')).join('')
+  +`<g filter="url(#mx-shade)">${dot(380,350,43,'metal')+dot(380,350,39,'#0f2f1c')+dot(380,350,35,'#2c7a4e')+dot(380,350,24,'#184a2f')+dot(380,350,17,'steel')}<path d="M366 350h28" stroke="#30332f" stroke-width="5"/></g>`
+  +`<g filter="url(#mx-shade)">${rect(434,46,532,512,16,'#8f98a0')+rect(436,48,528,508,14,'alu')}</g>`
+  +lcdFrame(448,60,504,300)
+  +['U','D','E','X'].map((k,i)=>key(k,xs[i],436,42,'white',({U:stroke(`M${xs[i]} 453v-34m-14 14 14-14 14 14`,ink),D:stroke(`M${xs[i]} 419v34m-14-14 14 14 14-14`,ink),E:stroke(`M${xs[i]-15} 437l11 11 20-23`,ink),X:stroke(`M${xs[i]-14} 440h22q9 0 9-9t-9-9h-3M${xs[i]-4} 429l-11 11 11 11`,ink)})[k])
+   +label(xs[i],520,['UP','DOWN','ENTER','ESC'][i],27,ink,'middle')).join(''));
+}
+/* SAMSON 3730-3: клеммы 11/12 и 31/32, дроссель Q, ЖК, поворотная кнопка, INIT, переключатель */
+function smArt(){
+ const ink='#eef2f5',pre='xml:space="preserve"';
+ const turn=(x,m)=>`<g transform="translate(${x} 456) scale(${2.3*m} 2.3) translate(-12 -12)">${stroke('M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.740L21 8M21 3v5h-5',ink,2.5)}</g>`;
+ return face(650,shell(650,'blue','blue2')
+  +label(66,100,'w  4–20 мА',26,ink,'start',pre)
+  +block(66,116,2,'green',56)+label(134,154,'11  +',29,ink,'start',pre)+label(134,210,'12  −',29,ink,'start',pre)
+  +`<g opacity=".55">${label(66,292,'опция',26,ink)+block(66,308,2,'green',56)+label(134,346,'31  +',29,ink,'start',pre)+label(134,402,'32  −',29,ink,'start',pre)}</g>`
+  +`<g filter="url(#mx-soft)">${dot(102,516,36,'lip')+dot(102,516,32,'metal')+dot(102,516,25,'steel')}<path d="M84 516h36" stroke="#2b2a26" stroke-width="7" transform="rotate(-28 102 516)"/></g>`+label(152,527,'Q',34,ink)
+  +`<g filter="url(#mx-shade)">${rect(256,44,700,562,16,'#1c242b')+rect(258,46,696,558,14,'blue')}</g>`
+  +lcdFrame(272,60,668,236)
+  +`<g filter="url(#mx-shade)">${rect(270,346,418,220,110,'lip')+rect(274,350,410,212,106,'#1b2228')}</g>`
+  +turn(334,-1)+turn(624,1)
+  +`<g class="fpKey" part="kP" filter="url(#mx-soft)">${range(24,i=>`<path d="M479 377v14" transform="rotate(${i*15} 479 456)" stroke="#9aa6b0" stroke-width="8" stroke-linecap="round"/>`)+dot(479,456,75,'#12171b')}<g class="cap">${dot(479,456,71,'knob')+dot(479,456,50,'#0004')+dot(479,455,47,'knob')}<path d="M479 393v22" stroke="#fff" stroke-width="6" stroke-linecap="round"/></g></g>`
+  +`<g class="fpKey" part="kI" filter="url(#mx-soft)">${rect(706,322,234,130,14,'#0d1114')}<g class="cap">${rect(710,326,226,122,11,'black')+dot(752,387,19,'#08090a')+dot(752,387,15,'orange')+label(786,400,'INIT',38,'#ffd257')}</g></g>`
+  +`<g filter="url(#mx-soft)">${rect(706,464,234,130,14,'#0d1114')+rect(710,468,226,122,11,'black')}</g>`);
+}
+const Art={seg,asd:asdArt};
+
 /* ───────────── TS800: кнопки UP, DOWN, ENTER, ESC ───────────── */
 function TS800(){
  const E=base('ts800');
  E.names={U:'UP',D:'DOWN',E:'ENTER',X:'ESC',LU:'UP 3 с',LE:'ENTER 3 с'};
- E.title='TS800';E.cls='tsCase';
+ E.title='TS800';E.cls='fpCase tsCase';
  E.jobs=[['free','Свободный режим'],['cal','Быстрая автокалибровка'],['run1','Автокалибровка AUTO RN1'],['inv','Инверсия ACT REVE'],['stroke','Ноль и конец хода вручную'],['pst','Тест частичного хода PST'],['hart','Адрес HART']];
  const tree={
   ROOT:['TUNNING','PARAMETR','DEVICE P','INFOMATN','DIAGNOST','EMERGNCy'],
@@ -304,18 +417,15 @@ function TS800(){
   return '';
  };
  const jobs={cal:'Подайте 18 мА и удерживайте UP 3 с.',run1:'Запустите AUTO RN1 из меню TUNNING.',inv:'Смените ACT NORM на ACT REVE.',stroke:'После перемонтажа ход смещён: при 20 мА шток не доходит до упора. Заново задайте VAL ZERO при 4 мА и VAL END при 20 мА.',pst:'Подайте 20 мА и выполните PST RUN.',hart:'Найдите адрес опроса HART в меню INFOMATN.'};
- E.face=`<div class="tsTerm"><div class="tsAl"><span>A1</span><span>A2</span><b><i></i><i></i><i></i><i></i></b><small>+ − + −</small></div>
-<div class="tsBlk"><b><i></i><i></i><i></i><i></i><i></i></b><span>IN +<br>IN −<br>F.G<br>OUT +<br>OUT −</span></div><small class="tsNote">IN: 4–20 мА<br>OUT: 9–28 В DC</small></div>
-<div class="tsMid"><span>LS1</span><span>LS2</span><i class="tsShaft"></i></div>
-<div class="tsFace"><div class="lcdG tsLcd"><div class="tsIcons"><i data-i="A1">A1</i><i data-i="A2">A2</i><i data-i="H">HART</i><i data-i="ERR">ERR</i><i data-i="MOD">✎</i><i data-i="LOCK">LOCK</i><i data-i="UNL">UNLOCK</i></div>
-<div class="tsTop"><small class="tsInfo"></small><small class="tsSep"></small></div><div class="tsMain"><strong class="tsVal"></strong><small class="tsUnit"></small></div><div class="tsBar"><i></i></div><div class="tsText"></div></div>
-<div class="tsKeys"><button data-key="U" aria-label="UP">↑<span>UP</span></button><button data-key="D" aria-label="DOWN">↓<span>DOWN</span></button><button data-key="E" aria-label="ENTER">✓<span>ENTER</span></button><button data-key="X" aria-label="ESC">↩<span>ESC</span></button></div></div>
+ E.face=`<div class="fp">${tsArt()}<div class="lcdG fpLcd tsLcd"><div class="tsIcons"><i data-i="A1">A1</i><i data-i="A2">A2</i><i data-i="H">HART</i><i data-i="ERR">ERR</i><i data-i="MOD">✎</i><i data-i="LOCK">LOCK</i><i data-i="UNL">UNLOCK</i></div>
+<div class="tsMain"><span class="tsTop"><small class="tsInfo"></small><small class="tsSep"></small></span><strong class="tsVal"></strong><small class="tsUnit"></small></div><div class="tsBar"><i></i></div><div class="tsText"></div></div>
+<div class="fpKeys tsKeys"><button data-key="U" aria-label="UP"></button><button data-key="D" aria-label="DOWN"></button><button data-key="E" aria-label="ENTER"></button><button data-key="X" aria-label="ESC"></button></div></div>
 <p class="tsWarn">⚠ Не подключайте источник напряжения 9–28 В ко входу IN+ / IN− — плата выйдет из строя.</p>`;
  E.hold=k=>{const m=E.H.mode;if(m==='run'&&k==='U')return {ms:3000,code:'LU'};if(m==='run'&&k==='E')return {ms:3000,code:'LE'};return null};
  E.repeat=k=>(k==='U'||k==='D')&&(['vz','ve','opcl','out'].includes(E.H.mode)||E.H.mode==='edit'&&!!nums[E.H.field]);
  E.drawFace=box=>{
   const v=view(),q=x=>box.querySelector(x);
-  put2(q('.tsInfo'),v.info||'');put2(q('.tsSep'),v.sep||'');put2(q('.tsVal'),v.val);put2(q('.tsUnit'),v.unit);put2(q('.tsText'),v.text);
+  put2(q('.tsInfo'),v.info||'');put2(q('.tsSep'),v.sep||'');seg(q('.tsVal'),v.val);put2(q('.tsUnit'),v.unit);put2(q('.tsText'),v.text);
   q('.tsText').classList.toggle('blink',!!v.blink);q('.tsBar i').style.width=v.bar==null?'0':(100*cl(v.bar))+'%';
   const c=E.cfg,ic={A1:alarm(c.AL1,c.A1S),A2:alarm(c.AL2,c.A2S),H:!E.H.offline,ERR:!!E.H.calError&&E.H.mode!=='cal'||errCode()!=='NONE',MOD:E.H.mode==='edit',LOCK:c.LOCK==='LOCK',UNL:c.LOCK!=='LOCK'};
   for(const i of q('.tsIcons').children)i.classList.toggle('lit',!!ic[i.dataset.i]);
@@ -329,7 +439,7 @@ function TS800(){
 function SAMSON(){
  const E=base('samson');
  E.names={L:'⟲',R:'⟳',P:'нажатие',I:'INIT',S:'переключатель'};
- E.title='3730-3';E.cls='smCase';
+ E.title='3730-3';E.cls='fpCase smCase';
  E.jobs=[['free','Свободный режим'],['init','Инициализация MAX'],['hart','Адрес HART → 0'],['inv','Направление действия, код 7'],['man','Ручной режим, коды 0 и 1']];
  const OFF='OFF',ESC='ESC';
  // [код, подпись, тип, значения/диапазон, только с кодом 3]
@@ -496,13 +606,12 @@ function SAMSON(){
   if(goal!=null)return 'Нажмите ручку — код '+goal+' замигает.';
   return 'Код '+z[0]+' — '+z[1]+'.';
  };
- E.face=`<div class="smTerm"><div class="smBank"><b><i></i><i></i></b><span>11 +<br>12 −</span><small>w 4–20 мА</small></div><div class="smBank dim"><b><i></i><i></i></b><span>31 +<br>32 −</span><small>опция</small></div><div class="smQ"><i></i><small>Q</small></div></div>
-<div class="smFace"><div class="lcdG smLcd"><div class="smIcons"><i data-i="AUTO">⟲ AUTO</i><i data-i="MAN">✋ MAN</i><i data-i="S">S</i><i data-i="CFG">🔑</i><i data-i="ERR">🔧 Err</i></div><div class="smRow"><small class="smCode"></small><strong class="smVal"></strong><small class="smUnit"></small></div><div class="smBar"><i></i></div></div>
-<div class="smCtl"><div class="smKnob"><button data-key="L" aria-label="Повернуть против часовой">⟲</button><button data-key="P" class="smPress" aria-label="Нажать ручку">●</button><button data-key="R" aria-label="Повернуть по часовой">⟳</button></div>
-<div class="smSide"><button data-key="I" class="smInit" aria-label="Кнопка INIT">INIT</button><button data-key="S" class="smSlide" aria-label="Переключатель AIR TO OPEN / AIR TO CLOSE"><span>AIR TO OPEN</span><i></i><span>AIR TO CLOSE</span></button></div></div></div>`;
+ E.face=`<div class="fp">${smArt()}<div class="lcdG fpLcd smLcd"><div class="smIcons"><i data-i="AUTO">⟲ AUTO</i><i data-i="MAN">MAN</i><i data-i="S">S</i><i data-i="CFG">CFG</i><i data-i="ERR">Err</i></div><div class="smRow"><small class="smCode"></small><strong class="smVal"></strong><small class="smUnit"></small></div><div class="smBar"><i></i></div></div>
+<div class="fpKeys smKnob"><button data-key="L" aria-label="Повернуть против часовой"></button><button data-key="P" class="smPress" aria-label="Нажать ручку"></button><button data-key="R" aria-label="Повернуть по часовой"></button></div>
+<div class="fpKeys smSide"><button data-key="I" class="smInit" aria-label="Кнопка INIT"></button><button data-key="S" class="smSlide" aria-label="Переключатель AIR TO OPEN / AIR TO CLOSE"><span>AIR TO OPEN</span><i></i><span>AIR TO CLOSE</span></button></div></div>`;
  E.drawFace=box=>{
   const v=view(),q=x=>box.querySelector(x),c=E.cfg;
-  put2(q('.smCode'),v.code?'Code '+v.code:'');put2(q('.smVal'),v.val);put2(q('.smUnit'),v.unit);
+  put2(q('.smCode'),v.code?'Code '+v.code:'');seg(q('.smVal'),v.val);put2(q('.smUnit'),v.unit);
   q('.smCode').classList.toggle('blink',!!v.blink);q('.smBar i').style.width=v.bar==null?'0':(100*cl(v.bar))+'%';
   q('.smLcd').classList.toggle('rot',c.c2==='rot');
   const ic={AUTO:c.init&&c.c0==='AUTO'&&E.H.mode==='run',MAN:c.c0==='MAN',S:c.c0==='SAFE'||E.H.mode==='stop',CFG:c.c3==='ON',ERR:c.errs.length>0};
@@ -622,14 +731,6 @@ function MAXONIC(){
   if(m==='edit')return P()[2]==='init'?'▲ / ▼ — no или Strt. A/M — принять (Strt запускает калибровку).':'▲ / ▼ — FALL или rISE. A/M — принять.';
   return '';
  };
-const grad=(id,colors,axis='x')=>'<linearGradient id="mx-'+id+'" '+(axis==='y'?'x2="0" y2="1"':axis==='d'?'x2="1" y2="1"':'')+'>'+colors.split(' ').map((c,i,a)=>'<stop offset="'+i/(a.length-1)+'" stop-color="#'+c+'"/>').join('')+'</linearGradient>';
-const range=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
-const paint=c=>c.startsWith('#')?c:'url(#mx-'+c+')';
-const rect=(x,y,w,h,r,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${paint(c)}"/>`;
-const dot=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${paint(c)}"/>`;
-const wire=(d,c,w=10)=>`<g stroke-linecap="round" fill="none"><path d="${d}" transform="translate(0 4)" stroke="#0008" stroke-width="${w+3}"/><path d="${d}" stroke="#1119" stroke-width="${w+1}"/><path d="${d}" stroke="${c}" stroke-width="${w-1}"/><path d="${d}" transform="translate(0 ${-w*.18})" stroke="#fff5" stroke-width="${w*.26}"/></g>`;
-const screw=(x,y,a=0)=>`<g transform="translate(${x} ${y}) rotate(${a})">${dot(0,0,20,'#08090a')+dot(0,0,17,'metal')+dot(0,0,14,'steel')}<path d="M-10 -3H-3V-10H3V-3H10V3H3V10H-3V3H-10Z" fill="#24231f" stroke="#eee9"/></g>`;
-const plug=(x,y,colors,side=1)=>`<g transform="translate(${x} ${y}) scale(${side} 1)">${rect(-35,-19,55,colors.length*17+22,4,'#0a0c0d')+rect(-24,-15,37,colors.length*17+13,3,'ivory')+range(colors.length,i=>rect(-25,i*17-6,29,13,2,'#645f54'))+rect(4,-13,7,colors.length*17+8,1,'#fffef1')}</g>`;
 const keys=['am','down','up'];
  E.face=`<svg class="mxFace" font-family="Arial,sans-serif" viewBox="185 21 861 572" xmlns="http://www.w3.org/2000/svg" aria-label="Лицевая панель Maxonic">
 <defs>
@@ -765,7 +866,7 @@ function wireKeys(E,box){
  }
  addEventListener('blur',clear);
 }
-const api={active:null,mount,makers,models:{ts800:'TS800',samson:'3730-3',maxonic:'Maxonic'}};
+const api={active:null,art:Art,mount,makers,models:{ts800:'TS800',samson:'3730-3',maxonic:'Maxonic'}};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.Positioners=api;
 })(globalThis);

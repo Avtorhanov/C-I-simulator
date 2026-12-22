@@ -192,10 +192,12 @@ function guidance(){
  if(goal){const z=current(),a=menu[z.name],i=a.indexOf(goal);if(i<0)return 'Mo — вернитесь на уровень выше.';if(k===goal)return 'Откройте '+k+' кнопкой Ent.';return ((i-z.i+a.length)%a.length<=a.length/2?'▼':'▲')+' до '+goal+', затем Ent.'}
  return '▲ / ▼ — выбор. Ent — войти. Mo — назад.'
 }
+// Семисегментные цифры рисует общая графика панелей. Без неё остаётся текст.
+function digits(v){const g=globalThis.Positioners?.art;if(g)g.seg($('digits'),v);else put('digits',v)}
 function drawPanel(){
  $('stemBar').firstChild.style.width=(s.x*100)+'%';put('travel','PT '+num(outputMA(),2)+' мА');
  let v=config.PVRVDV,pc=(v==='REV'?1-s.x:v==='DEV'?s.target-s.x:s.x)*100;
- put('what',v);put('digits',H.mode==='boot'?'----':pc.toFixed(1));put('legendLCD',screenText());
+ put('what',v);digits(H.mode==='boot'?'----':pc.toFixed(1));put('legendLCD',screenText());
  put('flags',(!H.offline?'♥  ':'')+(s.fault==='fail'?'⚠':s.err>.003?'▲':s.err<-.003?'▼':'○')+(H.mode==='run'&&config['SV%/MA']==='LOOP MA'?'  mA':''));
  const cat=H.stack[0]?.i,st=['run','test','cal','end','boot'].includes(H.mode)?'RUN':['DISP','MAN','MON','AUTO','PARM','TEST','LOCK'][cat];
  for(const i of $('indicators').children)i.classList.toggle('lit',i.textContent===st||i.textContent==='LOCK'&&(H.locked||H.mode==='test'));
@@ -208,7 +210,7 @@ function drawPanel(){
 function clearHold(){clearTimeout(heldTimer);if(pressedKey)pressedKey.classList.remove('down');pressedKey=null;holding=false;$('held').style.width='0'}
 function wirePanel(){
  $('indicators').innerHTML=split('DISP|MAN|MON|RUN|AUTO|PARM|TEST|LOCK').map(x=>'<i>'+x+'</i>').join('');
- $('terms').innerHTML=[['16\n15\n14','LIMIT 2'],['13\n12\n11','LIMIT 1'],['1 +\n2 −\n3 F','INPUT'],['4 +\n5 −','OUTPUT']].map(([n,t])=>'<div class="bank"><b>'+'<i></i>'.repeat(n.split('\n').length)+'</b><span>'+n+'</span><small>'+t+'</small></div>').join('');
+ if(globalThis.Positioners)$('terms').innerHTML=Positioners.art.asd();
  $('mission').onchange=()=>startJob($('mission').value);$('restart').onclick=() =>startJob(H.task||H.job);
  for(const [id,k] of [['safe','safe'],['link','offline'],['hint','tips']])$(id).onclick=()=>{H.message='';H[k]=!H[k];drawPanel()};
  for(const b of document.querySelectorAll('[data-key]')){
