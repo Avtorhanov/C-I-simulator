@@ -10,7 +10,7 @@ const RoseCell=(()=>{
  function pick(x,y,k){
   const a=Math.abs(x);
   if(a>94||y>68||y< -25)return null;
-  if(y<0)return Rose.flow(k)&&a>=19?'block':'primary';
+  if(y<0)return !Rose.flow(k)?'primary':a>=19?'block':a<12&&y>-22?'equal':'primary';
   if(a>42&&y<24&&!(k==='L'&&x<0))return 'vent';
   if(y<20)return 'process';
   if(y<30&&a>10)return 'isolator';
@@ -20,7 +20,7 @@ const RoseCell=(()=>{
  }
  function stamp(s,r){
   const draining=s.vent.some((v,i)=>v&&[r.h,r.l][i]>Rose.receiver+1);
-  return [s.k,s.paused,s.focus,s.fault,s.vent,s.block,Math.round(r.h),Math.round(r.l),draining?Math.floor(s.clock*24):0].join();
+  return [s.k,s.paused,s.focus,s.fault,s.vent,s.block,s.eq,Math.round(r.h),Math.round(r.l),draining?Math.floor(s.clock*24):0].join();
  }
  function draw(g,s,r){
   const w=Rose.bow(r.cell,s.span),flow=Rose.flow(s.k),focus=s.focus;
@@ -136,6 +136,14 @@ const RoseCell=(()=>{
    arrow(21,48,-7,1,white,1.5);
    if(s.fault===(i?'lp':'hp'))path([[22,2],[32,2]],null,'#ff453b',3);
    g.restore();
+  }
+  if(flow){
+   // Уравнительный вентиль: ось направлена к зрителю, между камерами после отсечных вентилей.
+   const c=s.eq?(r.h>=r.l?hp:lp):ink;
+   for(const d of [-1,1]){bore([[d*20,-14],[d*5,-14]],d<0?hp:lp,3.6)}
+   g.beginPath();g.arc(0,-14,6.2,0,7);g.fillStyle=focus==='equal'?'#ffeb79':'#d5dfe8';g.fill();g.strokeStyle=ink;g.lineWidth=.8;g.stroke();
+   g.beginPath();g.arc(0,-14,4.2,0,7);g.fillStyle=s.eq?'#56e4b7':'#26394e';g.fill();
+   if(s.eq)path([[-6,-14],[6,-14]],null,c,3);else path([[0,-18],[0,-10]],null,white,1.6);
   }
   if(Math.abs(w)<.002)path([[-7,49],[7,49]],null,'#1ab4a3',.52);
   g.setLineDash([1.2,1.4]);path([[0,36],[0,62]],null,'#dbfff9b0',.55);g.setLineDash([]);

@@ -45,7 +45,13 @@ const Rose = (()=>{
   }
   return feed.map((p,i)=>s.dynamic[i]||blocked(s,i)?s.pressure[i]:p);
  }
+ // Уравнительный вентиль трёхвентильного блока соединяет камеры HP и LP за отсечными вентилями.
  function valve(s,type,i){
+  if(type==='equal'){
+   if(!flow(s.k))return;
+   s.pressure=ports(s);s.eq=!s.eq;s.dynamic=[true,true];
+   return;
+  }
   if(![0,1].includes(i)||!['vent','block'].includes(type))return;
   if((type==='block'&&!flow(s.k))||(s.k==='L'&&i===0))return;
   s.pressure=ports(s);
@@ -69,10 +75,17 @@ const Rose = (()=>{
    const next=s.pressure[i]+(target-s.pressure[i])*-Math.expm1(-.001*sum/(equal?2:1));
    s.pressure[i]=Math.abs(next-target)<.01?target:next;
    if(equal)s.pressure[1]=s.pressure[0];
-   else if(!v&&s.pressure[i]===target)s.dynamic[i]=false;
+   else if(!v&&!s.eq&&s.pressure[i]===target)s.dynamic[i]=false;
+  }
+  if(s.eq){
+   const mean=(s.pressure[0]+s.pressure[1])/2,half=(s.pressure[0]-s.pressure[1])/2*Math.exp(-.001*2*40);
+   s.pressure=Math.abs(half)<.005?[mean,mean]:[mean+half,mean-half];
   }
   return s.pressure[0]-s.pressure[1];
  }
+ // Подстройка нуля: показание у истинного нуля должно быть в пределах 3 % ВПИ (00809-0100-4001).
+ const URL=62160;
+ function trimZero(s){if(Math.abs(s.pv)>.03*URL)return false;s.trim-=s.pv;s.pv=0;return true}
  // Display magnification only. Both faces have a clamped perimeter.
  const bow=(dp,span)=>Math.tanh(2*dp/span);
  const profile=u=>(1-u*u)**2;
@@ -80,7 +93,7 @@ const Rose = (()=>{
   const span=specs[k][2],input=k==='CD'?120:k==='L'?1.5:50;
   const s={k,span,input,base:100,root:flow(k),fault:'ok',clock:0,tick:0,carry:0,trace:[],queue:[]};
   const d=process(s).dp;
-  return Object.assign(s,{pressure:source(s),vent:[false,false],block:[false,false],dynamic:[false,false],pv:d,cell:d,delayed:d,signal:d});
+  return Object.assign(s,{pressure:source(s),vent:[false,false],block:[false,false],eq:false,drift:0,trim:0,dynamic:[false,false],pv:d,cell:d,delayed:d,signal:d});
  }
  function read(s){
   const [h,l]=ports(s), {hp,lp,dp}=process(s);
@@ -101,7 +114,7 @@ const Rose = (()=>{
    s.cell+=(s.delayed-s.cell)*a;
    s.signal+=(s.cell-s.signal)*b;
    if((s.tick*22)%1000<22){
-    s.pv=s.signal;
+    s.pv=s.signal+s.drift+s.trim;
     const r=read(s);
     s.trace.push([s.clock,r.hp,r.lp,r.h,r.l,r.pv,r.i]);
     if(s.trace.length>660)s.trace.shift();
@@ -109,6 +122,6 @@ const Rose = (()=>{
   }
   return read(s);
  }
- return {specs,flow,init,valve,receiver,blocked,profile,bow,source,process,ports,fault,step,read,current,transfer};
+ return {specs,flow,init,valve,trimZero,receiver,blocked,profile,bow,source,process,ports,fault,step,read,current,transfer};
 })();
 if(typeof module!=='undefined')module.exports=Rose;

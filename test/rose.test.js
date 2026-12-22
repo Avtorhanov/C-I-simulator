@@ -63,3 +63,14 @@ test('CD · plugged side can vent independently of feed',()=>{
  R.valve(s,'vent',0);s.input=150;near(R.step(s,3).h,90000);
  R.fault(s,'ok');near(R.step(s,8).h,150000);
 });
+
+for(const k of ['CFA','CFC','CFP'])test(k+' · equalize valve, zero trim under static pressure',()=>{
+ const s=R.init(k);s.drift=300;const dp=R.process(s).dp;R.step(s,6);near(s.pv,dp+300);
+ A.equal(R.trimZero(s),dp+300<=.03*62160);s.trim=0;
+ R.valve(s,'block',1);R.valve(s,'equal');let r=R.step(s,12);
+ near(r.h,r.l);near(r.h,r.hp);near(s.pv,300);A(R.trimZero(s));
+ R.valve(s,'equal');R.valve(s,'block',1);r=R.step(s,14);near(r.l,r.lp);near(s.pv,dp);
+});
+test('equalize valve exists only on the flowmeter manifold',()=>{
+ for(const k of ['CD','L']){const s=R.init(k);R.valve(s,'equal');A.equal(s.eq,false)}
+});

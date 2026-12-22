@@ -3,3 +3,5 @@ dist/
 e2e/shots/
 __pycache__/
 .DS_Store
+*.jks
+*.keystore

@@ -1,7 +1,7 @@
 // Версия меняется вместе с набором файлов. Кэш ограничен текущим каталогом приложения.
 const scope = new URL(self.registration.scope);
 const prefix = 'ci-simulator:' + scope.pathname + ':';
-const version = prefix + '0.16.0';
+const version = prefix + '0.17.0';
 const files = [
   'index.html', 'manifest.webmanifest', 'units/index.json',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
@@ -15,10 +15,10 @@ const files = [
   'units/communicators/index.html', 'units/communicators/sg004a.html',
   ...['style.css','model.js','view.js','ui.js'].map(x=>'core/communicators/'+x),
   'units/gas/index.html', 'core/fullscreen.js',
-  ...['model.js','diagram.js','view.js','ui.js'].map(x=>'core/gas/'+x),
+  ...['model.js','hmi.js','lessons.js','diagram.js','view.js','panel.js','ui.js','panel.css'].map(x=>'core/gas/'+x),
   'core/theme.css', 'core/shell.css', 'core/shell.js', 'core/sim-core.js',
   // Снимки стендов для карточек каталога (tools/thumbs.js)
-  ...['komoto-lv','komoto-xzv','ball','fr','asd','ts800','samson','maxonic','booster','sov','esd-ball-rp','3051CD','3051L','3051CFA','3051CFC','3051CFP','atom','advant','trex','sg004a'].map(x=>'icons/units/'+x+'.webp')
+  ...['komoto-lv','komoto-xzv','ball','fr','asd','ts800','samson','maxonic','booster','sov','esd-ball-rp','3051CD','3051L','3051CFA','3051CFC','3051CFP','atom','advant','dgs','trex','sg004a'].map(x=>'icons/units/'+x+'.webp')
 ];
 self.addEventListener('install', event => {
   event.waitUntil((async()=>{

@@ -70,3 +70,5 @@ nav{gap:3px}#marks b{font-size:10px}#presets button{min-width:0}
 @media(max-height:620px){.big #detail p,.big #source,.big .legend,.big #strip{display:none}
 .big #detail .tools{display:inline-flex;width:49%;margin:1px}.big #detail button{font-size:10px;padding:2px}.big #detail .line{display:none}}
 #mountInfo{font-size:13px;margin:6px 0 0}.big #mountInfo{display:none}
+#detail.outside :is(.legend,#description,#source,.line){display:none}
+.actions{flex-wrap:wrap}

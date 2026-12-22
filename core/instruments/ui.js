@@ -29,7 +29,7 @@ function notes(){
   isolator:['Разделители','Две гофрированные мембраны отделяют подводы HP и LP от масла сенсора. Кромки закреплены. Для примера выбрана сталь 316L.',11,'9, 97'],
   process:['Камеры HP / LP',level?'Фиолетовый канал HP заполнен Silicone 200 за фланцевым разделителем. В сухой линии LP находится газ над жидкостью.':'Внизу под разделителями находится среда процесса. В примере это газ. Штриховка показывает металл стенок. Белые стрелки обозначают передачу давления.',11,level?'72, 98':'97–98'],
   vent:['Дренаж',level?'Дренаж LP сообщается с газовой полостью. На герметичной стороне HP дренаж не моделируется.':'Игла открывает боковой отвод из камеры перед разделителем. Сброс идёт в учебный приёмник с давлением 90 кПа. Масло сенсора остаётся внутри.',32,'97'],
-  ...(Rose.flow(s.k)?{block:['Отсечка','Запорная игла отделяет отбор от камеры. При закрытом дренаже давление запирается. При открытом оно стремится к давлению приёмника 90 кПа.',32]}:{}),
+  ...(Rose.flow(s.k)?{equal:['Уравнительный','Третий вентиль блока соединяет камеры HP и LP за отсечными. В работе закрыт. Для подстройки нуля под давлением закрывают вход LP, затем открывают уравнительный.',0],block:['Отсечка','Запорная игла отделяет отбор от камеры. При закрытом дренаже давление запирается. При открытом оно стремится к давлению приёмника 90 кПа.',32]}:{}),
   electronics:['Электроника','Преобразователь переводит изменение ёмкости в цифровой сигнал. В выбранном исполнении выходной каскад задаёт ток 4–20 мА.',11,'87–88'],
   primary:[mount[s.k],explanations[s.k],0,({CD:'7–10',L:'68–72',CFA:'31–32',CFC:'32, 48',CFP:'32, 59'})[s.k]]
  };
@@ -56,7 +56,9 @@ function highlight(key){
 }
 function details(){
  const shown=!three||mode==='cell'||mode==='cut';
- $('detail').hidden=!shown;
+ // У расходомеров вентили видны и снаружи, поэтому их кнопки доступны и в монтажном виде.
+ const outside=!shown&&mode==='solid'&&Rose.flow(s.k);
+ $('detail').hidden=!shown&&!outside;$('detail').classList.toggle('outside',outside);
  $('scene').classList.toggle('inspect',shown);
  $('diagram').hidden=three;
  $('mountInfo').hidden=!three||mode!=='solid';
@@ -73,6 +75,7 @@ function controls(r,set){
   set('v'+i,'Дренаж '+side+(s.vent[i]?' открыт':' закрыт'));press($('v'+i),s.vent[i]);
   if(flow){set('b'+i,'Вход '+side+(s.block[i]?' закрыт':' открыт'));press($('b'+i),s.block[i])}
  }
+ if(flow){set('eq','Уравнительный'+(s.eq?' открыт':' закрыт'));press($('eq'),s.eq)}
  set('balance','Δp '+fmt(r.cell)+' кПа');
 }
 function scheme(r){
@@ -153,6 +156,11 @@ $('part').onchange=e=>highlight(e.target.value);
 for(let i=0;i<2;i++)for(const type of ['vent','block']){
  $(type[0]+i).onclick=()=>{Rose.valve(s,type,i);highlight(type);update(0)};
 }
+$('eq').onclick=()=>{Rose.valve(s,'equal');highlight('equal');update(0)};
+$('zero').onclick=()=>{
+ const ok=Rose.trimZero(s);s.said=[ok?'Ноль подстроен. Верните вентили в рабочее положение.':'Подстройка отклонена: показание дальше 3 % ВПИ от нуля. Уравняйте камеры.',s.clock+6];dirty=true;
+ if(ok)s.trimmed=s.clock;
+};
 function setMode(m){
  mode=m;view?.setMode(m);details();dirty=true;
  document.querySelectorAll('[data-mode]').forEach(n=>press(n,n.dataset.mode===m));
@@ -181,7 +189,7 @@ function select(k,reset=false){
   };return n;
  }));
  for(const n of $('models').children)press(n,n.dataset.k===k);
- $('v0').hidden=level;$('blocks').hidden=!flow;
+ $('v0').hidden=level;$('blocks').hidden=$('equalRow').hidden=$('zeroPractice').hidden=!flow;
  $('part').replaceChildren(...Object.entries(notes()).map(([key,[name]])=>new Option(name,key)));
  highlight(s.focus||'membrane');
  s.prevLen=-1;view?.build(k);setMode('solid');display(three);update(0);
@@ -198,6 +206,15 @@ function advance(dt){
    s.task=5;try{localStorage.setItem('cis.passed.3051'+s.k,'1')}catch{}
   }
  }
+ // Подстройка нуля при статическом давлении: 00809-0100-4001 KB, §3.11.4.
+ if(s.task>10&&s.task<16&&dt){
+  const quiet=Math.abs(r.cell)<1&&Math.abs(s.signal)<1;
+  if(s.task===11&&s.block[1]&&!s.block[0]&&!s.eq)s.task++;
+  else if(s.task===12&&s.block[1]&&!s.block[0]&&s.eq&&quiet)s.task++;
+  else if(s.task===13&&s.trimmed!=null&&Math.abs(s.pv)<.5&&s.eq)s.task++;
+  else if(s.task===14&&!s.eq)s.task++;
+  else if(s.task===15&&!s.eq&&!s.block[0]&&!s.block[1]&&Math.abs(r.pv-r.dp)<2){s.task=16;try{localStorage.setItem('cis.passed.3051'+s.k+'.zero','1')}catch{}}
+ }
  return r;
 }
 function update(dt){
@@ -212,7 +229,7 @@ function update(dt){
  $('fill').style.width=Math.max(0,Math.min(100,(r.i-4)*6.25))+'%';
  const warning=s.fault!=='ok'||r.i<4-.001||r.i>20.001;
  $('note').classList.toggle('warn',warning);
- set('note',s.vent.some(Boolean)||s.block.some(Boolean)?'Камеры HP и LP показаны после вентилей. Сравните их перепад с процессом. Для возврата закройте дренажи и откройте входы.':({
+ set('note',s.said&&s.clock<s.said[1]?s.said[0]:s.eq?'Уравнительный открыт: камеры HP и LP соединены'+(s.block.some(Boolean)?', Δp на сенсоре равен нулю.':'. Входы тоже открыты — среда перетекает через блок. Закройте вход LP.'):s.vent.some(Boolean)||s.block.some(Boolean)?'Камеры HP и LP показаны после вентилей. Сравните их перепад с процессом. Для возврата закройте дренажи и откройте входы.':({
  ok:warning?'Выход за шкалу. Проверьте знак и величину Δp.':Rose.flow(s.k)?'Перепад составляет '+num(r.dp/s.span*100,1)+' % шкалы. Сравните линейный выход и √Δp.':s.k==='L'?'Измените давление газа. В исправной схеме оно действует на обе стороны.':'Установите одинаковое давление на входах и проверьте ноль.',
  hp:'HP заперт на '+fmt(r.h)+' кПа. Измените процесс и сравните с показанием.',
  lp:'LP заперт на '+fmt(r.l)+' кПа. Измените '+(s.k==='L'?'давление газа.':'давление LP.'),
@@ -221,7 +238,8 @@ function update(dt){
  open:'Петля обесточена. Ток равен нулю, Δp показан по расчёту стенда.'
  })[s.fault]);
  $('task').hidden=!s.task;set('practice',s.task?'Завершить':'Практика');
- if(s.task)set('task',['','1 / 4 · Выберите 0 % и дождитесь 4 мА.','2 / 4 · Задайте 50 %'+(Rose.flow(s.k)?' при выходе √Δp':'')+' и дождитесь 12 мА.','3 / 4 · При 50 % включите закупорку HP, затем задайте 100 %.','4 / 4 · Оставьте 100 % и снимите отказ. Дождитесь 20 мА.','Практика пройдена. При заблокированной HP ток не следовал за процессом.'][s.task]);
+ if(s.task)set('task',['','1 / 4 · Выберите 0 % и дождитесь 4 мА.','2 / 4 · Задайте 50 %'+(Rose.flow(s.k)?' при выходе √Δp':'')+' и дождитесь 12 мА.','3 / 4 · При 50 % включите закупорку HP, затем задайте 100 %.','4 / 4 · Оставьте 100 % и снимите отказ. Дождитесь 20 мА.','Практика пройдена. При заблокированной HP ток не следовал за процессом.','','','','','',
+  '1 / 5 · Прибор показывает лишнее. Закройте вход LP.','2 / 5 · Откройте уравнительный вентиль и дождитесь, пока показание установится.','3 / 5 · Нажмите «Подстроить ноль».','4 / 5 · Закройте уравнительный вентиль.','5 / 5 · Откройте вход LP. Показание вернётся к расходу.','Практика пройдена. Ноль подстроен без остановки линии.'][s.task]);
  if(three)view.draw(s,r,dt,dirty);else scheme(r);
  dirty=false;
  if(s.trace.length!==s.prevLen||s.prevTime!==s.trace.at(-1)?.[0]){
@@ -239,7 +257,8 @@ $('base').oninput=e=>{s.base=+e.target.value;dirty=true};
 $('fault').onchange=e=>{Rose.fault(s,e.target.value);dirty=true};
 $('transfer').onchange=e=>s.root=e.target.value==='sqrt';
 $('hold').onclick=()=>s.paused=!s.paused;$('slow').onclick=()=>s.slow=!s.slow;
-$('practice').onclick=()=>{if(s.task)s.task=0;else{select(s.k,true);s.task=1}};
+$('practice').onclick=()=>{if(s.task)s.task=0;else{select(s.k,true);$('practice').parentElement.after($('task'));s.task=1}};
+$('zeroPractice').onclick=()=>{select(s.k,true);$('detail').prepend($('task'));s.drift=Math.min(1500,s.span*.08);s.task=11;dirty=true};
 $('reset').onclick=()=>select(s.k,true);
 $('three').onclick=()=>display(true);$('two').onclick=()=>display(false);
 $('labels').onclick=()=>{labels=!labels;display(three)};

@@ -159,6 +159,13 @@ def instrument(page,unit):
     task('4 / 4')
     page.select_option('#fault','ok')
     task('пройдена')
+    if unit.startswith('3051CF'):
+        # Подстройка нуля под давлением: трёхвентильный блок.
+        page.click('#zeroPractice')
+        for step,button in [('1 / 5','#b1'),('2 / 5','#eq'),('3 / 5','#zero'),('4 / 5','#eq'),('5 / 5','#b1')]:
+            task(step)
+            page.click(button)
+        task('Ноль подстроен')
     page.select_option('#fault','open')
     page.wait_for_function("document.querySelector('#amps').innerText==='0,00'")
     page.click('#chartDrawer summary')
@@ -197,6 +204,28 @@ def gas(page,item):
     assert page.inner_text('#amps')=='0,00'
     page.click('#reset')
     assert page.inner_text('#amps')=='4,00'
+    gas_panel(page,item)
+
+def gas_panel(page,item):
+    page.click('#board')
+    for w,h in [(360,780),(412,915),(430,932),(844,390),(1280,800),(390,844)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        assert page.is_visible('#face')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(item['id'],w)
+    if item['id']!='dgs':
+        # Ключ у зоны ✓ дольше 5 с открывает меню.
+        page.wait_for_function("document.querySelector('#faceInk').ariaLabel.length>0")
+        page.click('[data-key="E"]',delay=5600)
+        page.wait_for_function("document.querySelector('#faceInk').ariaLabel.includes(':')&&document.querySelector('#faceInk').ariaLabel.toUpperCase().startsWith('МЕНЮ')")
+    # Первый урок проходится кнопкой «Показать действие».
+    page.click('#guideNext')
+    for _ in range(80):
+        if 'Урок пройден' in page.inner_text('#guideText'):
+            break
+        page.click('#guideNext')
+        page.wait_for_timeout(700)
+    assert 'Урок пройден' in page.inner_text('#guideText'),(item['id'],page.inner_text('#guideText'))
+    page.click('#guideStop')
 
 def folder(item):
     return '[data-dir="'+{'Позиционеры':'positioners','Клапаны':'valves','Приводы':'drives','Приборы':'instruments','Газоанализаторы':'gas','Коммуникаторы':'communicators'}[item['category']]+'"]'

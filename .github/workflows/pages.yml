@@ -21,7 +21,7 @@ jobs:
       - name: Сайт = корень репозитория без служебного
         run: |
           mkdir _site
-          cp -r index.html manifest.webmanifest sw.js icons core units _site/
+          cp -r index.html manifest.webmanifest sw.js icons core units ci-simulator.apk _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

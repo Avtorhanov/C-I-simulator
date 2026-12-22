@@ -155,12 +155,37 @@ function makeRose(canvas,onPick){
   const offset=[d*28,off[1],0],moving=[d*55,off[1],0];
   disc(vent?'Корпус дренажа':'Запорный вентиль',cast,8.5,21,d*59.5,y,0,'x',offset,true,3.8,6);
   if(vent)disc('Выход дренажа',metal,4,6,d*54,y-7,0,'y',offset,true,1.8);
-  const stroke=o=>{o.userData.stroke={i,type,d};return o};
-  stroke(disc('Игла',core,2.65,b-a-3,d*(b+a+3)/2,y,0,'x',moving));
+  const stroke=(o,still)=>{o.userData.stroke={i,type,d,still};return o};
+  // Рукоятка запорного вентиля: размах по осям рукояток 229 мм у CFA, 210 у CFC, 224 у CFP (00813-1000-4485).
+  const hb=vent?b:{CFA:100,CFC:91,CFP:97.5}[k],end=vent?b:hb;
+  stroke(disc('Игла',core,2.65,end-a-3,d*(end+a+3)/2,y,0,'x',moving));
   const tip=stroke(part('Конус иглы',new T.ConeGeometry(2.65,4,32),core,d*(a+1),y,0,moving));
   tip.rotation.z=d*pi/2;
-  stroke(disc('Привод иглы',vent?core:navy,5,6,d*(b-2),y,0,'x',moving,false,0,6));
-  if(!vent)stroke(disc('Ручка',core,2.4,39,d*b,y,0,'z',moving));
+  if(vent){stroke(disc('Привод иглы',core,5,6,d*(b-2),y,0,'x',moving,false,0,6));return}
+  stroke(disc('Контргайка',metal,9.6,5,d*72.5,y,0,'x',moving,false,0,6),true);
+  stroke(disc('Нажимная гайка',core,6.4,7,d*78.5,y,0,'x',moving,false,0,6),true);
+  stroke(disc('Шпиндель',metal,3.9,hb-83,d*(hb+81)/2,y,0,'x',moving));
+  stroke(disc('Ручка',metal,5.2,51,d*hb,y,0,'z',moving));
+  stroke(disc('Стопорный винт',dark,2,1.4,d*(hb+5.4),y,0,'x',moving,false,0,6));
+ }
+ // Уравнительный вентиль: на лицевой стороне трёхвентильного блока, ось вперёд.
+ function equalizer(y,off,front){
+  const o=[off[0],off[1],46],hold=(p,still)=>{p.userData.stroke={type:'equal',still};return p};
+  hold(disc('Уравнительный вентиль',cast,8.5,20,0,y,front+9.5,'z',o,true,0,6),true);
+  hold(disc('Контргайка',metal,9.6,5,0,y,front+22,'z',o,false,0,6),true);
+  hold(disc('Нажимная гайка',core,6.4,7,0,y,front+28,'z',o,false,0,6),true);
+  hold(disc('Шпиндель',metal,3.9,20,0,y,front+37,'z',o));
+  hold(disc('Ручка',metal,5.2,51,0,y,front+47,'x',o));
+  const grip=hold(disc('Стопорный винт',dark,2,1.4,0,y,front+52.4,'z',o,false,0,6));
+  label(grip,'Уравнительный',1,.72);
+ }
+ // У CFC блок 305 цельный, дренажи стоят сзади. В разрезе они развёрнуты в плоскость сечения.
+ function rearVent(i,y,off){
+  const x=(i*2-1)*27,o=[off[0],off[1],-38],hold=(p,still)=>{p.userData.stroke={i,type:'vent',back:true,still};return p};
+  hold(disc('Корпус дренажа',cast,8.5,15,x,y,-41,'z',o,true,0,6),true);
+  hold(disc('Выход дренажа',metal,3,4,x,y-8,-43,'y',o,true,1.6),true);
+  hold(disc('Игла',core,2.65,14,x,y,-53,'z',o));
+  hold(disc('Привод иглы',core,5,6,x,y,-60,'z',o,false,0,6));
  }
  // Рёбра крышки одной геометрией.
  function ribs(d,off){
@@ -325,7 +350,8 @@ function makeRose(canvas,onPick){
   // sensor cell and process flange
   part('Переход модуля',G.lathe([[24,42],[39,42],[39,49],[33,67],[24,67]],64),cast,0,0,0,[0,10,0],true);
   box('Основание сенсора',cast,95,21,68,0,36,0,[0,10,0],true,5);
-  box('Копланарный фланец',metal,103,26,70,0,13,0,[0,-17,0],true,4);
+  if(k==='CFC')box('Блок вентилей 305',metal,103,48.5,70,0,1.75,0,[0,-50,0],true,4);
+  else box('Копланарный фланец',metal,103,26,70,0,13,0,[0,-17,0],true,4);
   disc('Обойма ячейки',dark,16,24,0,49,0,'x',[0,9,0],true,13);
   const first=parts.length;
   label(sheet('Чувствительная мембрана',copper,0,49,13,'x',[0,9,0],RoseCell.center),'Мембрана Δp',1,.49);
@@ -345,7 +371,7 @@ function makeRose(canvas,onPick){
    disc('Канал',ink,3.5,14,x,7,0,'y',[0,-17,0]);
    if(!sealed){
     disc('Подвод к седлу',ink,2.1,23,d*38.5,13,0,'x',[0,-17,0]);
-    needle(i,'vent',13,[0,-17,0]);
+    if(k==='CFC')rearVent(i,13,[0,-50,0]);else needle(i,'vent',13,[0,-17,0]);
    }
    for(const z of [-24,24]){
     disc('Стяжка',dark,4,47,d*39,24,z,'y',[0,-50,0],true);
@@ -473,7 +499,8 @@ function makeRose(canvas,onPick){
    vessel(off);
   }else{
    const a=k==='CFA',c=k==='CFC',r=a?60:c?50:12.7,y=a?-193:c?-176:-77,len=a?565:c?550:420;
-   box('Блок вентилей',cast,104,23,64,0,-11,0,off,true,4);
+   if(!c)box('Блок вентилей',cast,104,23,64,0,-11,0,off,true,4);
+   equalizer(-11,off,c?35:32);
    for(let d of [-1,1]){
     needle((d+1)/2,'block',-11,off);
     const tap=a?(d<0?5.8:5):c?8:11;
@@ -590,8 +617,9 @@ function makeRose(canvas,onPick){
   for(const {obj} of parts){
    if(obj.userData.fault)obj.visible=!cutFace.visible&&s.fault===obj.userData.fault;
    if(obj.userData.stroke){
-    const {d,i,type}=obj.userData.stroke;
-    if(type==='vent'?s.vent[i]:!s.block[i])obj.position.x+=9*d;
+    const {d,i,type,back,still}=obj.userData.stroke;
+    if(still||!(type==='equal'?s.eq:type==='vent'?s.vent[i]:!s.block[i]))continue;
+    if(type==='equal')obj.position.z+=9;else if(back)obj.position.z-=9;else obj.position.x+=9*d;
    }
   }
   const bow=Rose.bow(r.cell,s.span);

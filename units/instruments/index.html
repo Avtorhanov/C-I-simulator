@@ -34,6 +34,7 @@
 <div class="legend"><span id="legendHP">● HP</span><span>● LP</span><span>● Масло</span><span>→ Давление</span></div>
 <div class="tools" id="vents"><button id="v0"></button><button id="v1"></button></div>
 <div class="tools" id="blocks"><button id="b0"></button><button id="b1"></button></div>
+<div class="tools" id="equalRow"><button id="eq"></button><button id="zero">Подстроить ноль</button></div>
 <div class="line"><select id="part" aria-label="Участок разреза"></select><b id="balance"></b></div>
 <p id="description"></p><small id="source"></small>
 </div>
@@ -56,7 +57,7 @@
 <div class="line" id="tf"><label for="transfer">Выход</label><select id="transfer"><option value="sqrt">√Δp · расход</option><option value="linear">Δp · линейный</option></select></div>
 <div class="line"><label for="fault">Отказ</label><select id="fault"><option value="ok">Без отказа</option><option value="hp">Закупорка HP</option><option value="lp">Закупорка LP</option><option value="equal">Уравнивание HP/LP</option><option value="swap">HP и LP перепутаны</option><option value="open">Обрыв петли</option></select></div>
 <p id="note"></p>
-<div class="tools actions"><button id="practice">Практика</button><button id="slow">×0,1</button><button id="reset">Сброс</button></div>
+<div class="tools actions"><button id="practice">Практика</button><button id="zeroPractice">Ноль под давлением</button><button id="slow">×0,1</button><button id="reset">Сброс</button></div>
 <p id="task" role="status" hidden></p>
 </div>
 <div class="panel trend">
@@ -72,6 +73,7 @@
 <p>Δp = P<sub>HP</sub> − P<sub>LP</sub>. Выбран диапазон сенсора 2, пределы ±62,16 кПа. На стенде нижняя точка шкалы равна нулю. Линейный выход I = 4 + 16 · Δp / Δp₁₀₀ мА. Насыщение 3,9 и 20,8 мА. Обрыв обесточивает индикатор. Внутренние расчётные величины при обрыве доступны для сравнения.</p>
 <p>При извлечении корня для x = Δp / Δp₁₀₀ выше 0,008 используем √x. До 0,006 сохраняем x, между ними соединяем участки прямой. Для обратного перепада стенд продолжает линейный участок до нижнего насыщения.</p>
 <p>Модель 3051C без ускоренных опций при 24 °C. Приняты задержка 45 мс, звено 55 мс, демпфирование 0,4 с, обновление 22 Гц. Для 3051L это учебная аппроксимация. Время конкретной сборки с разделителем требует расчёта в Instrument Toolkit.</p>
+<p>На CFA, CFC и CFP показан трёхвентильный блок: два запорных вентиля по бокам и уравнительный спереди. Размах рукояток принят по чертежам 00813-1000-4485, с. 18, 24, 25. У CFC блок цельный, дренажи стоят сзади, в разрезе они развёрнуты в плоскость сечения. «Ноль под давлением» повторяет порядок из 00809-0100-4001 KB, §3.11.4. Подстройка принимается в пределах 3 % верхнего предела сенсора.</p>
 <p>Габариты корпуса приближены по чертежам. Внутренние детали, опоры и обвязка условны. В 3D сечение цветом выделяет материал корпуса. Точки в потоке показывают направление, время движения условно. Стенд не заменяет руководство по эксплуатации производителя. Визуализация не предназначена для монтажа, поверки или подбора прибора.</p>
 <h3>Камеры и вентили</h3>
 <p>Коснитесь узла в разрезе или на схеме. Список под моделью открывает пояснения. Белые стрелки показывают действие давления с обеих сторон. Жёлтая стрелка показывает направление результирующего прогиба относительно пунктирного нуля. Масло остаётся в герметичных полостях. Только при сбросе движется стрелка у выхода дренажа.</p>
