@@ -373,6 +373,7 @@ function HartView(canvas, context, host, tools, icon, refresh) {
     return Math.hypot(a.x - b.x, a.y - b.y);
   }
   canvas.onpointerdown = (e) => {
+    swing.stop();
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, e);
   };
@@ -397,8 +398,18 @@ function HartView(canvas, context, host, tools, icon, refresh) {
     e.preventDefault();
     scale(Math.exp(e.deltaY * 0.0015));
   };
-  function camera() {
+  const spread = MachineKit.tween(),
+    swing = MachineKit.glide();
+  const place = ({ x, y, z, az, ph, rad }) => {
+    center.set(x, y, z);
+    orbit.set(rad, ph, az);
+    turn();
+  };
+  const pose = () => ({ x: center.x, y: center.y, z: center.z, az: orbit.theta, ph: orbit.phi, rad: orbit.radius });
+  function camera(smooth = false) {
     if (which < 0) return;
+    const before = pose();
+    swing.stop();
     let h = which ? 0.857 : 0.322,
       ctr = which ? 0.26 : 0.096;
     if (states.explode) {
@@ -409,6 +420,10 @@ function HartView(canvas, context, host, tools, icon, refresh) {
     center.set(0, ctr, 0);
     orbit.setFromVector3(new T.Vector3(which ? -0.32 : 0.39, 0.14, 1).normalize().multiplyScalar(dist));
     turn();
+    if (smooth) {
+      swing.start(before, pose());
+      place(before);
+    }
   }
   function resize() {
     if (!host.clientWidth || !host.clientHeight) return;
@@ -483,7 +498,7 @@ function HartView(canvas, context, host, tools, icon, refresh) {
         states[k] = !states[k];
         if (k === 'xray' || k === 'cut') states[k === 'xray' ? 'cut' : 'xray'] = false;
         modes();
-        if (k === 'explode') camera();
+        if (k === 'explode') camera(true);
       }
       refresh();
     };
@@ -498,6 +513,13 @@ function HartView(canvas, context, host, tools, icon, refresh) {
       camera();
     }
     if (!host.clientHeight || !host.clientWidth) return;
+    const moved = swing.step(),
+      out = spread.step(states.explode);
+    if (moved) place(moved);
+    if (spread.active) {
+      last = '';
+      dirty = true;
+    }
     let key = i ? s.x.toFixed(5) : s.pv.toFixed(0) + s.u;
     if (last !== key) {
       let d = s.x || 0;
@@ -514,7 +536,7 @@ function HartView(canvas, context, host, tools, icon, refresh) {
         flex.geometry.computeVertexNormals();
       }
       for (let p of lab.parts) {
-        p.obj.position.copy(p.base).addScaledVector(p.off, +states.explode);
+        p.obj.position.copy(p.base).addScaledVector(p.off, out);
         if (i && (moving.includes(p) || p.obj === spring)) p.obj.position.y += d;
       }
       last = key;

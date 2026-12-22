@@ -623,7 +623,7 @@ window.makeKomoto3D = function(canvas) {
     const inAir=trail(relay,IN,11,1.2,3.4),outAir=trail(relay,OUT,8,1.2,3.4),
      exh=trail(relay,EX,9,1.06,3),ip=trail(root,SIG,8,1,3);
     root.traverse(m=>{if(m.isMesh&&m.material.clippingPlanes&&!m.isInstancedMesh&&!m.material.transparent)covers.push([m,m.material])});
-    return {root,extern,covers,groups:{},frame:{center:-.009,r:.226,width:.289,az:.21,el:.10,shift:0,exp:.55},
+    return {root,extern,covers,groups:{},frame:{center:-.009,r:.226,width:.289,az:.21,el:.10,shift:0,exp:.55,apart:[-1.14,.29,.91]},
      marks:[[2,5,(s,o,m)=>m==='solid'?'Крышка':'1 · Двигатель'],[63,5,(s,o,m)=>m==='solid'?'Индикатор':'2 · Мембрана'],[2,84,(s,o,m)=>m==='solid'?'Ось':'4 · Датчик'],[63,84,(s,o,m)=>m==='solid'?'Порты':'3 · Пилот']],
      mounts:(s,o,e)=>[[-.047-.038*e,.01,0],[.047+.038*e,.023,0],[-.029,-.035-.035*e,0],[.047+.038*e,-.019,0]],
      live:()=>true,move(s,o,e,dt){
@@ -913,10 +913,11 @@ window.makeKomoto3D = function(canvas) {
   const builders={plug:()=>buildLegacy(false,true),disc:()=>buildLegacy(true,true),ball:()=>buildEsd(true),asd:()=>separate('asd'),sov:()=>separate('sov'),lv:()=>buildLegacy(false),xzv:()=>buildLegacy(true),esd:buildEsd,fr:()=>separate('fr'),booster:()=>separate('booster'),lsb:()=>buildPart('lsb'),angle:()=>buildPart('angle')};
   const viewOf=s=>s.viewID|| (s.kind==='esd'?(s.part||'esd'):s.rot?'xzv':'lv');
   let az,el,zoom,pan,dirty=true,last='',active,marksFor;
-  function home(id=active){const f=(assets[id]||{}).frame||{az:-.5,el:.22};az=f.az;el=f.el;zoom=1;pan=0;dirty=true}
+  const spread=MachineKit.tween(),swing=MachineKit.glide();
+  function home(id=active){swing.stop();const f=(assets[id]||{}).frame||{az:-.5,el:.22};az=f.az;el=f.el;zoom=1;pan=0;dirty=true}
   function scale(v){zoom=Math.max(.65,Math.min(3.8,zoom*v));dirty=true}
   let touches=new Map();
-  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,e)};
+  canvas.onpointerdown=e=>{swing.stop();canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,e)};
   canvas.onlostpointercapture=e=>touches.delete(e.pointerId);
   canvas.onpointermove=e=>{
     const a=touches.get(e.pointerId);if(!a)return;
@@ -962,7 +963,7 @@ window.makeKomoto3D = function(canvas) {
   function render(s,o,mode,labels,force=false){
     const id=viewOf(s);
     if(active!==id){
-      active=id;assets[id]??=builders[id]();
+      active=id;spread.set(+(mode==='explode'));assets[id]??=builders[id]();
       for(const k in assets)assets[k].root.visible=k===id;
       const item=assets[id];item.cuts=[];item.flows=[];
       const covered=new Set(item.covers.map(([m])=>m));
@@ -974,14 +975,17 @@ window.makeKomoto3D = function(canvas) {
       home(id);
     }
     const a=assets[id],w=canvas.clientWidth,h=canvas.clientHeight;
-    if(id==='asd'&&mode!==a.shown){
-      if(mode==='explode')view(-1.14,.29,.91,0);
-      else if(a.shown==='explode')home(id);
+    // Свой ракурс разнесённого вида (frame.apart) камера занимает плавно.
+    if(mode!==a.shown){
+      const to=a.frame.apart,{az:A,el:E}=a.frame;
+      if(to&&(mode==='explode'||a.shown==='explode'))swing.start({az,el,zoom,pan},mode==='explode'?{az:to[0],el:to[1],zoom:to[2],pan:0}:{az:A,el:E,zoom:1,pan:0});
       a.shown=mode;
     }
+    const pose=swing.step();if(pose){({az,el,zoom,pan}=pose);dirty=true}
+    const e=spread.step(mode==='explode');if(spread.active)dirty=true;
     if(!w||!h)return;
     const dt=a.t0==null||s.t<a.t0?0:Math.min(.25,s.t-a.t0);a.t0=s.t;
-    const live=mode!=='explode'&&!s.paused&&(s.viewID?
+    const live=!e&&!s.paused&&(s.viewID?
       (s.viewID==='fr'?Math.abs(s.q)>.012||s.load>0&&s.p>.002:
        ['booster','sov','asd'].includes(s.viewID)?Math.max(Math.abs(s.q),Math.abs(s.qBy))>.01:
        s.rel>.0001||Math.abs(s.x-(a.lastX??s.x))>.00001):a.live(s,o));
@@ -992,7 +996,7 @@ window.makeKomoto3D = function(canvas) {
     last=k;dirty=false;
     const dpr=Math.min(window.devicePixelRatio,2,1250/Math.max(w,h));
     if(canvas.width!==Math.floor(w*dpr)||canvas.height!==Math.floor(h*dpr))renderer.setSize(Math.floor(w*dpr),Math.floor(h*dpr),false);
-    const e=mode==='explode'?1:0,cut=mode==='cut';
+    const cut=mode==='cut';
     section(cut);for(const section of a.cuts)section(cut);
     a.extern.visible=!cut && mode!=='xray';
     highlight(a,null);
@@ -1030,7 +1034,7 @@ window.makeKomoto3D = function(canvas) {
     return renderer.info.render;
   }
   const xglass=new T.MeshPhysicalMaterial({color:0x5997dd,transparent:true,opacity:.17,roughness:.32,depthWrite:false});
-  function view(a,b,z,p=0){az=a;el=b;zoom=z;pan=p;dirty=true}
+  function view(a,b,z,p=0){swing.stop();az=a;el=b;zoom=z;pan=p;dirty=true}
   function orbit(k){view(az+(k==='ArrowLeft'?-.13:k==='ArrowRight'?.13:0),Math.max(-1.48,Math.min(1.48,el+(k==='ArrowDown'?-.1:k==='ArrowUp'?.1:0))),zoom,pan)}
   return {render,home:()=>home(),scale,view,orbit,get active(){return active},invalidate(){marksFor=null;dirty=true}};
 };

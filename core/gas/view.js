@@ -118,10 +118,12 @@ function gasView(canvas){
   return {body,parts,face,texture,display,labels,bottom,top};
  }
  let az=.37,el=.105,zoom=1,dirty=true,last='',exp=0,mode='solid',current;
- function reset(){az=mode==='explode'?.91:mode==='cut'?0:.37;el=mode==='cut'?0:.105;zoom=1;dirty=true}
+ const spread=MachineKit.tween(),swing=MachineKit.glide();
+ const home=()=>({az:mode==='explode'?.91:mode==='cut'?0:.37,el:mode==='cut'?0:.105,zoom:1});
+ function reset(){swing.stop();({az,el,zoom}=home());dirty=true}
  function scale(k){zoom=Math.max(.56,Math.min(3,zoom*k));dirty=true}
  const fingers=new Map(),dist=()=>{const [a,b]=fingers.values();return Math.hypot(a.x-b.x,a.y-b.y)};
- canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e)};
+ canvas.onpointerdown=e=>{swing.stop();canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e)};
  canvas.onpointermove=e=>{
   const before=fingers.get(e.pointerId);if(!before)return;
   const pinch=fingers.size===2?dist():0;fingers.set(e.pointerId,e);
@@ -133,9 +135,10 @@ function gasView(canvas){
  new ResizeObserver(()=>dirty=true).observe(canvas);
  function draw(s,r,m,labels,dt,key){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
-  if(current!==s.id||m!==mode){current=s.id;mode=m;reset()}
-  const target=+(mode==='explode');
-  if(exp!==target){exp+=(target-exp)*(1-Math.exp(-dt*7));if(Math.abs(target-exp)<.002)exp=target;dirty=true}
+  if(current!==s.id){current=s.id;mode=m;spread.set(+(m==='explode'));reset()}
+  else if(m!==mode){const before={az,el,zoom};mode=m;swing.start(before,home())}
+  const pose=swing.step();if(pose){({az,el,zoom}=pose);dirty=true}
+  exp=spread.step(mode==='explode');if(spread.active)dirty=true;
   if(!dirty&&last===key)return;
   dirty=false;last=key;
   const model=models[current]??=build(s.dual);
@@ -185,5 +188,5 @@ function gasView(canvas){
    }
   }
  }
- return {draw,reset,scale,refresh(){dirty=true},orbit(a,e){az=a;el=e;dirty=true}};
+ return {draw,reset,scale,refresh(){dirty=true},orbit(a,e){swing.stop();az=a;el=e;dirty=true}};
 }

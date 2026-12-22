@@ -40,6 +40,7 @@ function makeRose(canvas,onPick){
  grad.addColorStop(0,'#0009');grad.addColorStop(1,'#0000');shadow.g.fillStyle=grad;shadow.g.fillRect(0,0,128,128);
  shadow.m.transparent=true;shadow.m.depthWrite=false;
  let pausedBefore,k,parts,points,flex,water,arrows,pulses,last=null,mode='solid',explode=0;
+ const spread=MachineKit.tween(),swing=MachineKit.glide();
  let az=.42,el=.17,zoom=1,dy=0,dirty=true,W,H,top,bottom,width,center;
  function part(name,geo,mat,x,y,z,offset=[0,0,0],shell=false,axis='y'){
   const obj=new T.Mesh(geo,mat);obj.name=name;obj.position.set(x,y,z);
@@ -348,7 +349,7 @@ function makeRose(canvas,onPick){
  }
  function build(key){
   root.children.forEach(o=>o.geometry.dispose());root.clear();
-  k=key;parts=[];points=[];pulses=null;water=null;last=null;explode=0;
+  k=key;parts=[];points=[];pulses=null;water=null;last=null;explode=0;spread.set(0);
   top=k==='L'?255:211;bottom={CD:-255,L:-120,CFA:-258,CFC:-266,CFP:-118}[k];
   width={CD:515,L:465,CFA:565,CFC:550,CFP:420}[k];center=k==='L'?-120:0;
   arrows=[];flex=[];lastBow=undefined;lastStamp='';
@@ -358,7 +359,9 @@ function makeRose(canvas,onPick){
   sh.rotation.x=-pi/2;reset();setMode('solid');
  }
  function reset(){if(mode==='cell'){setMode('cell');return}az=k==='L'?-.25:.34;el=.165;zoom=1;dy=0;dirty=true}
- function setMode(m){
+ // Ракурс нового режима берётся сразу, камера доезжает до него плавно.
+ function setMode(m){const before={az,el,zoom,dy},same=m===mode;swing.stop();pickMode(m);if(!same&&m!=='cell')swing.start(before,{az,el,zoom,dy})}
+ function pickMode(m){
   const wasCell=mode==='cell',cut=m==='cut'||m==='cell';
   mode=m;lastStamp='';section(cut);dirty=true;
   if(wasCell&&m!=='cell')reset();
@@ -376,9 +379,10 @@ function makeRose(canvas,onPick){
   if(m==='solid')reset();
  }
  function draw(s,r,dt,force=false){
-  const goal=mode==='explode'?1:0;
-  if(cutFace.visible)explode=0;
-  if(explode!==goal){explode+=(goal-explode)*(1-Math.exp(-(dt||.016)*6));if(Math.abs(goal-explode)<.002)explode=goal;dirty=true}
+  const pose=swing.step();if(pose){({az,el,zoom,dy}=pose);dirty=true}
+  if(mode==='cell')spread.set(0);
+  explode=spread.step(mode==='explode');if(spread.active)dirty=true;
+  if(mode==='cut'){const flat=explode<.001;if(cutFace.visible!==flat){cutFace.visible=flat;dirty=true}}
   const str=s.fault==='open'?'':(r.pv/1000).toFixed(2);
   const stamp=RoseCell.stamp(s,r);
   if(stamp!==lastStamp){dirty=true;lastStamp=stamp;if(cutFace.visible){RoseCell.draw(cap.g,s,r);cap.t.needsUpdate=true}}
@@ -464,7 +468,7 @@ function makeRose(canvas,onPick){
  });
  function distance(){const [a,b]=fingers.values();return Math.hypot(a.x-b.x,a.y-b.y)}
  function scale(f){zoom=Math.max(.65,Math.min(4,zoom*f));dirty=true}
- canvas.onpointerdown=e=>{tap=fingers.size?null:e;canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e)};
+ canvas.onpointerdown=e=>{swing.stop();tap=fingers.size?null:e;canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e)};
  canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>fingers.delete(e.pointerId);
  canvas.onpointermove=e=>{
   const p=fingers.get(e.pointerId);if(!p)return;if(tap&&Math.hypot(e.x-tap.x,e.y-tap.y)>6)tap=null;
@@ -476,5 +480,5 @@ function makeRose(canvas,onPick){
  };
  canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.001))};
  new ResizeObserver(()=>dirty=true).observe(canvas);
- return {build,draw,reset,setMode,scale,pose(a,e,z=1,y=0,x){az=a;el=e;zoom=z;dy=y;if(x!==undefined)explode=x;dirty=true},stats:()=>[parts.length,renderer.info.render.triangles]};
+ return {build,draw,reset,setMode,scale,pose(a,e,z=1,y=0,x){swing.stop();az=a;el=e;zoom=z;dy=y;if(x!==undefined){explode=x;spread.set(x)}dirty=true},stats:()=>[parts.length,renderer.info.render.triangles]};
 }
