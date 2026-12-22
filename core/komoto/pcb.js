@@ -163,7 +163,7 @@
     for(const q of chips){c.save();c.translate(q.x,q.y);c.rotate(q.rot*pi/180);if(q.w>5)c.strokeRect(-q.w*.62,-q.h*.78,q.w*1.24,q.h*1.56);c.restore()}
     for(const q of texts)write(...q);
     const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;map.repeat.set(1/W,1/H);map.offset.set(.5,.5);
-    const face=new T.MeshStandardMaterial({map,roughness:.46,metalness:.05}),edge=new T.MeshStandardMaterial({color:shades[2],roughness:.6});
+    const face=new T.MeshStandardMaterial({map,roughness:.72,metalness:0,envMapIntensity:.45}),edge=new T.MeshStandardMaterial({color:shades[2],roughness:.6});
     const pcb=new T.Mesh(pg,[face,edge]);g.add(pcb);
     if(pl.length)g.add(merge(pl,plastic));if(mt.length)g.add(merge(mt,metal));if(lit.length)g.add(merge(lit,lamps));
     if(cables.length)g.add(merge(cables.map(([p,k,q])=>[new T.TubeGeometry(new T.CatmullRomCurve3(p.map(v=>new T.Vector3(...v)),false,'centripetal'),Math.max(2,p.length*7),q,8),new T.Matrix4(),C(k)]),plastic));
