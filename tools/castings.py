@@ -1,12 +1,15 @@
 """Generate offline cutaways (CadQuery 2.7). All distances in mm, nominal teaching profiles.
 Each casting is a boolean solid, cut at z=0. Mirror the unsectioned half at runtime.
 Vertex grid 0.02 mm. Faces duplicate their edges to retain sharp machined shoulders.
+Names as arguments rebuild only these parts, the rest is copied: python3 tools/castings.py fr esv
 """
 from pathlib import Path
-import math, struct, base64, json
+import math, struct, base64, json, re, sys
 import cadquery as cq
 out=Path(__file__).resolve().parents[1]/'core'/'lab'
 parts={}
+only=set(sys.argv[1:])
+old=dict(re.findall(r'^  (\w+):(\[.*\]),?$',(out/'castings.js').read_text(),re.M)) if only else {}
 def box(x1,x2,y1,y2,d):
     return cq.Solid.makeBox(x2-x1,y2-y1,d*2,(x1,y1,-d))
 def Y(r,a,b,x=0):
@@ -17,15 +20,27 @@ def orb(r):
     return cq.Solid.makeSphere(r,(0,0,0),(0,0,1),-90,90)
 def rounded(x,y,z,r,cy=0,cx=0):
     return cq.Workplane("XY").box(x,y,z).edges('|Z').fillet(r).val().translate((cx,cy,0))
-def save(name,m):
+def pipe(r,*pts):
+    solids=[]
+    for a,b in zip(pts,pts[1:]):
+        v=cq.Vector(*b)-cq.Vector(*a);solids+=[cq.Solid.makeCylinder(r,v.Length,a,v),cq.Solid.makeSphere(r,(0,0,0),(0,0,1),-90,90).translate(b)]
+    return solids
+def slab(x1,x2,y1,y2,d,r,axis='|Y'):
+    return cq.Workplane('XY').box(x2-x1,y2-y1,2*d).edges(axis).fillet(r).val().translate(((x1+x2)/2,(y1+y2)/2,0))
+def turned(*pts):
+    return cq.Workplane('XY').polyline(list(pts)).close().revolve(360,(0,0),(0,1)).val()
+def save(name,m,tol=.24):
+    if only and name not in only:
+        parts[name]=json.loads(old[name]);return
+    if not isinstance(m,cq.Shape): m=m()
     geo=m.intersect(box(-850,850,-850,850,900).translate((0,0,-900))).clean()
     assert len(geo.Solids())==1, (name,len(geo.Solids()))
     assert geo.isValid() and len(geo.Solids())==1,(name,len(geo.Solids()))
     # Tessellate as one solid to share edge sampling across face boundaries
-    geo.mesh(.24,.24)
+    geo.mesh(tol,.24)
     verts=[]; shell=[]; caps=[]
     for f in geo.Faces():
-        vv,tt=f.tessellate(.24,.24)
+        vv,tt=f.tessellate(tol,.24)
         cap=all(abs(v.z)<.00001 for v in vv)
         offset=len(verts)
         for v in vv:
@@ -50,18 +65,55 @@ save('rack',X(140,-300,300).fuse(box(-130,130,110,157,75),box(-130,130,-157,-110
 save('yoke',rounded(204,182,192,22).cut(rounded(170,148,160,14),Y(24,-110,110),X(23,-122,122)))
 save('diaphragm',Y(145,405,469).fuse(cq.Solid.makeCone(106,145,34,(0,371,0),(0,1,0)),X(19,116,161,426)).cut(Y(137,409,480),cq.Solid.makeCone(101,137,28,(0,381,0),(0,1,0)),Y(12,357,396),X(10,110,175,426)))
 # FR: supply goes down outside filter. Central return enters the lower seat.
-save('fr',rounded(76,58,66,7).cut(Y(26,-38,-5),Y(26,3,36),Y(7,-8,7),X(5,-45,-16,-16),X(5,16,45,13)))
+# Outside after the catalogue drawing FR30/31: square flanges on four bolts, round waist, port bosses.
+def fr():
+    m=slab(-38,38,-29,-20,38,10).fuse(slab(-38,38,20,29,38,10),Y(36,-22,22),X(15,-38,0,-14),X(15,0,38,12),
+      cq.Solid.makeCylinder(10,78,(0,4,-39),(0,0,1))).clean()
+    return m.cut(Y(26,-38,-5),Y(26,3,36),Y(7,-8,7),X(5,-45,-16,-16),X(5,16,45,13))
+save('fr',fr)
+def rib(k,n,r1,r2,y1,y2,w):
+    return box(r1,r2,y1,y2,w).rotate((0,0,0),(0,1,0),360*k/n)
+def bowl():
+    m=turned((0,-29),(33,-29),(32,-80),(26,-99),(12,-107),(12,-113),(0,-113)).fuse(slab(-38,38,-37,-29,38,10))
+    m=m.fuse(*[rib(k+.5,12,24,34.5,-82,-36,1.6) for k in range(12)]).clean()
+    return m.cut(turned((0,-28),(26,-28),(25,-79),(20,-94),(6,-101),(0,-101)),Y(3,-115,-99))
+save('frBowl',bowl)
 # AVB: lower annulus under spring-loaded poppet and upper chamber.
-save('avb',rounded(104,62,82,8).cut(Y(31,-35,-6),Y(34,0,40),Y(9,-9,4),X(6,-60,-20,-17),X(6,23,60,11)))
+# Round casting, wider rim under the diaphragm ring. The bypass drilling joins OUT from above.
+def avb():
+    m=Y(48,-31,31).fuse(Y(54,22,31),X(13,-52,0,-17),X(13,0,52,11)).clean()
+    return m.cut(Y(31,-35,-6),Y(34,0,40),Y(9,-9,4),X(6,-60,-20,-17),X(6,23,60,11),Y(1.7,8,33,50.3))
+save('avb',avb)
+def avbCap():
+    # Chamfered lid with a hexagonal SIG boss and a web to the sensitivity screw.
+    hexa=cq.Workplane('XZ').polygon(6,42).extrude(-16).val().translate((0,73,0))
+    m=turned((0,67),(54,67),(54,72),(51,76),(0,76)).fuse(hexa,box(0,44,73,86,9),Y(9,73,90,44)).clean()
+    return m.cut(Y(48,60,71),Y(5,69,95),X(1.7,0,50.3,79),Y(1.7,65,79,50.3),Y(2.6,79,95,44))
+save('avbCap',avbCap)
 # Diaphragm stack, outlet to atmosphere via hollow pusher between diaphragms.
 # The relief valve vents from the centre hole into the spring housing.
-bell=cq.Workplane("XY").polyline([(29,29),(33,29),(33,92),(27,108),(13,116),(5,116),(5,109),(22,101),(29,92)]).close().revolve(360,(0,0),(0,1)).val()
-save('frCap',bell.cut(X(3.6,-38,-20,46)))
-save('stack',Y(54,31,67).cut(Y(48,27,73),X(4,-63,-41,49)))
-# NC 3/2. Supply at left, delivery at right, exhaust at upper left.
-save('esv',rounded(56,58,46,5).cut(Y(15,-24,-10),Y(16,-6,6),Y(15,10,23),Y(6,-15,28),Y(9,21,32),X(4,-32,-9,-17),X(4,8,33,0),X(4,-33,-8,16)))
+def frCap():
+    m=turned((0,29),(36,29),(34.5,88),(28,107),(14,114),(11,114),(11,121),(0,121)).fuse(slab(-38,38,29,37,38,10))
+    m=m.fuse(*[rib(k+.5,4,28,38.5,36,60,2.2) for k in range(4)]).clean()
+    return m.cut(turned((0,28),(29,28),(29,89),(23,101),(8,107),(0,107)),X(3.6,-46,-20,46),Y(4.9,100,125))
+save('frCap',frCap)
+save('stack',Y(54,31,67).cut(Y(48,27,73),X(4,-63,-41,49),Y(1.7,27,73,50.6)))
+# ESV-31, 3/2 NC spool valve after the section on p. 6 and parts list on p. 8 of the PDF. Horizontal axis.
+# Galleries P -17, A 0, R +17 mm. The pilot drilling leaves P, passes behind port A and returns to the section plane.
+def esv():
+    m=slab(-42,36,-21,21,24,2.5,'|X')
+    return m.cut(X(8.2,-44,37),X(12,-21,-13),X(12,-4,4),X(12,13,21),X(13.5,31,38),
+      Y(4.5,8,23,-17),Y(4.5,8,23,17),Y(4.5,-23,-8),Y(6.3,14,23,-17),Y(6.3,14,23,17),Y(6.3,-23,-14),
+      *pipe(1.4,(37,-17,0),(10,-17,0),(6,-17,-8.5),(-17,-8,-8.5)))
+save('esv',esv)
+save('esvPilot',lambda:slab(36,56,-21,21,24,2.5,'|X').fuse(X(4,55,60)).cut(X(13.5,34,50),X(1.4,35,52.7,-17),Y(1.4,-18.4,0,52.7),X(1.4,51.5,62),X(2,49,57,7)))
+save('esvBox',lambda:X(24.5,56,108).fuse(Y(19,0,34,84),slab(61,107,32,37,23,5)).clean().cut(X(22,62,110),X(10,54,64),Y(16,0,40,84)))
+def term():
+    m=slab(61,107,37,42,23,5).fuse(Y(21.5,37,74,84),X(13,84,123,57),*[Y(5.5,37,47,84+a).translate((0,0,b)) for a in (-17.5,17.5) for b in (-17.5,17.5)]).clean()
+    return m.cut(Y(18,44,76,84),Y(12,35,46,84),X(9,92,125,57))
+save('esvTerm',term)
 # Pilot block: two opposed valve seats with a common stem. SUP and OUT drilled from right.
-save('pilot',rounded(59,71,44,5,-12.5).cut(Y(16,-44,-28),Y(17,-24,-7),Y(16,-5,9),Y(6,-33,30),Y(24,11,26),X(4,10,35,-36),X(4,10,35,-16),X(4,8,36,2)))
+save('pilot',rounded(59,71,44,5,-12.5).cut(Y(16,-44,-28),Y(17,-24,-7),Y(16,-5,9),Y(6,-33,30),Y(24,11,26),X(4,10,35,-36),X(4,10,35,-16),X(4,-36,-8,2)))
 save('pilotCover',Y(29,23,43).cut(Y(24,16,38),X(3,-34,-13,32)))
 # Vent window in the sliding stem. It remains inside the middle gallery throughout the stroke.
 save('pilotStem',Y(5.9,-11.5,15.5).cut(Y(3.3,-14,17),box(0,8,-4.5,8.5,2.8)))
@@ -87,9 +139,19 @@ save('bonnet',Y(75,82,100).fuse(Y(68,100,101),Y(75,101,119),Y(43,119,160)).cut(Y
 # Signal connection and bypass Tee with both legs open in the plane of section.
 save('bypass',Y(8,82,116).fuse(X(3.5,0,85,106),Y(3.5,11,109.5,85),X(8.6,67,121,11)).cut(
     Y(5,79,119),X(2,-1,87,106),Y(2,8,107,85),X(6,66,125,11)))
-# ASD enclosure penetrations for three right-side pneumatic ports, and shaft.
-cover=rounded(200,121,78,8).cut(rounded(186,107,124,4))
-save('asdRim',cover.cut(Y(14.2,-66,-48,-29),*[X(10.3,88,110,k) for k in [-33,-13,5]]))
+# ASD enclosure: cable entries left, SUP and OUT to the gauge block right, vent below, Auto/Manual screw above.
+def rim():
+    posts=[cq.Solid.makeCylinder(7,78,(x,y,-39),(0,0,1)) for x in (-90,90) for y in (-51,51)]
+    m=rounded(200,121,78,9).cut(rounded(187,108,124,6)).fuse(*[c.intersect(rounded(200,121,78,9)) for c in posts]).clean()
+    return m.cut(Y(7,-66,-48,20),Y(4.2,48,66,52),*[X(9,-110,-84,k) for k in (-22,22)],*[X(8.2,84,110,k) for k in (-33,-13)])
+save('asdRim',rim)
+def asdBlock():
+    m=slab(102,126,-49,49,15,5,'|X').fuse(*[X(12,112,140,k) for k in (32,0,-33)]).clean()
+    return m.cut(X(4,100,142,-33),X(4,100,110,-13),*pipe(4,(110,-13,0),(110,32,0),(142,32,0)),*[X(6.6,128,142,k) for k in (32,0,-33)],X(4,120,130,0))
+save('asdBlock',asdBlock)
+# Limit switch box, hollow, with a lid for the beacon dome.
+save('lsbBox',lambda:slab(-105,105,-55,15,75,12).cut(slab(-97,97,-47,20,67,6),X(9,-110,-90,-20),X(9,90,110,-20),Y(9,-60,-40)),.4)
+save('lsbLid',lambda:slab(-105,105,15,57,75,12).cut(slab(-97,97,10,49,67,6),Y(40,40,60)),.4)
 # Illustrative rain guard with ten radial inlet bores.
 guard=cq.Workplane('XY').polyline([(30,-106),(35,-106),(35,-148),(29,-148),(29,-161),(20,-171.5),(12,-171.5),(12,-167),(24,-159),(24,-144),(30,-144)]).close().revolve(360,(0,0),(0,1)).val()
 save('guard',guard.cut(*[X(4,25,41,-137).rotate((0,0,0),(0,1,0),36*i) for i in range(10)]))
