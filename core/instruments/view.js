@@ -376,6 +376,26 @@ function makeRose(canvas,onPick){
    arrows.push(arrow);
   }
  }
+ // Среда в трубе. В разрезе показана дальняя половина потока, на просвет — вся.
+ // Метки ускоряются в отверстиях диафрагмы и завихряются за ними; скорость условная.
+ function medium(off,{y,r,half,hole,probe}){
+  const lanes=hole?12:14,ga=2.39996;
+  const st=MachineKit.stream(root,{lanes,per:10,r:r>20?1.5:.8,len:r>20?9:5,round:14,seed:7});
+  const lane=(l,back)=>{const q=r*.86*Math.sqrt((l+.5)/lanes),h=q*Math.cos(l*ga),z=q*Math.sin(l*ga);return[h,back?-Math.abs(z)-1:z]};
+  const path=back=>l=>{
+   const [h,z]=lane(l,back),at=(x,k=1)=>[x,y+h*k,z*k];
+   if(probe){const side=z<0?-1:1,wide=side*Math.max(Math.abs(z),19);return[at(-half),at(-48),[-14,y+h,wide],[14,y+h,wide],at(70),at(half)]}
+   if(!hole)return[at(-half),at(half)];
+   const [H,Z,R]=hole,k=.62*R/r,sy=h<0?-1:1,sz=z<0?-1:1,X=r*.55;
+   const in_=x=>[x,y+sy*H+h*k,sz*Z+z*k];
+   return[at(-half),at(-X*1.5),in_(-5),in_(r>20?16:14),at(X*3.2),at(half)];
+  };
+  const X=r*.55,peak=hole?2.6:probe?1.5:1;
+  const speed=x=>hole?1+(peak-1)*Math.exp(-(((x-6)/(X*1.1))**2)):probe?1+.5*Math.exp(-((x/26)**2)):1;
+  const wake=hole?x=>x>X*1.5&&x<half*.85?r*.07:0:probe?x=>x>24&&x<150?3.2:0:null;
+  st.mesh.position.set(0,0,0);
+  pulses={mesh:st.mesh,update(q,back,dt){st.update(dt,q,path(back),{speed,swirl:wake,key:back})}};
+ }
  function filter(off){
   const y=-185,r=45;
   for(const d of [-1,1]){
@@ -402,6 +422,7 @@ function makeRose(canvas,onPick){
    disc('Сетка фильтра',core,1.3,2*h,2,y+10*j,0,'z',off);
   }
   pipeEnds(r,y,255,off);
+  medium(off,{y,r,half:252});
  }
  function vessel(off){
   const x=-246;
@@ -487,16 +508,11 @@ function makeRose(canvas,onPick){
     label(p,c?'405C · 4 отв.':'Ø12,7 мм',-1,.86);
    }
    pipeEnds(r,y,len/2,off);
-   pulses=[];
-   for(let i=0;i<16;i++){
-    const d=i%2?1:-1,e=i%4<2?1:-1;
-    const ob=disc('Поток',tracer,a?2.1:c?1.9:1,9,0,0,0,'x',off,false,0,8);
-    pulses.push({ob,y,z:a?d*23:c?d*20:d*2,h:a?e*25:c?e*20:e*2,len});
-   }
+   medium(off,{y,r,half:len/2,hole:a?0:c?[20,20,12.5]:[0,0,6.35],probe:a});
   }
  }
  function build(key){
-  root.traverse(o=>{if(!o.geometry)return;o.geometry.dispose();if(o.parent?.isGroup&&!parts.some(p=>p.obj===o))for(const m of [].concat(o.material)){if(m.map){m.map.dispose();m.dispose()}}});root.clear();
+  root.traverse(o=>{if(!o.geometry)return;o.geometry.dispose();if(o.parent?.isGroup&&!parts.some(p=>p.obj===o))for(const m of [].concat(o.material)){if(m.map){m.map.dispose();m.dispose()}}});pulses?.mesh.dispose();root.clear();
   k=key;parts=[];points=[];pulses=null;water=null;last=null;explode=0;spread.set(0);pivot.set(0);home=root;
   top=k==='L'?255:211;bottom={CD:-255,L:-120,CFA:-258,CFC:-266,CFP:-118}[k];
   width={CD:515,L:465,CFA:565,CFC:550,CFP:420}[k];center=k==='L'?-120:0;
@@ -538,6 +554,7 @@ function makeRose(canvas,onPick){
   if(m==='explode'){az=.86;el=.25;zoom=1;dy=px=pz=0}
   if(m==='solid')reset();
  }
+ const flowing=(s,r)=>k==='CD'?(Math.abs(r.dp)>.001?Math.sign(r.dp)*Math.min(1,Math.abs(r.dp)/60):0):s.input/110;
  function draw(s,r,dt,force=false){
   const moved=swing.step();if(moved){({az,el,zoom,dy,px,pz}=moved);dirty=true}
   if(mode==='cell')spread.set(0);
@@ -548,7 +565,7 @@ function makeRose(canvas,onPick){
   const str=s.fault==='open'?'':(r.pv/1000).toFixed(2);
   const stamp=RoseCell.stamp(s,r);
   if(stamp!==lastStamp){dirty=true;lastStamp=stamp;if(cutFace.visible){RoseCell.draw(cap.g,s,r);cap.t.needsUpdate=true}}
-  if(!dirty&&!force&&pausedBefore===s.paused&&str===last&&(!pulses||s.input===0||mode==='solid'||mode==='cell'||mode==='explode'||!dt))return;
+  if(!dirty&&!force&&pausedBefore===s.paused&&str===last&&(!pulses||!flowing(s,r)||mode==='solid'||mode==='cell'||mode==='explode'||!dt))return;
   dirty=false;
   if(last!==str){
    // Лицевая панель ЖКИ: окно, перемычки ALARM и SECURITY сверху и снизу (РЭ, рис. 3-12).
@@ -584,10 +601,10 @@ function makeRose(canvas,onPick){
    arrow.rotation.z=k==='CD'&&r.dp<0?pi:0;
   }
   if(water){water.scale.y=37+171*s.input/3;water.position.y+=water.scale.y/2}
-  if(pulses)pulses.forEach(({ob,y,z,h,len},i)=>{
-   ob.visible=!s.paused&&(mode==='xray'||(mode==='cut'&&z<0))&&s.input>0;
-   ob.position.set(len*((i/16+(s.travel||0))%1-.5),y+h,z);
-  });
+  if(pulses){
+   const seen=!s.paused&&explode<.001&&(mode==='xray'||mode==='cut');
+   pulses.update(seen?flowing(s,r):0,mode==='cut',dt||0);
+  }
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
   if(w!==W||h!==H){W=w;H=h;renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.75));renderer.setSize(w,h,false)}
   const close=mode==='cell',span=close?Math.max(108,161/(w/h)):Math.max(top-bottom+160*explode,(width+155*explode)/(w/h));
