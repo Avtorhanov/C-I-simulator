@@ -22,8 +22,8 @@ let showText=true;
 function describe(){
  const ref=s.dual?'РЭ · с. 11–13':'РЭ · с. 12–14';
  put('desc',(!three?'Газ поступает снизу. Стрелки показывают передачу сигнала от сенсора к электронному модулю. ':
- mode==='explode'?'Крышка и электроника выдвинуты вперёд. Измерительная часть показана вдоль оси нижнего ввода. ':
- mode==='cut'?'Продольный разрез через нижний ввод и чувствительные элементы. ':
+ mode==='explode'?(s.dual?'Порядок разборки: крышка, электронный модуль, модуль внешней коммутации. Вниз — насадка, крышка сенсоров, сенсоры. ':'Порядок разборки: крышка, электронный модуль. Провода питания и жгут сенсора остаются в корпусе. Вниз — крышка сенсора с фильтром и Smart-сенсор. '):
+ mode==='cut'?(s.dual?'Левая половина корпуса снята, платы целые. Сзади — модуль коммутации с клеммами, перед ним основная плата и дисплей. ':'Вид с тыла электронного модуля: клеммник, разъём сенсора, основная плата. Поверните прибор, чтобы увидеть дисплей. '):
  mode==='xray'?'Через корпус видны платы, контакты и измерительный узел. ':
  s.dual?'Под влагозащитной насадкой расположены два сенсора. При превышении порога на любом канале срабатывает общее реле. ':
  'Газ поступает через металлический фильтр в крышке Smart-сенсора. ')+ref);
@@ -66,7 +66,7 @@ function update(dt){
  const old=s.task;Gas.step(s,dt);
  if(s.task===5&&old!==5)try{localStorage.setItem('cis.passed.'+s.id,'1')}catch{}
  const c=s.channels[s.chosen],r=Gas.observe(s),o=r.results[s.chosen];
- const key=three&&['cut','xray'].includes(mode)?[s.id,mode,labels].join():[s.id,s.paused,s.chosen,mode,labels,r.light,r.flash,...s.channels.map(c=>[c.pv.toFixed(1),c.fault])].join();
+ const key=three&&mode==='xray'?[s.id,mode,labels].join():[s.id,s.paused,s.chosen,mode,labels,r.light,r.flash,...s.channels.map(c=>[c.pv.toFixed(1),c.fault])].join();
  if(three){
   try{view.draw(s,r,mode,labels,dt,key)}catch(e){fallback(e);display(false)}
  }
