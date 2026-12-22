@@ -161,16 +161,16 @@ button{touch-action:manipulation;cursor:pointer}button:disabled{opacity:.42}
 .smSlide span:first-child{opacity:1}.smSlide span:last-child{opacity:.4}
 .smSlide.atc span:first-child{opacity:.4}.smSlide.atc span:last-child{opacity:1}
 
-/* Maxonic: чёрная панель, ЖК, кнопки A/M ▼ ▲, клеммы справа */
-.case.mxCase{grid-template-columns:72% 28%;background:linear-gradient(125deg,#25272b,#0d0e10);border-color:#3b3f45;padding:2.4cqw;color:#d9dde1;gap:0 2cqw}
-.mxFace{min-width:0;display:flex;flex-direction:column;gap:2cqw}
-.mxLcd{min-height:22cqw;display:flex;flex-direction:column;justify-content:center}
-.mxBig{font:500 12cqw/1 var(--f-mono);letter-spacing:-.6cqw;text-align:right;transform:skew(-4deg);white-space:nowrap}
-.mxRow{display:flex;justify-content:space-between;font:700 4.2cqw var(--f-mono);border-top:1px solid #56604e;margin-top:.8cqw;padding-top:.6cqw}
-.mxKeys{display:flex;gap:2cqw;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.mxKeys button{flex:1;min-height:44px;border-radius:50px;background:radial-gradient(circle at 50% 35%,#3c4046,#141518 70%);border:1px solid #4a4f56;color:#e9ecef;font:700 4cqw system-ui;touch-action:none;padding:1.4cqw 0}
-.mxKeys button.down,.mxKeys button:active{background:#5a6068}
-.mxTerm{display:flex;flex-direction:column;justify-content:space-around;gap:2cqw}
+/* Maxonic — лицевая панель по фото, область кадра 985 × 654 */
+.case.mxCase{display:block;width:100%;padding:0;border:0;border-radius:6px;background:#15171a;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mxFace{display:block;width:100%;height:auto;pointer-events:none}
+.mxKeys{position:absolute;inset:54% 24.7% 13% 37.9%;display:flex}
+#hmi .mxKeys button{flex:1;min-width:0;min-height:0;margin:0;padding:0;background:transparent;border:0;box-shadow:none;touch-action:none;position:relative}
+#hmi .mxKeys button.cue{outline:none;animation:none}
+.mxKeys button.cue:before,.mxKeys button:focus-visible:before{content:"";position:absolute;top:7%;left:8%;width:84%;aspect-ratio:1;border-radius:50%;outline:3px solid var(--fluid);animation:cue 1.4s ease-in-out infinite}
+.mxKey .cap{transition:transform 70ms}
+.mxCase:has([data-key=M].down) [part=am] .cap,.mxCase:has([data-key=D].down) [part=down] .cap,.mxCase:has([data-key=U].down) [part=up] .cap{transform:translateY(3px) scale(.93);filter:brightness(.7)}
+@media(prefers-reduced-motion:reduce){.mxKeys button.cue:before{animation:none}}
 
 /* Учебник */
 #tutor{background:var(--bg);border-radius:8px;padding:9px 10px;margin:0 0 8px;font-size:13px;line-height:1.42}

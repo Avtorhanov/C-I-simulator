@@ -622,12 +622,89 @@ function MAXONIC(){
   if(m==='edit')return P()[2]==='init'?'▲ / ▼ — no или Strt. A/M — принять (Strt запускает калибровку).':'▲ / ▼ — FALL или rISE. A/M — принять.';
   return '';
  };
- E.face=`<div class="mxFace"><div class="lcdG mxLcd"><strong class="mxBig"></strong><div class="mxRow"><small class="mxSmall"></small><small class="mxRight"></small></div></div>
-<div class="mxKeys"><button data-key="M" aria-label="A/M">A/M</button><button data-key="D" aria-label="Вниз">▼</button><button data-key="U" aria-label="Вверх">▲</button></div></div>
-<div class="mxTerm"><div class="mxBank"><b><i></i><i></i></b><span>+<br>−</span><small>4~20mA input</small></div><div class="mxBank"><b><i></i><i></i></b><span>+<br>−</span><small>Digital input</small></div></div>`;
+const grad=(id,colors,axis='x')=>'<linearGradient id="mx-'+id+'" '+(axis==='y'?'x2="0" y2="1"':axis==='d'?'x2="1" y2="1"':'')+'>'+colors.split(' ').map((c,i,a)=>'<stop offset="'+i/(a.length-1)+'" stop-color="#'+c+'"/>').join('')+'</linearGradient>';
+const range=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
+const paint=c=>c.startsWith('#')?c:'url(#mx-'+c+')';
+const rect=(x,y,w,h,r,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${paint(c)}"/>`;
+const dot=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${paint(c)}"/>`;
+const wire=(d,c,w=10)=>`<g stroke-linecap="round" fill="none"><path d="${d}" transform="translate(0 4)" stroke="#0008" stroke-width="${w+3}"/><path d="${d}" stroke="#1119" stroke-width="${w+1}"/><path d="${d}" stroke="${c}" stroke-width="${w-1}"/><path d="${d}" transform="translate(0 ${-w*.18})" stroke="#fff5" stroke-width="${w*.26}"/></g>`;
+const screw=(x,y,a=0)=>`<g transform="translate(${x} ${y}) rotate(${a})">${dot(0,0,20,'#08090a')+dot(0,0,17,'metal')+dot(0,0,14,'steel')}<path d="M-10 -3H-3V-10H3V-3H10V3H3V10H-3V3H-10Z" fill="#24231f" stroke="#eee9"/></g>`;
+const plug=(x,y,colors,side=1)=>`<g transform="translate(${x} ${y}) scale(${side} 1)">${rect(-35,-19,55,colors.length*17+22,4,'#0a0c0d')+rect(-24,-15,37,colors.length*17+13,3,'ivory')+range(colors.length,i=>rect(-25,i*17-6,29,13,2,'#645f54'))+rect(4,-13,7,colors.length*17+8,1,'#fffef1')}</g>`;
+const keys=['am','down','up'];
+ E.face=`<svg class="mxFace" font-family="Arial,sans-serif" viewBox="185 21 861 572" xmlns="http://www.w3.org/2000/svg" aria-label="Лицевая панель Maxonic">
+<defs>
+${grad('metal','37393b dcd5c7 858582 555558 f3eee1 686967','d')}
+${grad('steel','747576 f5f3ed b5b2a7 737371 c3c4be','y')}
+${grad('body','383a3f 26272b 1c1e21 242528 303135','d')}
+${grad('lip','87888b 27292c 07080a 404246','y')}
+${grad('bezel','545659 17191b 0b0c0e 292a2d','d')}
+${grad('glass','667971 9aaa99 aab6a5 94a493','y')}
+${grad('green','204c35 7fca95 58a575 398654 204635')}
+${grad('ivory','aaa89f fffdf3 e6e3d8 85847f')}
+<radialGradient id="mx-cap" cx=".35" cy=".24" r=".8"><stop stop-color="#48494e"/><stop offset=".46" stop-color="#303135"/><stop offset=".84" stop-color="#232427"/><stop offset="1" stop-color="#101113"/></radialGradient>
+<filter id="mx-grain"><feTurbulence baseFrequency=".67" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+<filter id="mx-shade" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="1" dy="6" stdDeviation="5" flood-opacity=".75"/></filter>
+<clipPath id="mx-outline"><use href="#mx-plate"/></clipPath><path id="mx-plate" d="M197 45L218 24H977L1024 70V535L976 580H218L193 555V490H257V301H193V249H263V75H193V45Z"/>
+</defs>
+<g filter="url(#mx-shade)">
+${rect(23,23,1054,574,32,'metal')+rect(27,27,1046,566,30,'#525357')+rect(34,34,1032,552,22,'metal')+rect(39,39,1022,542,19,'#17191b')+rect(48,48,1004,524,17,'#0a0c0e')}
+</g>
+${[[59,59],[1041,59],[59,561],[1041,561]].map(([x,y])=>dot(x,y,19,'steel')+dot(x,y,15,'lip')+dot(x,y,11,'#090b0e')).join('')}
+${rect(89,61,915,488,14,'#103a2d')+rect(148,64,16,480,3,'green')+rect(92,185,69,105,6,'green')}
+${range(3,i=>dot(110,204+i*32,12,'#275139')+dot(110,204+i*32,8,'#16291e'))}
+${screw(72,152,29)+screw(72,468,-8)+screw(1037,272,18)}
+${wire('M197 518 Q95 539 237 543 H645','#d6a52a',10)}
+<rect x="99" y="62" width="57" height="101" rx="14" fill="#121918"/><use href="#mx-plate" y="9" fill="#08090b" filter="url(#mx-shade)"/>
+<use href="#mx-plate" fill="url(#mx-body)" stroke="url(#mx-lip)" stroke-width="4"/>
+<use href="#mx-plate" clip-path="url(#mx-outline)" filter="url(#mx-grain)" opacity=".085"/>
+${screw(276,46,16)}
+${plug(243,96,'rwt y')+plug(243,204,'tw')+plug(942,122,'rwtb',-1)}
+${['#373337','#e9b52d','#248e7e','#eeeef2','#c32936'].map((c,i)=>wire('M235 '+(164-i*17)+' C174 '+(164-i*17)+' '+(95+i*7)+' '+(180-i*16)+' '+(112+i*7)+' '+(125-i*14),c,12)).join('')}
+${wire('M236 221 C154 222 62 227 131 166','#e6e5e0',12)+wire('M236 204 C151 209 87 213 143 170','#168576',12)}
+${['#292b2d','#137e74','#eeeef1','#c6323a'].map((c,i)=>wire('M949 '+(173-i*17)+' Q991 '+(161-i*14)+' 1029 153',c,11)).join('')}
+${dot(352,259,40,'lip')+dot(352,259,37,'#090a0b')+dot(354,278,16,'#16171a')+dot(354,278,10,'#060607')}
+${wire('M40 305 C97 310 127 324 204 324','#e6e4df',26)+wire('M40 339 C97 344 127 361 204 361','#e6e4df',26)+wire('M40 366 Q125 527 205 472','#e8b82e',15)}
+${[324,361,472].map(y=>rect(174,y-12,31,24,5,'#c4382e')).join('')}
+<rect x="33" y="282" width="23" height="109" rx="9" fill="url(#mx-lip)"/><g filter="url(#mx-shade)">${rect(193,301,59,194,5,'green')+range(5,i=>`<g part="terminal-${i+1}" transform="translate(221 ${324+i*37})">${rect(-22,-18,42,36,2,'#76b68c')+dot(0,0,14,'#255539')+dot(0,0,11,'steel')}<path d="M-10 0H10" stroke="#48483c" stroke-width="4" transform="rotate(${i*35-35})"/></g>`)}</g>
+<g fill="#e1e1dc" font-size="21" font-weight="600"><text x="303" y="350">4~20mA Input</text><text x="303" y="425">Digital Input</text><text x="265" y="331">+</text><text x="265" y="368">−</text></g>
+<path d="M265 398h13v6l14 20M265 435h13v-6M265 472h13v14m-11 0h22m-18 5h14m-10 5h6" fill="none" stroke="#dfdfda" stroke-width="2.6"/>
+<g fill="#e13c31" font-weight="1000"><text x="524" y="69" font-size="46" textLength="213" lengthAdjust="spacingAndGlyphs" letter-spacing="-2">Maxonic</text><text x="748" y="67" font-size="28">万讯</text></g>
+<g filter="url(#mx-shade)">${rect(503,75,336,222,10,'lip')+rect(506,78,330,214,8,'bezel')+rect(520,94,302,181,4,'#0d0f11')}
+<path d="M520 94l15 15v153l-15 15Z" fill="#47494b"/><path d="M520 277l15-15h272l15 15Z" fill="#393b3e"/>
+${rect(535,109,272,153,2,'glass')}
+<g class="mxLcd" part="lcd"></g>
+<path d="M535 109H807L535 210Z" fill="#fff" opacity=".055"/>
+<rect x="535" y="109" width="272" height="153" fill="none" stroke="#1117" stroke-width="4"/></g>
+${range(3,i=>`<g class="mxKey" part="${keys[i]}" aria-label="${['A/M','Уменьшить','Увеличить'][i]}" transform="translate(${564+107*i} 403)">
+<rect x="-52" y="-62" width="104" height="164" fill="transparent"/>
+<circle class="rim" r="41" fill="url(#mx-metal)"/>${dot(0,0,40,'#08090b')}<g class="cap">${dot(-1,-2,36,'cap')}</g>
+${i===0?'<text y="94" text-anchor="middle" fill="#ecece9" font-size="39" font-weight="bold">A/M</text>':'<path fill="#ecece9" d="'+(i===1?'M-18 65h36L0 94Z':'M-18 94h36L0 65Z')+'"/>'}</g>`)}
+</svg><div class="mxKeys"><button data-key="M" aria-label="A/M"></button><button data-key="D" aria-label="Вниз"></button><button data-key="U" aria-label="Вверх"></button></div>`;
+ const map={'0':'abcdef','1':'bc','2':'abdeg','3':'abcdg','4':'bcfg','5':'acdfg','6':'acdefg','7':'abc','8':'abcdefg','9':'abcdfg',P:'abefg',C:'adef',S:'acdfg',E:'adefg',A:'abcefg',U:'bcdef',L:'def','-':'g',' ':''};
+const paths=['M5 4H31','M33 7V33','M33 41V67','M5 70H31','M3 41V67','M3 7V33','M5 37H31'];
+function line(s,y,h,n){
+let out='',k=0;
+for(const c of String(s).toUpperCase().slice(0,24)){
+if(c==='.'&&k){out+=dot(k*48-6,70,3.8,'#243731');continue}
+out+='<g transform="translate('+k*48+' 0)">';
+if(Object.hasOwn(map,c))out+=range(7,i=>'<path d="'+paths[i]+'" stroke="#20332d" stroke-width="6.8" stroke-linecap="round" opacity="'+(map[c].includes('abcdefg'[i]) ? .91 : (c===' ' ? 0 : .048))+'"/>');
+else out+='<text x="18" y="70" text-anchor="middle" font-size="87" font-family="monospace" fill="#253730" textLength="39" lengthAdjust="spacingAndGlyphs">&#'+c.codePointAt(0)+';</text>';
+out+='</g>';k++
+}
+let sx=244/(48*Math.max(n,k)-10);
+return '<g transform="translate('+(671-sx*(k*48-10)/2)+' '+y+') scale('+sx+' '+h/74+')">'+out+'</g>'
+}
+
  E.drawFace=box=>{
-  const v=view(),q=x=>box.querySelector(x);
-  put2(q('.mxBig'),v.big);put2(q('.mxSmall'),v.small);put2(q('.mxRight'),v.right);q('.mxBig').classList.toggle('blink',!!v.blink);
+   const v=view(), lcd=box.querySelector('.mxLcd');
+   const str=[v.big,v.small,v.right].join('|');
+   if(lcd.dataset.value!==str){
+     lcd.dataset.value=str;
+     const lower=v.small.padEnd(Math.max(v.small.length,8-v.right.length),' ')+v.right;
+     lcd.innerHTML='<g class="mxBig">'+line(v.big,123,74,5)+'</g>'+line(lower,210,41,8);
+     lcd.setAttribute('aria-label',E.screenText());
+   }
+   lcd.firstElementChild.classList.toggle('blink',!!v.blink);
  };
  E.about='<p>Maxonic — смарт-позиционер с кнопками A/M, ▼, ▲ и ЖК: крупная строка — положение или значение, малая — режим и задание или номер параметра.</p><p>РЭ Maxonic на Диске нет. Панель восстановлена по двум видео с объекта.</p><p>«Инверсия максоник» (28 с): удержание A/M → P1 CONF, A/M → P2 CONF, ▲ → параметр 09 SdIr, значение FALL меняется на rISE, удержание A/M — выход. После rISE при 4 мА клапан открылся на 100 %.</p><p>«Калибровка» (21 с): удержание A/M около 5 с → P1 CONF, ▲ → параметр 01 INIt со значением no, A/M, ▲ → Strt. Примерно через 2,5 с на экране «P 84.1» и STEP1, клапан пошёл. На STEP1 видео заканчивается.</p><p>Не подтверждено: какой кнопкой Strt запускает калибровку (на стенде — A/M, как при принятии значения в инверсии), шаги после STEP1, их число и экран окончания, коды ошибок. На стенде после STEP1 условно идут STEP2 и STEP3: ход до упоров и середина, время сжато до 9 с. Назначение короткого нажатия A/M в рабочем режиме и другие параметры групп не установлены. Сверьте с РЭ или экспертом. Не заменяет РЭ производителя.</p>';
  return E;
