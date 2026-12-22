@@ -6,6 +6,7 @@
  * Привод шестерня-рейка с пружинным возвратом, синие удлинённые крышки с пружинами. Делительный радиус
  * шестерни 60 мм: ход реек 94 мм на 90°. Над приводом кронштейн NAMUR, БКВ с куполом и позиционер.
  * Под приводом панель: ФР, тройник, бустер, SOV ПАЗ, SOV РСУ. Внутреннее устройство узлов типовое.
+ * ФР, бустер, ESV-31 и ASD-5000 собраны по РЭ и каталогам изготовителя: страницы и условности указаны у каждого узла.
  * Узлы отдельно: ФР, бустер, БКВ, угловой седельный клапан DN25 (НО, пилот 2…10 бар).
  * Среда показана штрихами в проходном сечении, воздух — метками по трубкам и облачками сброса. Скорость условная.
  * Сцена берёт состояние только из моделей. Собственного интегратора положения нет.
@@ -415,111 +416,294 @@ window.makeKomoto3D = function(canvas) {
     ferrule(p,sign*(start+10),y,bore+9,bore);
     if(end>start+15)port(p,sign*(start+15),sign*end,y,bore,bore+2.6);
   }
+  // ---------- приборы: общие детали ----------
+  // По РЭ и каталогам: состав и порядок сборки (взрыв-схемы), форма корпусов, порты, органы настройки.
+  // Условно: внутренние диаметры каналов, шаг сёдел, номиналы и разводка плат, цвет деталей.
+  const nbr=M.rubber({color:[.05,.05,.055],cap:0x17a48c}),nbr2=M.rubber({color:[.05,.05,.055],cap:0xe0a020}),
+    winding=M.copper({roughness:.45,cap:0xb8632c}),epoxy=M.paint({color:0x26364a,roughness:.55,clearcoat:.3}),
+    inox=M.aluminium({color:[.66,.67,.66],metalness:.62,roughness:.5}),bronze=M.brass({metalness:.62,roughness:.38}),
+    bakelite=M.plastic({color:0x0d0f11,roughness:.5}),stamped=M.steel({roughness:.35});
+  // Сливает неподвижные детали группы по материалам: много мелочи при малом числе вызовов отрисовки.
+  // Узлы с userData.live, литые половины, потоки и картинки не трогает.
+  function bake(g){
+    const sets=new Map(),gone=[],m4=new T.Matrix4();
+    g.updateMatrixWorld(true);const inv=g.matrixWorld.clone().invert();
+    (function walk(n){for(const c of n.children){
+      if(c.userData.live||c.userData.section)continue;walk(c);
+      const m=c.material;
+      if(!c.isMesh||c.isInstancedMesh||!c.visible||c.userData.wall||c.userData.flow||c.userData.curve||Array.isArray(m)||m.map||m.vertexColors||m.transparent)continue;
+      if(!sets.has(m))sets.set(m,[]);sets.get(m).push(c);gone.push(c);
+    }})(g);
+    for(const [m,list] of sets){
+      let nv=0,ni=0;for(const {geometry:q} of list){nv+=q.attributes.position.count;ni+=q.index?q.index.count:q.attributes.position.count}
+      const P=new Float32Array(nv*3),N=new Float32Array(nv*3),U=new Float32Array(nv*2),I=new Uint32Array(ni);let v=0,i=0;
+      for(const c of list){
+        const q=c.geometry.clone().applyMatrix4(m4.multiplyMatrices(inv,c.matrixWorld)),k=q.attributes.position.count;
+        P.set(q.attributes.position.array,v*3);N.set(q.attributes.normal.array,v*3);if(q.attributes.uv)U.set(q.attributes.uv.array,v*2);
+        if(q.index)for(let j=0;j<q.index.count;j++)I[i++]=v+q.index.getX(j);else for(let j=0;j<k;j++)I[i++]=v+j;
+        v+=k;q.dispose();
+      }
+      const o=new T.BufferGeometry();o.setAttribute('position',new T.BufferAttribute(P,3));o.setAttribute('normal',new T.BufferAttribute(N,3));o.setAttribute('uv',new T.BufferAttribute(U,2));o.setIndex(new T.BufferAttribute(I,1));
+      g.add(new T.Mesh(o,m));
+    }
+    for(const c of gone)c.removeFromParent();
+    return g;
+  }
+  const live=g=>{g.userData.live=true;return g};
+  // Наклейка или гравировка: прозрачный фон, режется сечением вместе с корпусом. arc — радиус цилиндра.
+  function decal(p,w,h,x,y,z,draw,{px=512,arc=0,at=0,clip=true}={}){
+    const c=document.createElement('canvas');c.width=px;c.height=Math.max(16,Math.round(px*h/w));
+    const g=c.getContext('2d');g.textAlign='center';g.textBaseline='middle';draw(g,c.width,c.height);
+    const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
+    const mat=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,side:T.FrontSide});
+    if(clip)clipped(mat);
+    const t=new T.Mesh(arc?new T.CylinderGeometry(arc,arc,h,32,1,true,at-w/arc/2,w/arc):new T.PlaneGeometry(w,h),mat);
+    t.position.set(x,y,z);p.add(t);return t;
+  }
+  const sign=(p,s,size,x,y,z,ink='#e8eef2',o={})=>decal(p,size*Math.max(1,s.length*.64),size*1.2,x,y,z,(g,w,h)=>{g.fillStyle=ink;g.font='700 '+h*.82+'px Arial,sans-serif';g.fillText(s,w/2,h*.54,w)},{px:Math.min(512,64*s.length),...o});
+  const label=(p,rows,w,h,x,y,z,{head='#c62828',...o}={})=>decal(p,w,h,x,y,z,(g,W,H)=>{
+    g.fillStyle='#e6e8e6';g.fillRect(0,0,W,H);g.fillStyle=head;const k=H/(rows.length+.5);g.fillRect(0,0,W,k*1.25);
+    rows.forEach((s,i)=>{g.fillStyle=i?'#1b242b':'#fff';g.font=(i?'600 ':'700 ')+k*(i?.68:.86)+'px Arial,sans-serif';g.fillText(s,W/2,i?k*(i+.85):k*.66,W*.92)})},o);
+  // Манометр: корпус, ободок, шкала 0…10 бар. Возвращает стрелку, угол 2,3 − 4,6·p/10.
+  let dialMap;
+  function dial(p,x,y,z,r,stem=6){
+    const g=group(p,x,y,z);
+    cylinder(g,bright,r*.3,stem,0,0,-8-stem/2,'z');
+    mesh(g,G.lathe([[0,-8],[r*.86,-8],[r,-4],[r,7],[r*.96,9],[r*.88,9],[r*.88,5],[0,5]],48),bright,0,0,0,'z');
+    if(!dialMap){
+      const c=document.createElement('canvas');c.width=c.height=512;const q=c.getContext('2d');
+      q.fillStyle='#f6f6f2';q.fillRect(0,0,512,512);q.translate(256,256);q.strokeStyle=q.fillStyle='#14181b';q.textAlign='center';q.textBaseline='middle';
+      for(let i=0;i<=50;i++){const a=2.3-4.6*i/50,s=-Math.sin(a),k=-Math.cos(a),big=i%5===0;q.lineWidth=big?7:3;q.beginPath();q.moveTo(s*222,k*222);q.lineTo(s*(big?186:204),k*(big?186:204));q.stroke();
+        if(i%10===0){q.font='700 46px Arial,sans-serif';q.fillText(String(i/5),s*146,k*146)}}
+      q.font='600 38px Arial,sans-serif';q.fillText('бар',0,112);
+      dialMap=new T.CanvasTexture(c);dialMap.colorSpace=T.SRGBColorSpace;dialMap.anisotropy=8;
+    }
+    const face=new T.Mesh(new T.CircleGeometry(r*.88,48),new T.MeshStandardMaterial({map:dialMap,roughness:.5}));face.position.z=5.2;g.add(face);
+    const needle=live(group(g,0,0,6.4));
+    block(needle,ink,r*.055,r*.92,.6,0,r*.24,0,.1);cylinder(needle,ink,r*.1,1.4,0,0,0,'z');
+    bake(g);return needle;
+  }
+  // Мембрана: зажата по кромке R, середина r < rc ходит вместе с диском. rim — превышение кромки.
+  function membrane(p,m,R,rc,hole,t,y,rim=0,wave=2.4){
+    const top=[],n=16;for(let i=0;i<=n;i++){const r=rc+(R-rc)*i/n,u=i/n;top.push([r,rim*u*u*(3-2*u)+wave*Math.sin(pi*u)**2])}
+    const a=mesh(p,G.lathe([[hole,0],...top,...top.map(([r,h])=>[r,h-t]).reverse(),[hole,-t]],56,{crease:50}),m,0,y,0,'y',true);
+    const pos=a.geometry.attributes.position,base=pos.array.slice();let was=0;
+    return d=>{if(Math.abs(d-was)<.004)return;was=d;
+      for(let i=0;i<pos.count;i++){const r=Math.hypot(base[3*i],base[3*i+2]),u=Math.min(1,Math.max(0,(R-r)/(R-rc)));pos.array[3*i+1]=base[3*i+1]+d*u*u*(3-2*u)}
+      pos.needsUpdate=true};
+  }
+  const extruded=(sh,depth,b=0,seg=2)=>new T.ExtrudeGeometry(sh,{depth,bevelEnabled:b>0,bevelSize:b,bevelThickness:b,bevelSegments:seg,curveSegments:20});
+  function rounded(w,h,r,Path=T.Shape,x=0,y=0){
+    const s=new Path(),a=w/2,b=h/2;s.moveTo(x-a+r,y-b);s.lineTo(x+a-r,y-b);s.absarc(x+a-r,y-b+r,r,-pi/2,0);s.lineTo(x+a,y+b-r);s.absarc(x+a-r,y+b-r,r,0,pi/2);
+    s.lineTo(x-a+r,y+b);s.absarc(x-a+r,y+b-r,r,pi/2,pi);s.lineTo(x-a,y-b+r);s.absarc(x-a+r,y-b+r,r,pi,1.5*pi);return s;
+  }
+  // Резьбовой стержень вдоль +Y от y1 до y2, хвостовик cone — конус иглы.
+  function thread(p,m,r,y1,y2,{pitch=1.5,cone=0,x=0}={}){
+    const pts=[[0,y1-cone]];if(cone)pts.push([r*.25,y1-cone]);
+    for(let y=y1;y<y2-.01;y+=pitch)pts.push([r*.86,y],[r,y+pitch/2]);
+    pts.push([r*.86,y2],[0,y2]);return mesh(p,G.lathe(pts,20,{crease:20}),m,x);
+  }
+  // Винт с крестовым шлицем, головкой к +z.
+  function screwZ(p,x,y,z,r=4,len=12){
+    cylinder(p,metal,r*.55,len,x,y,z-len/2,'z');mesh(p,G.lathe([[0,0],[r,0],[r,r*.45],[r*.6,r*.8],[0,r*.8]],24),metal,x,y,z,'z');
+    for(const a of [pi/4,-pi/4])block(p,bakelite,r*1.2,r*.24,.3,x,y,z+r*.8,.05).rotation.z=a;
+  }
+  // Обмотка: рёбра витков снаружи, на разрезе — ряды проводов. Ось Y.
+  function coilPack(p,r1,r2,y1,y2,n){
+    const pts=[[r1,y1]];for(let i=0;i<n;i++){const h=(y2-y1)/n,y=y1+i*h;pts.push([r2-h*.24,y+h*.04],[r2,y+h*.5],[r2-h*.24,y+h*.96])}pts.push([r1,y2]);
+    return mesh(p,G.lathe(pts,40,{crease:25}),winding,0,0,0,'y',true);
+  }
+  let wireMap;
+  function wireFace(p,x,y,w,h){
+    if(!wireMap){const c=document.createElement('canvas');c.width=512;c.height=128;const g=c.getContext('2d');g.fillStyle='#5b2c12';g.fillRect(0,0,512,128);
+      for(let j=0;j<6;j++)for(let i=0;i<25;i++){const u=(i+(j%2?1:.5))*20.6,v=(j+.5)*21.3,q=g.createRadialGradient(u-2,v-3,1,u,v,10);q.addColorStop(0,'#ffd9b0');q.addColorStop(.6,'#d98a4e');q.addColorStop(1,'#8a4a20');g.fillStyle=q;g.beginPath();g.arc(u,v,9,0,7);g.fill()}
+      wireMap=new T.CanvasTexture(c);wireMap.colorSpace=T.SRGBColorSpace}
+    const g=group(p),f=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:wireMap,toneMapped:false}));f.position.set(x,y,2.12);g.add(f);
+    g.visible=false;g.userData.section=c=>{g.visible=c};return g;
+  }
+  const at=(g,e,x,y,z)=>g.position.set(x*e,y*e,(z||0)*e);
+
+  // ФР. MFR20 с. 4, MFR30 с. 5, каталог FR с. 1–2 (FR31: 86 × 252 мм со штурвалом, FR21: 66 × 181 мм).
   function unitFR(p,ext,solo=false){
-    casting(p,'fr',bright);
-    const top=group(p),cup=group(p),end=solo?120:53;
+    casting(p,'fr',inox);
+    const G0=()=>group(p),screw=G0(),nut=G0(),cap=G0(),capBolts=G0(),press=G0(),coil=G0(),dia=G0(),valve=G0(),vspring=G0(),
+      holder=G0(),filter=G0(),fseat=G0(),oring=G0(),bowl=G0(),bowlBolts=G0(),drain=G0(),end=solo?100:53;
     union(p,-1,38,-16,end);union(p,1,38,13,end);
-    bolts(p,36,4,4,9,0,33,'y',pi/4);
-    casting(top,'frCap',bright);
-    port(top,-45,-33,46,3.6,5.5);
-    const adj=group(top);
-    cylinder(adj,metal,4.9,69,0,130.5,0);hex(top,metal,9,7,0,119,0,'y',true);hex(adj,metal,7,6,0,167,0);
-    const spring=mesh(top,G.spring(17,2.4,6,58,200),copper,0,35,0);spring.rotation.y=.7;
-    cylinder(adj,metal,19,4,0,94,0);
-    const dia=group(top);
-    cylinder(dia,signal,29,3,0,30,0,'y',4,true);cylinder(dia,metal,20,4,0,33.5,0,'y',4,true);
-    const pop=group(p);
-    cylinder(pop,metal,2.1,33,0,11.5,0);
-    cylinder(pop,brass,6,2,0,27.5,0);
-    mesh(pop,G.lathe([[0,-12],[10,-9],[10,-5],[0,-5]],36),brass);
-    cylinder(p,brass,7,8,0,-1,0,'y',5.9,true);
-    mesh(cup,G.lathe([[25,-29],[30,-29],[30,-92],[23,-106],[5,-109],[5,-103],[19,-99],[25,-91]]),bright,0,0,0,'y',true);
-    cylinder(cup,metal,5,14,0,-115,0);
-    ferrule(cup,0,-121,9,2,'y',5);
-    mesh(cup,G.tube(16,10,46,48),sinter,0,-52,0,'y',true);
-    for(let i=0;i<8;i++)cylinder(cup,brass,16.3,.7,0,-34-i*5.2,0,'y',15,true);
-    cylinder(cup,metal,17,3,0,-76,0,'y',0,true);
-    mesh(p,G.tube(17,10,6,48),metal,0,-26,0,'y',true);
-    const needle=gauge(ext,0,4,39,23);
-    const feed=trail(p,IN,21,1.3,4),load=trail(p,OUT,11,1.35,4),relief=trail(p,EX,11,1.15,3.8);
+    // 1/8 · Регулировочный винт со штурвалом и контргайкой
+    const adj=live(group(screw));thread(adj,metal,4.7,96,166);
+    {const s=new T.Shape();for(let i=0;i<=72;i++){const a=i*pi/36,r=16.5+3.2*Math.cos(5*a);i?s.lineTo(r*Math.cos(a),r*Math.sin(a)):s.moveTo(r,0)}
+     const k=mesh(adj,extruded(s,8,2.4,3),bakelite,0,167,0);k.rotation.x=-pi/2;cylinder(adj,bakelite,8,8,0,163,0);cylinder(adj,metal,4,1,0,178,0)}
+    hex(nut,metal,9.5,6,0,124.2,0,'y',true);bake(adj);
+    // 2/9 · Крышка пружины
+    casting(cap,'frCap',inox);
+    label(cap,['ФИЛЬТР-РЕГУЛЯТОР','FR21 / FR31','OUT 0…8 бар','SUP ≤ 10 бар','фильтр 5 мкм'],44,32,0,68,0,{arc:35.4});
+    const bolt=(g,x,z,y,d)=>{cylinder(g,metal,4.6,4.5,x,y+d*2.2,z,'y',0,true);cylinder(g,bakelite,2.3,.6,x,y+d*4.5,z,'y',0,true);cylinder(g,metal,2.6,13,x,y-d*6.5,z,'y',0,true)};
+    for(const x of [-29,29])for(const z of [-29,29]){bolt(capBolts,x,z,37,1);bolt(bowlBolts,x,z,-37,-1)}
+    bake(capBolts);bake(bowlBolts);
+    // 10, 11 · Опора и пружина, 2/5 · мембранный узел с седлом сброса
+    mesh(press,G.lathe([[0,97],[6,97],[8,94],[22,93],[22,90],[13.5,90],[13.5,87],[0,87]],40),stamped);
+    const spring=mesh(coil,G.spring(17,2.4,5.5,58,220),stamped,0,35,0);
+    const setDia=membrane(dia,nbr,32,19,4,1.8,31.8,-1,2.2),plates=live(group(dia));
+    mesh(plates,G.lathe([[4,28.5],[19,28.5],[20,29.4],[20,30],[4,30]],40),metal,0,0,0,'y',true);
+    mesh(plates,G.lathe([[4,31.8],[20,31.8],[21,33.8],[19.6,33.8],[19,33.2],[13.4,33.2],[12.6,36.4],[9.4,36.4],[9,33.2],[4,33.2]],40),metal,0,0,0,'y',true);
+    // 8 · Седло, 9/12 · впускной клапан, 13 · пружина клапана, 6/10 · держатель
+    mesh(p,G.lathe([[5.2,-5],[7,-5],[7,3],[9,3],[9,4.6],[5.2,4.6]],36),bronze,0,0,0,'y',true);
+    mesh(valve,G.lathe([[0,-20],[2.4,-20],[2.4,-12],[8,-12],[10,-10],[10,-6.4],[2.1,-6.4],[2.1,26.6],[5.6,26.6],[5.6,27.6],[3,28.5],[0,28.5]],36),bronze);
+    mesh(valve,G.disc(9.4,1.4,.3,36,2.1),seal,0,-5.7,0);
+    mesh(vspring,G.spring(4.4,.8,5,14,120),stamped,0,-26,0);
+    mesh(holder,G.lathe([[14.6,-30],[17,-30],[17,-5],[14.6,-5]],40),bronze,0,0,0,'y',true);
+    mesh(holder,G.lathe([[0,-30],[6,-30],[6,-21],[5.6,-21],[5.6,-26.6],[3,-26.6],[3,-29],[0,-29]],30),bronze,0,0,0,'y',true);
+    mesh(holder,G.tube(14.8,9.8,2.4,40),bronze,0,-28.8,0,'y',true);
+    for(let i=0;i<4;i++)block(holder,bronze,5,2.4,3,7.9*Math.cos(pi/4+i*pi/2),-28.8,7.9*Math.sin(pi/4+i*pi/2),.3,true).rotation.y=-pi/4-i*pi/2;
+    // 11/5 · Фильтр 5 мкм, 12/14 · опора фильтра с болтом, 7 · кольцо, 13/15 · стакан, слив
+    mesh(filter,G.tube(17,10,45,48),sinter,0,-53,0,'y',true);
+    mesh(fseat,G.lathe([[0,-76],[18.5,-76],[18.5,-79],[14,-80.5],[0,-80.5]],40),bronze);thread(fseat,metal,2.3,-80,-31);hex(fseat,metal,5,4,0,-82.5,0);
+    mesh(oring,G.lathe([[26.3,-30.4],[27.4,-29.4],[28.6,-30.4],[27.4,-31.4]],40),nbr,0,0,0,'y',true);
+    casting(bowl,'frBowl',inox);
+    mesh(drain,G.lathe([[2,-104],[4,-104],[4,-113.5],[8.5,-113.5],[8.5,-121],[4.5,-122],[4.5,-128],[2,-128]],24),bakelite,0,0,0,'y',true);
+    const needle=dial(ext,0,4,54,22,9);
+    const feed=trail(p,IN,30,1.15,4),load=trail(p,OUT,11,1.35,4),relief=trail(p,EX,16,1.15,3.8);
     return {update(st,e=0,dt=0){
       const d=st.set*2.7,q=st.flow,k=branch(q);
-      const lift=k*(3.3+2*clamp01(Math.abs(q)/3));
-      dia.position.y=-lift;spring.position.y=35.5-lift;
-      adj.position.y=-d;spring.scale.y=(56.5-d+lift)/58;
-      pop.position.y=-Math.max(0,lift);needle.rotation.z=2.3-4.6*st.p/10;
-      cup.position.y=-e*42;top.position.y=e*51;
-      feed(dt,k>0?q:0,[[-end,-16],[-21,-16],[-21,-54],[-5,-54],[0,-26],[0,-20],[14,-20],[14,-5-lift/2],[4,-5-lift/2],[4,9],[10,13]]);
+      const lift=k*(3.3+2*clamp01(Math.abs(q)/3)),open=Math.max(0,lift);
+      setDia(-lift);plates.position.y=-lift;adj.position.y=-d;
+      needle.rotation.z=2.3-4.6*st.p/10;
+      const s=.55*e;
+      at(screw,e,0,180);at(nut,e,0,156);at(capBolts,e,0,160);at(cap,e,0,138);at(dia,e,0,22);
+      press.position.y=-d*(1-s)+62*e;coil.position.y=-lift+38*e;
+      spring.scale.y=(54-d*(1-s)+lift)/58;
+      valve.position.y=-open-72*e;vspring.position.y=-88*e;vspring.children[0].scale.y=(14-open)/14;
+      at(holder,e,0,-112);at(filter,e,0,-122);at(fseat,e,0,-160);at(oring,e,0,-222);at(bowl,e,0,-232);at(bowlBolts,e,0,-258);at(drain,e,0,-246);
+      const g=-5-lift/2,up=28.5-lift/2;
+      feed(dt,k>0?q:0,[[-end,-16],[-21.6,-16],[-21.6,-54],[-8,-54],[0,-56,6],[7.9,-54],[7.9,-22],[12.3,-19],[12.3,g],[3.7,g],[3.7,9],[10,13]]);
       load(dt,k<0?q:st.load??(k?q:0),[[10,13],[end,13]]);
-      relief(dt,k<0?-q:0,[[10,13],[10,30.1],[0,30.1],[0,46],[-45,46]]);
+      relief(dt,k<0?-q:0,[[10,13],[10,up],[0,up],[0,46],[-48,46]]);
     }};
   }
+  // Бустер. Каталог AVB с. 1–2 (AVB-1133: Ø92, нерж.): SIG сверху, винт чувствительности с контргайкой
+  // в приливе крышки (внутренний байпас SIG — OUT), SUP и OUT по бокам, резьбовой выхлоп, пробка снизу.
   function unitBooster(p,ext,solo=false){
-    casting(p,'avb',cast);
-    const cap=group(p),cup=group(p),end=solo?121:67;
-    union(p,-1,52,-17,end,6);union(p,1,52,11,67,6);
-    casting(cap,'stack',cast);
-    mesh(cap,G.lathe([[48,67],[54,67],[54,71],[44,79],[13,82],[5,82],[5,76],[40,73],[48,69]]),cast,0,0,0,'y',true);
-    for(const y of [31,66])cylinder(cap,bright,55,2,0,y,0,'y',48,true);
-    bolts(cap,49,6,3.5,6,0,76,'y',pi/6);
-    if(!solo)port(cap,82,97,0,5,8,'y');ferrule(cap,0,91,12,5,'y');
-    port(cap,-72,-54,49,4,8);ferrule(cap,-66,49,10,4);
-    cylinder(cup,metal,34,11,0,-36.5,0,'y',0,true);
-    const dia=group(cap);
-    for(const y of [37,60]){
-      cylinder(dia,y===60?gold:signal,47.9,2.6,0,y,0,'y',y===60?0:6,true);
-      cylinder(dia,metal,31,3,0,y-2.8,0,'y',y===60?0:6,true);
-    }
-    for(const k of [-1,1])cylinder(dia,bright,3.5,18,k*23,47,-13);
-    cylinder(dia,metal,9,25.5,0,28.25,0,'y',6,true);
-    cylinder(dia,brass,12,4,0,13.5,0,'y',6,true);
-    const pop=group(p);
-    cylinder(pop,brass,12,4,0,-8,0);cylinder(pop,bright,2.7,15.5,0,1.75,0);
-    cylinder(pop,brass,10,2.5,0,10.25,0);
-    const spring=mesh(cup,G.spring(8,1.4,5,21,140),copper,0,-31,0);
+    casting(p,'avb',inox);
+    const G0=()=>group(p),ring=G0(),dia=G0(),lid=G0(),lidBolts=G0(),adj=G0(),pop=G0(),coil=G0(),cup=G0(),end=solo?121:67;
+    union(p,-1,52,-17,end,6);union(p,1,52,11,end,6);
+    casting(ring,'stack',inox);port(ring,-72,-54,49,4,8);ferrule(ring,-66,49,10,4);
+    for(let i=0;i<3;i++){const a=(52+i*12)*pi/180,b=cylinder(ring,sinter,4.6,1.6,Math.sin(a)*54,49,Math.cos(a)*54,'y',0,true);b.quaternion.setFromUnitVectors(up,new T.Vector3(Math.sin(a),0,Math.cos(a)))}
+    label(ring,['УСИЛИТЕЛЬ РАСХОДА 1 : 1','SIG ≤ 7 бар · SUP ≤ 10 бар','AVB-1133'],58,17,0,49,0,{arc:54.4,at:-.12,head:'#30424f'});
+    for(const [s,x,y] of [['SUP',-33,-17],['OUT',33,11]])sign(p,s,7,x,y,Math.sqrt(48*48-x*x)+4,'#16222b').rotation.y=Math.sign(x)*.5;
+    casting(lid,'avbCap',inox);
+    sign(lid,'SIG',6,26,86.3,0,'#16222b').rotation.x=-pi/2;
+    ferrule(lid,0,93,12,5,'y',7);port(lid,96.5,solo?115:97,0,5,8,'y');
+    for(let i=0;i<6;i++){const a=i*pi/3,x=Math.sin(a)*46,z=Math.cos(a)*46;cylinder(lidBolts,metal,6.4,1.2,x,76.6,z,'y',0,true);hex(lidBolts,metal,4.8,4,x,79,z,'y',true);cylinder(lidBolts,metal,2.8,44,x,54,z,'y',0,true)}
+    bake(lidBolts);
+    const pin=live(group(adj));thread(pin,metal,2.5,83,104,{pitch:1.2,cone:5,x:44});block(pin,bakelite,4,.5,.8,44,104,0,.1);
+    hex(adj,metal,6.2,4.5,44,92.4,0,'y',true);
+    const setLow=membrane(dia,nbr,51,31,6,1.8,37,0,2.4),setTop=membrane(dia,nbr2,51,31,0,1.8,60,0,2.4),hub=live(group(dia));
+    for(const y of [37,60])for(const k of [0,1])cylinder(hub,metal,31,2,0,y+(k?1.1:-2.9),0,'y',y===60?0:6,true);
+    for(const k of [-1,1])cylinder(hub,bright,3.5,18,k*23,47,-13);
+    cylinder(hub,metal,9,25.5,0,28.25,0,'y',6,true);cylinder(hub,bronze,12,4,0,13.5,0,'y',6,true);bake(hub);
+    mesh(pop,G.lathe([[0,-10],[12,-10],[12,-7.2],[2.7,-7.2],[2.7,9],[10,9],[10,11.5],[0,11.5]],36),bronze);
+    mesh(pop,G.disc(11.4,1.2,.3,36,2.7),seal,0,-6.6,0);mesh(pop,G.disc(9.4,.8,.2,36,0),seal,0,11.4,0);
+    mesh(p,G.lathe([[6.4,-6.4],[9,-6.4],[9,5],[10.5,5],[10.5,6.6],[6.4,6.6]],36),bronze,0,0,0,'y',true);
+    const spring=mesh(coil,G.spring(8,1.4,5,21,140),stamped,0,-31,0);
+    mesh(cup,G.lathe([[0,-31],[5.6,-31],[5.6,-28],[7,-28],[7,-31],[30.6,-31],[30.6,-35],[34,-35],[34,-41],[18,-44],[0,-44]],40),inox,0,0,0,'y',true);
+    mesh(cup,G.lathe([[30.8,-32.6],[32,-31.6],[33.2,-32.6],[32,-33.6]],36),nbr,0,0,0,'y',true);hex(cup,inox,17,11,0,-46.5,0,'y',true);
     const airIn=trail(p,IN,19,1.25,4),airOut=trail(p,OUT,10,1.5,4),
-      bleed=trail(p,EX,14,1.5,4),pilot=trail(p,SIG,5,1.5,4);
-    const bypass=group(p);
-    // External bypass meets the open ends at tee fittings, in the same section.
-    if(solo){
-      casting(bypass,'bypass',bright);
-      ferrule(bypass,85,58,7,2,'y',13);
-      cylinder(bypass,brass,6,6,85,58,6,'z');
-    }
-    const bypassFlow=trail(p,SIG,14,1,3.5);
+      bleed=trail(p,EX,14,1.5,4),pilot=trail(p,SIG,5,1.5,4),bypassFlow=trail(p,SIG,17,.95,3.2);
     return {update(st,e=0,dt=0){
-      const q=st.q,by=st.by||0,dir=branch(q),lift=dir*(3.4+1.1*clamp01(Math.abs(q)/3));
-      dia.position.y=-lift;pop.position.y=-Math.max(0,lift);
-      cap.position.y=e*38;cup.position.y=-e*34;bypass.position.x=e*32;
-      spring.scale.y=1-Math.max(0,lift)/21;
+      const q=st.q,by=st.by||0,dir=branch(q),lift=dir*(3.4+1.1*clamp01(Math.abs(q)/3)),open=Math.max(0,lift);
+      setLow(-lift);setTop(-lift);hub.position.y=-lift;pin.position.y=.4+3.4*(st.screw??.35);
+      at(ring,e,0,34);at(dia,e,0,96);at(lid,e,0,104);at(lidBolts,e,0,150);at(adj,e,0,136);
+      pop.position.y=-open-52*e;at(coil,e,0,-68);at(cup,e,0,-88);
+      spring.scale.y=1-open/21;
       const gap=-6-lift/2;
       airIn(dt,dir>0?q:0,[[-end,-17],[-16,-17],[-15,gap],[-6,gap],[-4.24,gap,-4.24],[0,gap,-6],[4.24,gap,-4.24],[6,gap],[6,2],[15,2],[21,11]]);
       airOut(dt,Math.abs(q+by)>.012?q+by:0,[[21,11],[end,11]]);
       bleed(dt,dir<0?-q:0,[[21,11],[15,11],[14,11.5-lift/2],[0,11.5-lift/2],[0,49],[-72,49]]);
-      pilot(dt,Math.abs(st.pilot)>.012?st.pilot:0,[[0,solo?115:96],[0,68]]);
-      bypassFlow(dt,solo&&Math.abs(by)>.012?by:0,[[0,106],[85,106],[85,11]]);
+      pilot(dt,Math.abs(st.pilot)>.012?st.pilot:0,[[0,solo?115:97],[0,68]]);
+      bypassFlow(dt,Math.abs(by)>.012?by:0,[[0,solo?115:97],[0,79],[50.3,79],[50.3,12]]);
     }};
   }
+  // Соленоид ESV-31, 3/2 НЗ. MESV-31-32, PDF с. 5 (исполнение, порты), 6 (принцип, разрез), 8 (28 позиций), каталог ESV с. 2.
+  // Ось вдоль X: золотник слева, катушка справа, клеммная коробка сверху. На панели узел стоит вертикально, катушкой вверх.
+  // P·1 и R·3 сверху, A·2 снизу. Условно: шаг портов 17 вместо 12 мм, диаметры, ход золотника, плата клемм.
   function unitSOV(p,ext,solo=false){
-    casting(p,'esv',bright);
-    const coil=group(p),end=solo?84:43;
-    union(p,-1,28,-17,end,4);union(p,1,28,0,end,4);union(p,-1,28,16,49,4);
-    mesh(coil,G.lathe([[26,29],[33,29],[33,92],[28,100],[0,100],[0,93],[26,93]]),bright,0,0,0,'y',true);
-    cylinder(coil,ink,10,59,0,58.5,0,'y',8,true);
-    plate(ext,'ESV-31C',44,12,0,64,34.5,false,['#ad3c29','#ffffff']);
-    const wire=group(coil);
-    for(let i=0;i<14;i++)cylinder(wire,copper,22,3.3,0,33+4*i,0,'y',10,true);
-    const arm=group(p);
-    cylinder(arm,metal,7.8,34,0,46,0);cylinder(arm,bright,2.1,35,0,12,0);
-    cylinder(arm,brass,9,3,0,-4.5,0);cylinder(arm,seal,8,2,0,-2,0);
-    const spring=mesh(coil,G.spring(5,1,5,29,100),brass,0,63,0);
-    const feed=trail(p,IN,11,1.1,3.4),out=trail(p,OUT,10,1.1,3.4),vent=trail(p,EX,10,1.1,3.4);
+    const g=group(p,solo?-38:0,0,0);if(!solo)g.rotation.z=pi/2;
+    const G0=()=>group(g),cover=G0(),ret=G0(),spool=G0(),orifice=G0(),core=G0(),box=G0(),tube=G0(),vent=G0(),coil=G0(),jacket=G0(),plug=G0(),nut=G0(),
+      head=group(g,84,0,0),topCap=group(g,84,0,0),wires=G0(),front=solo?1:-1,end=solo?62:43,part=solo?epoxy:inox;
+    if(!solo)head.rotation.y=pi;
+    // 1 · Корпус золотника, 2 · крышка
+    casting(g,'esv',part);
+    const nip=(s,k,to)=>{port(g,k*21,k*to,0,4,5.6,'y',s);ferrule(g,s,k*27,10,4,'y',9);ferrule(g,s,k*35,8,4,'y',5)};
+    nip(-17,1,end);nip(0,-1,end);
+    // Глушитель выхлопа из пористой бронзы
+    hex(g,bronze,8.6,6,17,24,0,'y',true);const muf=solo?46:41;
+    mesh(g,G.lathe([[3,18],[6,18],[6,27],[6.8,27],[6.8,muf-3],[4,muf],[3,muf]],28),sinter,17,0,0,'y',true);
+    for(const [s,x,y] of [['1',-17,13],['3',17,13],['2',0,-14]])sign(g,s,8,x-10,y,front*24.2,'#dfe7ec').rotation.y=solo?0:pi;
+    label(g,['ЭЛЕКТРОМАГНИТНЫЙ КЛАПАН','ESV-31 · 3/2 НЗ','24 В DC · 1,5…10 бар'],44,14,-4,-1,front*24.3,{head:'#30424f'}).rotation.y=solo?0:pi;
+    block(cover,part,8,42,48,-46.2,0,0,2.4,true);cylinder(cover,nbr,10,1.4,-42.4,0,0,'x',8);
+    for(const y of [-16,16])for(const z of [-19,19]){cylinder(cover,metal,3.6,3,-51.6,y,z,'x',0,true);cylinder(cover,metal,2,14,-44,y,z,'x',0,true)}
+    bake(cover);
+    const back=mesh(ret,G.spring(5.6,1,6,18,150),stamped,-46,0,0,'x');
+    // 8 · Золотник, 28 · кольца NBR
+    const sp=live(group(spool));
+    mesh(sp,G.lathe([[0,-28],[7.8,-28],[7.8,-22.4],[4.2,-22.4],[4.2,-9.6],[7.8,-9.6],[7.8,-4.4],[4.2,-4.4],[4.2,14.4],[7.8,14.4],[7.8,19.6],[4.2,19.6],[4.2,42],[13,42],[13,48],[4,48],[0,48]],36),alu,0,0,0,'x');
+    for(const [x,r] of [[-26.4,8.3],[-24,8.3],[-7,8.3],[17,8.3],[45,13.4]])mesh(sp,G.lathe([[r-1.6,-1],[r-.3,-1],[r,0],[r-.3,1],[r-1.6,1]],32),nbr,x,0,0,'x');
+    bake(sp);
+    // 3 · Корпус дросселя, 9 · сопло, 13 · ручной дублёр
+    casting(orifice,'esvPilot',part);
+    mesh(orifice,G.lathe([[1.2,55],[3.4,55],[3.4,59],[2,60.2],[1.2,60.2]],20),bronze,0,0,1.6,'x',true);
+    const am=group(orifice,45,17,front*24);cylinder(am,bronze,4,4,0,0,0,'z',0,true);block(am,bakelite,6,1.1,.5,0,0,front*2,.1,true).rotation.z=.9;
+    sign(orifice,'0  1',5,45,9.4,front*24.2,'#dfe7ec').rotation.y=solo?0:pi;
+    for(const y of [-17,17])for(const z of [-19,19]){cylinder(orifice,metal,3.4,4,57.6,y,z,'x',0,true)}
+    // 10 · Сердечник с пружиной, 17–19 · седло и трубка, 20 · выпускной канал
+    const arm=live(group(core));
+    mesh(arm,G.lathe([[0,60.3],[6,60.3],[6,88],[3.4,88],[3.4,75],[0,75]],32),metal,0,0,0,'x',true);cylinder(arm,seal,4,1.4,60.9,0,0,'x');
+    const cs=mesh(core,G.spring(2.6,.6,7,15,120),bronze,75.4,0,0,'x');
+    mesh(tube,G.lathe([[7.4,60.5],[17,60.5],[17,64.5],[8.6,64.5],[8.6,96],[7.4,96]],36),stamped,0,0,0,'x',true);
+    mesh(vent,G.lathe([[2,91],[3,91],[4,92.4],[7.3,92.4],[7.3,117],[2,117]],28),bright,0,0,1.4,'x',true);
+    // 21 · Каркас, 22 · обмотка, 23 · кожух, 4 · коробка катушки, 5 · крышка, 27 · выпуск
+    mesh(coil,G.lathe([[8.8,66],[19,66],[19,68],[10.2,68],[10.2,102],[19,102],[19,104],[8.8,104]],40),ptfe,0,0,0,'x',true);
+    const turns=group(coil);turns.rotation.z=-pi/2;coilPack(turns,10.3,17.6,68,102,26);
+    for(const k of [-1,1])wireFace(coil,85,k*14,33.6,7.2);
+    mesh(jacket,G.tube(20.6,19.4,38,48),stamped,85,0,0,'x',true);
+    casting(box,'esvBox',part);
+    mesh(plug,G.lathe([[7.6,108],[14,108],[14,104.4],[21.8,104.4],[21.8,109],[25.5,109],[25.5,115],[22,118],[7.6,118]],44),part,0,0,0,'x',true);
+    mesh(plug,G.lathe([[22,108.4],[23.4,107.4],[24.4,108.4],[23.4,109.4]],36),nbr,0,0,0,'x',true);
+    mesh(nut,G.lathe([[2,117.5],[11,117.5],[11,126],[8,129],[2,129]],6),bright,0,0,1.4,'x',true);
+    // 7 · Клеммная коробка, 6 · резьбовая крышка, плата клемм
+    const box7=group(head,-84,0,0);casting(box7,'esvTerm',part);
+    for(const x of [-17.5,17.5])for(const z of [-17.5,17.5]){cylinder(head,metal,3.6,4,x,49,z,'y',0,true);cylinder(head,bakelite,1.8,.4,x,51,z,'y',0,true)}
+    const tb=MachineKit.board({r:15.5,color:'green',seed:21,traces:26,name:'Плата клемм'});
+    tb.terminal(0,-3,3,{pitch:6,depth:8,z:9,color:0x2a7f4c}).cyl(-7,8,3.2,3.4,0x2f66b8).box(3,8,5,3.4,2.2,0x1b1e21,{label:'TVS'}).box(9.6,5.5,3,2,1.4,0x1b1e21)
+      .text(-6,3.6,'+',2.6).text(0,3.6,'−',2.6).text(6,3.6,'PE',2.2).post(-9,-9.5,{r:1.6,h:4}).post(9,-9.5,{r:1.6,h:4});
+    const tray=group(head),board=tb.build();board.rotation.x=-pi/2;board.position.y=48;tray.add(board);
+    mesh(head,G.lathe([[12,-1],[13,-1],[13,1],[12,1]],30),nbr,0,43,0);
+    hex(head,metal,13.5,9,43,57,0,'x',true);mesh(head,G.lathe([[4,46],[10,46],[8,53],[4,53]],24),black,0,57,0,'x',true);
+    if(solo)hose(head,seal,4.2,[[36,57,0],[52,57,0],[58,56,0],[63,53,0]]);
+    [red,ink,green].forEach((m,i)=>hose(tray,m,.9,[[34,57+i-1,i*2-2],[24,57,6],[14-i*4,54.5,14.5],[6*(1-i),52,12.5],[6*(1-i),52,8]]));
+    mesh(topCap,G.lathe([[0,79],[14.5,79],[14.5,68],[15.4,64],[17.7,64],[17.7,73.5],[24,74.5],[24.5,76],[24.5,81],[22,82.5],[17,82.5],[15.5,81],[0,81]],44),part,0,0,0,'y',true);
+    for(let i=0;i<8;i++){const a=i*pi/4+.39,b=block(topCap,part,5,9,9,Math.sin(a)*21.6,81.5,Math.cos(a)*21.6,1.4,true);b.rotation.y=a}
+    decal(topCap,26,26,0,81.4,0,(c,w)=>{c.fillStyle='#9fb0bb';c.font='700 '+w*.15+'px Arial,sans-serif';c.fillText('НЕ ОТКРЫВАТЬ',w/2,w*.42,w);c.fillText('ПОД НАПРЯЖ.',w/2,w*.6,w)},{px:256}).rotation.x=-pi/2;
+    bake(topCap);bake(head);
+    // Выводы обмотки к плате
+    for(const [m,x] of [[red,-3],[ink,3]])hose(wires,m,.9,[[72,17.6,x],[73,22,x],[77,33,x],[84+x*(solo?1:-1),46.5,x*.6]]);
+    const feed=trail(g,IN,13,1.2,3.4),out=trail(g,OUT,14,1.2,3.4),ex=trail(g,EX,12,1.1,3.2),pil=trail(g,SIG,22,.85,2.6),bleed=trail(g,EX,14,.7,2.4);
+    let pos=null;
+    const below=[[0,8,-3],[0,6.5,-7.6],[0,0,-10.2],[0,-6.5,-7.6],[0,-10.5,0],[0,-end,0]];
     return {update(st,e=0,dt=0){
-      const d=st.on?7:0;
-      arm.position.y=d;spring.scale.y=(29-d)/29;spring.position.y=63+d;coil.position.y=58*e;
-      feed(dt,st.on&&st.q>.012?st.q:0,[[-end,-17],[4,-17],[4,-2],[12,-2],[14,0]]);
-      out(dt,Math.abs(st.q)>.012?st.q:0,[[14,0],[end,0]]);
-      vent(dt,!st.on&&st.q<-.012?-st.q:0,[[14,0],[11,2],[4,2],[4,16],[-49,16]]);
+      const goal=st.on?1:0;
+      if(pos===null)pos=goal;else{const w=pos;pos=goal+(pos-goal)*Math.exp(-dt/.045);if(Math.abs(pos-goal)<.004)pos=goal;else if(dt)dirty=true}
+      sp.position.x=-10*pos;arm.position.x=2.7*pos;cs.scale.y=(15.6-2.7*pos)/15;cs.position.x=75.4+2.7*pos;back.scale.y=(18-10*pos)/18;
+      at(cover,e,-46,0);ret.position.x=-20*e;at(spool,e,74,0);at(orifice,e,94,0);at(core,e,104,0);at(box,e,140,0);
+      at(tube,e,196,0);at(vent,e,206,0);at(coil,e,262,0);at(jacket,e,304,0);at(plug,e,304,0);at(nut,e,316,0);
+      head.position.set(84+140*e,34*e,0);topCap.position.set(84+140*e,100*e,0);tray.position.y=34*e;
+      wires.visible=e<.02;if(solo)g.position.x=-38-138*e;
+      const q=st.q,go=st.on&&q>.012,off=!st.on&&q<-.012;
+      feed(dt,go?q:0,[[-17,end],[-17,10.6],[-14,9.6],[-11.5,6.2],[-2.5,6.2],[0,8,-3]]);
+      out(dt,go||off?q:0,below);
+      ex(dt,off?-q:0,[[0,8,-3],[2.5,6.2],[11.5,6.2],[14,9.6],[17,10.6],[17,muf+8]]);
+      pil(dt,go?q:0,[[-17,-8,-8.5],[6,-17,-8.5],[10,-17],[52.7,-17],[52.7,0],[61.2,0],[61.6,3],[59.6,7],[49.8,7]]);
+      bleed(dt,off?-q:0,[[49.8,7],[58,7],[61,6.7],[88,6.7],[89.6,2.5],[91,0,1.4],[133,0,1.4]]);
     }};
   }
   function separate(id){
@@ -529,150 +713,248 @@ window.makeKomoto3D = function(canvas) {
     const fr=id==='fr',avb=id==='booster',u=(fr?unitFR:avb?unitBooster:unitSOV)(unit,extern,true);
     let frame,marks,mounts;
     if(fr){
-     frame={center:.022,r:.346,width:.28,shift:.005,az:-.25,el:.1,exp:.32};
-     marks=[[2,6,'Пружина'],[65,24,'Мембрана'],[2,85,'Фильтр'],[75,74,'Седло']];
-     mounts=(s,o,e)=>[[0,.063+.051*e,0],[0,.03+.051*e,0],[-.015,-.052-.042*e,0],[0,-.006,0]];
+     frame={center:.018,r:.336,width:.25,shift:-.02,az:-.32,el:.13,exp:1.24,apart:[-.55,.2,1]};
+     marks=[[2,5,'Винт'],[66,16,'Пружина'],[2,34,'Мембрана'],[68,42,'Седло'],[2,78,'Фильтр 5 мкм'],[68,82,'Стакан']];
+     mounts=(s,o,e)=>[[0,.135+.18*e,0],[.017,.062+.038*e,0],[-.026,.031+.022*e,0],[.007,0,0],[-.0135,-.055-.122*e,0],[.029,-.07-.232*e,0]];
     }else if(avb){
-     frame={center:.035,r:.24,width:.282,az:-.21,el:.09,shift:0};
-     marks=[[2,5,'SIG'],[60,5,'Мембраны'],[2,34,'EXH'],[2,83,'SUP'],[73,81,'OUT']];
-     mounts=(s,o,e)=>[[0,.095+e*.038,0],[.021,.053+e*.038,0],[-.069,.049+e*.038,0],[-.078,-.017,0],[.075,.011,0]];
+     frame={center:.031,r:.225,width:.275,az:-.3,el:.2,shift:.03,exp:.72,apart:[-.45,.24,1]};
+     marks=[[2,5,'SIG'],[60,4,'Винт чувств.'],[66,30,'Мембраны'],[2,30,'EXH'],[2,80,'SUP'],[72,76,'OUT']];
+     mounts=(s,o,e)=>[[0,.104+e*.104,0],[.044,.1+e*.136,0],[.036,.06+e*.096,0],[-.069,.049+e*.034,0],[-.078,-.017,0],[.075,.011,0]];
     }else{
-     frame={center:.036,r:.187,width:.202,az:-.21,el:.12,shift:.026,exp:.34};
-     marks=[[3,7,'Катушка'],[68,8,'Якорь'],[2,47,'R · 3'],[3,85,'P · 1'],[70,85,'A · 2']];
-     mounts=(s,o,e)=>[[-.016,.056+e*.058,0],[0,.053,0],[-.041,.016,0],[-.052,-.017,0],[.061,0,0]];
+     frame={center:.016,r:.2,width:.222,az:-.21,el:.16,shift:.03,exp:1.5,apart:[-.4,.26,1]};
+     marks=[[2,5,'P · 1'],[27,5,'R · 3'],[60,5,'Клеммы'],[72,90,'Катушка'],[46,90,'Сердечник'],[2,90,'Золотник'],[2,72,'A · 2']];
+     mounts=(s,o,e)=>{const v=(x,y,k=0)=>[(x-38-138*e+k*e)/1000,y/1000,0];
+      return [v(-17,46),v(17,38),[(84-38+2*e)/1000,(54+68*e)/1000,0],v(92,-14,262),v(68,-3,104),v(-7,-7,74),v(0,-44)]};
     }
     root.traverse(m=>{if(m.isMesh&&m.material.clippingPlanes&&!m.isInstancedMesh&&!m.material.transparent)covers.push([m,m.material])});
     return {root,extern,covers,groups:{},frame,marks,mounts,live:()=>true,move(s,o,e,dt){
       const r=o.o;
-      if(fr){u.update({set:s.sim.cfg.supply.p,flow:r.frFlow,p:r.pSup,load:s.viewID?s.load*.18*CISim.orifice(s.p,0):Math.max(0,r.qB)+Math.max(0,r.qRelay)},e,dt);extern.position.z=e*65}
-      else if(avb)u.update({q:r.qB,by:r.qBy??s.qBy,pilot:s.viewID?s.qBy:r.q2-r.ex2},e,dt);
+      if(fr){u.update({set:s.sim.cfg.supply.p,flow:r.frFlow,p:r.pSup,load:s.viewID?s.load*.18*CISim.orifice(s.p,0):Math.max(0,r.qB)+Math.max(0,r.qRelay)},e,dt);extern.position.z=e*70}
+      else if(avb)u.update({q:r.qB,by:r.qBy??s.qBy,pilot:s.viewID?s.qBy:r.q2-r.ex2,screw:s.bypass},e,dt);
       else{
        const a=s.sovSide==='R';
-       u.update({on:(a?r.sovR:r.sovP).pass,q:a?r.q1-r.ex1:r.q2-r.ex2},e,dt);extern.position.y=e*58;
+       u.update({on:(a?r.sovR:r.sovP).pass,q:a?r.q1-r.ex1:r.q2-r.ex2},e,dt);
       }
     }};
   }
-  // ASD-5000, instruction manual pp.12–13. Functional layout. Torque motor ->
-  // pilot pressure -> diaphragm -> relay. The magnetic pickup closes the loop.
+  // Крышка ASD-5000 с окном ЖКИ (РЭ с. 9): общая для отдельного прибора и панели.
+  const LCDX=44,LCDY=12;
+  function asdCover(p){
+    const f=rounded(191,114,9);f.holes.push(rounded(62,44,4,T.Path,LCDX,LCDY));
+    mesh(p,extruded(f,2,5,4),epoxy,0,0,55,'y',true);
+    const w=rounded(201,124,13);w.holes.push(rounded(188,110,8,T.Path));mesh(p,extruded(w,16,0),epoxy,0,0,40,'y',true);
+    const b=rounded(74,56,7);b.holes.push(rounded(62,44,4,T.Path,0,0));mesh(p,extruded(b,.8,1,2),epoxy,LCDX,LCDY,61,'y',true);
+    mesh(p,new T.PlaneGeometry(63,45),lens,LCDX,LCDY,59,'y',true);
+    decal(p,42,9,58,-36,62.3,(g,W,H)=>{g.fillStyle='#c9d0d4';g.fillRect(0,0,W,H);g.fillStyle='#17222c';g.fillRect(6,6,W-12,H-12);g.fillStyle='#e8eef2';g.font='700 '+H*.56+'px Arial,sans-serif';g.fillText('ПОЗИЦИОНЕР ASD-5000',W/2,H*.53,W*.9)},{clip:false});
+  }
+  const corners=[[-92,-53],[-92,53],[92,-53],[92,53]];
+  // ЖКИ: задание и положение в процентах. Перерисовка только при смене цифр.
+  function asdScreen(p,z,still){
+    const t=decal(p,52,36,LCDX,LCDY,z,()=>{},{clip:false});t.material.transparent=false;t.material.depthWrite=true;let was='';
+    const show=(sp,pv,mA)=>{
+      const key=sp+pv+mA;if(key===was)return;was=key;
+      const c=t.material.map.image,g=c.getContext('2d'),W=c.width,H=c.height;g.fillStyle='#b7c4a5';g.fillRect(0,0,W,H);g.fillStyle=g.strokeStyle='#182016';
+      g.textAlign='left';g.font='600 '+H*.09+'px Arial,sans-serif';g.fillText('ВХОД '+mA+' мА',W*.04,H*.1);g.fillText('ЗАДАНИЕ',W*.04,H*.23);g.fillText('ПОЛОЖЕНИЕ',W*.04,H*.93);
+      g.font='700 '+H*.25+'px Arial,sans-serif';g.textAlign='right';g.fillText(sp,W*.62,H*.41);g.fillText(pv,W*.62,H*.71);
+      g.font='600 '+H*.12+'px Arial,sans-serif';g.textAlign='left';g.fillText('%',W*.65,H*.45);g.fillText('%',W*.65,H*.75);
+      g.lineWidth=3;g.strokeRect(W*.84,H*.12,W*.1,H*.78);g.fillRect(W*.84,H*(.9-.78*clamp01(pv/100)),W*.1,H*.78*clamp01(pv/100));
+      g.font='600 '+H*.07+'px Arial,sans-serif';g.textAlign='right';for(let i=0;i<5;i++)g.fillText(String(i*25),W*.82,H*(.88-.19*i));
+      t.material.map.needsUpdate=true};
+    show('50.0','50.0','12.00');return show;
+  }
+  // Позиционер ASD-5000. РЭ MASD-5000: с. 9 (внешний вид), 12 (принцип), 25 (клеммы), 33 (разборка), 34 (16 позиций).
+  // Цепь: ток 4…20 мА → основная плата → моментный двигатель и сопло → пилотная мембрана → пилотный клапан → OUT1.
+  // Обратная связь: рычаг → вал с магнитом → бесконтактный датчик MPS. Датчики давления — на плате I/P.
+  // Условно: ширина платы в разрезе (не закрывает механику), микросхемы и разводка, размеры сёдел, магнит крупнее.
   function positioner(){
     const root=group(scene);root.scale.setScalar(.001);
-    const extern=group(root),housing=group(root),lid=group(extern),relay=group(root,47,3,0),
-      motor=group(root,-44,7,0),feedback=group(root,-29,-52,0),covers=[];
-    block(housing,dim,198,120,7,0,0,-41,3,true);
-    casting(housing,'asdRim',dim);
-    block(lid,dim,201,124,16,0,0,47,7,true);block(lid,seal,196,121,3,0,0,39.5,1,true);
-    block(lid,black,90,50,5,34,6,56,2,true);
-    plate(lid,'ASD-5000',72,14,34,-32,56);
-    const lcd=plate(lid,'PV   %',77,34,34,6,59,true,['#b1bea0','#27352a']);let lastPV='';
-    for(const x of [-89,89])for(const y of [-51,51])hex(lid,metal,5,4,x,y,55,'z',true);
-    const face=group(extern);
-    block(face,black,176,98,4,0,0,31,3,true);block(face,green,18,80,7,-66,0,36,2,true);
-    for(let i=0;i<10;i++)cylinder(face,metal,3,3,-66,-36+i*8,40,'z',0,true);
-    block(face,ptfe,78,42,3,28,12,35,1,true);
-    for(let i=0;i<4;i++)cylinder(face,gold,6,4,i*20-2,-25,36,'z',0,true);
-    // In section the body lifts away with the face. The circuit board, motor,
-    // transducer, ports and magnetic sensor stay on the rear mounting plate.
-    block(root,ink,172,99,5,0,0,-32,2);
-    block(motor,green,81,57,3,0,9,-27);
-    for(let i=0;i<4;i++){
-     block(motor,black,9,13,3,-33+i*14,27,-24,1);
-     for(const d of [-1,1])block(motor,brass,11,1.3,1,-33+i*14,27+d*5,-22,.3);
-    }
-    block(motor,metal,58,5,24,-3,-16,0,1.5);
-    for(const x of [-20,12]){
-     cylinder(motor,dark,7,30,x,0,0);
-     for(let i=0;i<9;i++)cylinder(motor,copper,11.4,2.7,x,-11+i*2.7,0,'y',7);
-     for(const y of [-13.5,13.5])cylinder(motor,graphite,12,2,x,y,0);
-    }
-    const flapper=group(motor,-4,18,0);
-    block(flapper,bright,70,3.8,12,9,0,0,1);
-    cylinder(motor,brass,4,15,-4,18,0,'z');
-    cylinder(motor,brass,5,13,34,7,0,'y',2.4,true);
-    port(motor,34,55,2,2,3.8);port(motor,2,28,0,2,3.8,'y',55);port(motor,55,62,28,2,3.8);
-    casting(relay,'pilot',cast);
-    casting(relay,'pilotCover',bright);
-    const cap=group(relay);
-    cylinder(cap,signal,23.8,2.7,0,20,0,'y',0,true);
-    cylinder(cap,metal,17,3,0,17.2,0,'y',0,true);
-    casting(cap,'pilotStem',bright);
-    cylinder(cap,brass,9,2,0,-12.5,0,'y',3.3,true);
-    // Vent window in hollow stem is in the upper chamber.
-    const pop=group(relay);
-    cylinder(pop,brass,9,3,0,-29.5,0);
-    cylinder(pop,metal,2,13,0,-21.5,0);
-    cylinder(pop,brass,7,2,0,-14.5,0);
-    const spring=mesh(relay,G.spring(7,1,4,13,100),copper,0,-44,0);
-    union(relay,1,29.5,-36,122-47,4);union(relay,1,29.5,-16,122-47,4);
-    union(relay,1,29.5,2,63,4);
-    // Rotor and non-contact pickup, housing does not intersect spindle in section.
-    block(feedback,green,55,4,20,0,26,0,1);block(feedback,ink,13,5,12,0,22,0,1);
-    for(const x of [-21,21])block(feedback,bright,4,5,26,x,26,-19,1);
-    const axis=group(feedback);
-    cylinder(feedback,metal,14,18,0,0,0,'y',8,true);
-    cylinder(axis,bright,7.8,41,0,-5,0);
-    for(const k of [-1,1])block(axis,k>0?red:blue,10,4,10,k*5,16,0,1);
-    block(axis,gold,53,6,11,19,-24,0,2);cylinder(axis,bright,4,8,42,-24,0);
-    const inAir=trail(relay,IN,11,1.2,3.4),outAir=trail(relay,OUT,8,1.2,3.4),
-     exh=trail(relay,EX,9,1.06,3),ip=trail(root,SIG,8,1,3);
+    const all=group(root,-14,0,0),extern=group(all),housing=group(all),airline=group(all),motor=group(all,-4,16,0),relay=group(all,52,3,0),mps=group(all,-10,-33,0),
+      sensor=group(all,11,-31,-8),main=group(all,-60,0,26),links=group(all),block5=group(all),rings=group(all),amScrew=group(all),
+      lcdB=group(extern),face=group(extern),lid=group(extern),lidRing=group(extern),lidScrews=group(extern),faceScrews=group(extern),gauges=group(extern),covers=[];
+    // 1 · Корпус, кабельный ввод и заглушка слева, вентиляция снизу
+    block(housing,epoxy,198,119,7,0,0,-42,3,true);casting(housing,'asdRim',epoxy);
+    for(const [x,y] of [[-86,46],[-86,-46],[-34,46],[-34,-46]])cylinder(housing,metal,2.6,60,x,y,-7,'z');
+    mesh(housing,G.lathe([[4,-3],[4,-28],[8,-28],[11,-22],[11,-9],[9,-7],[9,8],[4,8]],28),bakelite,-102,-22,0,'x',true);hex(housing,bakelite,14,6,-105,-22,0,'x',true);
+    for(let i=0;i<10;i++){const a=i*pi/5;block(housing,bakelite,12,2,2.4,-118,-22+Math.sin(a)*11,Math.cos(a)*11,.6,true).rotation.x=-a}
+    mesh(housing,G.lathe([[0,-9],[10,-9],[14,-3],[14,0],[9,0],[9,11],[0,11]],36),epoxy,-100,22,0,'x',true);
+    screwZ(housing,-96,0,42,4,8);
+    mesh(housing,G.lathe([[3,-81],[14,-81],[17,-77],[17,-60.6],[6.6,-60.6],[6.6,-52],[3,-52]],32),bakelite,20,0,0,'y',true);
+    for(let i=0;i<7;i++)block(housing,ink,1.4,7,.6,11+i*3,-70,16.9-Math.abs(i-3)*.75,.1);
+    hose(housing,seal,3.9,[[-88,-22,0],[-110,-22,0],[-134,-22,0],[-144,-27,0],[-148,-38,0]]);
+    // 4 · Винт «Авто / Ручной»
+    thread(amScrew,bronze,4,45,58);mesh(amScrew,G.lathe([[0,58],[6,58],[6.6,60],[6,63],[0,63]],24),bronze,0,0,0).position.x=0;
+    for(const m of amScrew.children)m.position.x=52;block(amScrew,bakelite,8,1,1.4,52,63,0,.2);sign(housing,'А   М',7,52,60.8,20,'#e8eef2').rotation.x=-pi/2;
+    // 3 · Воздушная плита с каналами под пилотом и двигателем
+    {const s=new T.Shape();[[-32,46],[84,46],[84,-46],[26,-46],[26,-14],[-32,-14]].forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));
+     for(const [x,y] of [[-22,38],[78,40],[78,-40]]){const h=new T.Path();h.absarc(x,y,2.6,0,2*pi,true);s.holes.push(h)}
+     mesh(airline,extruded(s,8,1,1),inox,0,0,-37);}
+    for(const [x,y] of [[34,34],[70,34],[34,-34],[70,-34],[52,-3]]){cylinder(airline,inox,8,8,x,y,-26,'z');cylinder(airline,nbr,5,1,x,y,-21.8,'z',3)}
+    block(airline,inox,34,34,6,8,-31,-24,3);for(const [x,y] of [[-28,42],[80,20],[80,-20],[30,-42]])screwZ(airline,x,y,-28,3.6,6);
+    // 8 · Моментный двигатель: ярмо, две катушки, магнит, заслонка на пружинной подвеске, сопло
+    cylinder(motor,epoxy,25.5,40,0,0,-2,'z',24,true);cylinder(motor,epoxy,24.4,2,0,0,-21,'z',0,true);cylinder(motor,epoxy,24.4,2,0,0,17,'z',0,true);
+    for(const a of [.75,2.4,3.9,5.5])screwZ(motor,Math.cos(a)*22,Math.sin(a)*22,18,2.4,3);
+    block(motor,dark,32,4,13,-6,-19,0,.6);
+    for(const x of [-13,1]){cylinder(motor,dark,3.4,24,x,-7,0);const c=group(motor,x,0,0);coilPack(c,3.6,6.4,-15.5,1,11).material=noCut(winding);
+      for(const y of [-16.4,1.9])cylinder(motor,ptfe,6.9,1.6,x,y,0,'y',3.5)}
+    block(motor,red,7,5,10,-6,-14.5,0,.5);block(motor,blue,7,5,10,-6,-9.5,0,.5);
+    const flapper=live(group(motor,-6,9.5,0));
+    block(flapper,bright,40,2.6,9,5,0,0,.6);block(flapper,bronze,3,1.4,5,19.5,-1.9,0,.3);
+    block(motor,bronze,1,9,8,-6,14,0,.2);block(motor,metal,14,3,10,-6,19,0,.5);cylinder(motor,bronze,1.8,10,-6,9.5,0,'z');
+    mesh(motor,G.lathe([[.9,-9],[3,-9],[3,2],[1.6,5.4],[.9,5.4]],20),bronze,13.5,0,1.6,'y',true);
+    port(motor,12,25,-7,1.4,2.7).position.z=1.6;port(motor,-8.4,20.4,0,1.4,2.7,'y',23.4).position.z=1.6;port(motor,22,29,19,1.4,2.7).position.z=1.6;
+    block(motor,bakelite,8,6,5,-19,-16,14,.6);
+    // 7 · Пилотный клапан
+    casting(relay,'pilot',inox);casting(relay,'pilotCover',inox);bolts(relay,26.5,4,2.8,3,0,44.4,'y',pi/4);
+    const setPilot=membrane(relay,nbr,27,17,0,1.6,21.4,2.4,1.4),cap=live(group(relay));
+    cylinder(cap,metal,16.5,2,0,22.3,0,'y',0,true);cylinder(cap,metal,16.5,2.2,0,18.6,0,'y',0,true);casting(cap,'pilotStem',bright);
+    cylinder(cap,bronze,9,2,0,-12.5,0,'y',3.3,true);
+    const pop=live(group(relay));
+    mesh(pop,G.lathe([[0,-31],[9,-31],[9,-28.6],[2,-28.6],[2,-15.5],[7,-15.5],[7,-13.5],[0,-13.5]],30),bronze);mesh(pop,G.disc(8.4,.9,.2,30,2),seal,0,-28.2,0);
+    const spring=mesh(relay,G.spring(7,1,4,13,100),stamped,0,-44,0);
+    for(const y of [-36,-16]){port(relay,29.6,50,y,4,7.4);mesh(relay,G.lathe([[7.2,-1],[8.2,0],[7.2,1],[6.4,0]],24),nbr,44,y,0,'x')}
+    for(const [x,y] of [[-25,-30],[-25,-2],[25,8]])screwZ(relay,x,y,22,3.2,6);
+    // 5 · Блок манометров, 6 · манометры, 16 · кольца
+    casting(block5,'asdBlock',epoxy);
+    for(const y of [32,-33]){ferrule(block5,146,y,10,4,'x',9);port(block5,140,166,y,4,5.6)}
+    hex(block5,metal,9,5,142.5,0,0,'x',true);cylinder(block5,metal,6,10,136,0,0,'x',0,true);
+    [['OUT1',32],['OUT2',0],['SUP',-33]].forEach(([s,y])=>sign(block5,s,4.6,134.6,y,12.3,'#f2f5f7'));
+    for(const y of [-33,-13])mesh(rings,G.lathe([[8.2,-1],[9.4,0],[8.2,1],[7.4,0]],28),nbr,101,y,0,'x');
+    const out=dial(gauges,108,21,35,19,14),sup=dial(gauges,108,-21,35,19,14);
+    // 10 · Модуль MPS: вал, кольцевой магнит, датчик Холла на плате, рычаг сзади
+    mesh(mps,G.lathe([[6,-44],[20,-44],[20,-38],[14,-37],[14,9],[12.2,9],[12.2,-30],[6,-30]],36),inox,0,0,0,'z',true);
+    const axis=live(group(mps));
+    cylinder(axis,bright,5,64,0,0,-34,'z');cylinder(axis,metal,8,3,0,0,-4,'z');
+    for(const k of [0,1])mesh(axis,extruded(new T.Shape().absarc(0,0,8.6,k*pi,k*pi+pi),4,0),k?blue:red,0,0,-2.4);
+    sign(axis,'N',5,0,4,1.8,'#fff',{clip:false});sign(axis,'S',5,0,-4,1.8,'#fff',{clip:false});
+    {const L=group(axis,0,0,-62);cylinder(L,bright,9,10,0,0,0,'z');const s=rounded(100,14,6,T.Shape,-44,0);s.holes.push(rounded(66,5,2.4,T.Path,-52,0));mesh(L,extruded(s,2.4,.3,1),bright,0,0,-6);
+     cylinder(L,metal,3.4,12,-60,0,-8,'z');bake(L)}
+    const hall=MachineKit.board({r:11.8,holes:[[0,0,6]],color:'green',seed:5,traces:20,px:24,name:'Датчик MPS'});
+    hall.box(0,8.8,4,2.8,1.1,0x1b1e21,{label:'HALL'}).res(-6.4,6.2,{rot:45}).cap(6.4,6.2,{rot:-45}).res(-8.8,0,{rot:90}).cap(8.8,0,{rot:90}).box(0,-8.8,7,3,2.4,0xf1efe4);
+    const hb=hall.build();hb.position.z=6.6;mps.add(hb);
+    // 11 · Плата датчиков давления I/P
+    const ipb=MachineKit.board({w:15,h:30,color:'blue',seed:11,traces:30,px:24,name:'Плата датчиков I/P'});
+    for(const [y,s] of [[10.4,'P OUT1'],[2.6,'P SUP']])ipb.box(-1.6,y,6.6,6.6,2.4,0xc7cdd1,{metal:true,label:s,ink:'#26323a'}).cyl(-3.6,y+2.1,.55,3,0x1a1d20);
+    ipb.soic(-1,-5.4,{n:8,label:'АЦП',h:3.2}).res(5.4,9,{rot:90}).cap(5.4,4,{rot:90}).res(5.6,-1,{rot:90}).plug(0,-11.6,4,{pitch:2,z:4});
+    sensor.add(ipb.build());
+    // 12 · Основная плата: клеммы слева (РЭ с. 25), контроллер, модем HART, ЦАП I/P, опторазвязка, разъёмы
+    const mb=MachineKit.board({w:58,h:98,color:'green',seed:3,traces:120,holes:[],name:'Основная плата'}),tx=-21.5,tk={pitch:6,depth:9,z:10,rot:-90,color:0x1f8f58};
+    mb.terminal(tx,36,3,tk).terminal(tx,15.5,3,tk).terminal(tx,-5,3,tk).terminal(tx,-22.5,2,tk);
+    ['16','15','14'].forEach((s,i)=>mb.text(-14,42-6*i,s,2.6));['13','12','11'].forEach((s,i)=>mb.text(-14,21.5-6*i,s,2.6));
+    ['1 +','2 −','3 F'].forEach((s,i)=>mb.text(-13,1-6*i,s,2.6));['4 +','5 −'].forEach((s,i)=>mb.text(-13,-19.5-6*i,s,2.6));
+    mb.text(-9.6,36,'LIMIT 2',2.2,'#e9f2ea',90).text(-9.6,15.5,'LIMIT 1',2.2,'#e9f2ea',90).text(-8.8,-5,'INPUT',2.2,'#e9f2ea',90).text(-8.8,-22.5,'OUTPUT',2.2,'#e9f2ea',90)
+      .qfp(8,14,{size:12,n:14,label:['MCU','32 бит']}).crystal(8,1.4,{label:'8.000'}).soic(8,-8,{n:16,label:'HART',w:10.4}).soic(-2,39,{n:8,label:'РЕЛЕ 2'}).soic(-2,29.6,{n:8,label:'РЕЛЕ 1'})
+      .soic(21,-6,{n:8,label:'ЦАП I/P',rot:90}).soic(-3,-19,{n:8,label:'4–20'}).coil(8,-19,{size:7,label:'470'}).elcap(19.5,-20.5,{r:3.6,h:7,label:'47 µF'}).tant(9,31,{label:'22'}).tant(19,30,{rot:90,label:'10'})
+      .header(22.4,13,8,{rot:90,pitch:2,z:7}).plug(-18,-39,3,{wires:[],z:5}).plug(-2,-39,4,{wires:[],z:5}).plug(15,-39,2,{wires:[],z:5})
+      .text(-18,-33.6,'MPS',2).text(-2,-33.6,'P SENS',2).text(15,-33.6,'I/P COIL',2).text(17.5,24,'ЖКИ',2).led(20,41,{}).text(20,38,'RUN',1.6)
+      .screw(-26,46,{r:1.9}).screw(26,46,{r:1.9}).screw(-26,-46,{r:1.9}).screw(26,-46,{r:1.9});
+    [[4,41,0],[4,38,0],[4,30,90],[-2,24,0],[1,24,0],[-4,8,90],[-4,14,90],[18,1.5,0],[14,-14,90],[24,-14,0],[2,-14.4,0],[-4,-27,0],[1,-27,0],[8,-27,0],[13,-27,0],[25,34,90],[14,37,0],[14,41,0]].forEach(([x,y,rot],i)=>i%2?mb.cap(x,y,{rot}):mb.res(x,y,{rot,label:['103','472','101'][i%3]}));
+    main.add(mb.build());
+    // Провода между узлами: видны в сборе и в разрезе, при разносе фишки отстёгнуты.
+    const lead=(m,pts)=>hose(links,m,.62,pts);
+    [red,ink,yellow].forEach((m,i)=>lead(m,[[-80.5+i*2.5,-39,36],[-80.5+i*2.5,-44,40],[-50,-47+i,34],[-30,-46+i,22],[-14+i*2,-42.4,10]]));
+    [red,ink,green,white].forEach((m,i)=>lead(m,[[-65.7+i*2.5,-39,36],[-65+i*2.5,-46,42],[-40,-49.4+i*.8,30],[-6,-49.5+i*.8,14],[8+i*2,-46,2],[8+i*2,-42.8,0]]));
+    [red,blue].forEach((m,i)=>lead(m,[[-46.2+i*2.5,-39,36],[-45+i*2.5,-34,42],[-34,-22+i*2,34],[-26,-6+i*2,22],[-23,i*2,17]]));
+    [red,ink,green].forEach((m,i)=>{const y=1-6*i;hose(links,m,.9,[[-88,-22+i-1,0],[-91,-21+i,12],[-91.5,y-7,26],[-91,y-1,31],[-86,y,30.6]])});
+    // 14 · Плата ЖКИ с кнопками
+    const lb=MachineKit.board({w:76,h:84,color:'green',seed:9,traces:70,name:'Плата ЖКИ'});
+    lb.box(LCDX-44,LCDY+2,64,46,2.4,0x20262b).header(-33,-20,8,{rot:90,pitch:2,shroud:false}).soic(-20,-34,{n:16,label:'ЖКИ'}).fill(14);
+    [-24,-8,8,24].forEach(x=>lb.button(x,-24,{size:7,cap:2.6}));
+    const lg=lb.build();lg.position.set(44,-2,38);lcdB.add(lg);const show=asdScreen(lcdB,47.4);block(lcdB,ink,60,42,2,LCDX,LCDY,46.2,.5);
+    // 9 · Крышка плат: окно, кнопки ▲ ▼ Mo Ent, надписи клемм; зелёные клеммы остаются открыты слева
+    {const s=new T.Shape();[[-74,48],[88,48],[88,-40],[78,-48],[-74,-48]].forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));
+     s.holes.push(rounded(60,42,2,T.Path,LCDX,LCDY));for(const x of [-24,-8,8,24]){const h=new T.Path();h.absarc(44+x,-26,5.4,0,2*pi,true);s.holes.push(h)}
+     mesh(face,extruded(s,1.6,.5,1),bakelite,0,0,41.5,'y',true);
+     const r=rounded(84,92,5,T.Shape,44,0);r.holes.push(...s.holes);mesh(face,extruded(r,3.4,.8,2),bakelite,0,0,44.4,'y',true);
+     for(const x of [-24,-8,8,24])cylinder(face,dim,5,5,44+x,-26,46,'z');
+     decal(face,84,92,44,0,48.8,(g,W,H)=>{const X=x=>W*(.5+x/84),Y=y=>H*(.5-y/92);g.strokeStyle=g.fillStyle='#e8eef2';g.font='700 '+H*.045+'px Arial,sans-serif';g.fillText('Mo 5 с — автонастройка',X(6),Y(40));
+       g.lineWidth=4;for(const [x,k] of [[-24,1],[-8,-1]]){g.beginPath();g.moveTo(X(x),Y(-15+k*2.6));g.lineTo(X(x-3.2),Y(-15-k*2.6));g.lineTo(X(x+3.2),Y(-15-k*2.6));g.closePath();g.stroke()}
+       g.strokeRect(X(4),Y(-12),X(12)-X(4),Y(-18)-Y(-12));g.fillText('Mo',X(8),Y(-15));g.fillText('Ent',X(24),Y(-15))},{clip:false});
+     decal(face,40,94,-52,0,43.8,(g,W,H)=>{const Y=y=>H*(.5-y/94);g.fillStyle=g.strokeStyle='#e8eef2';g.font='700 '+H*.032+'px Arial,sans-serif';g.lineWidth=3;
+       const put=(l,y0,t)=>{l.forEach((n,i)=>g.fillText(n,W*.12,Y(y0-6*i)));g.save();g.translate(W*.34,Y(y0-3*(l.length-1)));g.rotate(-pi/2);g.fillText(t,0,0);g.restore()};
+       put(['16','15','14'],42,'LIMIT 2');put(['13','12','11'],21.5,'LIMIT 1');put(['1 +','2 −','3 F'],1,'INPUT');put(['4 +','5 −'],-19.5,'OUTPUT')},{px:256,clip:false});}
+    for(const [x,y] of [[-38,44],[-38,-44],[2,45],[2,-45]])screwZ(faceScrews,x,y,44,3.6,16);
+    // 2 · Крышка, 13 · кольцо крышки
+    asdCover(lid);{const s=rounded(194,115,9);s.holes.push(rounded(189,110,7,T.Path));mesh(lidRing,extruded(s,2,0),nbr,0,0,38.4,'y',true)}
+    for(const [x,y] of corners)screwZ(lidScrews,x,y,57,5,20);
+    for(const g of [housing,airline,motor,relay,mps,block5,amScrew,face,lid,lidScrews,faceScrews])bake(g);
+    const inAir=trail(relay,IN,17,1.2,3.4),outAir=trail(relay,OUT,19,1.2,3.4),
+     exh=trail(relay,EX,17,1.1,3),ip=trail(all,SIG,11,.9,2.6);
     root.traverse(m=>{if(m.isMesh&&m.material.clippingPlanes&&!m.isInstancedMesh&&!m.material.transparent)covers.push([m,m.material])});
-    return {root,extern,covers,groups:{},frame:{center:-.009,r:.226,width:.289,az:.21,el:.10,shift:0,exp:.55,apart:[-1.14,.29,.91]},
-     marks:[[2,5,(s,o,m)=>m==='solid'?'Крышка':'1 · Двигатель'],[63,5,(s,o,m)=>m==='solid'?'Индикатор':'2 · Мембрана'],[2,84,(s,o,m)=>m==='solid'?'Ось':'4 · Датчик'],[63,84,(s,o,m)=>m==='solid'?'Порты':'3 · Пилот']],
-     mounts:(s,o,e)=>[[-.047-.038*e,.01,0],[.047+.038*e,.023,0],[-.029,-.035-.035*e,0],[.047+.038*e,-.019,0]],
+    const pt=(x,y,z=0)=>[(x-14)/1000,y/1000,z/1000];
+    return {root,extern,covers,groups:{},frame:{center:-.006,r:.226,width:.322,az:.12,el:.15,shift:.01,exp:1.2,apart:[-.95,.36,1]},
+     marks:[[2,5,(s,o,m)=>m==='solid'?'Крышка':'Двигатель I/P'],[64,5,(s,o,m)=>m==='solid'?'ЖКИ':'Мембрана'],[2,86,(s,o,m)=>m==='solid'?'Ввод кабеля':'Основная плата'],[34,92,(s,o,m)=>m==='solid'?'Вентиляция':'Датчик MPS'],[68,86,(s,o,m)=>m==='solid'?'OUT / SUP':'Пилот']],
+     mounts:(s,o,e)=>extern.visible&&!e?[pt(-50,40,62),pt(44,20,62),pt(-124,-24),pt(20,-78,8),pt(152,-33)]:
+      [pt(-4,26,-8*e+18*(e>0)),pt(60,24,2*e),pt(-60,-30,26+92*e),pt(-10,-33,-251*e-60*e),pt(70,-30,2*e)],
      live:()=>true,move(s,o,e,dt){
       const q=o.o.qRelay,dir=branch(q),dy=dir*(2.9+1.4*clamp01(Math.abs(q)));
-      const pv='PV '+(100*o.fraction).toFixed(1)+'%';
-      if(lastPV!==pv){const tex=lcd.material.map,ctx=tex.image.getContext('2d');ctx.fillStyle='#b1bea0';ctx.fillRect(0,0,512,128);ctx.fillStyle='#192217';ctx.fillText(pv,256,91,478);tex.needsUpdate=true;lastPV=pv}
-      const visible=extern.visible;
-      housing.visible=visible;axis.rotation.y=-o.fraction*pi/2;
-      flapper.rotation.z=-dy*.014;cap.position.y=-dy;pop.position.y=-Math.max(dy,0);spring.scale.y=(13-Math.max(dy,0))/13;
-      inAir(dt,dir>0?q:0,[[75,-36],[12,-36],[11,-28-dy/2],[4,-28-dy/2],[4,-21.7],[12,-21.7],[12,-16]]);
-      outAir(dt,dir?q:0,[[12,-16],[75,-16]]);
-      exh(dt,dir<0?-q:0,[[12,-16],[12,-13.5-dy/2],[0,-13.5-dy/2],[0,2],[63,2]]);
-      ip(dt,dir?q:0,[[-10,19],[-10,9],[11,9],[11,35],[47,35]]);
-      relay.position.x=47+38*e;motor.position.x=-44-38*e;feedback.position.y=-52-35*e;
-      housing.position.z=-98*e;lid.position.z=163*e;face.position.z=79*e;
+      show(Math.max(0,Math.min(100,(s.cmd-4)/.16)).toFixed(1),(100*o.fraction).toFixed(1),s.cmd.toFixed(2));
+      axis.rotation.z=pi/4-o.fraction*pi/2;flapper.rotation.z=-dy*.022;
+      setPilot(-dy);cap.position.y=-dy;pop.position.y=-Math.max(dy,0);spring.scale.y=(13-Math.max(dy,0))/13;
+      out.rotation.z=2.3-4.6*Math.min(10,o.o.pPos??s.p)/10;sup.rotation.z=2.3-4.6*Math.min(10,o.supply)/10;
+      inAir(dt,dir>0?q:0,[[114,-36],[12,-36],[11,-28-dy/2],[4,-28-dy/2],[4,-21.7],[12,-21.7],[12,-16]]);
+      outAir(dt,dir?q:0,[[12,-16],[58,-16],[58,29],[114,29]]);
+      exh(dt,dir<0?-q:0,[[12,-16],[12,-13.5-dy/2],[0,-13.5-dy/2],[0,2],[-31,2],[-33,-3,6],[-32,-46,6],[-32,-54],[-32,-88]]);
+      ip(dt,dir?q:0,[[9.5,24,1.6],[9.5,9,1.6],[19.4,9,1.6],[19.4,35,1.6],[50,35]]);
+      links.visible=e<.02;
+      housing.position.z=-175*e;at(amScrew,e,0,34,-175);at(block5,e,46,0,-175);at(rings,e,22,0,-175);at(gauges,e,46,0,-129);
+      mps.position.z=-251*e;airline.position.z=-82*e;motor.position.z=-8*e;relay.position.z=2*e;sensor.position.z=-8-8*e;
+      main.position.z=26+92*e;lcdB.position.z=130*e;face.position.z=158*e;faceScrews.position.z=182*e;lidRing.position.z=202*e;lid.position.z=222*e;lidScrews.position.z=254*e;
      }};
   }
 
   // БКВ: корпус Ex d, купол-указатель, кулачковый вал с тремя флажками и три датчика NAMUR.
+  // Датчики подключены парами к клеммам 1–6 на типовой плате; состав и разводка условные.
   function unitLSB(p,ext){
     const housing=group(p),lid=group(p);
-    block(housing,black,210,70,150,0,-20,0,10,true);
-    block(lid,black,210,42,150,0,36,0,10,true);
-    for(const x of [-92,92])for(const z of [-62,62])cylinder(lid,metal,5,6,x,58,z);
+    casting(housing,'lsbBox',black);casting(lid,'lsbLid',black);
+    for(const x of [-92,92])for(const z of [-62,62]){cylinder(lid,metal,5,6,x,59,z,'y',0,true);cylinder(lid,bakelite,2.6,.6,x,62,z,'y',0,true)}
     mesh(lid,G.lathe([[0,57],[46,57],[46,62],[40,84],[26,98],[0,102]],48),lens,0,0,0,'y',true);
     cylinder(lid,black,48,6,0,59,0,'y',40,true);
-    for(const k of [-1,1]){hex(housing,bright,16,26,118*k,-20,0,'x',true);cylinder(housing,metal,11,10,134*k,-20,0,'x',6,true)}
-    plate(ext,'LSB · 3 × NAMUR',110,20,0,-20,75.5,true);
-    const cam=group(p);
+    for(const k of [-1,1]){hex(housing,bright,16,14,112*k,-20,0,'x',true);mesh(housing,G.lathe([[6,0],[13,0],[13,10],[10,18],[6,18]],28),bright,119*k,-20,0,k>0?'x':'-x',true)}
+    label(housing,['БЛОК КОНЕЧНЫХ ВЫКЛЮЧАТЕЛЕЙ','LSB · 3 × NAMUR'],110,24,0,-20,75.2,{head:'#30424f'});
+    const cam=live(group(p));
     cylinder(cam,bright,7,100,0,-6,0);
     cylinder(cam,metal,14,12,0,-50,0);
-    const ind=group(lid,0,74,0);
+    const ind=live(group(lid,0,74,0));
     const wedge=(a0,len,m)=>mesh(ind,G.lathe([[0,-12],[30,-12],[30,12],[0,12]],32,{phi0:a0,phiLen:len}),m);
     wedge(-pi/4,pi/2,red);wedge(pi/4,pi/2,green);wedge(3*pi/4,pi,dim);
-    const tab=(y,beta,m)=>{const g=group(cam);g.rotation.y=beta;block(g,m,10,8,20,0,y,24,1.5);return g};
+    const tab=(y,beta,m)=>{const g=group(cam);g.rotation.y=beta;block(g,m,10,8,20,0,y,24,1.5);cylinder(g,m,12,8,0,y,0);return g};
     tab(-34,0,metal);tab(-10,pi/2,metal);
-    mesh(group(cam),G.lathe([[14,9],[34,9],[34,13],[14,13]],32,{phi0:-pi/18,phiLen:pi*(93/180)}),metal);
-    const rings=[];
+    mesh(group(cam),G.lathe([[14,9],[34,9],[34,13],[14,13]],32,{phi0:-pi/18,phiLen:pi*(93/180)}),metal);bake(cam);
+    // Кронштейн датчиков
+    const fix=group(p);block(fix,metal,30,64,3,0,-13,52,.6);block(fix,metal,30,3,22,0,-45.5,60,.6);
+    const rings=[],tone=[blue,yellow];
     for(const [k,y] of [[0,-34],[1,-10],[2,11]]){
-      cylinder(p,dim,6,30,0,y,52,'z');hex(p,metal,8.5,4,0,y,44,'z');hex(p,metal,8.5,4,0,y,60,'z');
-      rings.push(cylinder(p,dim,6.4,3,0,y,68,'z'));
-      hose(p,[copper,brass,seal][k],1.4,[[0,y,68],[-30,y-6,66],[-60,-46,30],[-78,-48,-30]]);
+      cylinder(fix,dim,6,26,0,y,50,'z');hex(fix,metal,8.5,4,0,y,48,'z');hex(fix,metal,8.5,4,0,y,56,'z');
+      const r=cylinder(p,dim,6.4,3,0,y,64.6,'z');r.userData.live=true;rings.push(r);
+      hose(p,seal,1.9,[[0,y,63],[-14,y-2,65],[-34,y-6,60],[-46,-20+k*4,42+k*3],[-52,-26,33-k*20]]);
+      tone.forEach((m,j)=>hose(p,m,.85,[[-52,-26,33-k*20],[-58,-27+j,32-k*20-j*4],[-66,-31,31-k*20-j*10],[-71,-31.5,31-k*20-j*10]]));
     }
-    block(p,green,26,16,96,-80,-48,0,2);
-    for(let i=0;i<6;i++)cylinder(p,metal,3,4,-80,-38,-40+i*16);
+    // Плата клемм на дне: шесть клемм датчиков, выходная гребёнка на вводы, фильтры
+    const tb=MachineKit.board({w:92,h:52,color:'green',seed:17,traces:60,name:'Плата клемм БКВ'});
+    tb.terminal(16.5,-14,6,{pitch:10,depth:10,z:11,rot:180,color:0x1f8f58,labels:[]}).terminal(0,16,8,{pitch:9,depth:10,z:11,color:0x1f8f58,labels:['1','2','3','4','5','6','7','8']});
+    const tb2=tb.fill(18).build();
+    const seat=group(p,-76,-44,0);tb2.rotation.set(-pi/2,0,pi/2);seat.add(tb2);
+    for(const x of [-18,18])for(const z of [-40,40])cylinder(seat,bright,2.6,4,x,-2.4,z);
+    for(let i=0;i<4;i++)hose(p,[red,ink,copper,white][i],.95,[[-100,-20+i*1.2,-3+i*2],[-94,-24,-3+i*3],[-91,-33,-10+i*9],[-89,-36,-13.5+i*9]]);
+    bake(fix);bake(lid);bake(housing);
     return {housing,lid,cam,ind,rings,update(st){
       cam.rotation.y=-(st.theta-st.shift);ind.rotation.y=-st.theta;
       st.sensors.forEach((x,i)=>rings[i].material=noCut(x.fault?red:x.damped?green:dim));
     }};
   }
+  // Позиционер на панели: внешность ASD-5000 упрощённо. Вводы трубок в прежних точках обвязки.
   function unitPositioner(p,ext){
-    block(p,black,200,130,110,0,0,0,10,true);
-    block(p,dim,96,40,4,-30,22,55);
-    plate(ext,'ASD-5000',84,26,-30,22,57.5,false);
-    const sup=gauge(ext,62,28,55,17),out=gauge(ext,62,-26,55,17);
-    cylinder(p,black,22,14,-30,-72,0);
-    for(const z of [-30,30])cylinder(p,bright,7,12,106,-20,z,'x',3);
+    const g=group(p,0,0,-9);
+    block(g,epoxy,198,119,7,0,0,-42,3,true);casting(g,'asdRim',epoxy);asdCover(g);asdScreen(g,56);
+    block(g,bakelite,186,107,2,0,0,53,1,true);
+    for(const [x,y] of corners)screwZ(g,x,y,57,5,8);
+    hex(g,bakelite,14,10,-105,-22,0,'x',true);cylinder(g,bakelite,10,14,-117,-22,0,'x',0,true);cylinder(g,epoxy,14,8,-104,22,0,'x',0,true);
+    block(g,epoxy,12,108,66,107,-2,-2,3,true);
+    for(const [y,z] of [[-20,29],[-50,-21]]){cylinder(g,epoxy,12,8,112,y,z,'x',5,true);cylinder(g,bright,9,8,117,y,z,'x',5,true)}
+    cylinder(p,black,22,16,0,-67,0);mesh(g,G.lathe([[0,-74],[14,-74],[17,-70],[17,-60]],28),bakelite,-46,0,0,'y',true);
+    const out=dial(g,108,22,48,20,10),sup=dial(g,108,-22,48,20,10);
+    bake(g);
     return {update(st){sup.rotation.z=2.3-4.6*st.sup/10;out.rotation.z=2.3-4.6*st.out/10}};
   }
   // ---------- 31-XZV-700: шаровой кран 6″ ANSI 300 + реечный привод + обвязка ----------
@@ -1032,7 +1314,7 @@ window.makeKomoto3D = function(canvas) {
     const nodes=syncMarks(a,s,o,mode);
     if(labels){
       // Каждая выноска заново проецируется после движения камеры и механизма.
-      const mounts=id==='asd'&&mode==='solid'?[[-.065,.035,.055],[.034,.006,.06],[-.029,-.071,0],[.119,-.013,0]]:a.mounts(s,o,e);
+      const mounts=a.mounts(s,o,e);
       const screen=canvas.getBoundingClientRect();
       for(const tag of nodes){const x=parseFloat(tag.style.left);if(x>50){tag.style.left='auto';tag.style.right='2%'}}
       const bounds=Array.from(nodes,m=>m.getBoundingClientRect());

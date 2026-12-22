@@ -18,7 +18,7 @@ function focusView(on){
  focused=on;press($('focus'),on);put('focus',on?'Общий':'Узел');$('focus').ariaLabel=on?'Вернуть общий вид':'Увеличить рабочий узел';
  if(!lab)return;
  if(on){
-  const [pan,zoom]=({plug:[-.245,2.52],disc:[-.196,1.9],ball:[-.203,2.4],fr:[-.036,2.1],asd:[.012,1.52],booster:[-.018,1.75],sov:[-.03,1.74]})[id];
+  const [pan,zoom]=({plug:[-.245,2.52],disc:[-.196,1.9],ball:[-.203,2.4],fr:[-.012,1.9],asd:[.006,1.3],booster:[-.008,1.5],sov:[-.002,1.2]})[id];
   lab.view(-.05,.05,zoom,pan);
  }else lab.home()
 }
