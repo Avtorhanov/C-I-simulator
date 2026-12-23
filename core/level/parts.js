@@ -6,6 +6,7 @@ const LevelParts = (() => {
     TOP = BOT + 300; // привалочная плоскость фланца
   function build(kind) {
     const tek = kind === 'tekflex';
+    if (!tek && typeof Level5300 !== 'undefined') return Level5300.build;
     return (c) => {
       const { T, M, G, mm, add, disc, box, lathe, bolts, mount, kit, textPlate, group } = c;
       const steel = M.stainless(),

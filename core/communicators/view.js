@@ -775,7 +775,7 @@ function HartView(canvas, context, host, tools, icon, refresh, { base = true, bu
   }
   builders.forEach((build, n) => {
     lab = labs[(base ? 2 : 0) + n];
-    lab.info = build({ T, M, G, mm, V, add, disc, box, lathe, bolts, tube, mount, kit, textPlate, whole, group: lab.machine, last: () => lab.parts.at(-1) });
+    lab.info = build({ T, M, G, mm, V, add, disc, box, lathe, bolts, tube, mount, kit, textPlate, whole, ownCut, parts: ((own) => () => own.parts)(lab), group: lab.machine, last: () => lab.parts.at(-1) });
   });
   let which = -1,
     dirty = true,
@@ -981,6 +981,12 @@ function HartView(canvas, context, host, tools, icon, refresh, { base = true, bu
       modes();
       camera();
     }
+    // Сцена сама сообщает о смене исполнения: кадр ставится заново
+    if (labs[which].info.fit?.(s)) {
+      inspector.clear();
+      camera();
+      last = '';
+    }
     if (!host.clientHeight || !host.clientWidth) return;
     const moved = swing.step(),
       out = spread.step(states.explode);
@@ -1023,7 +1029,7 @@ function HartView(canvas, context, host, tools, icon, refresh, { base = true, bu
     root: () => labs[which].machine,
     redraw: () => (dirty = true),
     mat: (m) => m.userData.orig,
-    list: () => MachineKit.partList((labs[which]?.parts || []).map((p) => p.obj)),
+    list: () => MachineKit.partList((labs[which]?.parts || []).map((p) => p.obj).filter((o) => !o.userData.hidden)),
   });
   return { update, reset, inspector };
 }

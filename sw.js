@@ -1,7 +1,7 @@
 // Версия меняется вместе с набором файлов. Кэш ограничен текущим каталогом приложения.
 const scope = new URL(self.registration.scope);
 const prefix = 'ci-simulator:' + scope.pathname + ':';
-const version = prefix + '0.22.0';
+const version = prefix + '0.23.0';
 const files = [
   'index.html', 'manifest.webmanifest', 'units/index.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
@@ -9,7 +9,7 @@ const files = [
   ...['style.css','three.r170.js','kit.js','pcb.js','flow.js','esd-model.js','esd.js','model.js','diagram.js','view3d.js','ui.js'].map(x=>'core/komoto/'+x),
   ...['komoto-lv','komoto-xzv','esd-ball-rp'].map(id=>'units/drives/'+id+'/index.html'),
   'units/instruments/index.html', 'units/level/index.html', 'units/level/3051l.html',
-  ...['model.js','echo.js','parts.js','tek-menu.js','lessons.js','ui.js','style.css'].map(x=>'core/level/'+x), 'core/course.js', 'core/course.css',
+  ...['model.js','echo.js','parts5300.js','parts.js','tek-menu.js','lessons.js','ui.js','style.css'].map(x=>'core/level/'+x), 'core/course.js', 'core/course.css',
   ...['style.css','model.js','cell.js','view.js','ui.js'].map(x=>'core/instruments/'+x),
   'units/lab/index.html','core/dock.css','core/compact.css','core/compact.js',
   ...['castings.js','routes.js','model.js','diagram.js','hmi.js','panels.js','tutor.js','main.js','lab.css'].map(x=>'core/lab/'+x),

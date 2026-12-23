@@ -47,3 +47,8 @@ main{display:grid;min-height:0;max-height:none;margin:0;align-items:start}
 /* Урок: сцена ниже, чтобы подсказка, показания и кнопки прибора помещались рядом */
 @media(max-width:820px){body.lesson #scene{height:210px}body.lesson[data-unit=tekflex] #left{order:1}body.lesson[data-unit=tekflex] #device{order:-1}}
 @media(min-width:600px) and (max-height:540px) and (orientation:landscape){main{grid-template-columns:1fr 1fr}#scene{height:calc(100dvh - 210px);min-height:170px}}
+#mounts button{padding:0 4px;min-height:38px;font-size:13px}
+[hidden]{display:none!important}
+#mountNote{margin:8px 4px 2px}
+body.lesson #mounts,body.lesson #mountNote{display:none}
+#mounts{margin-top:6px}

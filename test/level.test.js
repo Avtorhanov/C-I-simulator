@@ -80,6 +80,25 @@ test('5300 · отключённый зонд даёт аварийный ток
   assert.equal(M.output(a), 21.75);
 });
 
+test('5300 · исполнения: камера ставит диапазон по вводам, коаксиал не видит патрубок', () => {
+  const a = M.init('5300');
+  assert.equal(a.mount, 'rod');
+  M.setMount(a, 'chamber');
+  near(M.output(run(a)), 12);
+  a.level = 2.5;
+  near(M.output(run(a)), 20);
+  a.level = 0.3;
+  near(M.output(run(a)), 4);
+  M.setFault(a, 'false');
+  M.setFault(a, 'ok');
+  assert.equal(a.hold, 0.35);
+  const b = M.init('5300');
+  M.setFault(b, 'false');
+  assert.equal(b.r.hit.k, 'false');
+  M.setMount(b, 'coax');
+  assert.equal(b.r.hit.k, 'surface');
+});
+
 test('ТЭКФЛЕКС · отсчёт от конца зонда, базовое смещение, коды', () => {
   const a = run(M.init('tekflex'));
   near(a.pv, 1.4);

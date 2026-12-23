@@ -31,6 +31,19 @@ const LevelModel = (() => {
     height: 'Неверная высота резервуара',
     dac: 'Погрешность токового выхода',
   };
+  // Исполнения 5300: зонд, присоединение, место монтажа. Пределы — РЭ, табл. A-6 и разделы A.3.7, 3.2.5
+  const mounts = {
+    rod: { name: 'Стержень', note: 'Жёсткий одинарный зонд Ø8 мм на фланце. Длина 0,4–3 м, вязкость до 8000 сП.' },
+    chamber: { name: 'Камера', note: 'Выносная камера с жёстким зондом и центрирующим диском. Верхний ввод не ближе 500 мм от фланца, UNZ 350 мм.' },
+    rope: { name: 'Трос', note: 'Гибкий одинарный зонд Ø4 мм с грузом Ø22 × 140 мм на резьбе NPT. Длина 1–50 м.' },
+    coax: { name: 'Коаксиал', note: 'Коаксиальный зонд, исполнение HTHP. Не чувствует патрубок и стенку. Длина 0,4–6 м, вязкость до 500 сП, налипание не допускается.' },
+  };
+  // В камере 4 и 20 мА стоят на вводах: 0,3 и 2,5 м
+  function setMount(a, k) {
+    a.mount = k;
+    Object.assign(a, k === 'chamber' ? { l: 0.3, h: 2.5, hold: 0.35 } : { l: 0.2, h: 2.6, hold: 0 });
+    a.r = analyse(a);
+  }
   function init(kind = '5300') {
     const tek = kind === 'tekflex';
     return {
@@ -45,6 +58,7 @@ const LevelModel = (() => {
       t: 0,
       // Стенд
       level: 1.4,
+      mount: 'rod',
       product: 'water',
       fault: 'ok',
       obstacle: null,
@@ -85,7 +99,8 @@ const LevelModel = (() => {
     const list = [{ k: 'ref', d: 0, mv: -4200 }],
       off = a.shift + a.cd;
     const masked = (d) => a.filter.mask.some((x) => Math.abs(x - d) < 0.06);
-    if (a.obstacle && a.obstacle.d < H - a.level)
+    // Коаксиальный зонд не видит предметы снаружи трубы (РЭ, табл. выбора зонда, §2.5)
+    if (a.obstacle && a.mount !== 'coax' && a.obstacle.d < H - a.level)
       list.push({ k: 'false', d: a.obstacle.d + off, mv: masked(a.obstacle.d + off) ? 60 : a.obstacle.mv });
     const d = H - a.level;
     if (d < L) list.push({ k: 'surface', d: d + off, mv: amp(products[a.product].eps, d) * (masked(d + off) ? 0.1 : 1) });
@@ -140,6 +155,7 @@ const LevelModel = (() => {
     a.product = k === 'weak' ? 'oil' : k === 'false' ? 'oil' : 'water';
     a.obstacle = k === 'false' ? { d: 0.45, mv: 1100 } : null;
     if (k === 'false') Object.assign(a, { dc: 1, thr: 700, auto: true, atc: null, filter: { from: 0, to: 0, mask: [] }, hold: a.kind === 'tekflex' ? 0.15 : 0 });
+    else if (a.mount === 'chamber') a.hold = 0.35;
     if (k === 'weak') Object.assign(a, { dc: 4, thr: 1800, auto: true, atc: null });
     a.noProbe = k === 'probe';
     a.shift = k === 'shift' ? 0.04 : 0;
@@ -177,6 +193,6 @@ const LevelModel = (() => {
   }
   const codes = { ok: 0, empty: 0, full: 0, probe: 3, lost: 22 };
   const code = (a) => codes[(a.r || analyse(a)).status];
-  return { H, L, init, advance, analyse, peaks, threshold, amp, refl, pct, output, limits, products, ranges, faults, setFault, learn, teach, setRange, curve, code, levelOf, log, clamp };
+  return { H, L, init, advance, analyse, peaks, threshold, amp, refl, pct, output, limits, products, ranges, faults, mounts, setMount, setFault, learn, teach, setRange, curve, code, levelOf, log, clamp };
 })();
 if (typeof module !== 'undefined') module.exports = LevelModel;

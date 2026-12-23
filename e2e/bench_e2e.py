@@ -474,6 +474,11 @@ def level(lab,item):
         for key,text in [('P',''),('M','Уровень'),('ENT','Индикация'),('M','Настройка'),('ENT','L ЧЭ'),('ESC','Настройка'),('ESC','Уровень')]:
             lab.locator(f'[data-a="key{key}"]').click()
             lab.locator('#lcd',has_text=text).wait_for()
+    else:
+        for key,note in [('chamber','UNZ 350'),('rope','Гибкий'),('coax','HTHP'),('rod','Жёсткий')]:
+            lab.locator(f'[data-a="mount:{key}"]').click()
+            lab.locator('#mountNote',has_text=note).wait_for()
+            lab.locator(f'[data-a="mount:{key}"][aria-pressed="true"]').wait_for()
     lab.locator('#reset').click()
     lab.locator('#vLevel',has_text='1,400').wait_for()
 

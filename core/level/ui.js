@@ -57,6 +57,12 @@
     $('failure').innerHTML = opt(Object.entries(M.faults), a.fault);
   }
   function sync() {
+    $('mounts').hidden = k !== '5300';
+    $('mountNote').hidden = k !== '5300';
+    if (k === '5300') {
+      document.querySelectorAll('#mounts button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.a === 'mount:' + a.mount));
+      $('mountNote').textContent = M.mounts[a.mount].note + (a.mount === 'coax' && a.obstacle ? ' Поэтому помеха от патрубка не видна на эхограмме.' : '');
+    }
     $('product').value = a.product;
     $('failure').value = a.fault;
     for (const [id, , , , , , , get] of fields) if ($(id) && document.activeElement !== $(id)) $(id).value = get();
@@ -100,7 +106,7 @@
       $('readout').innerHTML = 'Ток петли<b>' + r + ' <i>мА</i></b>';
     }
     a.view = bad ? 'Err|' + (k === 'tekflex' ? 'код ' + M.code(a) : 'NO ECHO') : k === 'tekflex' ? Math.round(a.pv * 1000) + '|мм' : a.pv.toFixed(3) + '|m';
-    const key = [k, a.r?.d, st, a.thr, a.hold, a.level, a.product, a.atc?.length, a.filter.mask.length, a.obstacle?.d, a.noProbe].join();
+    const key = [k, a.mount, a.r?.d, st, a.thr, a.hold, a.level, a.product, a.atc?.length, a.filter.mask.length, a.obstacle?.d, a.noProbe].join();
     if (key !== echoKey) {
       echoKey = key;
       $('echo').innerHTML = EchoPlot(a);
@@ -131,6 +137,7 @@
     } catch {}
     $('title').textContent = custom.title || names[k];
     build();
+    sync();
     adjust(a.level);
     if (!document.body.hasAttribute('data-initial') && location.hash.slice(1) !== k) history.replaceState(null, '', '#' + k);
     window.CIActions?.refresh();
@@ -140,7 +147,7 @@
       '<div class="dlgHead"><h2>Как работает стенд</h2><button data-a="close" aria-label="Закрыть">✕</button></div>' +
       '<p>Ползунок меняет настоящий уровень в резервуаре. Прибор измеряет расстояние от привалочной плоскости фланца до продукта и вычисляет уровень. Кнопки у модели включают разрез, разнос, прозрачность, подписи и движение импульса.</p>' +
       '<p>На эхограмме сплошная линия — отражения, пунктир — порог, заливка слева — зона, где прибор поверхность не ищет. Метка ▼ стоит на пике, который прибор принял за поверхность.</p>' +
-      '<h3>Rosemount 5300</h3><p>Источник: РЭ 00809-0107-4530, ред. ЕА. Правила порога из приложения C: около 1/3 самого слабого эха, не ниже 700 мВ на 0–6 м, запас 500 мВ. Насыщение 3,9 и 20,8 мА, авария 3,75 и 21,75 мА. Настройка по HART — на стенде AMS Trex.</p>' +
+      '<h3>Rosemount 5300</h3><p>Источник: РЭ 00809-0107-4530, ред. ЕА. Правила порога из приложения C: около 1/3 самого слабого эха, не ниже 700 мВ на 0–6 м, запас 500 мВ. Насыщение 3,9 и 20,8 мА, авария 3,75 и 21,75 мА. Настройка по HART — на стенде AMS Trex.</p><p>Исполнения: стержень (рис. A-14), выносная камера (рис. 3-20, 3-27), трос с грузом (рис. A-22), коаксиал HTHP (рис. A-23). Головка построена по габаритам 180 × 133 × 257,5 мм. Крышки, гайка, подпружиненный контакт и клеммный блок — по рис. 7-26, 4-1 и 4-11. Резервуар по высоте сжат, поэтому головка крупнее его масштаба. Платы и СВЧ-модуль в РЭ не показаны, их вид условный. Логотипа и надписей изготовителя на корпусе нет намеренно.</p>' +
       '<h3>ТЭКФЛЕКС</h3><p>Источник: РЭ ГРВТ.407629.001, версия 11. Меню индикатора по §2.5, коды состояния по §2.4.17. Уровень считается от конца зонда плюс базовое смещение. Аварийный ток в РЭ указан двояко: &lt; 3,2 и &gt; 22,5 мА в характеристиках, &lt; 3,8 и &gt; 21 мА в меню. Стенд выдаёт 3,2 и 22,5 мА.</p>' +
       '<h3>Границы модели</h3><p>Резервуар 3 м, зонд 2,9 м. Амплитуды, затухание, форма импульса и время отклика учебные: U = 8000·r·e<sup>−0,1·D</sup> мВ. Граница раздела сред, пена, пар и давление не моделируются. Форма корпуса и внутренние детали типовые. Стенд не заменяет РЭ производителя.</p>';
     $('dialog').showModal();
@@ -156,6 +163,11 @@
   }
   function action(x) {
     if (x.startsWith('pick')) return choose(x.slice(4));
+    if (x.startsWith('mount:')) {
+      M.setMount(a, x.slice(6));
+      sync();
+      return paint();
+    }
     if (x.startsWith('set')) return adjust(+x.slice(3));
     if (x.startsWith('key')) {
       TekMenu.press(a, x.slice(3));
@@ -245,7 +257,7 @@
         prev = '';
       },
       update() {
-        const key = [k, a.level, a.view, a.product, a.noProbe, a.obstacle?.d, c(mA())].join();
+        const key = [k, a.mount, a.level, a.view, a.product, a.noProbe, a.obstacle?.d, c(mA())].join();
         if (key !== prev) $('view').innerHTML = LevelScheme(a, c(mA()) + ' мА');
         prev = key;
       },

@@ -165,8 +165,8 @@
     "kind": "level",
     "category": "Уровнемеры",
     "path": "units/level/index.html#5300",
-    "version": "0.22.0",
-    "subtitle": "Волноводный радар · эхограмма, порог, 4 урока",
+    "version": "0.23.0",
+    "subtitle": "Волноводный радар · 4 исполнения, эхограмма, 4 урока",
     "status": "beta"
   },
   {
@@ -175,7 +175,7 @@
     "kind": "level",
     "category": "Уровнемеры",
     "path": "units/level/index.html#tekflex",
-    "version": "0.22.0",
+    "version": "0.23.0",
     "subtitle": "Меню на четырёх кнопках · 7 уроков",
     "status": "beta"
   },
@@ -217,7 +217,7 @@
     "category": "Коммуникаторы",
     "path": "units/communicators/index.html",
     "status": "beta",
-    "version": "0.22.0"
+    "version": "0.23.0"
   },
   {
     "id": "sg004a",

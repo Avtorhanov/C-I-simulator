@@ -36,13 +36,20 @@ function EchoPlot(a, { ink = 'var(--ink)', muted = 'var(--muted)', line = 'var(-
 function LevelScheme(a, amps) {
   const y = (m) => 178 - m * 38,
     fill = { water: '#2f8fe0', acid: '#53c9b2', oil: '#b9791c' }[a.product],
-    [v, u] = (a.view || '— ').split('|');
+    [v, u] = (a.view || '— ').split('|'),
+    kind = a.kind === 'tekflex' ? 'rod' : a.mount || 'rod',
+    pipe = kind === 'chamber',
+    [x0, x1] = pipe ? [166, 194] : [122, 238],
+    probe = { rod: 3, chamber: 3, rope: 1.5, coax: 9 }[kind];
   return (
     '<svg width="100%" height="100%" viewBox="0 0 360 200" xmlns="http://www.w3.org/2000/svg"><g stroke="var(--steel)" stroke-width="2" fill="none">' +
-    '<path d="M122 ' + y(a.level) + 'H238V178Q180 192 122 178Z" fill="' + fill + '" fill-opacity=".55" stroke="none"/>' +
-    '<path d="M122 82Q130 70 166 68V60H194V68Q230 70 238 82V178Q180 194 122 178Z"/><path d="M158 58H202V64H158Z" fill="var(--steel2)"/><path d="M174 58V44H186V58" fill="var(--steel2)"/>' +
-    (a.noProbe ? '' : '<path d="M180 64V' + y(0.1) + '" stroke="var(--ink)" stroke-width="3"/>') +
-    (a.obstacle ? '<path d="M186 78h18v9h-18z" fill="var(--wire)" stroke="none"/>' : '') +
+    '<path d="M' + x0 + ' ' + y(a.level) + 'H' + x1 + 'V178' + (pipe ? 'H166' : 'Q180 192 122 178') + 'Z" fill="' + fill + '" fill-opacity=".55" stroke="none"/>' +
+    (pipe
+      ? '<path d="M166 64V178H194V64M156 178H204V184H156ZM194 ' + (y(2.5) - 5) + 'H212V' + (y(2.5) + 5) + 'H194M194 ' + (y(0.3) - 5) + 'H212V' + (y(0.3) + 5) + 'H194"/>'
+      : '<path d="M122 82Q130 70 166 68V60H194V68Q230 70 238 82V178Q180 194 122 178Z"/>') +
+    '<path d="M158 58H202V64H158Z" fill="var(--steel2)"/><path d="M174 58V44H186V58" fill="var(--steel2)"/>' +
+    (a.noProbe ? '' : '<path d="M180 64V' + y(0.1) + '" stroke="var(--ink)" stroke-width="' + probe + '"/>' + (pipe ? '<path d="M170 ' + y(0.16) + 'H190" stroke="var(--ink)" stroke-width="3"/>' : kind === 'rope' ? '<path d="M180 ' + y(0.42) + 'V' + y(0.1) + '" stroke="var(--ink)" stroke-width="7"/>' : '')) +
+    (a.obstacle && !pipe ? '<path d="M186 78h18v9h-18z" fill="var(--wire)" stroke="none"/>' : '') +
     '<rect x="150" y="8" width="60" height="36" rx="9" fill="' + (a.kind === 'tekflex' ? 'var(--steel2)' : '#186bc3') + '"/><rect x="156" y="13" width="48" height="26" rx="3" fill="#b9c8ae" stroke="none"/></g>' +
     '<g font-family="Arial" text-anchor="middle" font-size="12" fill="var(--ink)"><text x="180" y="25" fill="#132528" font-weight="700">' + v + '</text><text x="180" y="36" fill="#132528" font-size="9">' + (u || '') + '</text>' +
     '<text x="276" y="' + Math.min(174, y(a.level) + 4) + '">' + a.level.toFixed(2).replace('.', ',') + ' м</text><text x="276" y="30">' + amps + '</text><text x="276" y="192">Схема 2D</text></g></svg>'
