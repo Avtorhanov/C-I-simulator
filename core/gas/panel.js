@@ -69,14 +69,55 @@ function gasPanel({get,update,show,restart}){
  }
 
  // ---------- Учебник
+ const STORE='cis.gas.ops',obj=v=>v&&typeof v==='object'?v:{};
+ function load(){
+  let b;try{b=obj(JSON.parse(localStorage.getItem(STORE)||'{}'))}catch{b={}}
+  const own=(Array.isArray(b.own)?b.own:[]).filter(o=>o&&typeof o.id==='string'&&typeof o.name==='string'&&Array.isArray(o.steps)&&o.steps.length&&o.steps.every(t=>typeof t==='string'));
+  return {own,hidden:Array.isArray(b.hidden)?b.hidden:[]};
+ }
+ function keep(b){
+  try{localStorage.setItem(STORE,JSON.stringify(b))}catch{return false}
+  apply(b);return true;
+ }
+ function apply(b){GasLessons.use(b);steps='';const s=get();if(s?.lesson&&!GasLessons.of(s.id).some(l=>l.id===s.lesson.id)){stopDemo();s.lesson=null}}
+ const FULL={bad:'Браузер не сохранил операцию: нет места или запрещено хранение.'};
+ // Новая операция с тем же названием заменяет прежнюю свою: так приходит исправленный текст.
+ function save(op,old){
+  const dev=op.dev||get().id,name=CIOps.DEVICES[dev];
+  if(op.recorded||!['atom','advant','dgs'].includes(dev))return {bad:'Операция для '+name+'. Добавьте её в учебнике этого прибора.'};
+  const b=load(),same=o=>old?o.id===old:o.dev===dev&&o.name===op.name,was=b.own.some(same);
+  const o={id:'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),dev,name:op.name,goal:op.goal,steps:op.steps};
+  b.own=[o,...b.own.filter(x=>!same(x))];
+  if(!keep(b))return FULL;
+  update(0);return {ok:(was?'Обновлена: «':'Добавлена: «')+op.name+'»'+(dev===get().id?'':' для '+name)};
+ }
+ const addOp=()=>CIOps.open({add:op=>save(op)});
+ $('opAdd').onclick=addOp;
+ $('opBack').onclick=()=>{const b=load(),id=get().id+'.';b.hidden=b.hidden.filter(x=>!x.startsWith(id));if(keep(b))update(0)};
+ function more(l,at){
+  const s=get(),dev=s.id,op={dev,name:l.title,goal:l.own&&l.goal.startsWith('Своя операция · ')?'':l.goal,steps:l.steps.map(x=>x.t)},text=CIOps.toText(op).replace(/^.*\n/,'');
+  const drop=()=>{const b=load();if(l.own)b.own=b.own.filter(o=>o.id!==l.id);else b.hidden.push(dev+'.'+l.id);if(keep(b)){update(0);CIActions.toast('Удалена: «'+l.title+'»')}else CIActions.toast(FULL.bad,true)};
+  const r=at.getBoundingClientRect();
+  CIActions.menu('«'+l.title+'»',[
+   {t:'Отправить файлом',run:()=>CIOps.send(op)},{t:'Скопировать текст',run:()=>CIOps.copy(op)},
+   l.own?{t:'Изменить',run:()=>CIOps.open({title:'Изменить операцию',name:l.title,text,save:'Сохранить',files:false,add:x=>save(x,l.id)})}:
+    {t:'Исправить копию',note:'Шаги в копии отмечают вручную',run:()=>CIOps.open({title:'Исправить копию',name:l.title,text,files:false,add:x=>save(x)})},
+   {t:'Удалить',bad:true,run:()=>CIOps.ask('Удалить «'+l.title+'»?',l.own?'Операция удалится с этого устройства. Вернуть её можно только из файла или текста.':'Урок исчезнет из списка. Его можно вернуть кнопкой под списком.','Удалить',drop)}],r.left+r.width/2,r.bottom-8);
+ }
+ addEventListener('storage',e=>{if(e.key===STORE)apply(load())});
+ apply(load());
  function lessonList(s){
   const id=s.lesson?.id,key=[s.id,id,s.lesson?.i,s.lesson?.done].join();
   if(steps===key)return;steps=key;
   $('lessonList').replaceChildren(...GasLessons.of(s.id).map(l=>{
    const b=document.createElement('button'),n=document.createElement('b'),g=document.createElement('small'),i=document.createElement('i');
    n.textContent=l.title;g.textContent=l.goal;i.textContent=passed(s.id+'.'+l.id)?'✓':'';if(i.textContent)i.ariaLabel='Пройден';
-   b.append(n,g,i);b.dataset.lesson=l.id;mark(b,l.id===id);b.onclick=()=>start(l.id);return b;
+   b.append(n,g,i);b.dataset.lesson=l.id;mark(b,l.id===id);b.onclick=()=>start(l.id);
+   const row=document.createElement('div'),m=document.createElement('button');row.className='lessonRow';row.classList.toggle('own',!!l.own);
+   m.className='more';m.textContent='⋯';m.setAttribute('aria-label','Действия: '+l.title);m.onclick=()=>more(l,m);row.append(b,m);return row;
   }));
+  const gone=GasLessons.base(s.id).length-GasLessons.of(s.id).filter(l=>!l.own).length;
+  $('opBack').hidden=!gone;put($('opBack'),'Вернуть удалённые уроки · '+gone);
   const L=GasLessons.of(s.id).find(l=>l.id===id);
   $('steps').hidden=!L;
   $('steps').replaceChildren(...(L?.steps||[]).map((x,i)=>Object.assign(document.createElement('li'),{textContent:x.t,className:i<s.lesson.i?'done':i===s.lesson.i?'now':''})));
@@ -87,11 +128,14 @@ function gasPanel({get,update,show,restart}){
  }
  $('guideNext').onclick=()=>{
   const s=get(),list=GasLessons.of(s.id);
+  if(!list.length)return addOp();
   if(!s.lesson)return start(list[0].id);
   if(s.lesson.done)return start(list[(list.findIndex(l=>l.id===s.lesson.id)+1)%list.length].id);
   if(demo)return stopDemo();
+  if(list.find(l=>l.id===s.lesson.id)?.own){GasLessons.mark(s,1);GasLessons.step(s);return update(0)}
   const a=hint(s);if(a)run(s,a);
  };
+ $('guidePrev').onclick=()=>{GasLessons.mark(get(),-1);update(0)};
  $('guideStop').onclick=()=>{stopDemo();const s=get();if(s.lesson){s.lesson=null;steps='';update(0)}};
  const hint=s=>{const a=s.lesson;if(!a||a.done||s.h.key)return null;const L=GasLessons.of(s.id).find(l=>l.id===a.id);return L.steps[a.i]?GasLessons.next(s,L.steps[a.i]):null};
  // «Показать»: стенд сам делает одно действие.
@@ -130,8 +174,11 @@ function gasPanel({get,update,show,restart}){
   put($('guideTitle'),L?L.title:'Учебник');
   put($('guideCount'),L?Math.min(s.lesson.i+1,L.steps.length)+' / '+L.steps.length:GasLessons.of(s.id).length+' уроков');
   put($('guideText'),!L?'Пройдите урок или работайте свободно. Нажмите и держите зону ✓ ▼ ▲ — это магнитный ключ.':s.lesson.done?'Урок пройден.':L.steps[s.lesson.i].t);
-  put($('guideTip'),L&&!s.lesson.done?tell(a,s):'');
-  put($('guideNext'),!L?'Начать с первого урока':s.lesson.done?'Следующий урок':'Показать действие');$('guideStop').hidden=!L;
+  const after=L&&!s.lesson.done&&L.steps[s.lesson.i+1];
+  put($('guideTip'),L&&!s.lesson.done?L.own?'Выполните шаг и нажмите «Готово»':tell(a,s):'');
+  put($('guideAfter'),after?'Дальше: '+after.t:'');$('guideAfter').hidden=!after;
+  box.classList.toggle('learning',!!L);$('guidePrev').hidden=!L?.own||s.lesson.done||!s.lesson.i;
+  put($('guideNext'),!L?GasLessons.of(s.id).length?'Начать с первого урока':'Добавить операцию':s.lesson.done?'Следующий урок':L.own?'Готово':'Показать действие');$('guideStop').hidden=!L;
   for(const b of keys){
    b.classList.toggle('next',!!a&&a.k===b.dataset.key&&!demo);
    const held=h.key===b.dataset.key;b.classList.toggle('held',held);

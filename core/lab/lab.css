@@ -147,11 +147,12 @@ button{touch-action:manipulation;cursor:pointer}button:disabled{opacity:.42}
 #tutor{background:var(--bg);border-radius:8px;padding:9px 10px;margin:0 0 8px;font-size:13px;line-height:1.42}
 #tutor .line{gap:6px}#tTitle{font-size:14px}#tProg{font:600 12px var(--f-mono);color:var(--fluid);white-space:nowrap}
 #tGoal{margin:4px 0 6px;opacity:.85}
-#tSteps{list-style:none;margin:0;padding:0;counter-reset:st}
+#tStep{width:100%;min-height:46px;margin-top:8px;background:var(--fluid);color:var(--bg);border-color:transparent;font-weight:700}
+#tSteps{list-style:none;font-size:15px;margin:0;padding:0;counter-reset:st}
 #tSteps li{counter-increment:st;position:relative;padding:4px 0 4px 26px;border-top:1px solid var(--line)}
 #tSteps li:before{content:counter(st);position:absolute;left:0;top:4px;width:19px;height:19px;border-radius:50%;border:1px solid var(--line);font:600 11px/19px var(--f-mono);text-align:center}
 #tSteps li.ok{opacity:.6}#tSteps li.ok:before{content:'✓';background:var(--fluid);color:var(--bg);border-color:transparent}
-#tSteps li.now{font-weight:600}#tSteps li.now:before{border-color:var(--fluid);color:var(--fluid);box-shadow:0 0 0 2px var(--fluid)}
+#tSteps li{overflow-wrap:anywhere}#tSteps li.now{font-weight:600;font-size:17px}#tSteps li.now:before{border-color:var(--fluid);color:var(--fluid);box-shadow:0 0 0 2px var(--fluid)}
 #tCheck{margin-top:8px;padding:8px;border:1px dashed var(--fluid);border-radius:8px}
 #tCheck p{margin:0 0 6px}#tAsk{width:100%;max-width:none;min-height:38px;margin-bottom:6px}
 #tConfirm{width:100%;min-height:42px;background:var(--fluid);color:var(--bg);border-color:transparent;font-weight:700}

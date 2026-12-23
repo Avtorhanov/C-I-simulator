@@ -180,12 +180,13 @@ function stepText(st){
  if(st.t==='safe')return st.v?'Разрешите ход.':'Снимите разрешение хода.';
  if(st.t==='hart')return st.v?'Отключите обмен HART.':'Включите обмен HART.';
  if(st.t==='mA')return 'Подайте '+fmt(st.v,2)+' мА.';
+ if(st.t==='text')return st.text;
  if(st.t==='wait')return 'Дождитесь экрана «'+st.screen+'».';
  return '';
 }
 function cond(st){
  const h=panelH();
- if(st.t==='key')return !!st.done;
+ if(st.t==='key'||st.t==='text')return !!st.done;
  if(st.t==='safe')return !!h.safe===st.v;
  if(st.t==='hart')return !!h.offline===st.v;
  if(st.t==='mA')return near(s.cmd,st.v,.05);
@@ -193,6 +194,11 @@ function cond(st){
  return false;
 }
 function custom(op){
+ if(!op.check){
+  const raw=op.steps.map(x=>({...x,done:false}));
+  return {title:op.name,custom:true,byHand:true,id:op.id,raw,goal:(op.goal?op.goal+' ':'')+'Добавлена '+when(op.at)+'. Выполните шаг и нажмите «Готово».',
+   steps:raw.map(st=>[stepText(st),()=>cond(st),'']),check:{text:'Автоматической проверки нет. Сверьте результат с РЭ и подтвердите.',ok:()=>true,proof:'без автоматической проверки'}};
+ }
  const raw=op.steps.map(x=>({...x,c:0,done:false})),c=op.check;
  return {title:op.name,custom:true,id:op.id,raw,
   goal:'Своя операция от '+when(op.at)+'. Повторите шаги по порядку, начиная со свободного режима. Цифры на экране могут отличаться от записи.',
@@ -211,6 +217,22 @@ function flush(){
 function waitFor(sc){
  const last=[...rec.steps].reverse().find(x=>x.t==='key'||x.t==='wait');
  if(last&&skel(sc)!==last.skel)rec.steps.push({t:'wait',screen:sc,skel:skel(sc)});
+}
+// Операция из текста или файла. С тем же названием заменяет прежнюю.
+function addOp(x){
+ const dev=x.dev||src.dev,name=root.CIOps.DEVICES[dev];
+ if(!lessons[dev])return {bad:'Операция для '+name+'. Добавьте её в учебнике этого прибора.'};
+ const a=readOps(),same=o=>o.dev===dev&&o.name===x.name,was=a.filter(same);
+ const op={id:'u:'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),dev,name:x.name,at:new Date().toISOString(),goal:x.goal,steps:x.recorded?x.steps:x.steps.map(text=>({t:'text',text})),check:x.recorded?x.check:null};
+ writeOps([op,...a.filter(o=>!same(o))]);
+ if(!readOps().some(o=>o.id===op.id))return {bad:'Браузер не сохранил операцию.'};
+ if(was.some(o=>o.id===job))restart(dev===src.dev?op.id:'free');else fill();
+ return {ok:(was.length?'Обновлена: «':'Добавлена: «')+op.name+'»'+(dev===src.dev?'':' для '+name)};
+}
+function shareOp(){
+ const o=readOps().find(o=>o.id===L?.id);if(!o)return;
+ const op=o.check?{...o,recorded:true}:{...o,steps:o.steps.map(st=>st.text)},r=el('opShare').getBoundingClientRect();
+ root.CIActions.menu('«'+o.name+'»',[{t:'Отправить файлом',run:()=>root.CIOps.send(op)},{t:'Скопировать текст',run:()=>root.CIOps.copy(op)}],r.left+r.width/2,r.bottom);
 }
 function restart(j){
  const E=P();
@@ -272,7 +294,7 @@ function onKey(code,key,label){
   else rec.steps.push({t:'key',k:code,p:key,label,n:1,screen:sc,skel:skel(sc)});
   rec.seen=sc;render();return;
  }
- if(!L?.custom||done)return;
+ if(!L?.custom||L.byHand||done)return;
  advance();
  const st=L.raw[i],h=panelH(),bad=t=>{msg='× '+t;h.errors=(h.errors||0)+1;render()};
  if(!st){bad('Все шаги выполнены. Лишнее нажатие: '+label+'.');return}
@@ -309,7 +331,7 @@ function confirm(){
  const r=safe(()=>L.check.ok(ans));
  if(r!==true){msg='× '+(typeof r==='string'?r:'Проверка не пройдена.');const h=P()?.H||asdH();if(h)h.errors++;render();return}
  done=true;msg='';
- const e={at:new Date().toISOString(),dev:src.name,op:L.title,err:src.errors(),sec:Math.round((Date.now()-t0)/1000),steps:L.steps.length,proof:L.check.ask?L.check.ask[0]+' — '+ans:io()};
+ const e={at:new Date().toISOString(),dev:src.name,op:L.title,err:src.errors(),sec:Math.round((Date.now()-t0)/1000),steps:L.steps.length,proof:L.check.proof?L.check.proof:L.check.ask?L.check.ask[0]+' — '+ans:io()};
  const a=read();a.unshift(e);write(a);try{localStorage.setItem('cis.passed.'+src.dev,'1')}catch{}renderJournal();render();
 }
 // ── Отрисовка учебника ──
@@ -318,6 +340,7 @@ function recUI(){
  const b=el('recBtn');if(!b)return;
  b.hidden=naming;b.textContent=on?'■ Стоп и назвать':'● Записать операцию';press(b,on);
  el('recAbort').hidden=!on;el('recName').hidden=!naming;el('recRen').hidden=!my;el('recDel').hidden=!my;
+ if(el('opAdd')){el('opAdd').hidden=on||naming;el('opShare').hidden=!my;el('tStep').hidden=!(my&&L.byHand&&!done&&i<L.steps.length)}
  if(!my){el('recDel').textContent='Удалить';delArmed=0}
 }
 function render(){
@@ -398,6 +421,8 @@ function wire(){
   el('recAbort').onclick=recCancel;el('recCancel').onclick=recCancel;
   el('recSave').onclick=()=>recSave();
   el('recInput').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();recSave()}if(e.key==='Escape')recCancel()};
+  el('opAdd').onclick=()=>root.CIOps.open({add:addOp});el('opShare').onclick=shareOp;
+  el('tStep').onclick=()=>{const st=L?.raw?.[i];if(st?.t==='text'){st.done=true;advance();msg='';render()}};
   el('recRen').onclick=rename;
   el('recDel').onclick=()=>{
    if(!L?.custom)return;
@@ -413,7 +438,7 @@ function wire(){
  addEventListener('storage',e=>{if(e.key===KEY)renderJournal()});
  tab('ops');
 }
-const api={bind,start,update,confirm,read,lessons,onKey,recStart,recStop,recSave,recCancel,remove,ops:myOps,
+const api={bind,start,update,confirm,read,lessons,onKey,recStart,recStop,recSave,recCancel,remove,addOp,ops:myOps,
  state:()=>({job,i,done,total:L?.steps.length||0,title:L?.title||'',rec:rec?{steps:rec.steps.length,naming:rec.naming}:null,msg})};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.Tutor=api;

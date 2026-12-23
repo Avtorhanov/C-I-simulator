@@ -205,14 +205,6 @@ function TS800(){
   for(let j=0;j<18;j++)c['U'+j]=+(100*j/17).toFixed(1);
   return c;
  }
- // Команды стенда. Конечное состояние — рабочий экран, как после выхода из меню.
- E.cmds=()=>[
-  {g:'Калибровка',t:'Быстрая автокалибровка',note:'18 мА, шаги STEP1–7',move:1,go(){s.cmd=18;startCal('Q')},busy:()=>E.H.mode==='cal'},
-  {g:'Калибровка',t:'Автокалибровка AUTO RN1',note:'Меню TUNNING',move:1,go:()=>startCal('RN1'),busy:()=>E.H.mode==='cal'},
-  {g:'Калибровка',t:'Автокалибровка AUTO RN2',note:'Меню TUNNING',move:1,go:()=>startCal('RN2'),busy:()=>E.H.mode==='cal'},
-  {g:'Тесты',t:'Частичный ход PST',note:'20 мА, цели 90 % и 80 %',move:1,go(){s.cmd=20;E.H.stack=[{name:'ROOT',i:4},{name:'DIAGNOST',i:4}];startPST();if(E.H.mode!=='pst')E.H.stack=[]},busy:()=>E.H.mode==='pst',end(){E.H.stack=[];E.H.mode='run';return 'PST '+E.cfg.PST}},
-  {g:'Тесты',t:'Самопроверка AUTO CHK',go(){if(s.fault==='fail')E.err('PNEUMATIC: проверьте воздух.')},end:()=>'CHK OK'},
-  {g:'Настройка',t:'Направление '+(E.cfg.ACT==='NORM'?'ACT REVE':'ACT NORM'),note:'Сейчас ACT '+E.cfg.ACT,move:1,go(){if(locked())return;E.cfg.ACT=E.cfg.ACT==='NORM'?'REVE':'NORM';E.log('ACT '+E.cfg.ACT)},end:()=>'ACT '+E.cfg.ACT}];
  E.start=job=>{
   resetRig(4);E.cfg=defaults();E.H=Object.assign(E.fresh(job),{stack:[],travel:0,last:s.x,vel:0,main:0});
   if(job==='hart')E.cfg.POLL=5;
@@ -501,15 +493,6 @@ function SAMSON(){
   return {c0:'MAN',c1:0,c2:'nor',c3:OFF,c4:OFF,c6:'MAX',c7:'↗↗',c8:0,c9:100,c10:-.1,c11:100,c12:0,c13:100,c14:1,c15:49.9,c16:OFF,c17:7,c18:'2',c19:5,c20:0,c21:0,c22:0,c32:'YES',c33:'YES',c34:'CCL',c35:0,c36:OFF,c46:0,c47:'NO',
    init:false,sw:'AIR TO OPEN',t40:0,t41:0,d3:0,d4:0,errs:[]};
  }
- E.cmds=()=>{
-  const init=m=>()=>{const c=E.cfg,was=c.c6;c.c6=m;startInit();c.c6=was},busy=()=>E.H.mode==='init'||E.H.mode==='stop',c=E.cfg;
-  const set=v=>()=>{if(v==='AUTO'&&!c.init)return E.err('Без инициализации автоматический режим невозможен.');c.c0=v;E.log('Код 0 = '+v)};
-  return [
-   {g:'Калибровка',t:'Инициализация MAX',note:'Как кнопка INIT, код 6 = MAX',move:1,go:init('MAX'),busy},
-   {g:'Калибровка',t:'Коррекция нуля ZP',note:'После инициализации',move:1,go:init('ZP'),busy},
-   ...['AUTO','MAN','SAFE'].filter(v=>v!==c.c0).map(v=>({g:'Режим',t:'Режим '+v,note:'Код 0, сейчас '+c.c0,move:1,go:set(v),end:()=>'код 0 = '+c.c0})),
-   {g:'Настройка',t:'Направление '+(c.c7==='↗↗'?'↗↘':'↗↗'),note:'Код 7, сейчас '+c.c7,move:1,go(){c.c7=c.c7==='↗↗'?'↗↘':'↗↗';E.log('Код 7 = '+c.c7)},end:()=>'код 7 = '+c.c7}];
- };
  E.start=job=>{
   resetRig(4);E.cfg=defaults();E.H=Object.assign(E.fresh(job),{ci:0,edit:false,draft:null,act:s.t,stage:0,travel:0,last:s.x});
   const c=E.cfg;
@@ -684,9 +667,6 @@ function MAXONIC(){
  // Параметр группы: номер, подпись, ключ конфигурации, значения.
  const par={1:['01','INIt','init',['no','Strt']],2:['09','SdIr','dir',['FALL','rISE']]};
  const DUR=3,goals=[0,1,.5];
- E.cmds=()=>[
-  {g:'Калибровка',t:'Калибровка INIt',note:'Параметр 01, no → Strt',move:1,go(){startCal()},busy:()=>E.H.mode==='cal'},
-  {g:'Настройка',t:'Направление '+(E.cfg.dir==='FALL'?'rISE':'FALL'),note:'Параметр 09 SdIr, сейчас '+E.cfg.dir,move:1,go(){E.cfg.dir=E.cfg.dir==='FALL'?'rISE':'FALL';E.H.saved++;E.log('Сохранено 09 SdIr = '+E.cfg.dir)},end:()=>'SdIr = '+E.cfg.dir}];
  E.start=job=>{
   resetRig(4);E.cfg={dir:'FALL',init:'no',vz:0,ve:1};
   E.H=Object.assign(E.fresh(job),{g:1,draft:null,keep:null,saved:0,cals:0});

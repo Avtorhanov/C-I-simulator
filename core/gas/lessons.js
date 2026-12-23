@@ -210,7 +210,7 @@ const GasLessons=(()=>{
  }
  function next(s,step){
   const h=s.h;
-  if(h.key)return null;
+  if(h.key||step.manual)return null;
   if('fault' in step)return {fault:step.fault};
   if(step.power!=null&&s.power!==step.power)return {power:step.power};
   if('input' in step&&s.channels[0].input!==step.input)return {input:step.input};
@@ -273,7 +273,15 @@ const GasLessons=(()=>{
  }
  // Текущий урок хранится в s.lesson: {id, i, done}.
  const cache={};
- const of=id=>cache[id]??=lessons(id);
+ const base=id=>cache[id]??=lessons(id);
+ // Свои операции и убранные уроки: {own:[{id, dev, name, goal, steps:[текст]}], hidden:['прибор.урок']}.
+ // Условия для чужого текста неизвестны, поэтому шаг отмечает обучаемый.
+ let book={own:[],hidden:[]},shown={};
+ const manual=(t,n)=>({t,manual:true,ok:s=>(s.lesson?.ack||0)>n});
+ function use(b){book=b;shown={}}
+ const of=id=>shown[id]??=[...book.own.filter(o=>o.dev===id).map(o=>({id:o.id,own:true,title:o.name,goal:o.goal||'Своя операция · шагов: '+o.steps.length,steps:o.steps.map(manual)})),
+  ...base(id).filter(l=>!book.hidden.includes(id+'.'+l.id))];
+ function mark(s,d){const a=s.lesson;if(!a||a.done)return;a.i=Math.max(0,d<0?a.i-1:a.i);a.ack=d<0?a.i:a.i+1}
  function begin(s,id){
   const L=of(s.id).find(l=>l.id===id);if(!L)return;
   H.power(s,false);H.power(s,true);
@@ -287,9 +295,10 @@ const GasLessons=(()=>{
  function step(s){
   const a=s.lesson;if(!a||a.done)return;
   const L=of(s.id).find(l=>l.id===a.id);
+  if(!L){s.lesson=null;return}
   if(a.i<L.steps.length&&L.steps[a.i].ok(s))a.i++;
   if(a.i>=L.steps.length)a.done=true;
  }
- return {of,begin,step,next};
+ return {of,base,use,mark,begin,step,next};
 })();
 if(typeof module==='object')module.exports=GasLessons;

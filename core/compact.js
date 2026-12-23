@@ -62,9 +62,10 @@
  if(el('book')){
   const book=fold(el('book'),'book','Учебник');
   el('mission').addEventListener('change',()=>{book.open=el('mission').value!=='free'});
- }else if(el('presets')){
-  el('minimal').after(el('presets'));
-  if(el('channels'))el('presets').before(el('channels'));
+ }else if(el('readout')||el('presets')){
+  // Быстрые значения есть не у всех стендов: без них показания идут сразу под регулятором.
+  if(el('presets'))el('minimal').after(el('presets'));
+  if(el('channels'))el('minimal').after(el('channels'));
   if(el('detail'))aside.prepend(el('detail'));
   for(const key of ['mountInfo','desc']){
    if(el(key))settings.prepend(el(key));
@@ -74,7 +75,7 @@
   const row=el('amps').closest('.line');
   readings.append(row,el('fill').parentElement,settings.querySelector('.values'));
   if(el('actual'))readings.append(el('actual'));
-  el('presets').after(readings);
+  (el('presets')||el('channels')||el('minimal')).after(readings);
  }
  if(el('lessons'))fold(el('lessons'),'book','Учебник');
  const chart=document.querySelector('.trend');

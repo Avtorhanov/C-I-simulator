@@ -1,4 +1,4 @@
-/* Меню по удержанию, свои названия, команды (core/actions.js) и плавность всех переходов. */
+/* Меню по удержанию, свои названия, окна (core/actions.js) и плавность всех переходов. */
 :root{--ease:cubic-bezier(.22,.8,.3,1);--fast:.16s;--mid:.26s;interpolate-size:allow-keywords}
 
 /* ── Нажатия ── */
@@ -36,7 +36,7 @@ dialog:not([open]){pointer-events:none}
 @view-transition{navigation:auto}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.18s;animation-timing-function:var(--ease)}
 
-/* ── Меню, формы, команды ── */
+/* ── Меню, формы, операции ── */
 .ciUI{font:15px/1.4 var(--f-ui);color:var(--ink);text-align:left}
 dialog.ciUI{box-sizing:border-box;background:var(--panel);border:1px solid var(--line);padding:0;box-shadow:0 18px 50px #0009;overflow:auto;overscroll-behavior:contain}
 dialog.ciUI::backdrop{background:#010a188c}
@@ -65,18 +65,13 @@ dialog.ciSheet[open]{translate:0 0}
 .ciSheet h2{font:700 18px/1.3 var(--f-ui)}
 .ciSheet header button{padding:0;background:none;border:0}
 .ciList{display:grid;gap:6px;padding:4px 12px max(16px,env(safe-area-inset-bottom))}
-.ciSheet h3{margin:12px 4px 2px;font:700 12px/1.3 var(--f-ui);color:var(--muted)}
-.ciSheet .cmd{display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:52px}
-.ciSheet .cmd span{flex:1;min-width:0;display:grid;gap:1px}.ciSheet .cmd b{font-weight:600}.ciSheet .cmd i{color:var(--fluid);font-style:normal;font-size:17px}
-.ciAsk,.ciNote{padding:11px 13px;border:1px solid var(--wire);border-radius:12px;animation:ciRise var(--mid) var(--ease)}
-.ciNote{margin-top:8px}.ciNote button{width:100%;margin-top:10px}
-.ciSent{display:grid;gap:5px;margin:0;padding:0 4px;list-style:none;font-size:13px}
-.ciSent li{display:grid;grid-template-columns:58px minmax(0,1fr);gap:0 8px;padding:0;border:0}.ciSent li small:last-child{grid-column:2;color:var(--ok)}.ciSent li.bad small:last-child{color:var(--wire)}
+.ciOps .ciRow{margin-top:10px}
+.ciOps label{display:block;margin-top:6px;font-size:13px;color:var(--muted)}
+.ciOps :is(input:not([type=file]),textarea){min-height:46px;display:block;width:100%;margin-top:5px;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:500 16px/1.4 var(--f-ui);resize:vertical}
+.ciOps .ciMsg{min-height:1.4em;font-size:14px;color:var(--ok);overflow-wrap:anywhere}.ciOps .ciMsg.bad{color:var(--wire)}
 .ciUI .ciFoot{margin-top:12px;font-size:12px;color:var(--muted)}
 .ciToast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));z-index:60;width:max-content;max-width:calc(100vw - 24px);padding:11px 15px;border:1px solid var(--fluid);border-radius:13px;background:var(--panel);box-shadow:0 8px 26px #0008;font:600 14px/1.35 var(--f-ui);pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,16px);transition:opacity .24s var(--ease),transform .24s var(--ease),visibility .24s}
 .ciToast.on{opacity:1;visibility:visible;transform:translate(-50%,0)}.ciToast.bad{border-color:var(--wire)}
-#commandsBtn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:46px;margin:0 0 7px;background:var(--tint,var(--panel));border:1px solid var(--edge,var(--fluid));color:var(--fluid);font:650 14px var(--f-ui)}
-#commandsBtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 [data-tag]:before{content:attr(data-tag);color:var(--fluid)}
 
 @media(prefers-reduced-motion:reduce){

@@ -94,31 +94,6 @@ function naming(){
  custom={};try{custom=JSON.parse(localStorage.getItem('cis.catalog')||'{}').items?.[firstDevice]||{}}catch{}
  put('family',valve?'Клапаны':id==='asd'?'Позиционер':'Приводы');put('model',[custom.tag,custom.title||m[1]].filter(Boolean).join(' · '));put('device',custom.title||m[0]);
 }
-// Команды стенда: калибровки и тесты позиционера, положение клапана, ступенчатый прогон.
-function stationCommands(){
- const P=engine(),pos=id==='asd',h=()=>P?P.H:H,mine=s;let run,t0=0;
- const live=()=>s===mine?null:{bad:'стенд сброшен'};
- const wrap=c=>({g:c.g,t:c.t,note:c.note,move:!!c.move,
-  run(){
-   if(h().mode!=='run')return {bad:'панель занята, сначала «Вернуть в RUN»'};
-   const n=h().errors;s.paused=false;h().message='';if(c.move)h().safe=true;c.go();$('drive').value=s.cmd;refresh(true);
-   if(h().errors>n)return {bad:h().message};if(!c.busy)return c.end?.()||'выполнена';c.n=n;
-  },
-  watch:c.busy&&(()=>live()||(c.busy()?null:h().errors>c.n?{bad:h().message}:c.end?.()||'завершена'))});
- const drive=(v,t,note)=>({g:'Управление',t,note,move:valve||pos,run(){
-   if(pos){if(h().mode!=='run')return {bad:'панель занята, сначала «Вернуть в RUN»'};h().safe=true}
-   s.paused=false;change(v);return 'задано '+v+' '+m[3]}});
- const steps=id==='sov'?[0,24,0,24,0]:pos?[4,8,12,16,20,16,12,8,4]:[0,.5,1,.5,0].map(k=>k*m[5]);
- const points=id==='sov'?[drive(24,'Подать 24 В'),drive(0,'Снять питание')]:pos?[4,8,12,16,20].map(v=>drive(v,'Задание '+v+' мА')):
-  valve?[drive(m[5],'Открыть'),drive(m[5]/2,'Половина хода'),drive(0,'Закрыть')]:[0,.5,1].map(k=>drive(k*m[5],m[2]+' '+num(k*m[5])+' '+m[3]));
- return [...(pos?(P?P.cmds():asdCommands()).map(wrap):[]),
-  {g:'Тесты',t:id==='sov'?'Тест переключения':'Ступенчатый прогон',note:steps.map(v=>num(v,v%1?1:0)).join(', ')+' '+m[3],move:valve||pos,run(){
-   if(pos){if(h().mode!=='run')return {bad:'панель занята, сначала «Вернуть в RUN»'};h().safe=true}
-   s.paused=false;run=CIActions.sequence(steps.map(v=>[v,4]),{time:()=>s.t,value:()=>s.cmd,set:change})},watch:()=>live()||run()},
-  ...points,
-  ...(pos?[{g:'Управление',t:'Вернуть в RUN',note:'Прервать меню, тест или калибровку',run(){if(P){Object.assign(P.H,{mode:'run',stack:[],edit:false,force:null,prev:null})}else run_();refresh(true);return 'рабочий режим'}}]:[])];
-}
-const run_=()=>{H.message='';globalThis.run()};
 function init(){
  try{
   const skin=JSON.parse(localStorage.getItem('cis.skin')??'"navy"');if(skin)document.documentElement.dataset.skin=skin;else delete document.documentElement.dataset.skin;
@@ -171,9 +146,6 @@ function init(){
  }
  for(const b of document.querySelectorAll('[data-v]'))b.onclick=()=>toView(b.dataset.v);
  if(panelOnly){mode='hmi';$('views').hidden=true}
- globalThis.CIActions?.register({title:()=>custom.tag||m[1],list:stationCommands,
-  busy:()=>id!=='asd'?'':Tutor.state().rec?'Идёт запись операции. Завершите её и повторите.':$('mission').value!=='free'?'Выбрано задание «'+$('mission').selectedOptions[0].textContent+'». Команды доступны в свободном режиме.':'',
-  free(){Tutor.recCancel();const P=engine();if(P)P.begin('free');else startJob('free');$('mission').dispatchEvent(new Event('cis'));refresh(true)}});
  solve(s,0);toView(mode)
 }
 function tick(t){let dt=oldTime?Math.min(.2,(t-oldTime)/1000):0;oldTime=t;
