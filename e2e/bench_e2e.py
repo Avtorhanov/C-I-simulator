@@ -552,6 +552,22 @@ def names(page,url):
         page.fill('#f_'+field,value)
         page.click('#catOk')
         assert page.text_content('a[data-id="ts800"] '+where)==value
+    # Подпись внутри раздела меняется отдельно от типа на вкладке «Все».
+    page.click('[data-dir="valves"]')
+    hold(page,'a[data-id="komoto-lv"] .lbl')
+    pick(page,'Изменить подпись')
+    assert page.input_value('#f_kind')=='01 · Плунжерный'
+    page.fill('#f_kind','07 · Регулирующий')
+    page.click('#catOk')
+    page.reload()
+    page.click('[data-dir="valves"]')
+    assert page.inner_text('a[data-id="komoto-lv"] .lbl').upper()=='07 · РЕГУЛИРУЮЩИЙ'
+    assert page.text_content('a[data-id="komoto-lv"] .type')=='Клапан'
+    hold(page,'a[data-id="komoto-lv"] .lbl')
+    pick(page,'Изменить подпись')
+    page.click('#catReset')
+    assert page.inner_text('a[data-id="komoto-lv"] .lbl').upper()=='01 · ПЛУНЖЕРНЫЙ'
+    page.click('[data-dir="all"]')
     page.click('a[data-id="ts800"]')
     page.wait_for_selector('#commandsBtn')
     hold(page,'.modelPicker summary')
