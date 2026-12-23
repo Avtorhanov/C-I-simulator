@@ -287,19 +287,6 @@ addEventListener('keydown',e=>{
 });
 if(!only&&location.hash==='#L'&&!document.body.hasAttribute('data-initial'))location.replace('../level/3051l.html');
 select(document.body.dataset.initial||location.hash.slice(1));
-// Команды стенда: подстройка нуля и точки шкалы.
-globalThis.CIActions?.register({title:()=>$('title').textContent,
- busy:()=>s.task>0&&s.task!==5&&s.task!==16?'Идёт практика. Команды доступны в свободном режиме.':'',
- free(){s.task=0;dirty=true},
- list(){
-  const k=s.k,at=p=>k==='CD'?s.base+.4*p:k==='L'?p*.03:p,put=v=>{s.input=v;$('drive').value=v;dirty=true};
-  let run;
-  return [
-   {g:'Калибровка',t:'Подстройка нуля',note:'Принимается в пределах 3 % ВПИ от нуля',run(){const before=s.said;$('zero').onclick();dirty=true;return s.said!==before&&s.said[0].startsWith('Ноль')?'ноль подстроен':{bad:'показание слишком далеко от нуля'}}},
-   {g:'Тесты',t:'Прогон шкалы 0–100–0 %',note:'Пять точек вверх и обратно, по 4 с',run(){s.paused=false;run=CIActions.sequence([0,25,50,75,100,75,50,25,0].map(p=>[at(p),4]),{time:()=>s.clock,value:()=>s.input,set:put})},watch:()=>run()},
-   ...[0,25,50,75,100].map(p=>({g:'Точка шкалы',t:p+' %',run(){put(at(p));return 'задано '+p+' %'}})),
-   ...(Rose.flow(k)?[{g:'Вентили',t:s.eq?'Закрыть уравнительный':'Открыть уравнительный',run(){$('eq').onclick();return s.eq?'открыт':'закрыт'}}]:[])];
- }});
 let prev=performance.now();
 document.addEventListener('visibilitychange',()=>{prev=performance.now();dirty=true});
 function loop(t){const dt=Math.max(0,Math.min(.25,(t-prev)/1000));prev=t;update(dt);requestAnimationFrame(loop)}

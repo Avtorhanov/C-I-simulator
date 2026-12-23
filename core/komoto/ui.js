@@ -286,19 +286,6 @@ $('csv').onclick=()=>{
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8'}));
   a.download=fileName[tagOf(s)]+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
-// Команды стенда: положение, ход, PST и ПАЗ.
-globalThis.CIActions?.register({title:()=>fileName[tagOf(s)],list(){
-  const esd=s.kind==='esd',two=esd||s.rot,mine=s;let run;
-  const go=v=>()=>{s.paused=false;set(v)},there=v=>()=>{if(s!==mine)return {bad:'стенд сброшен'};const o=model(s).observe(s);if(s.input!==v)return {bad:'задание изменено'};
-    return (two?(v?o.open:o.shut):Math.abs(o.fraction-(v-4)/16)<.005)?(two?(v?'открыт, ':'закрыт, '):'')+'ход '+fmt(o.fraction*100,0)+' %':s.t-t0>(esd?30:15)?{bad:'клапан не дошёл до задания'}:null};
-  let t0=0;const move=(t,v,note)=>({g:'Управление',t,note,move:true,run(){t0=s.t;go(v)()},watch:there(v)});
-  const cycle=(list,sec)=>({g:'Тесты',t:two?'Тест полного хода':'Ступенчатый прогон',note:two?'Закрыть, открыть, закрыть':'4, 8, 12, 16, 20 мА и обратно',move:true,
-    run(){s.paused=false;run=CIActions.sequence(list.map(v=>[v,sec]),{time:()=>s.t,value:()=>s.input,set})},watch:()=>s===mine?run():{bad:'стенд сброшен'}});
-  return [...(two?[move('Открыть',1),move('Закрыть',0)]:[4,8,12,16,20].map(v=>move('Задание '+v+' мА',v,fmt((v-4)*6.25,0)+' % хода'))),
-    two?cycle([0,1,0],esd?12:6):cycle([4,8,12,16,20,16,12,8,4],5),
-    ...(esd?[{g:'Тесты',t:'Частичный ход PST 10 %',note:'Кран должен быть открыт',move:true,run(){s.paused=false;B.command(s,'pst');render();if(!s.o.pst)return {bad:B.pstText(s.o.pstResult)||'откройте кран и повторите'}},watch:()=>s!==mine?{bad:'стенд сброшен'}:s.o.pst?null:B.pstText(s.o.pstResult)||'завершён'},
-      {g:'ПАЗ',t:s.paz?'Снять ПАЗ':'Сработка ПАЗ',move:s.paz?'Команда РСУ снова станет действовать. Разрешить ход и отправить?':'Кран закроется пружинами. Отправить?',run(){s.paused=false;B.command(s,'paz',!s.paz);render();return s.paz?'ПАЗ сработала':'ПАЗ снята'}}]:[])];
-}});
 select(document.querySelector('main').dataset.unit);
 if(new URLSearchParams(location.search).has('film')){
  window.machine={get state(){return s},get lab(){return lab},select,advance,render,changeView,set,mode(m){mode=m;render(true)}};

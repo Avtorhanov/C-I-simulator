@@ -1,7 +1,7 @@
 // Версия меняется вместе с набором файлов. Кэш ограничен текущим каталогом приложения.
 const scope = new URL(self.registration.scope);
 const prefix = 'ci-simulator:' + scope.pathname + ':';
-const version = prefix + '0.23.0';
+const version = prefix + '0.24.0';
 const files = [
   'index.html', 'manifest.webmanifest', 'units/index.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
@@ -17,7 +17,7 @@ const files = [
   ...['style.css','model.js','view.js','loop.js','loop-app.js','pages5300.js','lessons.js','ui.js','lab.css','trainer.js','rzu420.js','rzu420-view.js','h375.js','h375-view.js'].map(x=>'core/communicators/'+x),
   'units/gas/index.html', 'core/fullscreen.js', 'core/inspect.js', 'core/quick.js', 'core/inspect.css',
   ...['model.js','hmi.js','lessons.js','oled.js','diagram.js','view.js','panel.js','ui.js','panel.css'].map(x=>'core/gas/'+x),
-  'core/theme.css', 'core/actions.css', 'core/actions.js', 'core/shell.css', 'core/shell.js', 'core/sim-core.js',
+  'core/theme.css', 'core/actions.css', 'core/actions.js', 'core/ops.js', 'core/shell.css', 'core/shell.js', 'core/sim-core.js',
   // Снимки стендов для карточек каталога (tools/thumbs.js)
   ...['komoto-lv','komoto-xzv','ball','fr','asd','ts800','samson','maxonic','booster','sov','esd-ball-rp','3051CD','3051L','3051CFA','3051CFC','3051CFP','5300','tekflex','atom','advant','dgs','trex','sg004a','rzu420','h375'].map(x=>'icons/units/'+x+'.webp')
 ];

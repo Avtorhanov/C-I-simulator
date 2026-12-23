@@ -6,6 +6,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -24,8 +26,10 @@ import java.util.Collections;
 public class MainActivity extends Activity {
  private static final String HOST = "app.ci-simulator.invalid";
  private static final int SAVE = 1;
+ private static final int PICK = 2;
  private WebView web;
  private byte[] pending;
+ private ValueCallback<Uri[]> picking;
 
  @Override protected void onCreate(Bundle state) {
   super.onCreate(state);
@@ -39,6 +43,7 @@ public class MainActivity extends Activity {
   s.setTextZoom(100);
   web.addJavascriptInterface(new Bridge(), "AndroidFiles");
   web.setWebViewClient(new Site());
+  web.setWebChromeClient(new Picker());
   setContentView(web);
   if (state == null || web.restoreState(state) == null) web.loadUrl("https://" + HOST + "/index.html");
  }
@@ -48,6 +53,18 @@ public class MainActivity extends Activity {
  @Override protected void onResume() { super.onResume(); web.onResume(); }
  @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
  @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
+
+ // Кнопка «Выбрать файл» в учебнике: системное окно выбора файлов.
+ private final class Picker extends WebChromeClient {
+  @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> done, FileChooserParams p) {
+   if (picking != null) picking.onReceiveValue(null);
+   picking = done;
+   Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+   i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+   try { startActivityForResult(i, PICK); } catch (RuntimeException e) { picking = null; return false; }
+   return true;
+  }
+ }
 
  private final class Site extends WebViewClient {
   @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -118,6 +135,19 @@ public class MainActivity extends Activity {
 
  @Override protected void onActivityResult(int request, int result, Intent data) {
   super.onActivityResult(request, result, data);
+  if (request == PICK) {
+   if (picking == null) return;
+   Uri[] files = null;
+   if (result == RESULT_OK && data != null) {
+    if (data.getClipData() != null) {
+     files = new Uri[data.getClipData().getItemCount()];
+     for (int k = 0; k < files.length; k++) files[k] = data.getClipData().getItemAt(k).getUri();
+    } else if (data.getData() != null) files = new Uri[] { data.getData() };
+   }
+   picking.onReceiveValue(files);
+   picking = null;
+   return;
+  }
   if (request != SAVE) return;
   byte[] file = pending;
   pending = null;

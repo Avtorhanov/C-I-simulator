@@ -196,6 +196,9 @@ def details(page,part=None):
     page.click('.partView [data-a="close"]')
     assert page.is_visible('.partsBtn')
 
+def feed(page,v):
+    page.evaluate("v=>{const d=document.querySelector('#drive');d.value=v;d.dispatchEvent(new Event('input'))}",v)
+
 def gas(page,item):
     assert page.inner_text('#title') == item['title']
     assert page.is_disabled('#three') == FALLBACK
@@ -207,15 +210,15 @@ def gas(page,item):
     assert page.is_visible('#diagram2d')
     if item['id']=='advant':
         page.click('[data-channel="1"]')
-        page.click('[data-v="60"]')
+        feed(page,60)
         page.click('[data-channel="0"]')
         page.click('[data-channel="1"]')
         assert page.input_value('#drive')=='60'
     page.click('#settingsDrawer summary')
     page.click('#practice')
-    page.click('[data-v="15"]')
+    feed(page,15)
     page.wait_for_function("document.querySelector('#task').innerText.includes('50 %')")
-    page.click('[data-v="50"]')
+    feed(page,50)
     page.wait_for_function("document.querySelector('#task').innerText.includes('Отключите')")
     page.select_option('#fault','sensor')
     assert page.inner_text('#amps')=='1,50'
@@ -250,6 +253,59 @@ def gas_panel(page,item):
         page.wait_for_timeout(700)
     assert 'Урок пройден' in page.inner_text('#guideText'),(item['id'],page.inner_text('#guideText'))
     page.click('#guideStop')
+    gas_ops(page,item)
+
+def gas_ops(page,item):
+    """Учебник: вставка текста, файл с названием от автора, ручные шаги, правка, удаление, возврат урока."""
+    if not page.is_visible('#opAdd'):
+        page.click('#bookDrawer summary')
+    rows=page.locator('.lessonRow')
+    total=rows.count()
+    page.click('#opAdd')
+    page.click('#opSave')
+    assert page.is_visible('.ciOps') and 'шаги' in page.inner_text('#opMsg')
+    page.fill('#opText','Проверка от друга\n1. Подайте 0.5 л/мин ПНГ\n2. Дождитесь зелёного светодиода «Статус»')
+    assert 'шагов: 2' in page.inner_text('#opMsg')
+    for w,h in [(360,780),(412,915),(430,932),(390,844)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        assert page.evaluate("document.querySelector('.ciOps').scrollWidth<=document.querySelector('.ciOps').clientWidth&&document.documentElement.scrollWidth<=innerWidth"),('ops',w)
+    page.click('#opSave')
+    page.wait_for_selector('.ciOps',state='detached')
+    page.click('#opAdd')
+    page.set_input_files('#opFile',[dict(name='Нуль по новому.txt',mimeType='text/plain',buffer='1. Первый шаг\n2. Второй шаг'.encode())])
+    page.wait_for_selector('.ciOps',state='detached')
+    assert rows.count()==total+2 and page.locator('.own b').all_inner_texts()==['Нуль по новому','Проверка от друга']
+    # Шаги отмечает обучаемый; шаг и прибор видны вместе.
+    page.locator('.own [data-lesson]').nth(1).click()
+    page.wait_for_function("document.querySelector('#guideCount').textContent==='1 / 2'")
+    assert page.is_hidden('#guidePrev') and page.is_visible('#guideAfter')
+    page.wait_for_function("scrollY===0")
+    assert page.evaluate("[...document.querySelectorAll('#guide,#face,#supply')].every(e=>e.getBoundingClientRect().bottom<=innerHeight)"),item['id']
+    page.click('#guideNext')
+    page.wait_for_function("document.querySelector('#guideCount').textContent==='2 / 2'")
+    page.click('#guidePrev')
+    page.wait_for_function("document.querySelector('#guideCount').textContent==='1 / 2'")
+    page.click('#guideNext');page.click('#guideNext')
+    page.wait_for_function("document.querySelector('#guideText').textContent==='Урок пройден.'")
+    page.click('#guideStop')
+    def act(title,text):
+        page.locator('.lessonRow',has=page.get_by_text(title,exact=True)).locator('.more').click()
+        page.locator('.ciMenu[open] button',has_text=text).click()
+        page.wait_for_selector('.ciMenu',state='detached')
+    act('Проверка от друга','Изменить')
+    assert '1. Подайте 0.5' in page.input_value('#opText')
+    page.fill('#opName','Проверка 2')
+    page.click('#opSave')
+    page.wait_for_selector('.ciOps',state='detached')
+    for title in ['Проверка 2','Нуль по новому','Включение и индикация']:
+        act(title,'Удалить')
+        page.click('.ciForm[open] .bad')
+        page.wait_for_selector('.ciForm',state='detached')
+        assert page.locator('#lessonList').get_by_text(title,exact=True).count()==0
+    assert rows.count()==total-1
+    page.click('#opBack')
+    assert rows.count()==total and page.is_hidden('#opBack')
+    page.click('#bookDrawer summary')
 
 def folder(item):
     return '[data-dir="'+{'Позиционеры':'positioners','Клапаны':'valves','Приводы':'drives','Приборы':'instruments','Уровнемеры':'level','Газоанализаторы':'gas','Коммуникаторы':'communicators'}[item['category']]+'"]'
@@ -385,8 +441,25 @@ def own_operation(page):
     page.fill('#recInput','Инверсия FV-217B')
     page.click('#recSave')
     assert page.locator('#mission optgroup option').all_inner_texts()==['Инверсия FV-217B']
+    # Запись уходит текстом и возвращается под своим названием; текст с шагами проходится вручную.
+    shared=page.evaluate("CIOps.toText({...JSON.parse(localStorage.getItem('cis.ops'))[0],recorded:true})")
     page.click('#recDel');page.click('#recDel')
     assert page.locator('#mission optgroup').count()==0 and page.input_value('#mission')=='free'
+    for text in [shared,'Осмотр\n1. Проверьте линейку\n2. Проверьте воздух']:
+        page.click('#opAdd')
+        page.fill('#opText',text)
+        page.click('#opSave')
+        page.wait_for_selector('.ciOps',state='detached')
+    assert page.locator('#mission optgroup option').all_inner_texts()==['Осмотр','Инверсия FV-217B']
+    page.select_option('#mission',label='Инверсия FV-217B')
+    assert page.inner_text('#tProg')=='0 / 8' and page.is_hidden('#tStep')
+    page.click('#recDel');page.click('#recDel')
+    page.select_option('#mission',label='Осмотр')
+    page.click('#tStep');page.click('#tStep')
+    page.click('#tConfirm')
+    page.wait_for_selector('#tDone',state='visible')
+    page.click('#recDel');page.click('#recDel')
+    assert page.locator('#mission optgroup').count()==0 and page.evaluate('document.documentElement.scrollWidth<=innerWidth')
 
 def calibrator(lab):
     """SG-004A: первый урок по подсказкам на кнопках прибора, ток в цепи и обрыв."""
@@ -634,7 +707,8 @@ def names(page,url):
     assert page.inner_text('a[data-id="komoto-lv"] .lbl').upper()=='01 · СЕДЕЛЬНЫЙ'
     page.click('[data-dir="all"]')
     page.click('a[data-id="ts800"]')
-    page.wait_for_selector('#commandsBtn')
+    page.wait_for_load_state('load')
+    assert page.locator('#commandsBtn').count()==0
     hold(page,'.modelPicker summary')
     pick(page,'Изменить название прибора')
     fill(page,'Позиционер печи')
@@ -644,7 +718,8 @@ def names(page,url):
     fill(page,'Тренд',True)
     page.goto('about:blank')
     page.goto(url+'units/lab/index.html#samson')
-    page.wait_for_selector('#commandsBtn')
+    page.wait_for_load_state('load')
+    assert page.locator('#commandsBtn').count()==0
     assert page.locator('summary',has_text='Тренд').count()==1
     for w,h in [(360,780),(412,915),(430,932),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
@@ -664,30 +739,6 @@ def names(page,url):
     page.click('#catReset')
     assert page.evaluate("JSON.stringify(Cat.state())")=='{"dirs":[],"names":{},"items":{}}'
     print('✓ Удержание: названия, теги, типы, подписи',flush=True)
-
-def order(page,text,result):
-    page.click('#commandsBtn')
-    if page.locator('.ciNote button').count():
-        page.click('.ciNote button')
-    page.locator('.ciSheet .cmd',has_text=text).first.click()
-    if page.locator('.ciAsk .main').count():
-        page.click('.ciAsk .main')
-    page.wait_for_function("([t,r])=>{const x=document.querySelector('.ciToast')?.textContent||'';return x.includes(t)&&x.includes(r)}",arg=[text,result])
-    page.wait_for_selector('.ciSheet',state='detached')
-
-def commands(page,url):
-    """Команды: калибровка и тест доходят до конца, урок их не пропускает."""
-    for path,todo in {'lab/index.html#samson':[('Инициализация MAX','завершена')],'lab/index.html#sov':[('Подать 24 В','задано 24 В')],
-        'gas/index.html#atom':[('Токовый выход 12 мА','концентрацию')],'instruments/index.html#CD':[('50 %','задано 50 %')],
-        'drives/esd-ball-rp/index.html':[('Частичный ход PST','PST не готов'),('Открыть','открыт, ход')],'communicators/sg004a.html':[('12 мА','12,00 мА')]}.items():
-        page.goto('about:blank')
-        page.goto(url+'units/'+path)
-        page.wait_for_selector('#commandsBtn')
-        for text,result in todo:
-            order(page,text,result)
-        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),path
-    page.goto(url+'index.html')
-    print('✓ Команды стендам',flush=True)
 
 def quick(page):
     # Миниатюры режимов на весь экран: переключают вид, открывают «Детали», скрываются и возвращаются.
@@ -816,7 +867,6 @@ def run(browser, url):
     if PART[0]==1:
         catalog(page,url)
         names(page,url)
-        commands(page,url)
     for unit in UNITS+['instruments','gas','communicators','level']:
         page.goto(url+'units/'+unit+'/?offline')
         target='#view' if unit in ('communicators','level') else '#stage'

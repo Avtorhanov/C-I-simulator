@@ -1,4 +1,4 @@
-// Общие действия каталога и стендов: удержание → меню, свои названия, отправка команд, сообщения.
+// Общие действия каталога и стендов: удержание → меню, свои названия, окна, сообщения.
 // Подключается в <head>. Названия хранятся в браузере: cis.names (подписи) и cis.catalog (карточки).
 // Подпись меняется только на экране: исходный текст остаётся ключом, модель и уроки его не видят.
 (root=>{
@@ -24,17 +24,7 @@ function rename(d,unit,from,to,everywhere){
 // Показания не переименовываются: число с единицей или без неё.
 const reading=t=>/^[<>≤≥≈+\-−×]?\s*\d+([.,:]\d+)?\s*(%|°C?|мА|mA|мВ|В|бар|кПа|мм|м|Ом|Ω|Гц|с|нл\/с)?$/.test(t);
 const named=t=>t.length>0&&t.length<=80&&t.length>1&&/\p{L}/u.test(t)&&!reading(t);
-// Ступени по модельному времени: [[значение, секунд]…]. next(t, текущее) → значение, null (ждать) или 'end'/'stop'.
-function stepper(list,t0){
- let i=-1,at=t0,last;
- return (t,now)=>{
-  if(t<at||i>=0&&now!==last)return 'stop';
-  if(i>=0&&t-at<list[i][1])return null;
-  if(++i>=list.length)return 'end';
-  at=t;return last=list[i][0];
- };
-}
-const api={parse,lookup,rename,clean,reading,named,stepper};
+const api={parse,lookup,rename,clean,reading,named};
 if(typeof module==='object'&&module.exports){module.exports=api;return}
 
 // ── Где мы ──
@@ -209,7 +199,7 @@ function open(hit,x,y){
  const {shown,from,head}=hit;
  const items=head?deviceItems(shown):[{t:'Изменить название',note:shown===from?'':'исходное: '+from,run:()=>renameForm(from,shown)}];
  if(!head&&shown!==from)items.push({t:'Вернуть исходное',run:()=>setName(from,'')});
- if(station)items.push({t:'Отправить команду…',run:commands});
+
  if(Object.keys(dict.all).length||Object.keys(dict.units).length)items.push({t:'Сбросить все подписи',bad:true,run:resetAll});
  menu('«'+shown+'»',items,x,y);
 }
@@ -239,67 +229,7 @@ doc.addEventListener('contextmenu',e=>{
  const touch=!!start;e.preventDefault();stop();swallow=touch&&e.pointerType!=='mouse';open(hit,x,y);
 });
 
-// ── Команды стенду ──
-// station: {title, busy() → текст или '', free(), list() → [{g,t,note,move,run,watch}]}
-// run() и watch() отвечают {bad:'причина'} или строкой; watch — null, пока команда выполняется.
-let station=null,poll=0;const sent=[];
-const clock=()=>new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
-function send(c){
- clearInterval(poll);
- const live=sent.find(x=>x.state==='…');if(live)live.state='прервана';
- const e={t:c.t,at:clock(),state:'…'};sent.unshift(e);sent.length=Math.min(12,sent.length);
- const end=r=>{e.bad=!!r?.bad;e.state=r?.bad||(typeof r==='string'?r:'принята');toast((e.bad?'× ':'✓ ')+c.t+' · '+e.state,e.bad)};
- let r;try{r=c.run()}catch(x){console.warn(x);r={bad:'стенд не принял команду'}}
- if(r?.bad||!c.watch)return end(r);
- toast('▸ Отправлено: '+c.t);
- poll=setInterval(()=>{const w=c.watch();if(w==null)return;clearInterval(poll);end(w)},200);
-}
-function commands(){
- if(!station)return;
- const d=sheet('ciSheet','Команды стенду'),top=h('header');
- top.append(h('h2','','Команды'),h('small','',station.title()),btn('✕',()=>d.close(),'x'));top.lastChild.setAttribute('aria-label','Закрыть');
- const box=h('div','ciList');d.append(top,box);
- const draw=()=>{
-  box.replaceChildren();
-  const why=station.busy?.();
-  if(why){const p=h('div','ciNote');p.append(h('p','',why));if(station.free)p.append(btn('Перейти в свободный режим',()=>{station.free();draw()},'main'));box.append(p)}
-  let group='';
-  for(const c of station.list()){
-   if(c.g!==group){group=c.g;box.append(h('h3','',group))}
-   const b=btn('',()=>{
-    box.querySelector('.ciAsk')?.remove();
-    if(!c.move){d.close();return send(c)}
-    const a=h('div','ciAsk'),r=h('div','ciRow');
-    a.append(h('p','',typeof c.move==='string'?c.move:'Клапан придёт в движение. Разрешить ход и отправить?'));
-    r.append(btn('Отмена',()=>a.remove()),btn('Отправить',()=>{d.close();send(c)},'main'));a.append(r);b.after(a);a.scrollIntoView({block:'nearest',behavior:'smooth'});r.lastChild.focus({preventScroll:true});
-   },'cmd');
-   const w=h('span');w.append(h('b','',c.t));if(c.note)w.append(h('small','',c.note));
-   b.append(w,h('i','','▸'));b.disabled=!!why&&!c.always;box.append(b);
-  }
-  if(sent.length){box.append(h('h3','','Отправленные'));const ol=h('ol','ciSent');for(const e of sent){const li=h('li',e.bad?'bad':'');li.append(h('small','',e.at),h('span','',e.t),h('small','',e.state));ol.append(li)}box.append(ol)}
-  box.append(h('p','ciFoot','Команды действуют только на учебную модель. Стенд не заменяет РЭ производителя.'));
- };
- draw();d.showModal();
-}
-function register(x){
- station=x;
- const place=()=>{
-  if(doc.getElementById('commandsBtn'))return;
-  const b=btn('Команды',commands),aside=doc.querySelector('aside');b.id='commandsBtn';
-  b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h13M12 6l6 6-6 6M4 5v14"/></svg><span>Команды</span>';
-  aside?.prepend(b);
- };
- // Оболочка стенда переставляет разделы после загрузки, кнопку ставим последней.
- if(doc.readyState==='complete')place();else addEventListener('load',place);
-}
-// Прогон ступенями. rig: {time, value, set}. Своё задание или сброс стенда прогон прекращает.
-function sequence(steps,rig){
- const next=stepper(steps,rig.time());let end=null;
- const tick=()=>{const v=next(rig.time(),rig.value());if(v==='end')end='завершён';else if(v==='stop')end={bad:'прерван: задание изменено'};else if(v!=null)rig.set(v);return end};
- return tick;
-}
-
-Object.assign(api,{provide:f=>providers.push(f),menu,toast,register,commands,sequence,refresh});
+Object.assign(api,{provide:f=>providers.push(f),menu,toast,sheet,refresh});
 root.CIActions=api;
 doc.addEventListener('DOMContentLoaded',()=>{
  refresh();

@@ -37,10 +37,6 @@ function choose(index){
  const c=s.channels[index];$('drive').value=c.input;$('fault').value=c.fault;
  put('driveName',c.gas+' у сенсора');put('limits','П1 · '+c.p1+'     П2 · '+c.p2+' '+c.unit);
  put('t90','T₉₀ = '+c.t90+' с');
- $('presets').replaceChildren();
- for(const v of [0,index?30:15,index?60:50,100,115]){
-  const b=document.createElement('button');b.textContent=v;b.dataset.v=v;b.onclick=()=>{Gas.feed(s,'air',v,index);$('drive').value=v;update(0)};$('presets').append(b);
- }
  traceTime=-1;stamp='';update(0);
 }
 function select(id,reset=false,practice=false){
@@ -95,7 +91,6 @@ function update(dt){
   const a=s.channels[i],x=r.results[i],t=a.gas+' · '+(i?'EC':'IR')+'\n'+(x.lost?'—':fmt(a.pv))+'  /  '+fmt(x.current,2)+' мА';
   if(b.textContent!==t)b.textContent=t;press(b,i===s.chosen);b.classList.toggle('trip',!!x.alarm);
  });
- for(const b of $('presets').children)press(b,c.input===+b.dataset.v);
  press($('hold'),s.paused);press($('slow'),s.slow);put('hold',s.paused?'Пуск':'Пауза');
  $('task').hidden=!s.task;put('task',tasks[s.task]);
  put('practice',s.task>0&&s.task<5?'Завершить практику':'Начать практику →');
@@ -127,25 +122,6 @@ $('csv').onclick=()=>{
  const rows=[['time_s',...s.channels.flatMap((c,i)=>['input','pv','mA'].map(name=>(i?'CO_mg_m3':'CH4_pct_LEL')+'_'+name))],...s.trace];
  const a=document.createElement('a');a.download=s.id+'.csv';a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(a=>a.join(';')).join('\n')],{type:'text/csv;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 };
-// Команды стенда: калибровка, тесты и подача газа без магнитного ключа.
-globalThis.CIActions?.register({title:()=>$('title').textContent+' · '+s.channels[s.chosen].gas,
- busy:()=>s.lesson&&!s.lesson.done?'Идёт урок. Команды доступны в свободном режиме.':s.task>0&&s.task<5?'Идёт практика. Команды доступны в свободном режиме.':'',
- free(){s.lesson=null;s.task=0;update(0)},
- list(){
-  const go=(k,v)=>()=>{s.paused=false;const e=GasHmi.remote(s,k,v);update(0);return e},wait=()=>s.h.remote?null:s.h.result||{bad:'прервана'};
-  const gas=(kind,v,text)=>()=>{Gas.feed(s,kind,v);update(0);return text};
-  const c=s.channels[s.chosen];
-  return [
-   {g:'Калибровка',t:'Калибровка нуля',note:'Нулевой газ, 30 с, запись',run:go('zero'),watch:wait},
-   {g:'Калибровка',t:'Калибровка диапазона '+c.gas,note:'Смесь 50 '+c.unit+', 30 с, запись',run:go('span',50),watch:wait},
-   ...[4,12,20].map(v=>({g:'Тесты',t:'Токовый выход '+v+' мА',note:'6 с, затем измерение',run:go('amp',v),watch:wait})),
-   ...(s.dual?[{g:'Тесты',t:'Тест реле',note:'Авария, порог 1 и порог 2 на 5 с',run:go('relay'),watch:wait}]:[]),
-   ...(s.led?[]:[{g:'Тесты',t:'Тест дисплея',note:'7 с, смотрите на вкладке «Панель»',run:go('display'),watch:()=>s.h.view==='test'?null:'завершён'}]),
-   {g:'Газ',t:'Подать нулевой газ',run:gas('png',0,'ПНГ подан')},
-   {g:'Газ',t:'Подать смесь 50 '+c.unit,run:gas('pgs',50,'ПГС подана')},
-   {g:'Газ',t:'Воздух',run:gas('air',0,'подача газа снята')},
-   {g:'Питание',t:'Перезапустить прибор',note:'Запуск и прогрев 17 с',run(){s.paused=false;GasHmi.power(s,false);GasHmi.power(s,true);update(0)},watch:()=>s.phase==='run'?'прибор измеряет':null}];
- }});
 panel=gasPanel({get:()=>s,update,show:()=>display('panel'),restart(){traceTime=-1;choose(s.chosen)}});
 select(document.body.dataset.initial||location.hash.slice(1));setMode('solid');
 function tick(now){
