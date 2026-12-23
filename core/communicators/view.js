@@ -146,6 +146,7 @@ function HartView(canvas, context, host, tools, icon, refresh) {
   // Узлы с собственным вскрытием: общая плоскость их либо не задевает, либо закрывает платы.
   function ownCut(planes) {
     const uniforms = planes.map(() => ({ value: new T.Vector4(0, 0, -1, 1e5) }));
+    MachineKit.CUTS.push({ planes, uniforms });
     return {
       wrap(m) {
         const patch = m.onBeforeCompile;
@@ -950,8 +951,10 @@ function HartView(canvas, context, host, tools, icon, refresh) {
     tools.append(b);
   }
   function update(i, s) {
+    if (MachineKit.inspecting) return;
     if (which !== i) {
       which = i;
+      inspector.clear();
       labs.forEach((l, n) => (l.machine.visible = n === i));
       resize();
       modes();
@@ -1002,5 +1005,15 @@ function HartView(canvas, context, host, tools, icon, refresh) {
       el.style.top = clamp(((1 - v.y) * host.clientHeight) / 2 - 10, 0, host.clientHeight - 21) + 'px';
     });
   }
-  return { update, reset };
+  // Детали для отдельного просмотра: одинаковые имена — один узел, платы первыми.
+  const inspector = partInspector({
+    canvas,
+    scene,
+    camera: cam,
+    root: () => labs[which].machine,
+    redraw: () => (dirty = true),
+    mat: (m) => m.userData.orig,
+    list: () => MachineKit.partList((labs[which]?.parts || []).map((p) => p.obj)),
+  });
+  return { update, reset, inspector };
 }

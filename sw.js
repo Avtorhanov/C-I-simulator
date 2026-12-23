@@ -1,10 +1,10 @@
 // Версия меняется вместе с набором файлов. Кэш ограничен текущим каталогом приложения.
 const scope = new URL(self.registration.scope);
 const prefix = 'ci-simulator:' + scope.pathname + ':';
-const version = prefix + '0.17.0';
+const version = prefix + '0.18.0';
 const files = [
   'index.html', 'manifest.webmanifest', 'units/index.json',
-  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'units/komoto-lv/index.html', 'units/komoto-xzv/index.html', 'units/esd-ball-rp/index.html',
   ...['style.css','three.r170.js','kit.js','pcb.js','flow.js','esd-model.js','esd.js','model.js','diagram.js','view3d.js','ui.js'].map(x=>'core/komoto/'+x),
   ...['komoto-lv','komoto-xzv','esd-ball-rp'].map(id=>'units/drives/'+id+'/index.html'),
@@ -14,8 +14,8 @@ const files = [
   ...['castings.js','routes.js','model.js','diagram.js','hmi.js','panels.js','tutor.js','main.js','lab.css'].map(x=>'core/lab/'+x),
   'units/communicators/index.html', 'units/communicators/sg004a.html',
   ...['style.css','model.js','view.js','ui.js'].map(x=>'core/communicators/'+x),
-  'units/gas/index.html', 'core/fullscreen.js',
-  ...['model.js','hmi.js','lessons.js','diagram.js','view.js','panel.js','ui.js','panel.css'].map(x=>'core/gas/'+x),
+  'units/gas/index.html', 'core/fullscreen.js', 'core/inspect.js', 'core/inspect.css',
+  ...['model.js','hmi.js','lessons.js','oled.js','diagram.js','view.js','panel.js','ui.js','panel.css'].map(x=>'core/gas/'+x),
   'core/theme.css', 'core/shell.css', 'core/shell.js', 'core/sim-core.js',
   // Снимки стендов для карточек каталога (tools/thumbs.js)
   ...['komoto-lv','komoto-xzv','ball','fr','asd','ts800','samson','maxonic','booster','sov','esd-ball-rp','3051CD','3051L','3051CFA','3051CFC','3051CFP','atom','advant','dgs','trex','sg004a'].map(x=>'icons/units/'+x+'.webp')

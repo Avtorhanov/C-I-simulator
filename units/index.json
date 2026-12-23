@@ -5,7 +5,7 @@
     "kind": "valve",
     "category": "Клапаны",
     "path": "units/lab/index.html#komoto-lv",
-    "version": "0.17.0",
+    "version": "0.18.0",
     "subtitle": "Мембранный привод · ход 30 мм",
     "status": "beta"
   },
@@ -15,7 +15,7 @@
     "kind": "valve",
     "category": "Клапаны",
     "path": "units/lab/index.html#komoto-xzv",
-    "version": "0.17.0",
+    "version": "0.18.0",
     "subtitle": "Поворот диска от 0 до 90°",
     "status": "beta"
   },
@@ -25,7 +25,7 @@
     "kind": "valve",
     "category": "Клапаны",
     "path": "units/lab/index.html#ball",
-    "version": "0.17.0",
+    "version": "0.18.0",
     "subtitle": "Шар с проходным отверстием · 6″",
     "status": "beta"
   },
@@ -35,7 +35,7 @@
     "kind": "pneumatic",
     "category": "Приводы",
     "path": "units/lab/index.html#fr",
-    "version": "0.17.0",
+    "version": "0.18.0",
     "subtitle": "FR21 / FR31 · фильтр, мембрана и седло",
     "status": "beta"
   },
@@ -45,7 +45,7 @@
     "kind": "pneumatic",
     "category": "Позиционеры",
     "path": "units/lab/index.html#asd",
-    "version": "0.17.0",
+    "version": "0.18.0",
     "subtitle": "ASD-5000 · I/P, обратная связь, учебник и журнал",
     "status": "beta"
   },
@@ -55,7 +55,7 @@
     "kind": "pneumatic",
     "category": "Позиционеры",
     "path": "units/lab/index.html#ts800",
-    "version": "0.17.0",
+    "version": "0.18.0",
     "subtitle": "UP, DOWN, ENTER, ESC · автокалибровка, PST, инверсия",
     "status": "beta"
   },
@@ -65,7 +65,7 @@
     "kind": "pneumatic",
     "category": "Позиционеры",
     "path": "units/lab/index.html#samson",
-    "version": "0.17.0",
+    "version": "0.18.0",
     "subtitle": "Поворотная кнопка и INIT · коды 0–48, адрес HART",
     "status": "beta"
   },
@@ -75,7 +75,7 @@
     "kind": "pneumatic",
     "category": "Позиционеры",
     "path": "units/lab/index.html#maxonic",
-    "version": "0.17.0",
+    "version": "0.18.0",
     "subtitle": "A/M, ▼, ▲ · калибровка и инверсия по видео",
     "status": "beta"
   },
@@ -85,7 +85,7 @@
     "kind": "pneumatic",
     "category": "Приводы",
     "path": "units/lab/index.html#booster",
-    "version": "0.17.0",
+    "version": "0.18.0",
     "subtitle": "AVB-1133 · сигнал, подача и выхлоп",
     "status": "beta"
   },
@@ -95,7 +95,7 @@
     "kind": "pneumatic",
     "category": "Приводы",
     "path": "units/lab/index.html#sov",
-    "version": "0.17.0",
+    "version": "0.18.0",
     "subtitle": "ESV-31C · 24 В DC, нормально закрытый",
     "status": "beta"
   },
@@ -105,7 +105,7 @@
     "subtitle": "Отсечной шаровой кран ПАЗ 6″ · реечный привод, SOV РСУ и ПАЗ, бустер, БКВ 3 × NAMUR, PST и 15 неисправностей",
     "kind": "on-off",
     "status": "ready",
-    "version": "0.17.0",
+    "version": "0.18.0",
     "category": "Приводы",
     "path": "units/drives/esd-ball-rp/index.html"
   },
@@ -117,7 +117,7 @@
     "category": "Приборы",
     "path": "units/instruments/index.html#CD",
     "status": "beta",
-    "version": "0.17.0"
+    "version": "0.18.0"
   },
   {
     "id": "3051L",
@@ -127,7 +127,7 @@
     "category": "Приборы",
     "path": "units/instruments/index.html#L",
     "status": "beta",
-    "version": "0.17.0"
+    "version": "0.18.0"
   },
   {
     "id": "3051CFA",
@@ -137,7 +137,7 @@
     "category": "Приборы",
     "path": "units/instruments/index.html#CFA",
     "status": "beta",
-    "version": "0.17.0"
+    "version": "0.18.0"
   },
   {
     "id": "3051CFC",
@@ -147,7 +147,7 @@
     "category": "Приборы",
     "path": "units/instruments/index.html#CFC",
     "status": "beta",
-    "version": "0.17.0"
+    "version": "0.18.0"
   },
   {
     "id": "3051CFP",
@@ -157,7 +157,7 @@
     "category": "Приборы",
     "path": "units/instruments/index.html#CFP",
     "status": "beta",
-    "version": "0.17.0"
+    "version": "0.18.0"
   },
   {
     "id": "atom",
@@ -167,7 +167,7 @@
     "category": "Газоанализаторы",
     "path": "units/gas/index.html#atom",
     "status": "beta",
-    "version": "0.17.0"
+    "version": "0.18.0"
   },
   {
     "id": "advant",
@@ -177,7 +177,7 @@
     "category": "Газоанализаторы",
     "path": "units/gas/index.html#advant",
     "status": "beta",
-    "version": "0.17.0"
+    "version": "0.18.0"
   },
   {
     "id": "dgs",
@@ -187,7 +187,7 @@
     "category": "Газоанализаторы",
     "path": "units/gas/index.html#dgs",
     "status": "beta",
-    "version": "0.17.0"
+    "version": "0.18.0"
   },
   {
     "id": "trex",
@@ -197,7 +197,7 @@
     "category": "Коммуникаторы",
     "path": "units/communicators/index.html",
     "status": "beta",
-    "version": "0.17.0"
+    "version": "0.18.0"
   },
   {
     "id": "sg004a",
@@ -207,6 +207,6 @@
     "category": "Коммуникаторы",
     "path": "units/communicators/sg004a.html",
     "status": "beta",
-    "version": "0.17.0"
+    "version": "0.18.0"
   }
 ]

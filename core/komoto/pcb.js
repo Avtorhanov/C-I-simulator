@@ -138,7 +138,7 @@
     return b},
    // Готовая группа. shape(Shape) позволяет вырезать нестандартный контур.
    build(){
-    const g=new T.Group();g.name=name;
+    const g=new T.Group();g.name=name;if(chips.length)g.userData.chips=chips;
     let sh=outline;if(!sh){sh=new T.Shape();if(r)sh.absarc(0,0,r,0,2*pi);else{const q=1.6;sh.moveTo(-w/2+q,-h/2);sh.lineTo(w/2-q,-h/2);sh.quadraticCurveTo(w/2,-h/2,w/2,-h/2+q);sh.lineTo(w/2,h/2-q);sh.quadraticCurveTo(w/2,h/2,w/2-q,h/2);sh.lineTo(-w/2+q,h/2);sh.quadraticCurveTo(-w/2,h/2,-w/2,h/2-q);sh.lineTo(-w/2,-h/2+q);sh.quadraticCurveTo(-w/2,-h/2,-w/2+q,-h/2)}}
     for(const [x,y,q] of holes){const p=new T.Path();p.absarc(x,y,q,0,2*pi,true);sh.holes.push(p)}
     const pg=new T.ExtrudeGeometry(sh,{depth:t,bevelEnabled:false,curveSegments:48});pg.translate(0,0,-t/2);

@@ -35,6 +35,14 @@ test('пароль · неверный не пускает, пароль изг�
  key(s,'D');key(s,'D');key(s,'E');key(s,'E');assert(s.h.edit.pass);key(s,'E',2);
  assert.equal(H.screen(s).text,'НЕВЕРНЫЙ ПАРОЛЬ');run(s,3);assert.equal(s.h.stack.length,2);
 });
+test('пароль АТОМ · ввод с правого разряда, 1 подходит',()=>{
+ const enter=s=>{key(s,'E',5);key(s,'D');key(s,'E');key(s,'E');assert(s.h.edit.pass)};
+ let s=make('atom');enter(s);assert.equal(s.h.edit.pos,3);assert.equal(s.h.edit.chars,'0000');
+ key(s,'U');assert.equal(s.h.edit.chars,'0001');key(s,'E',2);assert.equal(s.h.edit,null);assert.equal(H.screen(s).k,'ask');
+ s=make('atom');enter(s);key(s,'E',2);assert.equal(H.screen(s).text,'НЕВЕРНЫЙ ПАРОЛЬ');
+ // Advant: заводской пароль и порядок ввода прежние.
+ s=make('advant');assert.equal(s.set.pass,'0000');
+});
 test('токи и реле · РЭ, таблицы состояний',()=>{
  for(const [id,zero,over] of [['atom',3,23],['dgs',2.6,22]]){
   const s=make(id);key(s,'D',2);run(s,4);assert.equal(s.h.svc.k,'zero');assert.equal(mA(s),zero);

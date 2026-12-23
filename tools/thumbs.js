@@ -20,7 +20,7 @@ server.listen(0,'127.0.0.1',async()=>{
    await page.goto('http://127.0.0.1:'+server.address().port+'/'+u.path);await page.waitForTimeout(700);
    if(u.id==='asd')await page.click('[data-v="hmi"]');
    else if(u.kind==='pneumatic'&&!panels.includes(u.id)){await page.click('[data-v="solid"]');if(await page.getAttribute('#labels','aria-pressed')==='true')await page.click('#labels')}
-   await page.addStyleTag({content:'html,body,main,.layout,#scene,#studio,#stage,#rig,#plate{background:transparent!important;border-color:transparent!important}#stage:before,#pad,#expand{display:none!important}#minimal{visibility:hidden!important}'});
+   await page.addStyleTag({content:'html,body,main,.layout,#scene,#studio,#stage,#rig,#plate{background:transparent!important;border-color:transparent!important}#stage:before,#pad,#expand,.partsBtn{display:none!important}#minimal{visibility:hidden!important}'});
    await page.waitForTimeout(1500);
    const png=await page.locator(target(u)).screenshot({omitBackground:true});
    // Обрезаем прозрачные поля и вписываем в карточку 480 × 400.

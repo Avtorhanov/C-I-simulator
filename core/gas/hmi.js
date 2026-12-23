@@ -8,7 +8,8 @@ const GasHmi=(()=>{
  const fmt=(v,d=1)=>v.toFixed(d);
  const UNITS={'%НКПР':1,'%об.':.044,'мг/м³':293.5},CO={'мг/м³':1,'ppm':.859};
  const GASES={'МЕТАН':'CH₄','ПРОПАН':'C₃H₈','ГЕКСАН':'C₆H₁₄'};
- const defaults=s=>({pass:'0000',graph:s.dual?5:1,anim:'ВКЛ',sleep:'ВЫКЛ',iInit:2,iServ:3,hart:s.dual?2:0,gas:'МЕТАН',info:'ВЫКЛ',
+ // АТОМ: заводской пароль 1, ввод с правого разряда — по практике эксплуатации. В РЭ v1.7 указан пароль 0000.
+ const defaults=s=>({pass:s.id==='atom'?'0001':'0000',graph:s.dual?5:1,anim:'ВКЛ',sleep:'ВЫКЛ',iInit:2,iServ:3,hart:s.dual?2:0,gas:'МЕТАН',info:'ВЫКЛ',
   addr:1,baud:'9600',parity:'НЕТ',stop:'1',szo:'НЕТ',unit:s.channels.map((c,i)=>i?'мг/м³':'%НКПР'),two:s.channels.map(()=>'ВЫКЛ'),unit2:s.channels.map((c,i)=>i?'ppm':'%об.')});
  function init(s){
   s.set=defaults(s);
@@ -152,7 +153,7 @@ const GasHmi=(()=>{
   if(!keep){c.cal={zero:0,gain:1};c.conc=50}
  }
  function nodeAccess(s){
-  return {title:'ДОСТУП',items:()=>[act('ИЗМЕНИТЬ ПАРОЛЬ',()=>{s.h.edit={n:'ВВЕДИТЕ НОВЫЙ ПАРОЛЬ',kind:'num',text:true,mask:'0000',chars:s.set.pass,pos:0,save:v=>{s.set.pass=v;log(s,'pass',{v})}}},()=>'****')]};
+  return {title:'ДОСТУП',items:()=>[act('ИЗМЕНИТЬ ПАРОЛЬ',()=>{s.h.edit={n:'ВВЕДИТЕ НОВЫЙ ПАРОЛЬ',kind:'num',text:true,mask:'0000',chars:s.set.pass,pos:s.id==='atom'?3:0,right:s.id==='atom',save:v=>{s.set.pass=v;log(s,'pass',{v})}}},()=>'****')]};
  }
  function nodeInfo(s){
   const c=s.channels[0],status=i=>()=>G.observe(s).results[i].lost?'ОБРЫВ':G.observe(s).results[i].alarm?'ПОРОГ '+G.observe(s).results[i].alarm:'ИЗМЕРЕНИЕ';
@@ -236,7 +237,7 @@ const GasHmi=(()=>{
  function choose(s,item){
   if(!item.go)return;
   if(item.lock&&(item.lock==='f'||!s.h.open)){
-   s.h.edit={n:item.lock==='f'?'ПАРОЛЬ ИЗГОТОВИТЕЛЯ':'ВВЕДИТЕ ПАРОЛЬ',kind:'num',text:true,pass:true,mask:'0000',chars:'0000',pos:0,quick:false,save:v=>{
+   s.h.edit={n:item.lock==='f'?'ПАРОЛЬ ИЗГОТОВИТЕЛЯ':'ВВЕДИТЕ ПАРОЛЬ',kind:'num',text:true,pass:true,mask:'0000',chars:'0000',pos:s.id==='atom'?3:0,right:s.id==='atom',quick:false,save:v=>{
     if(item.lock==='f'||v!==s.set.pass)return note(s,'НЕВЕРНЫЙ ПАРОЛЬ');
     s.h.open=true;item.go(s);
    }};

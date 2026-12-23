@@ -39,6 +39,7 @@ def komoto(page, unit):
         assert page.is_visible('#gl') and before==page.inner_text('#actual')
         for mode in ('cut','xray','explode','solid'):
             page.click(f'[data-mode="{mode}"]')
+        details(page,{'lv':'Шток с плунжером','xzv':'Диск с валом','esd':'Шар со штоком'}[tag])
     page.click('#hold')
     if tag=='esd' and not FALLBACK:
         for part in ('fr','booster','asd','sov','lsb','angle'):
@@ -110,6 +111,7 @@ def instrument(page,unit):
     page.wait_for_selector('#title')
     assert page.inner_text('#title') == 'Rosemount '+unit
     assert page.is_disabled('#three') == FALLBACK
+    details(page,'Плата электроники')
     for w,h in [(320,568),(390,844),(844,390),(1280,800),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(unit,w)
@@ -177,12 +179,30 @@ def instrument(page,unit):
     assert page.is_hidden('#task')
     print('✓ Прибор',unit,flush=True)
 
+def details(page,part=None):
+    # Экран «Детали»: список, выбор детали, узел платы, возврат на стенд.
+    if FALLBACK:
+        return
+    page.click('.partsBtn')
+    page.wait_for_selector('.partView[open]')
+    assert page.locator('.partView .parts button').count()>5
+    if part:
+        page.locator('.partView .parts button').get_by_text(part,exact=True).click()
+        assert page.inner_text('.partView strong')==part
+    if part and page.is_visible('.partView .chips'):
+        page.locator('.partView .chips button').first.click()
+        assert page.inner_text('.partView p')
+    assert page.evaluate("document.querySelector('.partView').scrollWidth<=innerWidth")
+    page.click('.partView [data-a="close"]')
+    assert page.is_visible('.partsBtn')
+
 def gas(page,item):
     assert page.inner_text('#title') == item['title']
     assert page.is_disabled('#three') == FALLBACK
     if not FALLBACK:
         for mode in ('cut','xray','explode','solid'):
             page.click(f'[data-mode="{mode}"]')
+    details(page,'Основная плата')
     page.click('#two')
     assert page.is_visible('#diagram2d')
     if item['id']=='advant':
@@ -242,6 +262,7 @@ def mechanism(page,item):
             page.click(f'[data-v="{mode}"]')
             assert page.is_visible('#gl')
         page.click('[data-v="cut"]')
+        details(page)
         page.click('#focus')
         page.click('#home')
         page.click('#pause')
@@ -499,6 +520,8 @@ def run(browser, url):
         page.click(f'a[data-id="{unit}"]')
         if item['kind']=='communicator':
             (calibrator if item['id']=='sg004a' else communicator)(page)
+            if item['id']!='sg004a':
+                details(page,'Плата электроники')
             page.click('.back')
             page.wait_for_url(url+'index.html')
             assert page.get_attribute(folder(item),'aria-pressed')=='true'

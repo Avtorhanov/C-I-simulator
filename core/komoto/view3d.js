@@ -47,7 +47,10 @@ window.makeKomoto3D = function(canvas) {
   }
   // Прозрачные объёмы и частицы режутся тем же сечением, что и корпуса.
   function clipped(m){m.clippingPlanes=metal.clippingPlanes;m.clipIntersection=true;return m}
-  const air=()=>clipped(new T.MeshStandardMaterial({color:0x58a8ff,transparent:true,opacity:0,depthWrite:false,roughness:.4,emissive:0x0d3f86,emissiveIntensity:.5}));
+  const unseen=m=>{m.userData.skip=true;return m};
+  const air=()=>unseen(clipped(new T.MeshStandardMaterial({color:0x58a8ff,transparent:true,opacity:0,depthWrite:false,roughness:.4,emissive:0x0d3f86,emissiveIntensity:.5})));
+  // Имя детали для экрана «Детали»; вложенная названная деталь в состав внешней не входит.
+  const tag=(...list)=>{for(let i=0;i<list.length;i+=2)for(const g of [].concat(list[i]))g.userData.part=list[i+1]};
   function group(parent,x=0,y=0,z=0){
     const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g;
   }
@@ -229,6 +232,7 @@ window.makeKomoto3D = function(canvas) {
       
     }
     let move,sig;
+    tag(root,'Прочее',base,rot?'Корпус затвора':'Корпус клапана',drive,'Бугель',head,rot?'Цилиндр':'Мембранный привод',cover,rot?'Пружинный блок':'Крышка привода',extern,'Навесные приборы',spools,'Патрубки с фланцами');
     if(!rot){
       valve.push(casting(base,'globe',cast),mesh(base,G.tube(34,27,12,64),brass,0,-6,0,'y',true));
       casting(base,'bonnet',cast);
@@ -240,7 +244,7 @@ window.makeKomoto3D = function(canvas) {
         block(drive,blue,36,26,52,81*k,184,0,6);
       }
       cylinder(drive,blue,104,22,0,363,0,'y',20,true);
-      const stem=group(base);
+      const stem=group(base);tag(stem,'Шток с плунжером');
       cylinder(stem,bright,8,433,0,237.5,0);
       mesh(stem,G.lathe([[0,-3],[10,-3],[13,0],[33,0],[34,2],[34,9],[22,19],[8,21],[0,21]]),bright);
       block(stem,metal,53,33,36,0,244,0);
@@ -255,7 +259,7 @@ window.makeKomoto3D = function(canvas) {
       for(const y of [474,487])cylinder(y===474?head:cover,blue,175,10,0,y,0,'y',136,true);
       cylinder(head,seal,174,3,0,480.5,0,'y',134,true);
       for(const y of [464,497])bolts(y===464?head:cover,160,14,8,11,0,y);
-      const membrane=group(head);
+      const membrane=group(head);tag(membrane,'Мембранный узел');
       const diaphragm=mesh(head,G.lathe([[119,0],[136,24],[136,28],[119,5]],64),signal,0,454,0,'y',true);
       cylinder(membrane,signal,119,6,0,454,0,'y',0,true);
       cylinder(membrane,cast,118,10,0,462,0,'y',0,true);
@@ -310,7 +314,7 @@ window.makeKomoto3D = function(canvas) {
     }else{
       casting(base,'butterfly',cast);
       cylinder(base,seal,150,22,0,0,0,'x',146,true);
-      const shaft=group(base);
+      const shaft=group(base);tag(shaft,'Диск с валом');
       cylinder(shaft,bright,145,21,0,0,0,'x');
       cylinder(shaft,metal,22,669,0,182,0);
       for(const y of [262,285])cylinder(base,metal,94,22,0,y,0,'y',26,true);
@@ -329,13 +333,13 @@ window.makeKomoto3D = function(canvas) {
       cylinder(cover,blue,72,296,268,Y,0,'x',65,true);
       cylinder(cover,blue,78,15,423.5,Y,0,'x',0,true);
       cylinder(head,blue,83,18,111,Y,0,'x',20,true);
-      const slide=group(head);
+      const slide=group(head);tag(slide,'Поршень со штоком');
       cylinder(slide,cast,98,28,-251,Y,0,'x');
       cylinder(slide,seal,99,10,-251,Y,0,'x');
       cylinder(slide,bright,14,462,-20,Y,0,'x');
       cylinder(slide,metal,61,14,210,Y,0,'x');
       const spring=mesh(head,G.spring(43,7,8,200,170),gold,217,Y,0,'x');
-      const crank=group(head,0,Y,0);
+      const crank=group(head,0,Y,0);tag(crank,'Кривошип');
       cylinder(crank,brass,38,103,0,0,0);
       block(crank,brass,32,28,92,0,0,37);
       block(slide,metal,25,29,60,0,Y,26);
@@ -528,6 +532,7 @@ window.makeKomoto3D = function(canvas) {
     casting(p,'fr',inox);
     const G0=()=>group(p),screw=G0(),nut=G0(),cap=G0(),capBolts=G0(),press=G0(),coil=G0(),dia=G0(),valve=G0(),vspring=G0(),
       holder=G0(),filter=G0(),fseat=G0(),oring=G0(),bowl=G0(),bowlBolts=G0(),drain=G0(),end=solo?100:53;
+    if(solo)tag(p,'Корпус фильтра-регулятора',[screw,nut],'Регулировочный винт',[cap,capBolts],'Крышка пружины',[press,coil],'Пружина с опорой',dia,'Мембранный узел',[valve,vspring],'Впускной клапан',holder,'Держатель клапана',filter,'Фильтр 5 мкм',fseat,'Опора фильтра',[bowl,bowlBolts,oring],'Стакан',drain,'Слив конденсата');
     union(p,-1,38,-16,end);union(p,1,38,13,end);
     // 1/8 · Регулировочный винт со штурвалом и контргайкой
     const adj=live(group(screw));thread(adj,metal,4.7,96,166);
@@ -585,6 +590,7 @@ window.makeKomoto3D = function(canvas) {
   function unitBooster(p,ext,solo=false){
     casting(p,'avb',inox);
     const G0=()=>group(p),ring=G0(),dia=G0(),lid=G0(),lidBolts=G0(),adj=G0(),pop=G0(),coil=G0(),cup=G0(),end=solo?121:67;
+    if(solo)tag(p,'Корпус бустера',ring,'Кольцо с выхлопом',dia,'Мембранный узел',[lid,lidBolts],'Крышка',adj,'Винт чувствительности',[pop,coil],'Клапан с пружиной',cup,'Нижняя пробка');
     union(p,-1,52,-17,end,6);union(p,1,52,11,end,6);
     casting(ring,'stack',inox);port(ring,-72,-54,49,4,8);ferrule(ring,-66,49,10,4);
     for(let i=0;i<3;i++){const a=(52+i*12)*pi/180,b=cylinder(ring,sinter,4.6,1.6,Math.sin(a)*54,49,Math.cos(a)*54,'y',0,true);b.quaternion.setFromUnitVectors(up,new T.Vector3(Math.sin(a),0,Math.cos(a)))}
@@ -630,6 +636,7 @@ window.makeKomoto3D = function(canvas) {
     const g=group(p,solo?-38:0,0,0);if(!solo)g.rotation.z=pi/2;
     const G0=()=>group(g),cover=G0(),ret=G0(),spool=G0(),orifice=G0(),core=G0(),box=G0(),tube=G0(),vent=G0(),coil=G0(),jacket=G0(),plug=G0(),nut=G0(),
       head=group(g,84,0,0),topCap=group(g,84,0,0),wires=G0(),front=solo?1:-1,end=solo?62:43,part=solo?epoxy:inox;
+    if(solo)tag(g,'Корпус золотника',cover,'Крышка золотника',[spool,ret],'Золотник с пружиной',orifice,'Корпус дросселя',core,'Сердечник с пружиной',tube,'Трубка сердечника',vent,'Выпускной канал',coil,'Катушка',jacket,'Кожух катушки',box,'Коробка катушки',[plug,nut],'Крышка катушки',head,'Клеммная коробка',topCap,'Крышка клеммной коробки',wires,'Выводы катушки');
     if(!solo)head.rotation.y=pi;
     // 1 · Корпус золотника, 2 · крышка
     casting(g,'esv',part);
@@ -771,6 +778,7 @@ window.makeKomoto3D = function(canvas) {
     const all=group(root,-14,0,0),extern=group(all),housing=group(all),airline=group(all),motor=group(all,-4,16,0),relay=group(all,52,3,0),mps=group(all,-10,-33,0),
       sensor=group(all,11,-31,-8),main=group(all,-60,0,26),links=group(all),block5=group(all),rings=group(all),amScrew=group(all),
       lcdB=group(extern),face=group(extern),lid=group(extern),lidRing=group(extern),lidScrews=group(extern),faceScrews=group(extern),gauges=group(extern),covers=[];
+    tag(housing,'Корпус',airline,'Воздушная плита',motor,'Моментный двигатель I/P',relay,'Пилотный клапан',mps,'Датчик положения: механика',links,'Провода',block5,'Блок манометров',rings,'Кольца блока манометров',amScrew,'Винт «Авто / Ручной»',[face,faceScrews],'Крышка плат',[lid,lidScrews,lidRing],'Крышка с окном',gauges,'Манометры');
     // 1 · Корпус, кабельный ввод и заглушка слева, вентиляция снизу
     block(housing,epoxy,198,119,7,0,0,-42,3,true);casting(housing,'asdRim',epoxy);
     for(const [x,y] of [[-86,46],[-86,-46],[-34,46],[-34,-46]])cylinder(housing,metal,2.6,60,x,y,-7,'z');
@@ -906,13 +914,14 @@ window.makeKomoto3D = function(canvas) {
   // Датчики подключены парами к клеммам 1–6 на типовой плате; состав и разводка условные.
   function unitLSB(p,ext){
     const housing=group(p),lid=group(p);
+    tag(housing,'Корпус БКВ',lid,'Крышка с куполом',p,'Датчики NAMUR');
     casting(housing,'lsbBox',black);casting(lid,'lsbLid',black);
     for(const x of [-92,92])for(const z of [-62,62]){cylinder(lid,metal,5,6,x,59,z,'y',0,true);cylinder(lid,bakelite,2.6,.6,x,62,z,'y',0,true)}
     mesh(lid,G.lathe([[0,57],[46,57],[46,62],[40,84],[26,98],[0,102]],48),lens,0,0,0,'y',true);
     cylinder(lid,black,48,6,0,59,0,'y',40,true);
     for(const k of [-1,1]){hex(housing,bright,16,14,112*k,-20,0,'x',true);mesh(housing,G.lathe([[6,0],[13,0],[13,10],[10,18],[6,18]],28),bright,119*k,-20,0,k>0?'x':'-x',true)}
     label(housing,['БЛОК КОНЕЧНЫХ ВЫКЛЮЧАТЕЛЕЙ','LSB · 3 × NAMUR'],110,24,0,-20,75.2,{head:'#30424f'});
-    const cam=live(group(p));
+    const cam=live(group(p));tag(cam,'Кулачковый вал');
     cylinder(cam,bright,7,100,0,-6,0);
     cylinder(cam,metal,14,12,0,-50,0);
     const ind=live(group(lid,0,74,0));
@@ -963,6 +972,7 @@ window.makeKomoto3D = function(canvas) {
     const base=group(root),drive=group(root),head=group(root),capL=group(head),capR=group(head),
       top=group(root),detail=group(root),extern=group(detail),panel=group(extern);
     const groups={valve:base,shaft:drive,act:head,bkv:top};
+    tag(base,'Корпус крана',drive,'Кронштейн и муфта',head,'Корпус привода',capL,'Крышка пружин левая',capR,'Крышка пружин правая',top,'Кронштейн NAMUR',extern,'Кабели и козырёк',panel,'Панель и трубки');
     const Y=470;                       // ось привода
     // Трубопровод и ответные фланцы
     for(const k of [-1,1]){
@@ -986,7 +996,7 @@ window.makeKomoto3D = function(canvas) {
     plate(inscription,'31-XZV-700',112,26,0,-14,178.2,true);
     plate(inscription,'6″ ANSI 300 · LCC',112,18,0,-42,174.5,true);
     // Шар SS316 с проходом Ø152, сёдла, шток
-    const ball=group(base);
+    const ball=group(base);tag(ball,'Шар со штоком');
     const arc=[];for(let i=0;i<=24;i++){const y=-103+206*i/24;arc.push([Math.sqrt(128*128-y*y),y])}
     // Шар всегда целый: сечение вскрывает только корпус, поэтому поворот виден на всей сфере.
     // Фаска прохода и риска по экватору показывают, куда смотрит отверстие.
@@ -997,14 +1007,14 @@ window.makeKomoto3D = function(canvas) {
     for(const k of [-1,1])mesh(ball,G.lathe([[75.6,98.8*k],[79.4,100.7*k],[78.4,102.4*k],[75.6,101.6*k]],96),polish,0,0,0,'x');
     cylinder(ball,sphereMat,26,20,0,-129,0);
     // Проход за стенкой шара: контур и поток видны на разрезе и рентгене как прозрачный слой.
-    const veil=(color,opacity)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthTest:false,depthWrite:false,toneMapped:false});
+    const veil=(color,opacity)=>unseen(new T.MeshBasicMaterial({color,transparent:true,opacity,depthTest:false,depthWrite:false,toneMapped:false}));
     const channel=mesh(ball,new T.CylinderGeometry(76,76,204,48,1,true),veil(0x2fd6c4,.10),0,0,0,'x');
     const rims=[-1,1].map(k=>{const a=new T.Mesh(new T.TorusGeometry(76,1.1,6,72),veil(0x9ffff0,.55));a.rotation.y=pi/2;a.position.x=101*k;ball.add(a);return a});
     root.userData.ghosts=[channel,...rims];
     block(ball,polish,34,26,60,0,118,0,3);
     cylinder(ball,bright,24,200,0,198,0);
     block(ball,bright,30,14,36,0,293,0,3);
-    const seats=[-1,1].map(k=>{const g=group(base);g.userData.k=k;mesh(g,G.tube(112,80,15,48),bright,109.5*k,0,0,'x',true);mesh(g,G.tube(92,80,3,48),ptfe,100.5*k,0,0,'x',true);return g});
+    const seats=[-1,1].map(k=>{const g=group(base);g.userData.k=k;tag(g,'Сёдла');mesh(g,G.tube(112,80,15,48),bright,109.5*k,0,0,'x',true);mesh(g,G.tube(92,80,3,48),ptfe,100.5*k,0,0,'x',true);return g});
     // Кронштейн и муфта
     for(const k of [-1,1])block(drive,metal,14,34,170,92*k,290,0,3,true);
     for(const y of [280,306])cylinder(drive,metal,120,14,0,y,0,'y',34,true);
@@ -1027,14 +1037,14 @@ window.makeKomoto3D = function(canvas) {
     const chamber=mesh(head,G.disc(118,1,0,40),air(),0,Y,0,'x',true);
     const pistons=[],springs=[],racks=[];
     for(const k of [-1,1]){
-      const pg=group(head);cylinder(pg,alu,121,46,0,Y,0,'x');cylinder(pg,seal,122,6,0,Y,0,'x');
+      const pg=group(head);tag(pg,'Поршни с рейками');cylinder(pg,alu,121,46,0,Y,0,'x');cylinder(pg,seal,122,6,0,Y,0,'x');
       cylinder(pg,dark,44,12,30*k,Y,0,'x');pistons.push(pg);
       const rk=group(pg);block(rk,metal,300,40,26,-150*k,Y,80*-k,3);
       for(let i=0;i<14;i++)block(rk,metal,9,40,10,(-290+i*20)*k,Y,64*-k,1);
       racks.push(rk);
       for(const [R,w,n] of [[95,11,7],[58,8,9]]){const sp=mesh(head,G.spring(R,w,n,521,520),gold,0,Y,0,k>0?'x':'-x');springs.push([sp,k])}
     }
-    const shaft=group(head,0,Y,0);
+    const shaft=group(head,0,Y,0);tag(shaft,'Шестерня с валом');
     cylinder(shaft,metal,56,70,0,0,0);
     for(let i=0;i<18;i++){const g=group(shaft);g.rotation.y=i*pi/9;block(g,metal,10,70,12,0,0,60,1.5)}
     cylinder(shaft,bright,22,340,0,20,0);
@@ -1087,6 +1097,8 @@ window.makeKomoto3D = function(canvas) {
     spG.rotation.y=srG.rotation.y=pi;
     const fr=unitFR(frG,frG),bo=unitBooster(boG,boG),sovP=unitSOV(spG,spG),sovR=unitSOV(srG,srG);
     const teeG=group(panel,-390,228,210);block(teeG,bright,26,26,26,0,0,0,3);cylinder(teeG,bright,8,18,0,18,0);
+    tag(frG,'Фильтр-регулятор',boG,'Бустер',spG,'SOV ПАЗ',srG,'SOV РСУ',posG,'Позиционер',teeG,'Тройник');
+    for(const g of [frG,boG,spG,srG,posG])g.userData.whole=true;
     Object.assign(groups,{fr:frG,booster:boG,sovP:spG,sovR:srG,tee:teeG,pos:posG});
     const T6=(pts)=>hose(panel,bright,5,pts);
     const tubes={
@@ -1147,12 +1159,12 @@ window.makeKomoto3D = function(canvas) {
   function unitAngle(p,ext){
     casting(p,'angle',bright);
     for(const k of [-1,1])ferrule(p,k*74,0,23,13,'x',22);
-    const tg=group(p);tg.rotation.z=43*pi/180;
+    const tg=group(p);tg.rotation.z=43*pi/180;tag(p,'Корпус клапана',tg,'Пневмопривод',ext,'Шильдик');
     port(tg,53,155,0,6,14,'y');ferrule(tg,0,75,18,6,'y',12);
     mesh(tg,G.lathe([[6,155],[36,155],[41,161],[41,236],[35,244],[5,244],[5,236],[37,232],[37,164],[6,164]]),bright,0,0,0,'y',true);
     port(tg,244,268,0,5,9,'y');ferrule(tg,0,254,12,5,'y');
     const tag=plate(ext,'2-NO · PS 16',60,13,-118,152,42,true);tag.rotation.z=tg.rotation.z;
-    const mov=group(tg);
+    const mov=group(tg);tag(mov,'Поршень с тарелкой');
     cylinder(mov,alu,36,12,0,215,0);cylinder(mov,seal,37,4,0,215,0);
     cylinder(mov,bright,4.5,205,0,112.5,0);cylinder(mov,metal,15,7,0,17,0);cylinder(mov,ptfe,13,2,0,13,0);
     const spring=mesh(tg,G.spring(26,3,5,45,150),copper,0,164,0);
@@ -1208,6 +1220,13 @@ window.makeKomoto3D = function(canvas) {
   const viewOf=s=>s.viewID|| (s.kind==='esd'?(s.part||'esd'):s.rot?'xzv':'lv');
   let az,el,zoom,pan,dirty=true,last='',active,marksFor;
   const spread=MachineKit.tween(),swing=MachineKit.glide();
+  const inspector=partInspector({canvas,scene,camera,redraw(){dirty=true},root:()=>assets[active].root,
+    mat:m=>assets[active].original.get(m),
+    list(){const a=assets[active];if(!a)return [];
+      const g=new Map();(function walk(o,inside){if(o.userData.chips&&!inside)o.userData.part??=o.name;const n=!inside&&o.userData.part;if(n)g.set(n,[...(g.get(n)||[]),o]);for(const c of o.children)walk(c,inside||o.userData.whole)})(a.root,false);
+      const has=o=>{let k=0;(function walk(x){if(x!==o&&x.userData.part)return;if(x.isMesh&&!x.isInstancedMesh&&!x.material.userData?.skip)k=1;else x.children.forEach(walk)})(o);return k};
+      const rank=o=>o.userData.chips?0:/^(Корпус|Прочее|Кабели|Панель)/.test(o.userData.part)?2:1;
+      return [...g].map(([name,objs])=>({name,objs:objs.filter(has),whole:!!objs[0].userData.whole})).filter(i=>i.objs.length).sort((a,b)=>rank(a.objs[0])-rank(b.objs[0]))}});
   function home(id=active){swing.stop();const f=(assets[id]||{}).frame||{az:-.5,el:.22};az=f.az;el=f.el;zoom=1;pan=0;dirty=true}
   function scale(v){zoom=Math.max(.65,Math.min(3.8,zoom*v));dirty=true}
   let touches=new Map();
@@ -1255,9 +1274,10 @@ window.makeKomoto3D = function(canvas) {
     return spans;
   }
   function render(s,o,mode,labels,force=false){
+    if(MachineKit.inspecting)return renderer.info.render;
     const id=viewOf(s);
     if(active!==id){
-      active=id;spread.set(+(mode==='explode'));assets[id]??=builders[id]();
+      active=id;inspector.clear();spread.set(+(mode==='explode'));assets[id]??=builders[id]();
       for(const k in assets)assets[k].root.visible=k===id;
       const item=assets[id];item.cuts=[];item.flows=[];
       const covered=new Set(item.covers.map(([m])=>m));
@@ -1266,6 +1286,7 @@ window.makeKomoto3D = function(canvas) {
         if(m.isInstancedMesh||m.userData.flow)item.flows.push(m);
         if(m.userData.wall&&!covered.has(m))item.covers.push([m,m.material]);
       });
+      item.original=new Map(item.covers);
       home(id);
     }
     const a=assets[id],w=canvas.clientWidth,h=canvas.clientHeight;
@@ -1333,5 +1354,5 @@ window.makeKomoto3D = function(canvas) {
   const xglass=new T.MeshPhysicalMaterial({color:0x5997dd,transparent:true,opacity:.17,roughness:.32,depthWrite:false});
   function view(a,b,z,p=0){swing.stop();az=a;el=b;zoom=z;pan=p;dirty=true}
   function orbit(k){view(az+(k==='ArrowLeft'?-.13:k==='ArrowRight'?.13:0),Math.max(-1.48,Math.min(1.48,el+(k==='ArrowDown'?-.1:k==='ArrowUp'?.1:0))),zoom,pan)}
-  return {render,home:()=>home(),scale,view,orbit,get active(){return active},invalidate(){marksFor=null;dirty=true}};
+  return {inspector,render,home:()=>home(),scale,view,orbit,get active(){return active},invalidate(){marksFor=null;dirty=true}};
 };

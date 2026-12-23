@@ -61,14 +61,16 @@ function gasView(canvas){
   const paint=M.paint({color:dual?0xffbd00:0x0072ce,cap:0xaab8c2,roughness:.52,clearcoat:.28});
   const r=dual?52:47,ri=r-7,back=dual?-30:-29,front=dual?81:76,top=dual?61:60,bottom=dual?-171.5:-92;
   const parts=[],labels=[],bins=new Map(),v0=[0,0,0];
+  let zone='';
   // Деталь для слияния: один меш на материал, смещение и признак «оболочка».
   function put(mat,geo,{p=v0,r:q=v0,move=v0,shell=false}={}){
    const g=geo.index?geo.toNonIndexed():geo.clone();
    g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(...p),new T.Quaternion().setFromEuler(new T.Euler(...q)),new T.Vector3(1,1,1)));
-   const key=mat.uuid+move+shell;if(!bins.has(key))bins.set(key,{mat,move,shell,list:[]});bins.get(key).list.push(g);
+   const key=mat.uuid+move+shell+zone;if(!bins.has(key))bins.set(key,{mat,move,shell,zone,list:[]});bins.get(key).list.push(g);
   }
   const axial=(mat,geo,z=0,o={})=>put(mat,geo,{...o,p:[0,0,z],r:[pi/2,0,0]});
-  const add=(obj,move=v0,p=v0)=>{obj.position.set(...p);body.add(obj);parts.push({obj,at:p,move});return obj};
+  const wires=fill=>{zone='Провода';add(loose(fill));zone=''};
+  const add=(obj,move=v0,p=v0)=>{obj.position.set(...p);body.add(obj);parts.push({obj,at:p,move,zone});return obj};
   const label=(text,p,move,right,modes)=>labels.push({text,p,move,right,modes});
   // Порядок расхождения — рис. 3 и 22 РЭ АТОМ, рис. 5 РЭ Advant 2.
   // Электронный модуль раскрыт дальше, чем при обслуживании: стакан, основная плата, плата OLED, маска.
@@ -147,10 +149,10 @@ function gasView(canvas){
   // Маска. У АТОМ — с боковыми вырезами (рис. 34), сквозь них виден корпус модуля.
   const fr=tr-4.4,mask=new T.Shape();
   if(dual)mask.absarc(0,0,fr,0,2*pi,false);
-  else{const a=.52;mask.absarc(0,0,fr,a,pi-a,false);mask.quadraticCurveTo(-fr*.72,0,-Math.cos(a)*fr,-Math.sin(a)*fr);mask.absarc(0,0,fr,pi+a,2*pi-a,false);mask.quadraticCurveTo(fr*.72,0,Math.cos(a)*fr,Math.sin(a)*fr)}
+  else{const {angle:a,neck}=GAS_MASK;mask.absarc(0,0,fr,a,pi-a,false);mask.quadraticCurveTo(-fr*neck,0,-Math.cos(a)*fr,-Math.sin(a)*fr);mask.absarc(0,0,fr,pi+a,2*pi-a,false);mask.quadraticCurveTo(fr*neck,0,Math.cos(a)*fr,Math.sin(a)*fr)}
   axial(resin,G.disc(tr-4.2,1.2,.1),zf-1.8,F);
   put(black,slab(mask,1),{p:[0,0,zf-1.2],...F});
-  const face=document.createElement('canvas');face.width=face.height=768;
+  const face=document.createElement('canvas');face.width=face.height=1024;
   const texture=new T.CanvasTexture(face);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=8;
   const fg=new T.ShapeGeometry(mask,64),uv=fg.attributes.uv,fp=fg.attributes.position;
   for(let i=0;i<uv.count;i++)uv.setXY(i,fp.getX(i)/fr/2+.5,fp.getY(i)/fr/2+.5);
@@ -158,16 +160,16 @@ function gasView(canvas){
   // Плата дисплея: драйвер, кварц и магнитные датчики с тыльной стороны; стекло OLED с лица.
   const ow=dual?58:52,oh=dual?50:44,zo=46;
   const oled=board({w:ow,h:oh,t:1.4,color:'black',seed:31,px:16,traces:60,name:'Плата OLED'})
-   .soic(-10,8,{n:16,label:'OLED-ДРВ'}).soic(13,9,{n:8,label:'ПИТ 12 В'}).coil(20,-4,{size:5,label:'100'}).header(0,-15,8,{shroud:false,z:6})
-   .soic(-ow/2+6,-5,{n:4,w:4,h:2.4,label:'ХОЛЛ',z:1.1}).soic(ow/2-6,-13,{n:4,w:4,h:2.4,label:'ХОЛЛ',z:1.1}).soic(0,oh/2-5,{n:4,w:4,h:2.4,label:'ХОЛЛ',z:1.1})
+   .soic(-10,8,{n:16,label:'OLED-ДРВ'}).soic(13,9,{n:8,label:'ПИТ 12 В'}).coil(19,-9,{size:5,label:'100'}).header(0,-15,8,{shroud:false,z:6})
+   .soic(-ow/2+3,dual?-5:0,{n:4,w:4,h:2.4,label:'ХОЛЛ',z:1.1}).soic(ow/2-3,dual?-13:0,{n:4,w:4,h:2.4,label:'ХОЛЛ',z:1.1}).soic(0,oh/2-5,{n:4,w:4,h:2.4,label:'ХОЛЛ',z:1.1})
    .text(-10,1,'ПЛАТА ИНДИКАЦИИ',2).fill(16).build();
   // У ДГС ЭРИС-210 вместо OLED — круглая плата с восемью красными светодиодами по кольцу и «Статус».
   const lamps=led?board({r:35,t:1.4,color:'black',seed:33,px:16,traces:70,name:'Плата индикации'})
-   .soic(0,2,{n:16,label:'ДРАЙВЕР'}).soic(-13,-12,{n:8,label:'ПИТ 12 В'}).soic(0,28,{n:4,w:4,h:2.4,label:'ХОЛЛ',z:1.1}).soic(-22,-23,{n:4,w:4,h:2.4,label:'ХОЛЛ',z:1.1}).soic(22,-23,{n:4,w:4,h:2.4,label:'ХОЛЛ',z:1.1})
+   .soic(0,2,{n:16,label:'ДРАЙВЕР'}).soic(-6,-25,{n:8,label:'ПИТ 12 В'}).soic(0,24.5,{n:4,w:4,h:2.4,label:'ХОЛЛ',z:1.1}).soic(-19,-11.8,{n:4,w:4,h:2.4,label:'ХОЛЛ',z:1.1}).soic(19,-11.8,{n:4,w:4,h:2.4,label:'ХОЛЛ',z:1.1})
    .header(6,-16,8,{shroud:false,z:6}).text(0,12,'ПЛАТА СВЕТОДИОДОВ',2).fill(18).build():null;
   const pane=lamps||oled;pane.rotation.y=pi;add(pane,oledM,[0,0,zo]);
   if(led){
-   add(loose(b=>{for(let i=0;i<8;i++){const a=pi/8+i*pi/4,x=19.6*Math.sin(a),y=1-19.6*Math.cos(a);b.box(x,y,3.4,2.8,.6,0xe9ecee,{z:zo+.8}).box(x,y,2,1.6,.9,0xd8432f,{z:zo+1.4})}b.box(6.4,-6.4,3,3,.6,0xe9ecee,{z:zo+.8}).box(6.4,-6.4,1.8,1.8,.9,0x9fe8b8,{z:zo+1.4})}),oledM);
+   add(loose(b=>{for(let i=0;i<8;i++){const a=i*pi/4,x=31.2*Math.sin(a),y=31.2*Math.cos(a);b.box(x,y,3.4,2.8,.6,0xe9ecee,{z:zo+.8}).box(x,y,2,1.6,.9,0xd8432f,{z:zo+1.4})}b.box(-4.6,1.4,3,3,.6,0xe9ecee,{z:zo+.8}).box(-4.6,1.4,1.8,1.8,.9,0x9fe8b8,{z:zo+1.4})}),oledM);
    // Дуговая ручка, за которую вынимают электронный модуль.
    const arc=new T.TubeGeometry(new T.CatmullRomCurve3([[-30,20,zf+.6],[-26,25,zf+5],[0,33.5,zf+7],[26,25,zf+5],[30,20,zf+.6]].map(p=>new T.Vector3(...p))),40,1.5,12);
    put(steel,arc,{move:maskM,shell:true});
@@ -217,7 +219,7 @@ function gasView(canvas){
    // Ответная часть межплатного разъёма на электронном модуле.
    add(loose(q=>{q.box(0,-22,27.5,7.2,27.5,0x202428,{z:-3.6});for(let i=0;i<10;i++)for(const y of [-23.3,-20.7])q.box((i-4.5)*2.54,y,.7,.7,.7,0xe9bd57,{z:-4.2,metal:true})}),pcb);
    const hues=['red','white','grey','orange','white','grey','violet','white','grey','red','yellow','blue','green','brown'].map(k=>wire[k]);
-   add(loose(q=>xs.forEach((x,i)=>{
+   wires((q=>xs.forEach((x,i)=>{
     const a=i*2.4,m=i?.95*Math.sqrt(i):0,cy=gy+Math.cos(a)*m,cz=Math.sin(a)*m,k=i/13;
     q.wire([[x,.2,-7.8],[x,4,-7.6],[x*.97+1,8,-3],[x*.93+2,14,1+k],[x*.62+11,24,2+2*k],[24+k*5,33,2+k],[36,cy,cz],[42,cy,cz]],hues[i],.72);
    })));
@@ -233,7 +235,7 @@ function gasView(canvas){
    const shelf=new T.Shape(),q=Math.asin(15/(tr-3.4));shelf.absarc(0,0,tr-3.4,q,pi-q,false);shelf.closePath();
    put(black,slab(shelf,3),{p:[0,0,z0-3],...E});
    // Питание: «+» красный, S жёлтый, «−» синий. Жгут сенсора — фишкой в 5-контактный разъём.
-   add(loose(b=>{
+   wires((b=>{
     [[-4.6,'blue'],[1,'yellow'],[6.6,'red']].forEach(([y,c],i)=>{
      const cy=gy+[1.7,-1.5,-1.5][i]*1,cz=[0,1.6,-1.6][i];
      b.wire([[13.6,y,10],[11,y,9.6],[4.5,y+1,7],[1+i,y+7,1],[10,18+i*1.5,-5],[24,cy,cz-2],[36,cy,cz],[42,cy,cz]],wire[c],1);b.box(13.4,y,2.6,1.7,1.7,0xd3d8db,{z:9.1,metal:true});
@@ -250,10 +252,12 @@ function gasView(canvas){
   const stack=(move,y,z,fill)=>{const g=loose(fill);g.rotation.x=pi/2;return add(g,move,[0,y,z])};
   const disc=(mat,q,y,h,zc,move,o={})=>put(mat,G.disc(q,h,Math.min(.3,h*.2),64,o.hole||0),{p:[0,y-h/2,zc],move,shell:o.shell});
   const ringY=(mat,a,b,y,h,zc,move)=>put(mat,G.tube(a,b,h,64),{p:[0,y-h/2,zc],move});
-  function smallBoard(q,y,zc,move,fill,o={}){const b=board({r:q,t:1.2,px:36,traces:26,seed:q*3|0,...o});fill(b);const g=b.build();g.rotation.x=o.up?-pi/2:pi/2;return add(g,move,[0,y,zc])}
+  function smallBoard(q,y,zc,move,fill,o={}){
+   if(!zone&&move===v0){zone=dual?'Плата гнёзд сенсоров':'Плата гнезда сенсора';const g=smallBoard(q,y,zc,move,fill,o);zone='';return g}const b=board({r:q,t:1.2,px:36,traces:26,seed:q*3|0,...o});fill(b);const g=b.build();g.rotation.x=o.up?-pi/2:pi/2;return add(g,move,[0,y,zc])}
   const pins=(b,q,n=5)=>{for(let i=0;i<n;i++){const a=2*pi*i/n+.6;b.cyl(Math.cos(a)*q,Math.sin(a)*q,.55,7,0xe9bd57,{z:-4.2,metal:true})}};
   // IR: излучатель и пироприёмник смотрят вниз в золочёную камеру, луч дважды отражается.
   function infrared(y,zc,q,h,move){
+   zone='IR-сенсор';
    ringY(steel,q,q-1,y,h,zc,move);disc(resin,q-1.1,y-.4,1.8,zc,move);
    stack(move,y,zc,b=>{pins(b,q*.62);
     b.cyl(0,-q*.46,2.9,3.2,0xc9ced2,{z:9.6,metal:true}).cyl(0,-q*.46,2.1,1.2,0xffb45a,{z:12.8});b.cyl(0,-q*.46,3.6,.7,0xb8a164,{z:9.2,metal:true});
@@ -268,15 +272,17 @@ function gasView(canvas){
    put(sinter,G.disc(3.3,.8,.05,48),{p:[0,b+.4,zc],move});disc(dark,q-1.1,b-.2,1,zc,move,{hole:3.4});
    const e=q*.46,L=[[y-14.2,-e],[b+1.9,-e-.4],[b+1.9,e+.4],[y-13.4,e]];
    for(let i=0;i<3;i++){const [ya,za]=L[i],[yb,zb]=L[i+1],m=new T.Mesh(new T.CylinderGeometry(.8,.8,Math.hypot(ya-yb,za-zb),16),beam);m.rotation.x=Math.atan2(zb-za,yb-ya);m.userData.beam=true;add(m,move,[0,(ya+yb)/2,zc+(za+zb)/2])}
+   zone='';
   }
   // EC: сверху вниз — потенциостат, электролит, пакет электродов с сепараторами, мембрана.
   function electro(y,zc,q,h,move){
+   zone='EC-сенсор';
    put(resin,G.lathe([[q,y],[q,y-h],[2,y-h],[2,y-h+2],[q-1.6,y-h+2],[q-1.6,y-2],[0,y-2],[0,y]],72),{p:[0,0,zc],move});
    stack(move,y,zc,b=>{pins(b,q*.6,3);for(const x of [-1,1])b.cyl(x*(q-3),1,.35,21,0xdfe3e6,{z:6,metal:true})});
    smallBoard(q-2,y-6,zc,move,b=>b.soic(0,0,{n:8,label:'ПОТЕНЦИОСТАТ',h:3.4}).res(5,4).cap(-5,4).res(-4,-5).cap(4,-5),{up:true,color:'blue'});
    disc(white,q-1.7,y-9,1.2,zc,move);disc(gel,q-1.7,y-10.3,h-21.7,zc,move);
    let t=y-h+11.2;for(const [m,k] of [[carbon,1.5],[ptfe,1.1],[steel,.9],[ptfe,1.1],[carbon,1.5],[ptfe,1.9]]){disc(m,q-1.7,t,k-.14,zc,move);t-=k}
-   ringY(rubber,q-1.7,q-3.4,t,1.1,zc,move);
+   ringY(rubber,q-1.7,q-3.4,t,1.1,zc,move);zone='';
   }
   if(dual){
    put(paint,G.tube(18,10,21),{p:[0,-55.6,0],shell:true});
@@ -285,7 +291,7 @@ function gasView(canvas){
    for(const z of [-9,9])put(steel,G.disc(1.8,1.2,.2,6),{p:[33.8,-88,z],r:[0,0,pi/2],shell:true});
    // Плата блока Smart-сенсоров с гнёздами под сменные сенсоры.
    smallBoard(27.5,-88,0,v0,b=>{for(const [y,t] of led?[[0,'IR']]:[[13,'IR'],[-13,'EC']]){for(let i=0;i<5;i++){const a=2*pi*i/5+.6;b.cyl(Math.cos(a)*7.3,Math.sin(a)*7.3,1.3,3,0x202428)}b.text(15,y,t,3)}b.soic(-19,0,{n:8,rot:90,label:'КОММ'}).soic(19,0,{n:8,rot:90,label:'СТАБ'})},{px:16,traces:70});
-   add(loose(b=>{
+   wires((b=>{
     b.box(0,-35,13.6,4.8,3.6,0xdedac9,{z:-4.6});
     ['red','black','yellow','green','white'].forEach((c,i)=>{const k=i-2,a=i*1.257;b.wire([[k*2.5,-35,-1.4],[k*2.4,-36.5,1.6],[k*2,-42,1.6],[k*1.3,-50,.6*k],[Math.cos(a)*2.4,-62,Math.sin(a)*2.4],[Math.cos(a)*2.4,-76,Math.sin(a)*2.4],[k*2,-83,0],[k*2,-87,0]],wire[c],.62)});
     b.box(0,-85.2,13,4.4,5,0xf0eee3,{z:-2.5});
@@ -311,18 +317,18 @@ function gasView(canvas){
    for(let i=0;i<16;i++){const a=2*pi*i/16;put(steel,G.rbox(4.4,14,2.2,.8),{p:[24*Math.sin(a),-78,24*Math.cos(a)],r:[0,a,0],move:cap,shell:true})}
   }
   // Слияние.
-  for(const {mat,move,shell,list} of bins.values()){
+  for(const {mat,move,shell,zone:own,list} of bins.values()){
    let n=0;for(const g of list)n+=g.attributes.position.count;const o=new T.BufferGeometry();
    for(const [k,w] of [['position',3],['normal',3],['uv',2]]){const a=new Float32Array(n*w);let i=0;for(const g of list){a.set(g.attributes[k].array,i);i+=g.attributes[k].array.length}o.setAttribute(k,new T.BufferAttribute(a,w))}
    list.forEach(g=>g.dispose());
-   const obj=add(new T.Mesh(o,mat),move);Object.assign(parts.at(-1),{mat,ghost:shell?new T.MeshPhongMaterial({color:mat===glass?0xffffff:mat.color,opacity:mat===glass?.03:.13,transparent:true,depthWrite:false}):null});
+   const obj=add(new T.Mesh(o,mat),move);Object.assign(parts.at(-1),{mat,zone:own,ghost:shell?new T.MeshPhongMaterial({color:mat===glass?0xffffff:mat.color,opacity:mat===glass?.03:.13,transparent:true,depthWrite:false}):null});
   }
   // Выноски: текст, точка, смещение разноса, сторона, режимы.
   if(led){
    label('Крышка',[-46,20,62],lid,0,'solid explode');label('Насадка',[30,-125,0],hood,1,'solid explode');
    label('Модуль коммутации',[-22,14,-2],com,0,'cut');label('Модуль коммутации',[-10,-3,0],com,1,'xray explode');
    label('Основная плата',[-21,8,28],pcb,0,'cut explode');label('Электронный модуль',[20,-30,54],mod,0,'xray');label('Лицевая панель',[-20,-26,54],maskM,0,'explode');
-   label('Светодиоды',[14,16,47],oledM,1,'explode');label('Плата индикации',[-14,-8,46],mod,1,'cut');label('Ручка',[18,29,59],maskM,1,'solid explode');
+   label('Светодиоды',[22,22,47],oledM,1,'explode');label('Плата индикации',[-14,-8,46],mod,1,'cut');label('Ручка',[18,29,59],maskM,1,'solid explode');
    label('Клеммы F · 1 · 2',[-20,-3,-2],com,0,'cut');label('Жгут сенсора',[0,-50,0],v0,0,'cut');
    label('IR: камера',[0,-116,0],sen,1,'cut');label('Фильтр',[0,-136,0],cap,1,'cut explode');label('IR-сенсор',[0,-108,10],sen,0,'explode xray');label('Насадка',[0,-150,24],hood,1,'cut');
   }else if(dual){
@@ -346,7 +352,14 @@ function gasView(canvas){
     return dual?[[Math.cos(a)*7*k,y0,Math.sin(a)*7*k],[Math.cos(a)*7*k,-160,z*.35+Math.sin(a)*7*k],at(yf,1),at(-130.4,.9),...(c?[]:[at(-129,.28),at(-126,.28)]),at(y1,c?.9:.7)]:[at(y0,1.5),at(yf,1),at(-86,.9),at(-83,.26),at(-80,.26),at(y1,.7)]};
    return (q,dt)=>st.update(dt*.55,q,path,{scale:.55+.6*Math.min(1,q),swirl:()=>.9,key:1});
   });
-  return {body,gas,parts,face,texture,display,labels,bottom,top};
+  // Детали для отдельного просмотра: части с общим смещением разноса — один узел.
+  const names=new Map([[lid,'Крышка'],[mod,'Корпус электронного модуля'],[pcb,'Основная плата'],[oledM,led?'Плата индикации':'Плата OLED'],[maskM,'Лицевая панель'],[com,'Модуль коммутации'],[cap,'Крышка сенсора с фильтром'],[hood,'Защитная насадка'],[v0,'Корпус']]);
+  const groups=new Map(),rest=o=>{const p=parts.find(p=>p.obj===o);return p.at.map((v,i)=>v-o.position.getComponent(i))};
+  for(const p of parts){if(p.obj.userData.beam)continue;const n=p.zone||names.get(p.move);groups.set(n,[...(groups.get(n)||[]),p.obj])}
+  const order=['Электронный модуль в сборе','Основная плата','Плата OLED','Плата индикации','Модуль коммутации','IR-сенсор','EC-сенсор',dual?'Плата гнёзд сенсоров':'Плата гнезда сенсора','Лицевая панель','Корпус электронного модуля','Провода','Крышка сенсора с фильтром','Защитная насадка','Крышка','Корпус'];
+  groups.set(order[0],parts.filter(p=>[mod,pcb,oledM,maskM].includes(p.move)&&!p.zone).map(p=>p.obj));
+  const items=[...groups].map(([name,objs])=>({name,objs,rest,assembly:name===order[0]})).sort((a,b)=>order.indexOf(a.name)-order.indexOf(b.name));
+  return {body,gas,parts,items,face,texture,display,labels,bottom,top};
  }
  let az=.37,el=.105,zoom=1,px=0,py=0,unit=.2,dirty=true,last='',exp=0,mode='solid',current;
  const spread=MachineKit.tween(),swing=MachineKit.glide();
@@ -384,9 +397,9 @@ function gasView(canvas){
  canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.0015))};
  new ResizeObserver(()=>dirty=true).observe(canvas);
  function draw(s,r,m,labels,dt,key){
-  const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
+  const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||MachineKit.inspecting)return;
   models[s.id]??=build(s.id);
-  if(current!==s.id){current=s.id;mode=m;spread.set(+(m==='explode'));reset()}
+  if(current!==s.id){current=s.id;inspector.clear();mode=m;spread.set(+(m==='explode'));reset()}
   else if(m!==mode){const before={az,el,zoom,px,py};mode=m;swing.start(before,home());aim.start(fit,frame())}
   const pose=swing.step();if(pose){({az,el,zoom,px,py}=pose);dirty=true}
   const sight=aim.step();if(sight){fit=sight;dirty=true}
@@ -443,5 +456,6 @@ function gasView(canvas){
    }
   }
  }
- return {draw,reset,scale,refresh(){dirty=true},orbit(a,e){swing.stop();az=a;el=e;dirty=true}};
+ const inspector=partInspector({canvas,scene,camera,root:()=>models[current].body,list:()=>models[current]?.items||[],mat:m=>models[current].parts.find(p=>p.obj===m)?.mat,redraw(){dirty=true}});
+ return {draw,reset,scale,inspector,refresh(){dirty=true},orbit(a,e){swing.stop();az=a;el=e;dirty=true}};
 }

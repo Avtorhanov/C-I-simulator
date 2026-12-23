@@ -42,8 +42,9 @@ function makeRose(canvas,onPick){
  const liquid=new T.MeshStandardMaterial({color:0x0dcdb4,transparent:true,opacity:.55});
  const root=new T.Group();root.scale.setScalar(.001);scene.add(root);
  // Своя секущая плоскость головы: те же крышки сечения, но другие параметры плоскости.
- const headCut={value:new T.Vector4(1,0,0,1e5)},headPlane=new T.Plane(new T.Vector3(1,0,0),1e5);
- const own=m=>{const patch=m.onBeforeCompile;m.onBeforeCompile=sh=>{patch(sh);sh.uniforms.uCutA=sh.uniforms.uCutB=headCut};m.clippingPlanes=[headPlane];return m};
+ const headCut={value:new T.Vector4(1,0,0,1e5)},headPlane=new T.Plane(new T.Vector3(1,0,0),1e5),headPlanes=[headPlane];
+ MachineKit.CUTS.push({planes:headPlanes,uniforms:[headCut]});
+ const own=m=>{const patch=m.onBeforeCompile;m.onBeforeCompile=sh=>{patch(sh);sh.uniforms.uCutA=sh.uniforms.uCutB=headCut};m.clippingPlanes=headPlanes;return m};
  const paintH=own(M.paint({color:0x0076b0,roughness:.65,clearcoat:.32})),navyH=own(M.paint({color:0x034770})),
  metalH=own(M.stainless({roughness:.6})),darkH=own(M.steelDark({roughness:.72})),blackH=own(M.rubber()),bezelH=own(M.plastic({color:0x14181b})),
  steelF=fixed(metal),plugF=fixed(M.plastic({color:0x0c0e10})),sealF=fixed(M.ceramic()),jumpF=own(M.plastic({color:0x2a6fd6}));
@@ -538,7 +539,13 @@ function makeRose(canvas,onPick){
    medium(off,{y,r,half:len/2,hole:a?0:c?[20,20,12.5]:[0,0,6.35],probe:a});
   }
  }
+ // Детали для отдельного просмотра: одинаковые имена — один узел, платы первыми.
+ const HIDE=/^(Тень|Сечение камер|Направление потока|Маркер)$/;
+ const inspector=partInspector({canvas,scene,camera,root:()=>root,redraw(){dirty=true},mat:m=>parts.find(p=>p.obj===m)?.mat,list(){
+  return MachineKit.partList(parts.map(p=>p.obj).filter(obj=>obj.name&&!HIDE.test(obj.name)&&!obj.userData.fault&&!obj.userData.gas&&!obj.userData.stroke));
+ }});
  function build(key){
+  inspector.clear();
   root.traverse(o=>{if(!o.geometry)return;o.geometry.dispose();if(o.parent?.isGroup&&!parts.some(p=>p.obj===o))for(const m of [].concat(o.material)){if(m.map){m.map.dispose();m.dispose()}}});pulses?.mesh.dispose();root.clear();
   k=key;parts=[];points=[];pulses=null;water=null;last=null;explode=0;spread.set(0);pivot.set(0);home=root;
   top=k==='L'?255:211;bottom={CD:-255,L:-120,CFA:-258,CFC:-266,CFP:-118}[k];
@@ -583,6 +590,7 @@ function makeRose(canvas,onPick){
  }
  const flowing=(s,r)=>k==='CD'?(Math.abs(r.dp)>.001?Math.sign(r.dp)*Math.min(1,Math.abs(r.dp)/60):0):s.input/110;
  function draw(s,r,dt,force=false){
+  if(MachineKit.inspecting)return;
   const moved=swing.step();if(moved){({az,el,zoom,dy,px,pz}=moved);dirty=true}
   if(mode==='cell')spread.set(0);
   explode=spread.step(mode==='explode');if(spread.active)dirty=true;
@@ -696,5 +704,5 @@ function makeRose(canvas,onPick){
  };
  canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.001))};
  new ResizeObserver(()=>dirty=true).observe(canvas);
- return {build,draw,reset,setMode,scale,pose(a,e,z=1,y=0,x){swing.stop();az=a;el=e;zoom=z;dy=y;px=pz=0;if(x!==undefined){explode=x;spread.set(x)}dirty=true},stats:()=>[parts.length,renderer.info.render.triangles]};
+ return {build,draw,reset,inspector,setMode,scale,pose(a,e,z=1,y=0,x){swing.stop();az=a;el=e;zoom=z;dy=y;px=pz=0;if(x!==undefined){explode=x;spread.set(x)}dirty=true},stats:()=>[parts.length,renderer.info.render.triangles]};
 }

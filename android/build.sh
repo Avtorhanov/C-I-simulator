@@ -16,7 +16,6 @@ mkdir -p "$T"/{assets/www,classes,res/mipmap-xxxhdpi}
 cp -r index.html manifest.webmanifest icons core units android/android.js "$T/assets/www/"
 cp -r android/res/. "$T/res/"
 cp icons/icon-192.png "$T/res/mipmap-xxxhdpi/icon.png"
-cp icons/icon-512.png "$T/res/mipmap-xxxhdpi/icon_art.png"
 javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$SDK" -d "$T/classes" $(find android/src -name '*.java')
 dalvik-exchange --dex --min-sdk-version=24 --output="$T/classes.dex" "$T/classes"
 aapt package -f -0 arsc -M android/AndroidManifest.xml -S "$T/res" -A "$T/assets" -I "$SDK" \

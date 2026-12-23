@@ -470,5 +470,14 @@ function section(enabled, side=0){
   CUT.a.value.w = CUT.b.value.w = z
   LAB_PLANES[0].constant = LAB_PLANES[1].constant = z
 }
-return {GEO,MAT,section,studioEnvironment,clamp,setCaps}
+// Все наборы плоскостей сечения: общий и собственные у отдельных узлов.
+const CUTS=[{planes:LAB_PLANES,uniforms:[CUT.a,CUT.b]}]
+/** Временно поставить всем одно сечение z = 0 (или снять его); возвращает функцию отката. */
+function holdCuts(open){
+  const saved=CUTS.map(c=>[c.planes.map(p=>p.clone()),c.uniforms.map(u=>u.value.clone())])
+  const w=open?.0001:1e5
+  for(const c of CUTS){for(const p of c.planes)p.setComponents(0,0,-1,w);for(const u of c.uniforms)u.value.set(0,0,-1,w)}
+  return ()=>CUTS.forEach((c,i)=>{c.planes.forEach((p,j)=>p.copy(saved[i][0][j]));c.uniforms.forEach((u,j)=>u.value.copy(saved[i][1][j]))})
+}
+return {GEO,MAT,CUTS,holdCuts,section,studioEnvironment,clamp,setCaps}
 })()
