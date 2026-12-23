@@ -556,7 +556,7 @@ def names(page,url):
     page.click('[data-dir="valves"]')
     hold(page,'a[data-id="komoto-lv"] .lbl')
     pick(page,'Изменить подпись')
-    assert page.input_value('#f_kind')=='01 · Плунжерный'
+    assert page.input_value('#f_kind')=='01 · Седельный'
     page.fill('#f_kind','07 · Регулирующий')
     page.click('#catOk')
     page.reload()
@@ -566,7 +566,7 @@ def names(page,url):
     hold(page,'a[data-id="komoto-lv"] .lbl')
     pick(page,'Изменить подпись')
     page.click('#catReset')
-    assert page.inner_text('a[data-id="komoto-lv"] .lbl').upper()=='01 · ПЛУНЖЕРНЫЙ'
+    assert page.inner_text('a[data-id="komoto-lv"] .lbl').upper()=='01 · СЕДЕЛЬНЫЙ'
     page.click('[data-dir="all"]')
     page.click('a[data-id="ts800"]')
     page.wait_for_selector('#commandsBtn')
