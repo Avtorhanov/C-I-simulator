@@ -4,11 +4,9 @@ button,select{font:600 14px var(--f-ui);color:inherit;background:var(--chip);bor
 button:hover{border-color:var(--air)}
 button[aria-pressed=true]{color:var(--fluid);background:color-mix(in srgb,var(--fluid) 10%,var(--panel));border-color:var(--fluid)}
 main{max-width:1220px;margin:auto;padding:16px max(16px,env(safe-area-inset-left)) max(25px,env(safe-area-inset-bottom))}
-header,.brand,nav,.line,.metric,.actions,.tools,.switch,.right,#modes,#commands,#contacts{display:flex;align-items:center;gap:8px}
+header,nav,.line,.metric,.actions,.tools,.switch,.right,#modes,#commands,#contacts{display:flex;align-items:center;gap:8px}
 header{margin-bottom:20px}
-.brand{font-size:19px;font-weight:800;letter-spacing:-.7px;margin-right:auto}
-.brand svg,.eyebrow{color:var(--fluid)}
-.brand span{color:var(--muted);font-weight:500;margin-left:-3px}
+.eyebrow{color:var(--fluid)}
 .back{margin-right:10px}
 nav{margin-bottom:15px}
 nav button{font:600 14px var(--f-mono);color:var(--muted)}
@@ -81,7 +79,7 @@ dialog h2{margin:0 0 12px}
 body:has(.full){overflow:hidden}
 @media(max-width:850px){
  main{max-width:680px;padding:10px}
- header{margin-bottom:10px}.brand{font-size:16px;gap:5px}.brand svg{width:25px}.back{margin:0}
+ header{margin-bottom:10px}.back{margin:0}
  .layout,footer{grid-template-columns:1fr;gap:10px}nav{margin-bottom:10px;gap:5px}nav button{flex:1;padding:0;font-size:13px}
  #studio{height:auto;min-height:0;padding:8px}#stage{min-height:clamp(245px,40dvh,460px)}
  aside{padding:15px}.eyebrow{font-size:11px}h1{font-size:20px;margin:5px 0 3px}strong{font-size:43px}
@@ -90,7 +88,7 @@ body:has(.full){overflow:hidden}
  #modes{width:100%}#modes button{flex:auto;padding:0 3px;font-size:12px}
  #marks span:last-of-type{top:90%!important}#marks span{font-size:10px;padding:2px 4px}#zoom button{min-height:35px;min-width:33px}#zoom{right:-4px}
 }
-@media(max-width:370px){.brand span{display:none}nav button{font-size:12px}#modes button{font-size:11px}#studio button{min-width:33px}#labels{padding:0 6px}}
+@media(max-width:370px){nav button{font-size:12px}#modes button{font-size:11px}#studio button{min-width:33px}#labels{padding:0 6px}}
 
 
 #marks span{z-index:1;white-space:nowrap}

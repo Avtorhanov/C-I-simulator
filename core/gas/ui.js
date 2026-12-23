@@ -6,7 +6,6 @@ const fmt=(x,n=1)=>x.toFixed(n).replace('.',',');
 try{const skin=JSON.parse(localStorage.getItem('cis.skin')??'"navy"');if(skin)document.documentElement.dataset.skin=skin;else delete document.documentElement.dataset.skin}catch{}
 const states={},tasks=['','Канал CH₄. Задайте 15 % НКПР и дождитесь П1.','Задайте 50 % НКПР и дождитесь П2.','Отключите связь с сенсором CH₄. Сравните ток с рабочей шкалой.','Выберите обрыв петли CH₄. Сравните дисплей и ток у приёмника.','Практика пройдена. При потере связи — 1,5 мА, при обрыве внешней цепи — 0 мА.'];
 let s,view,panel,stand=false,three=true,labels=false,mode='solid',lastTime=0,stamp='',traceTime=-1;
-const film=location.search.includes('film');
 function fallback(e){console.warn('2D',e);view=null;three=false;$('three').disabled=true;$('three').title='WebGL 2 недоступен'}
 try{view=gasView($('gl'))}catch(e){fallback(e)}
 $('gl').addEventListener('webglcontextlost',()=>{fallback('WebGL');display(false)});
@@ -128,10 +127,5 @@ function tick(now){
  const dt=lastTime?Math.min(.5,(now-lastTime)/1000):0;lastTime=now;
  if(!document.hidden)update(dt);requestAnimationFrame(tick);
 }
-if(film)window.gasShot=(t,id,m,a,e,input,fault)=>{
- if(id!==s.id)select(id,true);
- if(m!==mode){setMode(m);update(0)}
- s.channels[0].input=input;s.channels[0].fault=fault;$('drive').value=input;$('fault').value=fault;
- view.orbit(a,e);update(t);
-};else requestAnimationFrame(tick);
+requestAnimationFrame(tick);
 })();

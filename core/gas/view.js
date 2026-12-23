@@ -15,7 +15,7 @@
  */
 function gasView(canvas){
  const T=THREE,{GEO:G,MAT:M,studioEnvironment,section}=MachineKit,pi=Math.PI;
- const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:location.search.includes('film')});
+ const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
  renderer.localClippingEnabled=true;renderer.toneMapping=T.ACESFilmicToneMapping;
  renderer.setPixelRatio(Math.min(2,devicePixelRatio));
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(29,1,.005,4);

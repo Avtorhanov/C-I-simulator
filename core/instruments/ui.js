@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id), num=(x,n=2)=>x.toFixed(n).replace('.',','),fmt=x=>num(x/1000);
 try{const theme=JSON.parse(localStorage.getItem('cis.skin')??'"navy"');if(theme)document.documentElement.dataset.skin=theme;else delete document.documentElement.dataset.skin}catch{}
 // 3051L стоит в разделе «Уровнемеры» на своей странице: <html data-models="L">
-const only=document.documentElement.dataset.models,codes=Object.keys(Rose.specs).filter(k=>only?k===only:k!=='L'),states={},isFilm=new URLSearchParams(location.search).has('film');
+const only=document.documentElement.dataset.models,codes=Object.keys(Rose.specs).filter(k=>only?k===only:k!=='L'),states={};
 let view,s,three=true,mode='solid',labels=false,dirty=true,lastScheme='';
 const press=(node,on)=>{if(node.getAttribute('aria-pressed')!==String(on))node.setAttribute('aria-pressed',String(on))};
 const explanations={
@@ -12,7 +12,7 @@ const explanations={
  CFC:'Вариант с диафрагмой 405C. Четыре отверстия Ø25 мм в проходе 100 мм дают эквивалентное β = 0,50. Отборы расположены до и после пластины.',
  CFP:'Встроенная диафрагма с отверстием 12,70 мм для линии 1 дюйм, код 0500. Поток проходит через одно отверстие.'
 };
-try{if(!$('gl').getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:isFilm,powerPreference:'low-power'}))throw Error('WebGL 2');view=makeRose($('gl'),key=>{if(!['cut','cell'].includes(mode))setMode('cut');highlight(key)})}catch(err){console.warn('2D',err);three=false;$('three').disabled=true}
+try{if(!$('gl').getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'}))throw Error('WebGL 2');view=makeRose($('gl'),key=>{if(!['cut','cell'].includes(mode))setMode('cut');highlight(key)})}catch(err){console.warn('2D',err);three=false;$('three').disabled=true}
 $('gl').addEventListener('webglcontextlost',e=>{
  e.preventDefault();view=null;$('three').disabled=true;display(false);
 });
@@ -290,6 +290,5 @@ select(document.body.dataset.initial||location.hash.slice(1));
 let prev=performance.now();
 document.addEventListener('visibilitychange',()=>{prev=performance.now();dirty=true});
 function loop(t){const dt=Math.max(0,Math.min(.25,(t-prev)/1000));prev=t;update(dt);requestAnimationFrame(loop)}
-if(!isFilm)requestAnimationFrame(loop);
-else window.film={view,select,setMode,update,advance,state:()=>s,labels(v){labels=v;display(three)}};
+requestAnimationFrame(loop);
 })();

@@ -8,3 +8,19 @@
 - В каждом узле пометка «не заменяет РЭ производителя». Процедуры ремонта и настройки не выдумывать — сверять с экспертом.
 - Перед коммитом: npm test и npm run e2e (3 прогона из 3), без горизонтальной прокрутки, консоль чистая.
 - При изменении файлов узла — поднять VERSION в sw.js и version в units/index.json.
+
+## Где что лежит
+Читать только то, что нужно для задачи. Большие файлы целиком не открывать: `core/komoto/three.r170.js` (библиотека), `core/lab/castings.js` (геометрия, создаёт `tools/castings.py`), `ci-simulator.apk`.
+
+| Стенды (id) | Страница | Код | Описание и источники |
+|---|---|---|---|
+| Клапаны, приводы, позиционеры: komoto-lv, komoto-xzv, ball, fr, asd, ts800, samson, maxonic, booster, sov | `units/lab/` | `core/lab/`, 3D из `core/komoto/` | `docs/klapany.md` |
+| esd-ball-rp и старые страницы LV, XZV | `units/drives/` | `core/komoto/` | `docs/klapany.md` |
+| 3051CD, CFA, CFC, CFP, 3051L | `units/instruments/`, `units/level/3051l.html` | `core/instruments/` | `docs/pribory.md` |
+| 5300, tekflex | `units/level/` | `core/level/` | `docs/kommunikatory.md` |
+| atom, advant, dgs | `units/gas/` | `core/gas/` | `docs/gazoanalizatory.md` |
+| trex, sg004a, rzu420, h375 | `units/communicators/` | `core/communicators/` | `docs/kommunikatory.md` |
+
+- Общее в `core/`: `shell` (оформление), `actions` (меню и названия), `ops` (свои операции), `course` (уроки), `inspect` (детали), `quick` (миниатюры), `sim-core.js` (расчёт клапана). Подробно: `docs/interfeis.md`.
+- `units/komoto-*`, `units/esd-ball-rp` — перенаправления со старых ссылок, их проверяет e2e.
+- Историю версий в README и docs не писать: она в `git log`. В docs держать только то, что верно сейчас.

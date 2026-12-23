@@ -287,7 +287,5 @@ $('csv').onclick=()=>{
   a.download=fileName[tagOf(s)]+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 select(document.querySelector('main').dataset.unit);
-if(new URLSearchParams(location.search).has('film')){
- window.machine={get state(){return s},get lab(){return lab},select,advance,render,changeView,set,mode(m){mode=m;render(true)}};
-}else requestAnimationFrame(frame);
+requestAnimationFrame(frame);
 })();

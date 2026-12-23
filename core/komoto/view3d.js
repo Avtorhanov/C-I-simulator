@@ -1155,7 +1155,6 @@ window.makeKomoto3D = function(canvas) {
       mounts:(s,o,e)=>[[-.52,Y/1000+.15*e,.1],[0,(Y+300)/1000+.3*e,0],[0,0,0],extern.visible?[-.25,.25+.06*e,.22+.17*e]:[0,.2,0]]};
   }
   // ---------- отдельный показ узла ----------
-  const fake=(pts,r=3)=>({userData:{curve:new T.CatmullRomCurve3(pts.map(v=>new T.Vector3(...v))),r}});
   function unitAngle(p,ext){
     casting(p,'angle',bright);
     for(const k of [-1,1])ferrule(p,k*74,0,23,13,'x',22);
