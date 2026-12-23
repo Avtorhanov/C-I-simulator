@@ -9,7 +9,7 @@ const server=http.createServer((q,r)=>{
  r.writeHead(200,{'content-type':types[path.extname(file)]||'application/octet-stream'});fs.createReadStream(file).pipe(r);
 });
 const panels=['ts800','samson','maxonic'];
-const target=u=>panels.includes(u.id)?'#hmi .case':u.id==='asd'?'#hmi .case':u.id==='trex'?'#trex':u.id==='sg004a'?'#face':'#stage';
+const target=u=>panels.includes(u.id)?'#hmi .case':u.id==='asd'?'#hmi .case':u.id==='trex'?'#trex':['sg004a','rzu420','h375'].includes(u.id)?'#face':'#stage';
 server.listen(0,'127.0.0.1',async()=>{
  fs.mkdirSync(out,{recursive:true});
  const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});

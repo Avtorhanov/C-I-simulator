@@ -142,6 +142,12 @@ footer{border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-s
 <a class="unit" data-id="sg004a" href="units/communicators/sg004a.html" data-keywords="Фнирси SG004 SG-004 калибратор 4–20 мА XMT генератор сигналов Pt100 ШИМ">
 <div class="art"><img src="icons/units/sg004a.webp" width="240" height="200" alt="" decoding="async"></div>
 <div class="copy"><div class="row">02 · 4–20 мА <span class="arrow">→</span></div><h2>FNIRSI SG-004A</h2><p>27 уроков · ток, напряжение, Ω, частота и ШИМ</p></div></a>
+<a class="unit" data-id="rzu420" href="units/communicators/rzu420.html" data-keywords="ОВЕН РЗУ 420 калибратор токовой петли задатчик 4–20 мА">
+<div class="art"><img src="icons/units/rzu420.webp" width="240" height="200" alt="" decoding="async"></div>
+<div class="copy"><div class="row">03 · 4–20 мА <span class="arrow">→</span></div><h2>РЗУ-420</h2><p>22 урока · измерение, задание тока и генератор функций</p></div></a>
+<a class="unit" data-id="h375" href="units/communicators/h375.html" data-keywords="SIC H375 HART375 Харт коммуникатор 375 LAB">
+<div class="art"><img src="icons/units/h375.webp" width="240" height="200" alt="" decoding="async"></div>
+<div class="copy"><div class="row">04 · HART <span class="arrow">→</span></div><h2>SIC-H375</h2><p>20 уроков · связь, диапазон, проверка контура и подстройка</p></div></a>
 </nav>
 </div><p class="empty" id="noMatch" hidden>Ничего не найдено. Измените запрос или выберите «Все».</p>
 <dialog id="catDlg"><form method="dialog" id="catForm"><h2 id="catHead"></h2><div id="catFields"></div><p id="catErr" role="alert"></p><div class="dlgBtns"><button value="cancel" formnovalidate>Отмена</button><button value="reset" id="catReset" formnovalidate>Сбросить</button><button value="ok" id="catOk">Сохранить</button></div></form></dialog>
@@ -174,7 +180,7 @@ const Cat=(()=>{
   type.textContent=({valves:'Клапан',positioners:'Позиционер',gas:'Газоанализатор',communicators:'Коммуникатор',drives:'Привод',instruments:'Прибор'})[a.dataset.home];
   if(a.dataset.id==='esd-ball-rp')type.textContent='Комплекс ПАЗ';
   if(a.dataset.id==='3051CD')type.textContent='Перепад давления';
-  if(a.dataset.id==='sg004a')type.textContent='Калибратор';
+  if(['sg004a','rzu420'].includes(a.dataset.id))type.textContent='Калибратор';
   if(a.dataset.id==='booster')type.textContent='Пневматика';
   lbl.before(type);
  });

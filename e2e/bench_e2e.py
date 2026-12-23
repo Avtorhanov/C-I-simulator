@@ -403,6 +403,34 @@ def calibrator(lab):
     lab.locator('#free').click()
     assert lab.locator('#pad .hint').count()==0
 
+def handheld(lab,unit):
+    """РЗУ-420 и SIC-H375: урок по подсказкам на панели, итог, обрыв, полный экран и практика."""
+    lab.locator('#face').wait_for()
+    lesson,start,end=(6,'12,00','0,00') if unit=='rzu420' else (9,'9,000','0,000')
+    lab.locator('#book').click()
+    lab.locator(f'[data-i="{lesson}"]').click()
+    while lab.locator('#pad .hint').count():
+        lab.locator('#pad .hint').click()
+    lab.locator('#coach.done').wait_for()
+    lab.locator('#read',has_text=start).wait_for()
+    lab.locator('[data-t="fault"]').click()
+    lab.locator('#read',has_text=end).wait_for()
+    lab.locator('#expand').click()
+    assert lab.locator('#expand').get_attribute('aria-label')=='Свернуть'
+    lab.locator('[data-k="PWR"]').click(delay=1300)
+    assert 'выключен' in lab.locator('#face').get_attribute('aria-label')
+    lab.locator('#expand').click()
+    lab.locator('#free').click()
+    assert lab.locator('.hint').count()==0
+    lab.locator('#info').click()
+    assert 'не заменяет РЭ' in lab.locator('#content').inner_text()
+    lab.locator('#shut').click()
+
+def hart_or_loop(lab,unit):
+    if unit in ('rzu420','h375'): handheld(lab,unit)
+    elif unit=='sg004a': calibrator(lab)
+    else: communicator(lab)
+
 def communicator(lab):
     def tap(key):
         lab.locator(f'[data-a="{key}"]').first.click()
@@ -550,8 +578,12 @@ def run(browser, url):
         page.click(folder(item))
         page.click(f'a[data-id="{unit}"]')
         if item['kind']=='communicator':
-            (calibrator if item['id']=='sg004a' else communicator)(page)
-            if item['id']!='sg004a':
+            hart_or_loop(page,item['id'])
+            if item['id'] in ('rzu420','h375'):
+                for w,h in [(320,568),(360,780),(390,844),(412,915),(430,932),(844,390),(1280,800),(390,844)]:
+                    page.set_viewport_size({'width':w,'height':h})
+                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), (unit,w)
+            if item['id']=='trex':
                 details(page,'Плата электроники')
             page.click('.back')
             page.wait_for_url(url+'index.html')
@@ -609,7 +641,7 @@ def run(browser, url):
         page.click(f'a[data-id="{item["id"]}"]')
         lab=page.frame_locator('iframe')
         if item['kind']=='communicator':
-            (calibrator if item['id']=='sg004a' else communicator)(lab)
+            hart_or_loop(lab,item['id'])
         else:
             lab.locator('#stage').wait_for(state='attached')
         if item['kind']=='gas':
