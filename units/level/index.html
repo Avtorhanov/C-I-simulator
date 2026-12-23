@@ -19,7 +19,8 @@
 <header class="shell"><a class="back" href="../../index.html" aria-label="Каталог">←</a><div class="headTitle"><strong id="title"></strong><small>Уровнемеры</small></div><div class="headTools"><button id="lessons" data-a="lessons" aria-label="Уроки"></button><button id="help" data-a="help" aria-label="Справка"></button><button id="reset" data-a="reset" aria-label="Сброс"></button></div></header>
 <main><section id="left"><div class="rail" id="models"><button data-a="pick5300">5300</button><button data-a="picktekflex">ТЭКФЛЕКС</button></div>
 <div class="rail" id="mounts" role="group" aria-label="Исполнение прибора"><button data-a="mount:rod">Стержень</button><button data-a="mount:chamber">Камера</button><button data-a="mount:rope">Трос</button><button data-a="mount:coax">Коаксиал</button></div>
-<div id="scene"><div id="view"></div><div class="tag" id="tag"></div><div id="readout"></div><div class="tools" id="tools"></div></div>
+<div id="scene"><div id="view"></div><div class="tag" id="tag"></div><div id="readout"></div><button id="wide" aria-label="На весь экран">⛶</button></div>
+<div class="modeRail" id="tools" role="group" aria-label="Режимы просмотра"></div>
 <div id="panel"><div class="measure"><span>Уровень продукта</span><b id="val"></b></div><div class="ctrl"><button id="sub" aria-label="Уменьшить">−</button><input id="slider" type="range" min="0" max="2.95" step="0.05" aria-label="Уровень продукта"><button id="add" aria-label="Увеличить">+</button></div><div class="row" id="presets"><button data-a="set0">0</button><button data-a="set0.8">0,8</button><button data-a="set1.4">1,4</button><button data-a="set2">2</button><button data-a="set2.6">2,6</button></div></div><p class="hint" id="mountNote"></p></section>
 <div id="side">
 <section><div class="reads"><div>Уровень<b id="vLevel"></b></div><div>Дальность<b id="vDist"></b></div><div>Эхо<b id="vSig"></b></div><div>Ток<b id="vAmp"></b></div></div><p id="state" role="status"></p></section>

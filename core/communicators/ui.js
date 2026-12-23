@@ -774,7 +774,7 @@
   function help() {
     dialog(
       'Как работает стенд',
-      `<p>Вкладки сверху меняют прибор. Вращайте модель пальцем, масштабируйте двумя. Кнопки справа включают разрез, разнесение, прозрачность, подписи и исходный ракурс. В меню Trex можно замедлить расчёт или поставить его на паузу.</p>
+      `<p>Вкладки сверху меняют прибор. Вращайте модель пальцем, масштабируйте двумя. Кнопки под моделью включают разрез, рентген, разнесение, подписи и исходный ракурс. В меню Trex можно замедлить расчёт или поставить его на паузу.</p>
 <p>Удерживайте строку меню для русской подсказки. Оба стенда работают в пределах открытой страницы. Сверните коммуникатор стрелкой или потяните его шапку вниз. При выходе через Exit можно подключить виртуальные щупы заново.</p>
 <h3>Rosemount 3051T</h3><p>При 5 bar нажмите на правую шкалу → Set Range Points → 20 → Send. Ток изменится с 12 до 8 мА. Для фиксации тока откройте Service Tools → Simulate → Loop Test. Для коррекции сдвига подайте 0 bar и выберите Configure → Guided Setup → Zero Trim.</p>
 <h3>Fisher DVC6200</h3><p>Откройте Menu → Задание «Клин на 32 %» или нажмите «Заклинить» в произвольном положении и измените ток. Проверьте Alerts и Pressure Variables. Для автокалибровки снимите клин. В Configure → Manual Setup → Mode and Protection выберите Out of Service. Затем Configure → Calibration → Travel Calibration → Auto Calibration. Верните In Service вручную.</p>
@@ -1263,13 +1263,13 @@
     };
   }
   const canvas = document.createElement('canvas');
-  const context = canvas.getContext('webgl2', { alpha: true, antialias: true, preserveDrawingBuffer: true });
+  const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
   if (!context) {
     scene = diagram();
     paint();
   } else
     try {
-      scene = HartView(canvas, context, $('view'), $('tools'), icon, () => paint(), { builders: [LevelParts.build('5300')] });
+      scene = HartView(canvas, context, $('view'), $('tools'), () => paint(), { builders: [LevelParts.build('5300')] });
       paint();
       $('view')
         .querySelector('canvas')
@@ -1282,14 +1282,17 @@
       scene = diagram();
       paint();
     }
-  let last = performance.now();
+  let last = performance.now(),
+    drawn = 0;
   function frame(t) {
     let dt = Math.max(0, Math.min(0.5, (t - last) / 1000));
-    if (dt > 0.025) {
-      last = t;
-      advance(dt);
+    last = t;
+    advance(dt);
+    // Сцена обновляется в каждом кадре, экран Trex — 30 раз в секунду.
+    if (t - drawn > 30) {
+      drawn = t;
       paint();
-    }
+    } else scene?.update(i, s);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

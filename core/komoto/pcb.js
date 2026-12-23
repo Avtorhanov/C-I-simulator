@@ -3,6 +3,8 @@
  * лицевая сторона смотрит на +z, z = 0 — середина текстолита.
  *   MachineKit.tween()   — единый плавный разнос: 1,1 с, одинаковая кривая, обратимый на ходу
  *   MachineKit.glide()   — плавный доворот камеры за то же время
+ *   MachineKit.hand()    — жесты: поворот, щипок, сдвиг с одинаковым сглаживанием и инерцией
+ *   MachineKit.sharp()   — чёткость кадра: на слабом телефоне ниже во время движения, в покое полная
  *   MachineKit.board(o)  — плата с дорожками, шёлкографией и корпусами SOIC, QFP, DIP, разъёмами и клеммами
  * Маркировка на деталях типовая (назначение узла), без торговых марок.
  */
@@ -26,6 +28,69 @@
     if('az' in to&&'az' in from)from.az-=Math.round((from.az-to.az)/(2*pi))*2*pi},
    step(){const dt=lap();if(u>=1)return null;u=Math.min(1,u+dt/duration);const k=smooth(u),r={};
     for(const n in to)r[n]=from[n]+(to[n]-from[n])*k;return r}};
+ }
+ // Палец задаёт цель, камера догоняет её за несколько кадров; после отпускания вращение плавно затухает.
+ // turn(da,de) — радианы, zoom(k) — множитель, pan(dx,dy) — пиксели. step() вызывают в каждом кадре.
+ function hand(canvas,{turn,zoom,pan,grab,wake}){
+  const FOLLOW=.05,COAST=.3,fingers=new Map(),lap=clock(),still=matchMedia('(prefers-reduced-motion:reduce)');
+  let ax=0,ay=0,z=0,px=0,py=0,vx=0,vy=0,at=0,fly=false;
+  const gap=()=>{const [a,b]=fingers.values();return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)};
+  const stir=()=>wake?.();
+  function stop(){ax=ay=z=px=py=vx=vy=0;fly=false}
+  function drop(e){
+   if(!fingers.delete(e.pointerId))return;
+   if(e.type==='pointerup'&&!fingers.size&&!still.matches&&e.timeStamp-at<50&&Math.hypot(vx,vy)>120)fly=true;else vx=vy=0;
+   stir();
+  }
+  canvas.addEventListener('pointerdown',e=>{if(e.button)return;grab?.();stop();try{canvas.setPointerCapture(e.pointerId)}catch{}fingers.set(e.pointerId,e);at=e.timeStamp});
+  canvas.addEventListener('pointermove',e=>{
+   const p=fingers.get(e.pointerId);if(!p)return;
+   const two=fingers.size>1,was=two?gap():0,dx=e.clientX-p.clientX,dy=e.clientY-p.clientY;fingers.set(e.pointerId,e);
+   if(two){z+=Math.log(gap()/Math.max(1,was)||1);px+=dx/2;py+=dy/2;vx=vy=0}
+   else if(e.shiftKey){px+=dx;py+=dy}
+   else{
+    ax+=dx;ay+=dy;const dt=Math.max(4,e.timeStamp-at)/1000,k=1-Math.exp(-dt/.04);
+    vx+=(dx/dt-vx)*k;vy+=(dy/dt-vy)*k;
+   }
+   at=e.timeStamp;stir();
+  });
+  for(const n of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(n,drop);
+  canvas.addEventListener('wheel',e=>{e.preventDefault();grab?.();z-=e.deltaY*(e.deltaMode?.03:.0015);stir()},{passive:false});
+  return {stop,get held(){return fingers.size>0},
+   // Масштаб кнопками идёт тем же плавным ходом.
+   nudge(k){z+=Math.log(k);stir()},
+   step(){
+    const dt=lap();
+    if(fly){const c=Math.exp(-dt/COAST);ax+=vx*dt;ay+=vy*dt;vx*=c;vy*=c;if(Math.hypot(vx,vy)<8){fly=false;vx=vy=0}}
+    if(!(ax||ay||z||px||py))return false;
+    let k=1-Math.exp(-dt/FOLLOW);if(Math.abs(ax)+Math.abs(ay)+Math.abs(px)+Math.abs(py)<.08&&Math.abs(z)<.0004)k=1;
+    if(ax||ay)turn(-ax*k*.0105,ay*k*.0095);
+    if(z)zoom(Math.exp(z*k));
+    if(px||py)pan(px*k,py*k);
+    ax*=1-k;ay*=1-k;z*=1-k;px*=1-k;py*=1-k;return true;
+   }};
+ }
+ // Держит частоту кадров: если во время движения кадр дольше 20 мс, рисует его с меньшим разрешением.
+ function sharp(cap=2){
+  const steps=[1,.75,.56];let level=0,mean=16,n=0,old=0,before=0,locked=false,quiet=0;
+  return {ratio:0,
+   step(busy,limit=cap){
+    const now=performance.now(),dt=now-old;old=now;
+    if(busy){
+     quiet=now;
+     if(dt<120){mean+=(dt-mean)*.15;n++}
+     if(!locked&&n>14){
+      if(before&&mean>before*.9){level=0;locked=true}// Меньший кадр не ускорил: дело не в разрешении.
+      else if(mean>20&&level<steps.length-1){before=mean;level++}
+      else before=0;
+      n=0;
+     }
+    }
+    const k=busy||now-quiet<160?steps[level]:1,ratio=Math.max(1,Math.min(devicePixelRatio||1,limit)*k),changed=ratio!==this.ratio;
+    this.ratio=ratio;return changed;
+   },
+   // Пока кадр упрощён, вид должен один раз перерисоваться в покое.
+   get coarse(){return level>0&&performance.now()-quiet<400}};
  }
  const cols={green:['#0d5b3a','#1d7d52','#0a4a30'],blue:['#0e3f78','#1f5f9f','#0b3160'],black:['#15191c','#2b3338','#0e1113'],red:['#7c1d1d','#a83a34','#651515']};
  const plastic=new T.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:0});
@@ -186,5 +251,5 @@
   };
   return b;
  }
- Object.assign(MachineKit,{tween,glide,board});
+ Object.assign(MachineKit,{tween,glide,hand,sharp,board});
 })();

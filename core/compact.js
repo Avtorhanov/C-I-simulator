@@ -62,7 +62,7 @@
  if(el('book')){
   const book=fold(el('book'),'book','Учебник');
   el('mission').addEventListener('change',()=>{book.open=el('mission').value!=='free'});
- }else if(el('readout')||el('presets')){
+ }else if(el('amps')){
   // Быстрые значения есть не у всех стендов: без них показания идут сразу под регулятором.
   if(el('presets'))el('minimal').after(el('presets'));
   if(el('channels'))el('minimal').after(el('channels'));

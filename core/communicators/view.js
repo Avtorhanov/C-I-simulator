@@ -6,7 +6,7 @@
 // пневмореле и манометрами, отдельная клеммная коробка (LOOP, TALK), бесконтактный датчик
 // положения с магнитной сборкой на штоке. Форма, размеры, разводка и цвета жил условные.
 // builders — дополнительные сцены (core/level/parts.js); base = false оставляет только их.
-function HartView(canvas, context, host, tools, icon, refresh, { base = true, builders = [] } = {}) {
+function HartView(canvas, context, host, tools, refresh, { base = true, builders = [] } = {}) {
   const T = THREE,
     { MAT: M, GEO: G, studioEnvironment, clamp, section, setCaps } = MachineKit;
   setCaps('red', 0xc75440);
@@ -15,9 +15,7 @@ function HartView(canvas, context, host, tools, icon, refresh, { base = true, bu
     context,
     antialias: true,
     alpha: true,
-    preserveDrawingBuffer: true,
   });
-  r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   r.localClippingEnabled = true;
   r.toneMapping = T.NeutralToneMapping;
   r.toneMappingExposure = 1.15;
@@ -39,9 +37,7 @@ function HartView(canvas, context, host, tools, icon, refresh, { base = true, bu
   const mm = (x) => x * 0.001,
     V = (p) => p.map(mm),
     rot = { y: [0, 0, 0], x: [0, 0, -Math.PI / 2], z: [Math.PI / 2, 0, 0] };
-  const blue = M.paint({ color: 0x186bc3 }),
-    rim = M.paint({ color: 0x215698 }),
-    green = M.paint({ color: 0x168958 }),
+  const green = M.paint({ color: 0x168958 }),
     dark = M.steelDark(),
     metal = M.steel(),
     silver = M.stainless(),
@@ -283,8 +279,7 @@ function HartView(canvas, context, host, tools, icon, refresh, { base = true, bu
     for (const x of [-12.5, 0]) b.box(x, 7.6, 3.4, 4, 0.8, 0xe0b75a, { z: 13.6, metal: true });
     return b.build();
   }
-  const hBlue = headCut.wrap(M.paint({ color: 0x186bc3 })),
-    hRim = headCut.wrap(M.paint({ color: 0x215698 })),
+  const hBlue = headCut.wrap(M.paint({ color: 0x4681ad, roughness: 0.5 })),
     hMetal = headCut.wrap(M.stainless()),
     hDark = headCut.wrap(M.steelDark()),
     hBlack = headCut.wrap(M.rubber()),
@@ -299,6 +294,8 @@ function HartView(canvas, context, host, tools, icon, refresh, { base = true, bu
     bright = whole(M.steel());
   if (base) {
   // Rosemount 3051T, process connection at y = 44 mm
+  const Shell = RoseShell(),
+    skin = (n, g, m, p, o) => add(n, g.scale(0.001, 0.001, 0.001), m, p, 'y', o, true);
   const U = 100,
     up = [0, U, 0],
     HY = 181;
@@ -308,11 +305,15 @@ function HartView(canvas, context, host, tools, icon, refresh, { base = true, bu
     disc('Хомут', dark, [n * 112, 0, 0], 35, 11, 'x', [0, -7, 0], true, 31);
     const side = [n * 24, U, 0];
     // Оба ввода открываются в клеммный отсек за перегородкой.
-    disc('Гнездо кабеля', hBlue, [n * 49, HY + 14, -26], 14.5, 24, 'x', up, true, 9);
-    disc('Проход ввода', hBlack, [n * 39.6, HY + 14, -26], 8.6, 3, 'x', up, true, 6);
-    disc('Гайка ввода', hMetal, [n * 66, HY + 14, -26], 12, 9, 'x', side, true, n < 0 ? 5 : 0, 6);
-    if (n < 0) disc('Кабель', coal, [-84, HY + 14, -26], 4.8, 42, 'x', side);
-    else disc('Пробка', hDark, [72, HY + 14, -26], 7, 4, 'x', side, true, 0, 6);
+    disc('Проход ввода', hBlack, [n * 39.6, HY + 24, -22], 8.8, 3, 'x', up, true, 6);
+    if (n < 0) {
+      disc('Гайка ввода', hMetal, [-70.5, HY + 24, -22], 13, 8, 'x', side, true, 5, 6);
+      disc('Муфта ввода', hDark, [-79.5, HY + 24, -22], 11, 10, 'x', side, true, 5, 8);
+      disc('Кабель', coal, [-90, HY + 24, -22], 4.8, 44, 'x', side);
+    } else {
+      skin('Пробка', Shell.plug().rotateY(Math.PI), hMetal, [0, HY + 24, -22], side);
+      disc('Гнездо пробки', hBlack, [79.4, HY + 24, -22], 6.9, 0.8, 'x', side, true, 0, 6);
+    }
   }
   disc('Бобышка', metal, [0, 36, 0], 19, 21, 'y', undefined, true, 5);
   disc('Штуцер', silver, [0, 56, 0], 13, 22, 'y', [0, 4, 0], false, 4);
@@ -348,31 +349,27 @@ function HartView(canvas, context, host, tools, icon, refresh, { base = true, bu
       .ribbon([[0, 10.6, 2.4], [0, 10, 6], [0, 2, 11], [0, -5, 17], [0, -6, 26], [0, -8, 36], [0, -10.4, 43]], 12);
     mount(b.build(), [0, 112, 0], [0, 60, 0], [-Math.PI / 2, 0, 0]);
   }
-  disc('Горловина', hBlue, [0, 127, 0], 26, 17, 'y', up, true, 14);
+  skin('Горловина', Shell.neck(HY, 26, 118.5, 14), hBlue, [0, 0, 0], up);
   disc('Фиксатор', hDark, [0, 121, 0], 24, 3, 'y', up, true, 18);
   box('Внутренняя заглушка шлейфа', coal, [0, 137, 6.4], 20, 13, 11, 2, up);
   // Двухкамерный корпус: +z — электроника и ЖКИ, −z — клеммы, между ними перегородка.
-  const cup = (n, pts, z, o, back) => {
-    const m = lathe(n, hBlue, [0, HY, z], pts, o, true);
-    m.rotation.x = back ? -Math.PI / 2 : Math.PI / 2;
-    return m;
-  };
-  cup('Корпус', [[42, -40.5], [47.3, -40.5], [48, -39.8], [48, 39.8], [47.3, 40.5], [42, 40.5], [42, 0], [0, 0], [0, -8], [42, -8]], 0, up);
+  skin('Корпус', Shell.body(), hBlue, [0, HY, 0], up);
   for (let n of [-1, 1]) {
-    const o = [0, U, n > 0 ? 112 : -104],
-      b = n > 0 ? 36 : 0;
+    const o = [0, U, n > 0 ? 112 : -104];
     disc('Уплотнение', hBlack, [0, HY, n * 41.3], 46, 1.6, 'z', up, true, 42);
-    cup('Крышка', [[b, 63], [49.5, 63], [51, 61.5], [51, 42.3], [42.5, 42.3], [42.5, 57], [b, 57]], 0, o, n < 0);
-    disc('Кольцо', hRim, [0, HY, 63.6 * n], 49, 2, 'z', o, true, b);
-    // Рёбра одной геометрией.
-    const list = [];
-    for (let j = 0; j < 24; j++)
-      list.push(G.rbox(0.005, 0.005, 0.016, 0.001, 1).translate(0, 0.0505, 0).rotateZ((j * Math.PI) / 12));
-    const rib = new T.BufferGeometry();
-    for (const [k, size] of [['position', 3], ['normal', 3], ['uv', 2]])
-      rib.setAttribute(k, new T.Float32BufferAttribute(list.flatMap((g) => Array.from(g.attributes[k].array)), size));
-    add('Рёбра крышки', rib, hBlue, [0, HY, n * 52], 'y', o, true);
+    skin('Крышка', Shell.lid(n > 0), hBlue, [0, HY, 0], o);
+    skin('Рёбра крышки', Shell.ribs(), hBlue, [0, HY, n * 49.5], o);
+    if (n < 0) continue;
+    add('Воронка окна', Shell.funnel().scale(0.001, 0.001, 0.001), headCut.wrap(M.plastic({ color: 0x0b0d0f })), [0, HY, 0], 'z', o, true);
+    const c = document.createElement('canvas');
+    c.width = c.height = 1024;
+    Shell.rim(c.getContext('2d'));
+    const map = new T.CanvasTexture(c);
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 4;
+    skin('Надпись крышки', new T.RingGeometry(38, 49.4, 96, 1), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, clippingPlanes: headCut.planes }), [0, HY, 65.62], o);
   }
+  skin('Табличка', Shell.tag(), hMetal, [0, HY + 53.5, -3.5], up);
   for (let x of [-12, 12]) {
     disc('Проходной изолятор', ceramic, [x, HY - 8, -4], 4.6, 10.6, 'z', up);
     disc('Проходной штырь', pin, [x, HY - 8, -0.4], 1.2, 21, 'z', up);
@@ -783,8 +780,7 @@ function HartView(canvas, context, host, tools, icon, refresh, { base = true, bu
     states = { cut: false, explode: false, xray: false, labels: false },
     labels = [];
   const center = new T.Vector3(),
-    orbit = new T.Spherical(),
-    fingers = new Map();
+    orbit = new T.Spherical();
   let near = 0,
     tap = null;
   function turn() {
@@ -796,37 +792,33 @@ function HartView(canvas, context, host, tools, icon, refresh, { base = true, bu
     orbit.radius = clamp(orbit.radius * ratio, 0.14, 5);
     turn();
   }
-  function gap() {
-    const [a, b] = fingers.values();
-    return Math.hypot(a.x - b.x, a.y - b.y);
-  }
-  canvas.onpointerdown = (e) => {
-    swing.stop();
-    canvas.setPointerCapture(e.pointerId);
-    fingers.set(e.pointerId, e);
-    tap = fingers.size > 1 ? null : e;
-  };
-  canvas.onpointermove = (e) => {
-    const prev = fingers.get(e.pointerId);
-    if (!prev) return;
-    const pinch = fingers.size === 2 ? gap() : 0;
-    fingers.set(e.pointerId, e);
-    if (tap && Math.hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) > 6) tap = null;
-    if (pinch || e.shiftKey) {
-      // Щипок меняет масштаб, общий сдвиг двух пальцев двигает кадр.
-      const k = (orbit.radius * 0.4617) / Math.max(1, host.clientHeight) / (pinch ? 2 : 1),
-        side = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0),
-        top = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
-      center.addScaledVector(side, (prev.clientX - e.clientX) * k).addScaledVector(top, (e.clientY - prev.clientY) * k);
-      center.clampScalar(-0.6, 0.75);
-      if (pinch) scale(pinch / Math.max(1, gap()));
-      else turn();
-      return;
-    }
-    orbit.theta -= (e.clientX - prev.clientX) * 0.011;
-    orbit.phi = clamp(orbit.phi - (e.clientY - prev.clientY) * 0.011, 0.03, Math.PI * 0.64);
+  // Сдвиг кадра двумя пальцами.
+  const side = new T.Vector3(),
+    up = new T.Vector3();
+  function pan(dx, dy) {
+    const k = (orbit.radius * 0.4617) / Math.max(1, host.clientHeight);
+    side.setFromMatrixColumn(cam.matrixWorld, 0);
+    up.setFromMatrixColumn(cam.matrixWorld, 1);
+    center.addScaledVector(side, -dx * k).addScaledVector(up, dy * k).clampScalar(-0.6, 0.75);
     turn();
-  };
+  }
+  const sharp = MachineKit.sharp(),
+    hand = MachineKit.hand(canvas, {
+      grab: () => swing.stop(),
+      zoom: (k) => scale(1 / k),
+      pan,
+      turn(a, b) {
+        orbit.theta += a;
+        orbit.phi = clamp(orbit.phi - b, 0.03, Math.PI * 0.64);
+        turn();
+      },
+    });
+  let down = 0;
+  canvas.addEventListener('pointerdown', (e) => (tap = down++ ? null : e));
+  canvas.addEventListener('pointermove', (e) => {
+    if (tap && Math.hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) > 6) tap = null;
+  });
+  for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => (down = Math.max(0, down - 1)));
   // Нажатие на прибор в разрезе приближает электронику, повторное — отсек клемм, третье — общий вид.
   const ray = new T.Raycaster();
   canvas.addEventListener('pointerup', (e) => {
@@ -851,14 +843,6 @@ function HartView(canvas, context, host, tools, icon, refresh, { base = true, bu
     near = next;
     dirty = true;
   });
-  canvas.onpointerup =
-    canvas.onlostpointercapture =
-    canvas.onpointercancel =
-      (e) => fingers.delete(e.pointerId);
-  canvas.onwheel = (e) => {
-    e.preventDefault();
-    scale(Math.exp(e.deltaY * 0.0015));
-  };
   const spread = MachineKit.tween(),
     swing = MachineKit.glide();
   const place = ({ x, y, z, az, ph, rad }) => {
@@ -871,6 +855,7 @@ function HartView(canvas, context, host, tools, icon, refresh, { base = true, bu
     if (which < 0) return;
     const before = pose();
     swing.stop();
+    hand.stop();
     const { info } = labs[which];
     let h = info.height,
       ctr = info.center;
@@ -938,7 +923,8 @@ function HartView(canvas, context, host, tools, icon, refresh, { base = true, bu
           return x;
         })
       : [];
-    for (let b of tools.children) b.classList.toggle('on', !!states[b.id]);
+    for (const b of tools.children)
+      if (b.id in states || b.id === 'solid') b.setAttribute('aria-pressed', b.id === 'solid' ? !(states.cut || states.xray || states.explode) : states[b.id]);
     dirty = true;
     last = '';
   }
@@ -947,25 +933,30 @@ function HartView(canvas, context, host, tools, icon, refresh, { base = true, bu
     modes();
     camera();
   }
-  for (let [k, t] of Object.entries({
-    cut: 'Разрез',
-    explode: 'Разнести детали',
-    xray: 'Рентген',
-    labels: 'Подписи',
-    reset3d: 'Исходный вид',
-  })) {
-    let b = document.createElement('button');
-    b.innerHTML = icon(k === 'reset3d' ? 'reset' : k);
-    b.title = t;
-    b.ariaLabel = t;
-    b.id = k;
+  // Строка миниатюр одна на все стенды: иконки CIIcons из core/shell.js.
+  const looks = ['cut', 'xray', 'explode'];
+  for (const [k, id, t] of [
+    ['solid', 'solid', '3D'],
+    ['cut', 'cut', 'Разрез'],
+    ['xray', 'xray', 'Рентген'],
+    ['explode', 'explode', 'Разнести'],
+    ['labels', 'labels', 'Подписи'],
+    ['home', 'reset3d', 'Ракурс'],
+    ['parts', 'details', 'Детали'],
+  ]) {
+    const b = document.createElement('button');
+    b.innerHTML = CIIcons.svg(k) + '<span>' + t + '</span>';
+    b.id = id;
     b.onclick = () => {
-      if (k === 'reset3d') reset();
+      if (k === 'parts') return host.querySelector('.partsBtn').click();
+      if (k === 'home') camera(true);
       else {
-        states[k] = !states[k];
-        if (k === 'xray' || k === 'cut') states[k === 'xray' ? 'cut' : 'xray'] = false;
+        const before = states.explode || states.cut,
+          on = k !== 'solid' && !states[k];
+        if (k !== 'labels') for (const n of looks) states[n] = false;
+        if (k !== 'solid') states[k] = on;
         modes();
-        if (k === 'explode' || k === 'cut') camera(true);
+        if (k !== 'labels' && (before || states.explode || states.cut)) camera(true);
       }
       refresh();
     };
@@ -991,6 +982,11 @@ function HartView(canvas, context, host, tools, icon, refresh, { base = true, bu
     const moved = swing.step(),
       out = spread.step(states.explode);
     if (moved) place(moved);
+    const led = hand.step();
+    if (sharp.step(led || !!moved || hand.held || spread.active)) {
+      r.setPixelRatio(sharp.ratio);
+      dirty = true;
+    }
     if (spread.active) {
       last = '';
       dirty = true;

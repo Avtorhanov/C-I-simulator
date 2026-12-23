@@ -145,7 +145,7 @@
   function help() {
     $('dialog').innerHTML =
       '<div class="dlgHead"><h2>Как работает стенд</h2><button data-a="close" aria-label="Закрыть">✕</button></div>' +
-      '<p>Ползунок меняет настоящий уровень в резервуаре. Прибор измеряет расстояние от привалочной плоскости фланца до продукта и вычисляет уровень. Кнопки у модели включают разрез, разнос, прозрачность, подписи и движение импульса.</p>' +
+      '<p>Ползунок меняет настоящий уровень в резервуаре. Прибор измеряет расстояние от привалочной плоскости фланца до продукта и вычисляет уровень. Кнопки под моделью включают разрез, рентген, разнос, подписи и движение импульса.</p>' +
       '<p>На эхограмме сплошная линия — отражения, пунктир — порог, заливка слева — зона, где прибор поверхность не ищет. Метка ▼ стоит на пике, который прибор принял за поверхность.</p>' +
       '<h3>Rosemount 5300</h3><p>Источник: РЭ 00809-0107-4530, ред. ЕА. Правила порога из приложения C: около 1/3 самого слабого эха, не ниже 700 мВ на 0–6 м, запас 500 мВ. Насыщение 3,9 и 20,8 мА, авария 3,75 и 21,75 мА. Настройка по HART — на стенде AMS Trex.</p><p>Исполнения: стержень (рис. A-14), выносная камера (рис. 3-20, 3-27), трос с грузом (рис. A-22), коаксиал HTHP (рис. A-23). Головка построена по габаритам 180 × 133 × 257,5 мм. Крышки, гайка, подпружиненный контакт и клеммный блок — по рис. 7-26, 4-1 и 4-11. Резервуар по высоте сжат, поэтому головка крупнее его масштаба. Платы и СВЧ-модуль в РЭ не показаны, их вид условный. Логотипа и надписей изготовителя на корпусе нет намеренно.</p>' +
       '<h3>ТЭКФЛЕКС</h3><p>Источник: РЭ ГРВТ.407629.001, версия 11. Меню индикатора по §2.5, коды состояния по §2.4.17. Уровень считается от конца зонда плюс базовое смещение. Аварийный ток в РЭ указан двояко: &lt; 3,2 и &gt; 22,5 мА в характеристиках, &lt; 3,8 и &gt; 21 мА в меню. Стенд выдаёт 3,2 и 22,5 мА.</p>' +
@@ -175,7 +175,7 @@
     }
     if (x === 'pulse') {
       a.pulse = !a.pulse;
-      $('pulse').classList.toggle('on', a.pulse);
+      $('pulse').setAttribute('aria-pressed', !!a.pulse);
       return paint();
     }
     if (x === 'learn') {
@@ -199,7 +199,7 @@
     if (x === 'close') return $('dialog').close();
     if (x === 'reset') {
       S[k] = fresh(k);
-      $('pulse').classList.remove('on');
+      $('pulse').setAttribute('aria-pressed', 'false');
       scene?.reset();
       choose(k);
       toast('Исходные настройки');
@@ -214,7 +214,7 @@
       fresh(j, f) {
         S[j] = fresh(j);
         if (f) M.setFault(S[j], f);
-        $('pulse').classList.remove('on');
+        $('pulse').setAttribute('aria-pressed', 'false');
         choose(j);
         return S[j];
       },
@@ -264,29 +264,33 @@
     };
   }
   const canvas = document.createElement('canvas'),
-    gl = canvas.getContext('webgl2', { alpha: true, antialias: true, preserveDrawingBuffer: true });
+    gl = canvas.getContext('webgl2', { alpha: true, antialias: true });
   if (gl)
     try {
-      scene = HartView(canvas, gl, $('view'), $('tools'), (n) => icon(n === 'big' ? 'reset' : n), () => paint(), { base: false, builders: kinds.map(LevelParts.build) });
+      scene = HartView(canvas, gl, $('view'), $('tools'), () => paint(), { base: false, builders: kinds.map(LevelParts.build) });
       canvas.addEventListener('webglcontextlost', () => (scene = diagram()));
     } catch (e) {
       console.warn(e);
     }
   const b = document.createElement('button');
-  Object.assign(b, { id: 'pulse', title: 'Импульс', ariaLabel: 'Импульс', innerHTML: icon('pulse') });
+  Object.assign(b, { id: 'pulse', innerHTML: CIIcons.svg('pulse') + '<span>Импульс</span>' });
+  b.setAttribute('aria-pressed', 'false');
   b.dataset.a = 'pulse';
-  $('tools').prepend(b);
+  $('tools').append(b);
   scene ??= diagram();
   addEventListener('hashchange', () => choose(location.hash.slice(1)));
   choose(document.body.dataset.initial || location.hash.slice(1));
-  let last = performance.now();
+  let last = performance.now(),
+    drawn = 0;
   (function frame(t) {
     const dt = Math.max(0, Math.min(0.5, (t - last) / 1000));
-    if (dt > 0.025) {
-      last = t;
-      M.advance(a, dt);
+    last = t;
+    M.advance(a, dt);
+    // Сцена обновляется в каждом кадре, цифры и эхограмма — 30 раз в секунду.
+    if (t - drawn > 30) {
+      drawn = t;
       paint();
-    }
+    } else scene?.update(kinds.indexOf(k), a);
     requestAnimationFrame(frame);
   })(last);
 })();

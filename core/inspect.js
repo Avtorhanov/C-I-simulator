@@ -66,20 +66,22 @@
   scene.add(new T.HemisphereLight(0xe4f6ff,0x768cae,.6));
   const frame=new T.LineLoop(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xffd24d,depthTest:false,toneMapped:false}));frame.renderOrder=9;frame.visible=false;frame.matrixAutoUpdate=false;scene.add(frame);
   const R=.1,target=new T.Vector3(),flat=new T.Vector3();
-  let az=0,el0=0,zoom=1,cut=false,items=[],now=null,chips=[],queued=0,start={az:.5,el:.25},source=null,back=null;
+  let az=0,el0=0,zoom=1,cut=false,items=[],now=null,chips=[],queued=0,start={az:.5,el:.25},source=null,back=null,hand,W,H,D;const sharp=MachineKit.sharp();
   const draw=()=>{if(!queued)queued=requestAnimationFrame(paint)};
   function paint(){
    queued=0;if(!dlg.open)return;
    const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
-   renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.setSize(w,h,false);
+   const led=hand.step();sharp.step(led||hand.held);
+   if(w!==W||h!==H||D!==sharp.ratio){W=w;H=h;D=sharp.ratio;renderer.setPixelRatio(D);renderer.setSize(w,h,false)}
    camera.aspect=w/h;const d=R/Math.sin(camera.fov*pi/360)/Math.min(1,camera.aspect)*1.04/zoom;
    camera.near=Math.max(.002,d-R*2.4);camera.far=d+R*4;camera.updateProjectionMatrix();
    camera.position.setFromSphericalCoords(d,pi/2-el0,az).add(target);camera.lookAt(target);
    // Плоскости сечения общие со стендом: на время кадра ставим свои и возвращаем прежние.
    const restore=MachineKit.holdCuts(cut);
    try{renderer.render(scene,camera)}finally{restore()}
+   if(led||hand.held||sharp.coarse)draw();
   }
-  function home(){({az,el:el0}=start);zoom=1;target.set(0,0,0);draw()}
+  function home(){hand.stop();({az,el:el0}=start);zoom=1;target.set(0,0,0);draw()}
   // Ракурс лицом к плате: ось +z её системы.
   const facing=c=>{const n=new T.Vector3().setFromMatrixColumn(c.m,2).normalize(),up=Math.abs(n.y)>.95;return {az:(up?0:Math.atan2(n.x,n.z))-.3,el:Math.max(-1.35,Math.min(1.35,Math.asin(n.y)*.94+(up?0:.22)))}};
   function mark(c){
@@ -123,32 +125,28 @@
    q('.chips').hidden=!groups.size;q('.chips').scrollLeft=0;mark(null);home();
   }
   function focus(c){target.set(c.q.x,c.q.y,c.q.z).applyMatrix4(c.m);({az,el:el0}=facing(c));const s=new T.Vector3().setFromMatrixColumn(c.m,0).length();zoom=Math.max(1.6,Math.min(5,R/(Math.max(c.q.w,c.q.h)*s*2.6)));mark(c)}
-  const ray=new T.Raycaster(),fingers=new Map();let tap=null;
-  const span=()=>{const [a,b]=fingers.values();return Math.hypot(a.x-b.x,a.y-b.y)},scale=k=>{zoom=Math.max(.6,Math.min(14,zoom*k));draw()};
+  const ray=new T.Raycaster();let tap=null,down=0;
+  const scale=k=>hand.nudge(k);
   function pan(dx,dy){const u=2*camera.position.distanceTo(target)*Math.tan(camera.fov*pi/360)/canvas.clientHeight;target.addScaledVector(t1.setFromMatrixColumn(camera.matrixWorld,0),-dx*u).addScaledVector(t1.setFromMatrixColumn(camera.matrixWorld,1),dy*u).clampLength(0,R*1.2);draw()}
   const t1=new T.Vector3();
-  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);tap=fingers.size?null:e;fingers.set(e.pointerId,e)};
-  canvas.onpointermove=e=>{
-   const p=fingers.get(e.pointerId);if(!p)return;if(tap&&Math.hypot(e.x-tap.x,e.y-tap.y)>7)tap=null;
-   const before=fingers.size===2?span():0;fingers.set(e.pointerId,e);
-   if(fingers.size===2){if(before)scale(span()/before);pan((e.x-p.x)/2,(e.y-p.y)/2)}
-   else if(e.shiftKey)pan(e.x-p.x,e.y-p.y);
-   else if(!tap){az-=(e.x-p.x)*.011;el0=Math.max(-1.5,Math.min(1.5,el0+(e.y-p.y)*.01));draw()}
-  };
-  canvas.onpointercancel=canvas.onlostpointercapture=e=>fingers.delete(e.pointerId);
-  canvas.onpointerup=e=>{fingers.delete(e.pointerId);if(!tap||!chips.length)return;tap=null;
+  hand=MachineKit.hand(canvas,{wake:draw,pan,
+   turn(a,b){az+=a;el0=Math.max(-1.5,Math.min(1.5,el0+b))},
+   zoom(k){zoom=Math.max(.6,Math.min(14,zoom*k))}});
+  canvas.onpointerdown=e=>{tap=down++?null:e};
+  canvas.onpointermove=e=>{if(tap&&Math.hypot(e.x-tap.x,e.y-tap.y)>7)tap=null};
+  canvas.onpointercancel=()=>{down=Math.max(0,down-1);tap=null};
+  canvas.onpointerup=e=>{down=Math.max(0,down-1);if(!tap||!chips.length)return;tap=null;
    const b=canvas.getBoundingClientRect();ray.setFromCamera({x:2*(e.x-b.left)/b.width-1,y:1-2*(e.y-b.top)/b.height},camera);
    const hit=ray.intersectObjects(holder.children,false)[0];if(!hit)return mark(null);
    let best=null,near=1e9;
    for(const c of chips){const p=hit.point.clone().applyMatrix4(c.m.clone().invert()),a=-c.q.rot*pi/180,x=p.x-c.q.x,y=p.y-c.q.y,u=Math.abs(x*Math.cos(a)-y*Math.sin(a)),v=Math.abs(x*Math.sin(a)+y*Math.cos(a)),d=Math.hypot(u,v);
     if(u<c.q.w*.72+.4&&v<c.q.h*.95+.4&&Math.abs(p.z-c.q.z)<12&&d<near){near=d;best=c}}
    mark(best)};
-  canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.0015))};
   dlg.onkeydown=e=>{const k={ArrowLeft:[-.13,0],ArrowRight:[.13,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]}[e.key];if(e.key==='+'||e.key==='=')scale(1.2);else if(e.key==='-')scale(1/1.2);else if(k&&document.activeElement===canvas){az+=k[0];el0=Math.max(-1.5,Math.min(1.5,el0+k[1]));draw()}else{e.stopPropagation();return}e.preventDefault();e.stopPropagation()};
   canvas.tabIndex=0;
   btn('home').onclick=()=>{mark(null);home()};btn('close').onclick=()=>dlg.close();
   btn('cut').onclick=()=>{cut=!cut;btn('cut').setAttribute('aria-pressed',String(cut));draw()};
-  dlg.onclose=()=>{MachineKit.inspecting=false;holder.clear();fingers.clear();document.documentElement.classList.remove('inspecting');source.redraw();back?.focus?.({preventScroll:true})};
+  dlg.onclose=()=>{MachineKit.inspecting=false;holder.clear();hand.stop();down=0;document.documentElement.classList.remove('inspecting');source.redraw();back?.focus?.({preventScroll:true})};
   new ResizeObserver(draw).observe(canvas);
   return box={open(src,item){
    source=src;items=src.items();cut=false;back=document.activeElement;

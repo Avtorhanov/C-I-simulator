@@ -36,7 +36,7 @@ const Level5300 = (() => {
     const cut = ownCut([new T.Plane(new T.Vector3(1, 0, 0), 1e5)]);
     const own = (m) => cut.wrap(m);
     // Материалы головки режутся своей плоскостью x = 0: виден весь продольный разрез
-    const blue = own(M.paint({ color: 0x17628f, roughness: 0.36 })),
+    const blue = own(M.paint({ color: 0x4681ad, roughness: 0.45 })),
       navy = own(M.paint({ color: 0x1c3a52, roughness: 0.42 })),
       bezel = own(M.paint({ color: 0xc9d0d4, roughness: 0.3 })),
       zinc = own(M.stainless()),

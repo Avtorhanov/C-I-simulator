@@ -82,15 +82,36 @@ dialog{border-radius:16px}
 /* Панель ASD-5000: отступ между вкладками вида и строкой задания */
 .panelMode #views:not([hidden]){margin-bottom:8px}
 
-/* Миниатюры режимов на весь экран (core/quick.js) */
-#quick{display:none}
-.big .full>#quick{display:flex!important;flex:none;align-items:center;gap:4px;width:100%;max-width:680px;margin:0 auto;padding:4px 0;position:relative}
-#quick .row{display:flex;flex:1;min-width:0;gap:3px;overflow-x:auto;scrollbar-width:none}
-#quick .row::-webkit-scrollbar{display:none}
-#quick button{flex:1 0 38px;min-width:0;width:auto;min-height:42px;height:42px;margin:0;padding:3px 0 2px;display:grid;justify-items:center;align-content:center;gap:1px;border:1px solid transparent;border-radius:9px;background:none;color:var(--muted);font:600 9px/1.1 var(--f-ui);letter-spacing:-.01em;white-space:nowrap}
-#quick svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-#quick button[aria-pressed=true]{color:var(--accent);background:var(--tint);border-color:var(--edge)}
-#quick button:disabled{opacity:.35}
+/* Миниатюры режимов: одна строка под прибором на всех стендах (core/quick.js, core/communicators/view.js) */
+#quick{display:flex;flex:none;align-items:center;gap:4px;width:100%;max-width:680px;margin:0 auto;padding:4px 0;position:relative}
+.quickOnly:not(.big) #quick,body:not(.big) #quick .quickHide{display:none}
+.big .full>#quick{display:flex!important}
+.modeRail{display:flex;flex:1;min-width:0;gap:1px;overflow-x:auto;scrollbar-width:none}
+.modeRail::-webkit-scrollbar{display:none}
+:is(#scene,#studio,#left) .modeRail button,#quick .quickHide{flex:1 0 auto;min-width:35px;width:auto;min-height:44px;height:44px;margin:0;padding:3px 0 2px;display:grid;justify-items:center;align-content:center;gap:2px;border:0;border-radius:9px;background:none;color:var(--muted);font:600 9px/1.1 var(--f-ui);letter-spacing:-.02em;white-space:nowrap}
+:is(.modeRail,#quick) svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+:is(#scene,#studio,#left) .modeRail button[aria-pressed=true]{color:var(--accent);background:var(--tint);box-shadow:inset 0 0 0 1px var(--edge)}
+.modeRail button:disabled{opacity:.35}
+:is(#scene,#studio,#left) .modeRail button[hidden]{display:none}
+.big #quick [data-q=labels]{display:none}
+@media(min-width:600px){:is(#scene,#studio,#left) .modeRail button{font-size:11px;height:48px}}
+/* Кнопки, которые повторяет строка миниатюр, остаются в разметке: через них работает логика стенда */
+.quickRail :is(#modes,#options,.partsBtn),.quickRail :is(#scene,#studio)>.tools:first-child :is(#three,#two,#board,#labels,#home,[data-v],.switch,span),body:has(#tools.modeRail) .partsBtn{display:none!important}
+/* Масштаб и полный экран лежат поверх сцены */
+.quickRail:not(.quickOnly):not(.big) :is(#scene,#studio)>.tools:first-child{position:absolute;right:9px;top:9px;z-index:6;width:auto;min-height:0;margin:0;padding:0;gap:4px;border:0;background:none}
+.quickRail :is(#scene,#studio)>.tools:first-child button,#wide{background:color-mix(in srgb,var(--chip) 84%,transparent)!important;border:1px solid var(--line)!important;width:38px;min-width:38px!important;height:38px;min-height:38px;padding:0}
+/* С подписями кнопки стоят отдельной строкой, чтобы не закрывать выноски */
+.quickRail:not(.quickOnly):not(.big):has(#labels[aria-pressed=true]) :is(#scene,#studio)>.tools:first-child{position:static;justify-content:flex-end;margin-bottom:4px}
+.quickRail:not(.big) #gasPanel #guide>.line{padding-right:40px}
+#wide{position:absolute;right:9px;top:9px;z-index:6;border-radius:var(--r-btn);color:var(--ink)}
+#left>.modeRail{flex:none;margin:6px 0;max-width:680px}
+body.wide{overflow:hidden}
+body.wide #left{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;height:100dvh;max-height:none;overflow:hidden;background:var(--bg);margin:0;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+body.wide #left>#scene{flex:1 1 0;height:auto;min-height:0;max-height:none}
+body.wide #left>:is(#models,#mounts,#mountNote){display:none}
+body.wide #left>:is(.modeRail,#panel){width:100%;margin-inline:auto;max-width:680px}
+body.wide :is(header.shell,#side,#right){visibility:hidden}
+@media(max-height:500px){body.wide #presets{display:none}}
 #quick .quickHide{flex:0 0 32px;margin-left:auto;color:var(--ink);background:var(--chip);border-color:var(--line)}
 /* Скрыто: остаётся только стрелка поверх пустого угла, сцена занимает всю высоту */
 .quickOff.big .full>#quick{height:0;padding:0;z-index:8}
@@ -108,5 +129,11 @@ dialog{border-radius:16px}
 .quickOnly.big:not(.quickOff) .full>#quick{height:0;padding:0;z-index:8}
 .quickOnly:not(.quickOff) #quick .quickHide{position:absolute;right:0;top:0;width:32px;height:36px;min-height:36px}
 .quickOnly.big .full>#presets{padding-right:36px!important}
-@media(max-width:380px){#quick button{flex-basis:36px;font-size:8.5px;letter-spacing:-.03em}#quick .row{gap:1px}}
-@media(max-width:345px){#quick button{flex-basis:32px;font-size:7.6px}#quick .quickHide{flex-basis:28px}}
+@media(max-width:380px){:is(#scene,#studio,#left) .modeRail button{min-width:32px;font-size:8.5px;letter-spacing:-.03em}.modeRail{gap:1px}}
+@media(max-width:345px){:is(#scene,#studio,#left) .modeRail button{min-width:29px;font-size:7.6px}#quick .quickHide{flex-basis:28px}}
+/* Калибраторы: схема, разбор и журнал в том же виде, что и строка миниатюр */
+#bottom>:is(#scheme,#notes,#journal){display:grid;justify-items:center;align-content:center;gap:3px;min-height:48px;padding:3px;background:none;border:1px solid transparent;color:var(--muted);font:600 11px/1.1 var(--f-ui)}
+#bottom>button::before{content:"";width:21px;height:21px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+#bottom>#scheme{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h5v5H4zM15 13h5v5h-5zM9 8.500h8.500V13M15 15.500H6.500V11'/%3E%3C/svg%3E")}
+#bottom>#notes{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'/%3E%3C/svg%3E")}
+#bottom>#journal{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5H5v16h14V5h-3M8 3h8v4H8zM9 11h6m-6 5h6'/%3E%3C/svg%3E")}

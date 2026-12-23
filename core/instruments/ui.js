@@ -133,7 +133,7 @@ function scheme(r){
   if(!s.paused&&Math.abs(r.dp)>.001)lower+=path(r.dp>0?'M55 315H145l-12 -9M145 315l-12 9M255 315H345l-12 -9M345 315l-12 9':'M145 315H55l12 -9M55 315l12 9M345 315H255l12 -9M255 315l12 9',f,3);
   lower+=text(70,269,fmt(r.hp),h,15)+text(330,269,fmt(r.lp),l,15)+text(200,381,'Фильтр · давления в отборах, кПа');
  }
- const lineY=flow?231:185;
+ const lineY=flow?231:level?185:206;
  const pipe=(x,end,c)=>{
   const p=`M${x} ${lineY}V${lineY+3}L${end} 241`;
   return path(p,'var(--bg)',8)+path(p,c,4);
@@ -184,11 +184,6 @@ function select(k,reset=false){
  $('baseName').textContent=level?'Давление газа':flow?'Давление LP':'Давление LP';
  Object.assign($('drive'),{min:k==='CD'?90:0,max:level?3:flow?110:150,step:level?.01:flow?1:.5,value:s.input});
  $('base').value=s.base;$('fault').value=s.fault;$('tf').hidden=!flow;$('transfer').value=s.root?'sqrt':'linear';
- $('presets').replaceChildren(...[0,25,50,75,100].map(p=>{
-  const n=document.createElement('button');n.textContent=p+'%';n.dataset.p=p;n.onclick=()=>{
-   s.input=k==='CD'?s.base+.4*p:level?p*.03:p;$('drive').value=s.input;dirty=true
-  };return n;
- }));
  for(const n of $('models').children)press(n,n.dataset.k===k);
  $('v0').hidden=level;$('blocks').hidden=$('equalRow').hidden=$('zeroPractice').hidden=!flow;
  $('part').replaceChildren(...Object.entries(notes()).map(([key,[name]])=>new Option(name,key)));
@@ -218,6 +213,11 @@ function advance(dt){
  }
  return r;
 }
+// Контрольные точки практики названы величинами стенда: ноль, середина и верх шкалы.
+const goal=p=>{
+ const n={0:0,mid:.5,top:1}[p];
+ return s.k==='CD'?'Задайте HP '+num(s.base+40*n,1)+' кПа':s.k==='L'?'Задайте уровень '+num(3*n,1)+' м':'Задайте расход '+100*n+' %';
+};
 function update(dt){
  const r=advance(dt);
  const set=(id,v)=>{if($(id).textContent!==v)$(id).textContent=v};
@@ -239,7 +239,7 @@ function update(dt){
  open:'Петля обесточена. Ток равен нулю, Δp показан по расчёту стенда.'
  })[s.fault]);
  $('task').hidden=!s.task;set('practice',s.task?'Завершить':'Практика');
- if(s.task)set('task',['','1 / 4 · Выберите 0 % и дождитесь 4 мА.','2 / 4 · Задайте 50 %'+(Rose.flow(s.k)?' при выходе √Δp':'')+' и дождитесь 12 мА.','3 / 4 · При 50 % включите закупорку HP, затем задайте 100 %.','4 / 4 · Оставьте 100 % и снимите отказ. Дождитесь 20 мА.','Практика пройдена. При заблокированной HP ток не следовал за процессом.','','','','','',
+ if(s.task)set('task',['','1 / 4 · '+goal('0')+' и дождитесь 4 мА.','2 / 4 · '+goal('mid')+(Rose.flow(s.k)?' при выходе √Δp':'')+' и дождитесь 12 мА.','3 / 4 · Не меняя режим, включите закупорку HP, затем: '+goal('top').toLowerCase().replace('hp','HP').replace('кпа','кПа')+'.','4 / 4 · Не меняя режим, снимите отказ и дождитесь 20 мА.','Практика пройдена. При заблокированной HP ток не следовал за процессом.','','','','','',
   '1 / 5 · Прибор показывает лишнее. Закройте вход LP.','2 / 5 · Откройте уравнительный вентиль и дождитесь, пока показание установится.','3 / 5 · Нажмите «Подстроить ноль».','4 / 5 · Закройте уравнительный вентиль.','5 / 5 · Откройте вход LP. Показание вернётся к расходу.','Практика пройдена. Ноль подстроен без остановки линии.'][s.task]);
  if(three)view.draw(s,r,dt,dirty);else scheme(r);
  dirty=false;

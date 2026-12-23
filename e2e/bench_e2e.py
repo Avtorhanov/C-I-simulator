@@ -26,7 +26,7 @@ def komoto(page, unit):
     page.click('#settingsDrawer summary')
     page.click('#hold')
     before=page.inner_text('#actual')
-    page.click('#two')
+    page.click('#quick [data-q="two"]')
     if tag=='esd':
         assert page.is_visible('#scheme')
         page.click('#kin')
@@ -35,10 +35,10 @@ def komoto(page, unit):
     else:
         assert page.is_visible('#scheme') and page.is_visible({'lv':'#rod','xzv':'#disc'}[tag])
     if not FALLBACK:
-        page.click('#three')
+        page.click('#quick [data-q="solid"]')
         assert page.is_visible('#gl') and before==page.inner_text('#actual')
         for mode in ('cut','xray','explode','solid'):
-            page.click(f'[data-mode="{mode}"]')
+            page.click(f'#quick [data-q="{mode}"]')
         details(page,{'lv':'Шток с плунжером','xzv':'Диск с валом','esd':'Шар со штоком'}[tag])
     page.click('#hold')
     if tag=='esd' and not FALLBACK:
@@ -56,7 +56,7 @@ def komoto(page, unit):
     page.click('#full')
     assert page.is_visible('#minimal')
     page.click('#full')
-    page.click('#two')
+    page.click('#quick [data-q="two"]')
     page.click('#practice')
     def send(v):
         if tag=='esd':
@@ -116,13 +116,13 @@ def instrument(page,unit):
         page.set_viewport_size(dict(width=w,height=h))
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(unit,w)
     if not FALLBACK:
-        page.click('#labels')
+        page.click('#quick [data-q="labels"]')
         for mode in ('cut','xray','explode','solid'):
-            page.click(f'[data-mode="{mode}"]')
+            page.click(f'#quick [data-q="{mode}"]')
     page.click('#full')
     assert page.is_visible('#increase') and page.is_hidden('#drive')
     page.click('#full')
-    page.click('#two')
+    page.click('#quick [data-q="two"]')
     assert page.is_visible('#scheme') and page.is_visible('#diagram')
     assert page.is_visible('#v0') == (unit!='3051L')
     assert page.is_visible('#b0') == unit.startswith('3051CF')
@@ -134,30 +134,31 @@ def instrument(page,unit):
         page.click('#miniPause')
         assert lines.count()==0,unit
         page.click('#miniPause')
-        page.click('[data-p="0"]')
+        feed(page,0)
         page.wait_for_function("()=>document.querySelectorAll('#scheme [data-tracer]').length===0")
-        page.click('[data-p="50"]')
+        feed(page,50)
         lines.first.wait_for(state='attached')
     page.select_option('#part','oil')
     assert 'силиконовое' in page.inner_text('#description')
     page.click('#v1')
     page.wait_for_function("document.querySelector('#lp').innerText.startsWith('LP 93,33')")
     if not FALLBACK:
-        page.click('#three')
-        page.click('[data-mode="cell"]')
+        page.click('#quick [data-q="solid"]')
+        page.click('#quick [data-q="cell"]')
         assert page.locator('#v1').get_attribute('aria-pressed')=='true'
     page.click('#v1')
-    page.click('#two')
+    page.click('#quick [data-q="two"]')
     page.click('#settingsDrawer summary')
     page.click('#practice')
     def task(n):
         page.wait_for_function("n=>document.querySelector('#task').innerText.includes(n)",arg=n,timeout=45000)
-    page.click('[data-p="0"]')
+    share=lambda p: feed(page,100+.4*p if unit=='3051CD' else .03*p if unit=='3051L' else p)
+    share(0)
     task('2 / 4')
-    page.click('[data-p="50"]')
+    share(50)
     task('3 / 4')
     page.select_option('#fault','hp')
-    page.click('[data-p="100"]')
+    share(100)
     task('4 / 4')
     page.select_option('#fault','ok')
     task('пройдена')
@@ -183,7 +184,8 @@ def details(page,part=None):
     # Экран «Детали»: список, выбор детали, узел платы, возврат на стенд.
     if FALLBACK:
         return
-    page.click('.partsBtn')
+    button='#quick [data-q="parts"], #tools #details'
+    page.click(button)
     page.wait_for_selector('.partView[open]')
     assert page.locator('.partView .parts button').count()>5
     if part:
@@ -194,7 +196,7 @@ def details(page,part=None):
         assert page.inner_text('.partView p')
     assert page.evaluate("document.querySelector('.partView').scrollWidth<=innerWidth")
     page.click('.partView [data-a="close"]')
-    assert page.is_visible('.partsBtn')
+    assert page.is_visible(button)
 
 def feed(page,v):
     page.evaluate("v=>{const d=document.querySelector('#drive');d.value=v;d.dispatchEvent(new Event('input'))}",v)
@@ -204,9 +206,9 @@ def gas(page,item):
     assert page.is_disabled('#three') == FALLBACK
     if not FALLBACK:
         for mode in ('cut','xray','explode','solid'):
-            page.click(f'[data-mode="{mode}"]')
+            page.click(f'#quick [data-q="{mode}"]')
     details(page,'Основная плата')
-    page.click('#two')
+    page.click('#quick [data-q="two"]')
     assert page.is_visible('#diagram2d')
     if item['id']=='advant':
         page.click('[data-channel="1"]')
@@ -230,7 +232,7 @@ def gas(page,item):
     gas_panel(page,item)
 
 def gas_panel(page,item):
-    page.click('#board')
+    page.click('#quick [data-q="panel"]')
     for w,h in [(360,780),(412,915),(430,932),(844,390),(1280,800),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
         assert page.is_visible('#face')
@@ -319,14 +321,14 @@ def mechanism(page,item):
     if not FALLBACK:
         page.click('#pause')
         for mode in ('solid','cut','xray','explode'):
-            page.click(f'[data-v="{mode}"]')
+            page.click(f'#quick [data-q="{mode}"]')
             assert page.is_visible('#gl')
-        page.click('[data-v="cut"]')
+        page.click('#quick [data-q="cut"]')
         details(page)
-        page.click('#focus')
-        page.click('#home')
+        page.click('#quick [data-q="focus"]')
+        page.click('#quick [data-q="home"]')
         page.click('#pause')
-    page.click('[data-v="diagram"]')
+    page.click('#quick [data-q="two"]')
     page.click('#presets button:last-child')
     page.wait_for_timeout(320)
     page.click('#pause')
@@ -346,7 +348,7 @@ def positioner(page,unit):
     """Панель, учебник и журнал позиционера. Для Maxonic — урок целиком через кнопки."""
     job,keys=POS[unit]
     if unit=='asd':
-        page.click('[data-v="hmi"]')
+        page.click('#quick [data-q="panel"]')
     else:
         assert page.is_hidden('#views') and page.is_hidden('#stage') and page.is_visible('#hmi')
     assert page.is_hidden('#tutor')
@@ -406,7 +408,7 @@ def positioner(page,unit):
     page.keyboard.press('Escape')
     assert not page.evaluate("document.getElementById('journal').classList.contains('open')")
     if unit=='asd':
-        page.click('[data-v="diagram"]')
+        page.click('#quick [data-q="two"]')
 
 MX=[('M',3300),('M',0),('U',0),('M',0),('U',0),('M',0),('M',3300)]
 def own_operation(page):
@@ -552,6 +554,15 @@ def level(lab,item):
             lab.locator(f'[data-a="mount:{key}"]').click()
             lab.locator('#mountNote',has_text=note).wait_for()
             lab.locator(f'[data-a="mount:{key}"][aria-pressed="true"]').wait_for()
+    # Миниатюры и полный экран сцены.
+    if not FALLBACK:
+        for key in ('cut','xray','explode','solid'):
+            lab.locator('#tools #'+key).click()
+            assert lab.locator('#tools [aria-pressed="true"]').evaluate_all('x=>x.map(b=>b.id)')==[key]
+        before=lab.locator('#scene').evaluate('x=>x.offsetHeight')
+        lab.locator('#wide').click()
+        assert lab.locator('#scene').evaluate('x=>x.offsetHeight')>before+60 and lab.locator('#slider').is_visible()
+        lab.locator('#wide').click()
     lab.locator('#reset').click()
     lab.locator('#vLevel',has_text='1,400').wait_for()
 
@@ -742,11 +753,12 @@ def names(page,url):
 
 def quick(page):
     # Миниатюры режимов на весь экран: переключают вид, открывают «Детали», скрываются и возвращаются.
-    first=page.get_attribute('#quick [aria-pressed="true"]','data-q')
+    on='#quick [aria-pressed="true"]:not([data-q="labels"])'
+    first=page.get_attribute(on,'data-q')
     if not FALLBACK:
         for key in ('cut','xray','explode','solid','two','cut'):
             page.click(f'#quick [data-q="{key}"]')
-            assert page.locator('#quick [aria-pressed="true"]').evaluate_all('x=>x.map(b=>b.dataset.q)')==[key]
+            assert page.locator(on).evaluate_all('x=>x.map(b=>b.dataset.q)')==[key]
         page.click('#quick [data-q="parts"]')
         page.click('.partView [data-a="close"]')
     page.click(f'#quick [data-q="{first}"]')
@@ -837,7 +849,7 @@ def run(browser, url):
             page.wait_for_url(url+'index.html')
             continue
         if item['kind'] in ('valve','pneumatic'):
-            page.click('[data-v="diagram"]')
+            page.click('#quick [data-q="two"]')
         dock(page)
         print('✓ Экран',unit,flush=True)
         if item['kind'] in ('valve','pneumatic'):

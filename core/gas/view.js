@@ -17,7 +17,6 @@ function gasView(canvas){
  const T=THREE,{GEO:G,MAT:M,studioEnvironment,section}=MachineKit,pi=Math.PI;
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
  renderer.localClippingEnabled=true;renderer.toneMapping=T.ACESFilmicToneMapping;
- renderer.setPixelRatio(Math.min(2,devicePixelRatio));
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(29,1,.005,4);
  scene.environment=studioEnvironment(renderer,'night');
  for(const [color,power,x,y,z] of [[0xfff6e8,2.1,-3,6,5],[0xb5dcff,2.35,4,3,-4]]){
@@ -379,22 +378,14 @@ function gasView(canvas){
   const c=new T.Vector3();axes.forEach((a,k)=>c.addScaledVector(a,(lo[k]+hi[k])/2));
   return {cx:c.x,cy:c.y,cz:c.z,hw:(hi[0]-lo[0])/2,hh:(hi[1]-lo[1])/2,hd:(hi[2]-lo[2])/2};
  }
- function reset(){swing.stop();aim.stop();({az,el,zoom,px,py}=home());if(models[current])fit=frame();dirty=true}
- function scale(k){zoom=Math.max(.56,Math.min(5,zoom*k));dirty=true}
+ function reset(){swing.stop();aim.stop();hand.stop();({az,el,zoom,px,py}=home());if(models[current])fit=frame();dirty=true}
+ function magnify(k){zoom=Math.max(.56,Math.min(5,zoom*k));dirty=true}
+ function scale(k){hand.nudge(k)}
  function shift(x,y){px=Math.max(-90,Math.min(90,px-x*unit));py=Math.max(-130,Math.min(130,py+y*unit));dirty=true}
- const fingers=new Map(),dist=()=>{const [a,b]=fingers.values();return Math.hypot(a.x-b.x,a.y-b.y)};
- canvas.onpointerdown=e=>{swing.stop();canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e)};
- canvas.onpointermove=e=>{
-  const before=fingers.get(e.pointerId);if(!before)return;
-  const pinch=fingers.size===2?dist():0;fingers.set(e.pointerId,e);
-  // Два пальца: масштаб и сдвиг кадра, чтобы рассмотреть любой узел вплотную.
-  if(fingers.size===2){if(pinch)scale(dist()/pinch);shift((e.x-before.x)/2,(e.y-before.y)/2)}
-  // Мышью — с клавишей Shift.
-  else if(e.shiftKey)shift(e.x-before.x,e.y-before.y);
-  else{az-=(e.x-before.x)*.011;el=Math.max(-1.45,Math.min(1.45,el+(e.y-before.y)*.01));dirty=true}
- };
- canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>fingers.delete(e.pointerId);
- canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.0015))};
+ const sharp=MachineKit.sharp(),hand=MachineKit.hand(canvas,{
+  grab(){swing.stop();aim.stop()},pan:shift,zoom:magnify,
+  turn(a,b){az+=a;el=Math.max(-1.45,Math.min(1.45,el+b))}
+ });
  new ResizeObserver(()=>dirty=true).observe(canvas);
  function draw(s,r,m,labels,dt,key){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||MachineKit.inspecting)return;
@@ -404,6 +395,8 @@ function gasView(canvas){
   const pose=swing.step();if(pose){({az,el,zoom,px,py}=pose);dirty=true}
   const sight=aim.step();if(sight){fit=sight;dirty=true}
   exp=spread.step(mode==='explode');if(spread.active)dirty=true;
+  const led=hand.step();if(led)dirty=true;
+  if(sharp.step(led||!!pose||hand.held||spread.active)){renderer.setPixelRatio(sharp.ratio);dirty=true}
   const inflow=s.channels.map(c=>mode==='cut'&&!s.paused&&exp<.001?c.input/c.span:0);if(inflow.some(q=>q>0))dirty=true;
   if(!dirty&&last===key)return;
   dirty=false;last=key;
@@ -457,5 +450,5 @@ function gasView(canvas){
   }
  }
  const inspector=partInspector({canvas,scene,camera,root:()=>models[current].body,list:()=>models[current]?.items||[],mat:m=>models[current].parts.find(p=>p.obj===m)?.mat,redraw(){dirty=true}});
- return {draw,reset,scale,inspector,refresh(){dirty=true},orbit(a,e){swing.stop();az=a;el=e;dirty=true}};
+ return {draw,reset,scale,inspector,refresh(){dirty=true},orbit(a,e){swing.stop();hand.stop();az=a;el=e;dirty=true}};
 }

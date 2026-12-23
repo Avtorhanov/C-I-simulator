@@ -1226,27 +1226,14 @@ window.makeKomoto3D = function(canvas) {
       const has=o=>{let k=0;(function walk(x){if(x!==o&&x.userData.part)return;if(x.isMesh&&!x.isInstancedMesh&&!x.material.userData?.skip)k=1;else x.children.forEach(walk)})(o);return k};
       const rank=o=>o.userData.chips?0:/^(Корпус|Прочее|Кабели|Панель)/.test(o.userData.part)?2:1;
       return [...g].map(([name,objs])=>({name,objs:objs.filter(has),whole:!!objs[0].userData.whole})).filter(i=>i.objs.length).sort((a,b)=>rank(a.objs[0])-rank(b.objs[0]))}});
-  function home(id=active){swing.stop();const f=(assets[id]||{}).frame||{az:-.5,el:.22};az=f.az;el=f.el;zoom=1;pan=0;dirty=true}
-  function scale(v){zoom=Math.max(.65,Math.min(3.8,zoom*v));dirty=true}
-  let touches=new Map();
-  canvas.onpointerdown=e=>{swing.stop();canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,e)};
-  canvas.onlostpointercapture=e=>touches.delete(e.pointerId);
-  canvas.onpointermove=e=>{
-    const a=touches.get(e.pointerId);if(!a)return;
-    const b=[...touches.values()].find(x=>x!==a);
-    if(b){
-      const dist=u=>Math.hypot(u.clientX-b.clientX,u.clientY-b.clientY);
-      scale(dist(e)/Math.max(1,dist(a)));
-      pan=Math.max(-.42,Math.min(.42,pan+(e.clientY-a.clientY)/canvas.clientHeight/zoom));
-    }else if(e.shiftKey){
-      pan=Math.max(-.42,Math.min(.42,pan+(e.clientY-a.clientY)/canvas.clientHeight/zoom));
-    }else{
-      az-=(e.clientX-a.clientX)*.009;
-      el=Math.min(1.48,Math.max(-1.48,el+(e.clientY-a.clientY)*.008));
-    }
-    touches.set(e.pointerId,e);dirty=true;
-  };
-  canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(-.001*e.deltaY))};
+  function home(id=active){swing.stop();hand.stop();const f=(assets[id]||{}).frame||{az:-.5,el:.22};az=f.az;el=f.el;zoom=1;pan=0;dirty=true}
+  function scale(v){hand.nudge(v)}
+  const slide=(x,y)=>{pan=Math.max(-.42,Math.min(.42,pan+y/canvas.clientHeight/zoom))};
+  const sharp=MachineKit.sharp(),hand=MachineKit.hand(canvas,{
+    grab(){swing.stop()},pan:slide,
+    zoom(v){zoom=Math.max(.65,Math.min(3.8,zoom*v))},
+    turn(a,b){az+=a;el=Math.min(1.48,Math.max(-1.48,el+b))}
+  });
   canvas.ondblclick=()=>home();
   // Подсветка узла в пошаговом сценарии.
   const glowCache=new Map();
@@ -1297,6 +1284,8 @@ window.makeKomoto3D = function(canvas) {
     }
     const pose=swing.step();if(pose){({az,el,zoom,pan}=pose);dirty=true}
     const e=spread.step(mode==='explode');if(spread.active)dirty=true;
+    const led=hand.step();if(led)dirty=true;
+    if(sharp.step(led||!!pose||hand.held||spread.active,Math.min(2,1250/Math.max(w,h,1))))dirty=true;
     if(!w||!h)return;
     const dt=a.t0==null||s.t<a.t0?0:Math.min(.25,s.t-a.t0);a.t0=s.t;
     const live=!e&&!s.paused&&(s.viewID?
@@ -1308,7 +1297,7 @@ window.makeKomoto3D = function(canvas) {
       s.kind==='esd'?[s.o.pSig.toFixed(2),s.o.pPos.toFixed(2),s.o.sensors.map(x=>x.i).join(),s.angle.x.toFixed(4),s.angle.p.toFixed(2)].join():''].join();
     if(!dirty && k===last && !force)return;
     last=k;dirty=false;
-    const dpr=Math.min(window.devicePixelRatio,2,1250/Math.max(w,h));
+    const dpr=sharp.ratio;
     if(canvas.width!==Math.floor(w*dpr)||canvas.height!==Math.floor(h*dpr))renderer.setSize(Math.floor(w*dpr),Math.floor(h*dpr),false);
     const cut=mode==='cut';
     section(cut);for(const section of a.cuts)section(cut);
@@ -1351,7 +1340,7 @@ window.makeKomoto3D = function(canvas) {
     return renderer.info.render;
   }
   const xglass=new T.MeshPhysicalMaterial({color:0x5997dd,transparent:true,opacity:.17,roughness:.32,depthWrite:false});
-  function view(a,b,z,p=0){swing.stop();az=a;el=b;zoom=z;pan=p;dirty=true}
+  function view(a,b,z,p=0){swing.stop();hand.stop();az=a;el=b;zoom=z;pan=p;dirty=true}
   function orbit(k){view(az+(k==='ArrowLeft'?-.13:k==='ArrowRight'?.13:0),Math.max(-1.48,Math.min(1.48,el+(k==='ArrowDown'?-.1:k==='ArrowUp'?.1:0))),zoom,pan)}
   return {inspector,render,home:()=>home(),scale,view,orbit,get active(){return active},invalidate(){marksFor=null;dirty=true}};
 };
