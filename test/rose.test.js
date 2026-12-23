@@ -39,9 +39,9 @@ for(const k of Object.keys(R.specs)){
   A.equal(s.vent[0],k!=='L');
   near(R.step(s,5).h,k==='L'?initial.h:(initial.h+2*R.receiver)/3,.01);
  });
- if(R.flow(k))test(k+' · isolate, bleed, reseal, reconnect',()=>{
+ if(R.manifold(k))test(k+' · isolate, bleed, reseal, reconnect',()=>{
   const s=R.init(k),h=R.read(s).h;
-  R.valve(s,'block',0);s.input=100;near(R.step(s,2).h,h);
+  R.valve(s,'block',0);s.input=k==='CD'?140:100;near(R.step(s,2).h,h);
   R.valve(s,'vent',0);near(R.step(s,4).h,90000);
   R.valve(s,'vent',0);near(R.step(s,2).h,90000);
   R.valve(s,'block',0);near(R.step(s,8).h,R.process(s).hp);
@@ -64,13 +64,13 @@ test('CD · plugged side can vent independently of feed',()=>{
  R.fault(s,'ok');near(R.step(s,8).h,150000);
 });
 
-for(const k of ['CFA','CFC','CFP'])test(k+' · equalize valve, zero trim under static pressure',()=>{
+for(const k of ['CD','CFA','CFC','CFP'])test(k+' · equalize valve, zero trim under static pressure',()=>{
  const s=R.init(k);s.drift=300;const dp=R.process(s).dp;R.step(s,6);near(s.pv,dp+300);
  A.equal(R.trimZero(s),dp+300<=.03*62160);s.trim=0;
  R.valve(s,'block',1);R.valve(s,'equal');let r=R.step(s,12);
  near(r.h,r.l);near(r.h,r.hp);near(s.pv,300);A(R.trimZero(s));
  R.valve(s,'equal');R.valve(s,'block',1);r=R.step(s,14);near(r.l,r.lp);near(s.pv,dp);
 });
-test('equalize valve exists only on the flowmeter manifold',()=>{
- for(const k of ['CD','L']){const s=R.init(k);R.valve(s,'equal');A.equal(s.eq,false)}
+test('у 3051L нет вентильного блока',()=>{
+ for(const k of ['L']){const s=R.init(k);R.valve(s,'equal');A.equal(s.eq,false)}
 });

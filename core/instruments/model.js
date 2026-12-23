@@ -17,6 +17,8 @@ const Rose = (()=>{
   CFP:['Расход · 1195','Встроенная диафрагма',16000]
  };
  const flow=k=>k.startsWith('CF');
+ // Трёхвентильный блок (две отсечки и уравнительный) есть у всех исполнений, кроме фланцевого 3051L.
+ const manifold=k=>k!=='L';
  function transfer(x,root){
   if(!root||x<=.006)return x;
   if(x>=.008)return Math.sqrt(x);
@@ -26,7 +28,7 @@ const Rose = (()=>{
  const current=(x,root)=>Math.max(3.9,Math.min(20.8,4+16*transfer(x,root)));
  function process(s){
   const lp=s.base*1000;
-  const dp=flow(s.k)?s.span*(s.input/100)**2:s.k==='L'?rho*g*s.input:s.input*1000-lp;
+  const dp=flow(s.k)?s.span*(s.input/100)**2*(s.gain||1):s.k==='L'?rho*g*s.input:s.input*1000-lp;
   return {hp:lp+dp,lp,dp};
  }
  // Lumped conductance / compliance [s^-1], classroom circuit, not valve Cv.
@@ -48,12 +50,12 @@ const Rose = (()=>{
  // Уравнительный вентиль трёхвентильного блока соединяет камеры HP и LP за отсечными вентилями.
  function valve(s,type,i){
   if(type==='equal'){
-   if(!flow(s.k))return;
+   if(!manifold(s.k))return;
    s.pressure=ports(s);s.eq=!s.eq;s.dynamic=[true,true];
    return;
   }
   if(![0,1].includes(i)||!['vent','block'].includes(type))return;
-  if((type==='block'&&!flow(s.k))||(s.k==='L'&&i===0))return;
+  if((type==='block'&&!manifold(s.k))||(s.k==='L'&&i===0))return;
   s.pressure=ports(s);
   s[type][i]=!s[type][i];
   s.dynamic[i]=true;
@@ -122,6 +124,6 @@ const Rose = (()=>{
   }
   return read(s);
  }
- return {specs,flow,init,valve,trimZero,receiver,blocked,profile,bow,source,process,ports,fault,step,read,current,transfer};
+ return {specs,flow,manifold,init,valve,trimZero,receiver,blocked,profile,bow,source,process,ports,fault,step,read,current,transfer};
 })();
 if(typeof module!=='undefined')module.exports=Rose;

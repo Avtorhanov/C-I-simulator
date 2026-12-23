@@ -281,12 +281,12 @@ function capPatch(m, capColor, capRough = 0.38, capMetal = null) {
       if (labCap) {
         float hs = dot(labHit, vec3(0.7071, 0.7071, 0.0)) / uHatch;
         float hl = smoothstep(0.0, 0.08, abs(fract(hs) - 0.5) - 0.42);
-        diffuseColor.rgb = uCapColor * (0.84 + 0.16 * hl);
+        diffuseColor.rgb = uCapColor * (0.84 + 0.16 * hl) * (abs(labN.y) > 0.5 ? 0.5 : 1.0);
       }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (labCap) roughnessFactor = uCapRough;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (labCap) metalnessFactor = uCapMetal;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      if (labCap) { vec3 nw = normalize(-labN); normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); if (dot(normal, normalize(vViewPosition)) > 0.0) normal = -normal; }`)
+      if (labCap) { vec3 nw = normalize(-labN); normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); if (dot(normal, normalize(vViewPosition)) > 0.0) normal = -normal; if (abs(labN.y) > 0.5) normal = -normal; }`)
     if (m.userData.extraShader) m.userData.extraShader(sh)
   }
   m.customProgramCacheKey = () => 'labcap' + (m.userData.extraKey || '')

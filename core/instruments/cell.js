@@ -6,13 +6,23 @@ const RoseCell=(()=>{
  const ink='#16222b',white='#f4f8fa';
  // Среда: тело, тень у стенки и блик. Тона приглушены под металл сечения.
  const OIL=['#2fae9c','#14655b','#8fe6d8'],HP=['#e59a3a','#8f520f','#ffd9a0'],LP=['#4794d6','#174f86','#b4dcff'],SEAL=['#9a7fd0','#4d3585','#d9caff'];
+ // Цвет камеры по давлению, как у каналов узла: янтарный — давление HP, синий — LP, серый — сброшено.
+ const mix=(a,b,x)=>'#'+[1,3,5].map(j=>Math.round(parseInt(a.substr(j,2),16)*(1-x)+parseInt(b.substr(j,2),16)*x).toString(16).padStart(2,'0')).join('');
+ const NONE=['#66747e','#2b353c','#a9b5bd'];
+ function tint(s,r,i,p=i?r.l:r.h){
+  const top=Math.max(r.hp,r.lp),low=Math.min(r.hp,r.lp),gap=top-low,sure=Math.min(1,gap/(.02*s.span)),side=i?0:1;
+  const x=side+(Math.max(0,Math.min(1,(p-low)/Math.max(gap,1)))-side)*sure,gone=p<low-1?Math.min(1,(low-p)/Math.max(1,low-Rose.receiver))*.9:0;
+  return LP.map((v,j)=>mix(mix(v,HP[j],x),NONE[j],gone));
+ }
  // Equal swept volumes: ∫w·2πr dr = πR²w₀/3 for this profile.
  const isolate=(u,d,w)=>25+Rose.profile(u)*(-d*5.6*(13/14)**2*w+.48*Math.cos(8*Math.PI*u));
  const center=(u,w)=>5.6*w*Rose.profile(u);
  function pick(x,y,k){
   const a=Math.abs(x);
+  // У узлов со своим файлом всё ниже камеры процесса рисует узел.
+  if(globalThis.RoseUnits?.[k]&&(y<13.4||y<25&&Math.abs(a-27)>14||y<33&&a>47.5))return null;
   if(a>94||y>68||y< -25)return null;
-  if(y<0)return !Rose.flow(k)?'primary':a>=19?'block':a<12&&y>-22?'equal':'primary';
+  if(y<0)return 'primary';
   if(a>42&&y<24&&!(k==='L'&&x<0))return 'vent';
   if(y<20)return 'process';
   if(y<30&&a>10)return 'isolator';
@@ -22,15 +32,15 @@ const RoseCell=(()=>{
  }
  function stamp(s,r){
   const draining=s.vent.some((v,i)=>v&&[r.h,r.l][i]>Rose.receiver+1);
-  return [s.k,s.paused,s.focus,s.fault,s.vent,s.block,s.eq,Math.round(r.h),Math.round(r.l),draining?Math.floor(s.clock*24):0].join();
+  return [s.k,s.paused,s.focus,s.fault,s.vent,s.block,s.eq,Math.round(r.h),Math.round(r.l),Math.round(r.hp),Math.round(r.lp),s.opt,draining?Math.floor(s.clock*24):0].join();
  }
- function draw(g,s,r){
-  const w=Rose.bow(r.cell,s.span),flow=Rose.flow(s.k),focus=s.focus;
+ // band — полоса фланца под модулем для 2D-схемы: в 3D на её месте настоящее тело узла.
+ function draw(g,s,r,band=false){
+  const w=Rose.bow(r.cell,s.span),unit=!!globalThis.RoseUnits?.[s.k],focus=s.focus;
   const scale=g.canvas.width/192;
   g.setTransform(scale,0,0,-scale,96*scale,70*scale);
   g.clearRect(-96,-26,192,96);
   g.lineJoin='round';g.lineCap='round';
-  const cd=s.k==='CD',wide=cd?80:51.5,low=cd?-10:flow?-22.6:0;
   function trace(points,close){g.beginPath();for(const [x,y] of points)g.lineTo(x,y);if(close)g.closePath()}
   function path(points,fill,stroke,width=1){
    trace(points,!!fill);
@@ -79,33 +89,26 @@ const RoseCell=(()=>{
    path(pts,null,focus===key?'#ffe98a':'#e9eef1',1.05);
   }
   solid([[-47.5,25],[-47.5,54],[-36,66.6],[36,66.6],[47.5,54],[47.5,25]],CAST);
-  solid([[-wide,low],[-wide,25],[wide,25],[wide,low]],s.k==='L'?CAST:STEEL,{dir:-1});
+  if(!unit)solid([[-51.5,0],[-51.5,25],[51.5,25],[51.5,0]],CAST,{dir:-1});
+  else if(band)solid([[-51.5,11],[-51.5,25],[51.5,25],[51.5,11]],STEEL,{dir:-1});
   // Обойма ёмкостной ячейки вварена в модуль.
   solid([[-15.5,35.5],[-15.5,62.5],[-12.5,65],[12.5,65],[15.5,62.5],[15.5,35.5],[12.5,33],[-12.5,33]],['#a9b3ba','#cbd3d8','#b3bcc2'],{dir:-1,hatch:.1});
   const boundary=curve(u=>[center(u,w),49+13*u]),face=u=>1.5+6.4*(1-u*u);
   for(let i=0;i<2;i++){
-   const d=i*2-1,seal=s.k==='L'&&!i,c=seal?SEAL:i?LP:HP;
+   const d=i*2-1,seal=s.k==='L'&&!i,c=seal?SEAL:unit?tint(s,r,i):i?LP:HP;
    const pressure=i?r.l:r.h,vent=s.vent[i],stop=s.block[i];
    g.save();g.scale(d,1);
    // Вентиль в сечении: корпус, сальник, шпиндель с конусом на седле.
-   function needle(y,seat,open,key){
-    const venting=key==='vent',shift=open?9:0,tip=seat+shift,outlet=seat+4,far=venting&&cd,box=far?80:51.5;
+   function needle(y,seat,open){
+    const key='vent',shift=open?9:0,tip=seat+shift,outlet=seat+4,end=76,pack=57.5;
     // Выход стоит за седлом: при закрытом конусе среда до него не доходит.
-    const after=venting&&!open?hollow:c;
-    if(venting)solid(far?[[80,y-9],[80,y+9],[93,y+9],[93,y-9]]:[[51.5,y-8.4],[51.5,y+8.4],[64,y+8.4],[64,y+6.4],[70,y+6.4],[70,y-6.4],[64,y-6.4],[64,y-8.4]],STEEL,{key,round:.8});
-    else{
-     solid([[51.5,y-11.4],[51.5,y+11.4],[66,y+11.4],[66,y+9.2],[75,y+9.2],[75,y+7.4],[81,y+7.4],[81,y-7.4],[75,y-7.4],[75,y-9.2],[66,y-9.2],[66,y-11.4]],STEEL,{key,round:.8});
-     path([[81,y-8.2],[86.5,y-8.2],[86.5,y+8.2],[81,y+8.2]],ramp(0,y-8,0,y+8,'#071f70','#2f5ce8','#0a2a95'),ink,.4);
-    }
-    const end=venting?(far?84:76):85;
+    const after=open?c:hollow;
+    solid([[51.5,y-8.4],[51.5,y+8.4],[64,y+8.4],[64,y+6.4],[70,y+6.4],[70,y-6.4],[64,y-6.4],[64,y-8.4]],STEEL,{key,round:.8});
     // Расточка под шпиндель, резьба и набивка сальника.
     path([[seat-.5,y+1.6],[seat+3,y+3.7],[end,y+3.7],[end,y-3.7],[seat+3,y-3.7],[seat-.5,y-1.6]],'#2a3740');
-    if(venting)bore([[outlet,y],[outlet,far?-9.6:y-9.6]],after,3.4,'butt');
-    else bore([[outlet,y],[outlet,y+6],[27,y+6],[27,1]],c,3.8);
+    bore([[outlet,y],[outlet,y-9.6]],after,3.4,'butt');
     bore([[seat+1,y],[outlet+1.5,y]],after,4.6);
-    const start=venting?31:20;
-    bore([[start,y],[seat-.4,y]],c,3.6);
-    const pack=box+(far?4:venting?6:13);
+    bore([[31,y],[seat-.4,y]],c,3.6);
     return ()=>{
     for(const e of [-1,1]){
      path([[pack,y+e*2.5],[pack+5.5,y+e*2.5],[pack+5.5,y+e*5],[pack,y+e*5]],'#e4e1d4',ink,.3);
@@ -115,16 +118,10 @@ const RoseCell=(()=>{
     path([[end-4+shift,y-3.6],[end+shift,y-3.6],[end+shift,y+3.6],[end-4+shift,y+3.6]],open?'#4fd1a5':'#46535c',ink,.4);
     };
    }
-   const v=cd?9:13;
    const stems=[];
-   if(!seal)stems.push(needle(v,cd?66:50,vent,'vent'));
-   if(flow){
-    stems.push(needle(-11,28,!stop,'block'));
-    bore([[27,-24],[20,-17],[20,-11],[24,-11]],c,3.8);
-   }
-   bore([[27,flow?-5:low-.4],[27,16]],c,5.2,flow?'round':'butt');
-   if(flow)bore([[27,-1],[27,-5],[32,-5]],c,3.8);
-   if(!seal)bore([[27,v],[cd?60:46,v]],c,3.6);
+   if(!seal&&!unit)stems.push(needle(13,50,vent));
+   if(!unit||band)bore([[27,unit?10.8:-.4],[27,16]],c,5.2,'butt');
+   if(!seal&&!unit)bore([[27,13],[46,13]],c,3.6);
    flush();stems.forEach(f=>f());
    // Приварная обойма разделителя и уплотнение по стыку с фланцем.
    for(const x of [10.6,43.4]){g.beginPath();g.arc(x,24.2,1.5,0,7);g.fillStyle='#11181d';g.fill();g.strokeStyle='#55626b';g.lineWidth=.3;g.stroke()}
@@ -133,12 +130,12 @@ const RoseCell=(()=>{
    const bowl=curve(u=>[27+14*u,25-11.4*Math.pow(1-u*u,.72)]),cup=curve(u=>[27+14*u,25.5+7.6*(1-u*u)]);
    path([...bowl,...back],ramp(0,13.6,0,28,c[1],c[0],c[2]),ink,.5);
    path([...cup,...back],ramp(0,23,0,33,OIL[0],OIL[0],OIL[1]),ink,.5);
-   path([[27,10],[27,16.6]],null,c[0],3.9);
-   if(!seal){
+   if(!unit||band)path([[27,unit?12:10],[27,16.6]],null,c[0],3.9);
+   if(!seal&&!unit){
     if(!s.paused&&vent&&pressure>Rose.receiver+1){
-     const speed=2+10*Math.min(1,(pressure-Rose.receiver)/10000),x=cd?70:54;
-     arrow(x,(cd?6:10)-(s.clock*speed)%7,0,-5,white,1.5);
-     arrow(cd?44:37,v,8,0,white,1.4);
+     const speed=2+10*Math.min(1,(pressure-Rose.receiver)/10000);
+     arrow(54,10-(s.clock*speed)%7,0,-5,white,1.5);
+     arrow(37,13,8,0,white,1.4);
     }
    }
    // Капилляр с маслом до измерительной ячейки.
@@ -157,16 +154,8 @@ const RoseCell=(()=>{
    arrow(27,14.5,0,5,white,1.35);
    arrow(27,34.4,0,5.6,white,1.2);
    arrow(20,49,-6.4,0,white,1.2);
-   if(s.fault===(i?'lp':'hp')){path([[23.6,2.5],[30.4,2.5]],null,'#e2382d',2.6)}
+   if(!unit&&s.fault===(i?'lp':'hp')){path([[23.6,2.5],[30.4,2.5]],null,'#e2382d',2.6)}
    g.restore();
-  }
-  if(flow){
-   // Уравнительный вентиль: ось направлена к зрителю, между камерами после отсечных вентилей.
-   for(const d of [-1,1])bore([[d*20,-14],[d*5,-14]],d<0?HP:LP,3.2);
-   flush();
-   g.beginPath();g.arc(0,-14,6.4,0,7);g.fillStyle=ramp(-5,-20,5,-8,'#7d8890','#eef2f4');g.fill();g.strokeStyle=focus==='equal'?'#ffe98a':ink;g.lineWidth=focus==='equal'?.9:.45;g.stroke();
-   g.beginPath();g.arc(0,-14,4,0,7);g.fillStyle=s.eq?'#4fd1a5':'#3a4750';g.fill();g.lineWidth=.35;g.strokeStyle=ink;g.stroke();
-   if(s.eq)path([[-6,-14],[6,-14]],null,r.h>=r.l?HP[0]:LP[0],2.6);else path([[0,-17.4],[0,-10.6]],null,white,1.2);
   }
   g.setLineDash([1.1,1.5]);path([[0,36.5],[0,61.5]],null,'#e6fffaa0',.4);g.setLineDash([]);
   membrane(boundary,'membrane');
@@ -176,5 +165,5 @@ const RoseCell=(()=>{
    arrow(-sign*6.6,49,sign*(5.6+Math.abs(center(0,w))),0,'#ffe37a',1.5);
   }
  }
- return {draw,stamp,pick,center,isolate};
+ return {draw,stamp,tint,pick,center,isolate};
 })();

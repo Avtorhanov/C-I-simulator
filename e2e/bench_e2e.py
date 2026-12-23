@@ -114,20 +114,34 @@ def instrument(page,unit):
     assert page.inner_text('#title') == 'Rosemount '+unit
     assert page.is_disabled('#three') == FALLBACK
     details(page,'Плата электроники')
-    for w,h in [(320,568),(390,844),(844,390),(1280,800),(390,844)]:
+    for w,h in [(320,568),(360,780),(412,915),(430,932),(844,390),(1280,800),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(unit,w)
     if not FALLBACK:
         page.click('#quick [data-q="labels"]')
         for mode in ('cut','xray','explode','solid'):
             page.click(f'#quick [data-q="{mode}"]')
+            if mode=='cut' and unit!='3051L':
+                # Свои плоскости разреза у каждого прибора.
+                cuts=page.locator('#cuts button')
+                assert cuts.count()>=6,unit
+                for i in range(cuts.count()):
+                    cuts.nth(i).click()
+                    assert cuts.nth(i).get_attribute('aria-pressed')=='true'
+                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(unit,'cuts')
     page.click('#full')
     assert page.is_visible('#increase') and page.is_hidden('#drive')
     page.click('#full')
     page.click('#quick [data-q="two"]')
     assert page.is_visible('#scheme') and page.is_visible('#diagram')
     assert page.is_visible('#v0') == (unit!='3051L')
-    assert page.is_visible('#b0') == unit.startswith('3051CF')
+    assert page.is_visible('#b0') == (unit!='3051L')
+    if unit!='3051L':
+        # Касание вентиля на схеме переключает его.
+        for v in ('eq','b0'):
+            for on in ('true','false'):
+                page.locator(f'#scheme [data-valve="{v}"]').click()
+                assert page.locator('#'+v).get_attribute('aria-pressed')==on,(unit,v)
     if unit.startswith('3051CF'):
         lines=page.locator('#scheme [data-tracer]')
         lines.first.wait_for(state="attached",timeout=6000)
@@ -141,7 +155,7 @@ def instrument(page,unit):
         feed(page,50)
         lines.first.wait_for(state='attached')
     page.select_option('#part','oil')
-    assert 'силиконовое' in page.inner_text('#description')
+    assert 'силиконов' in page.inner_text('#description')
     page.click('#v1')
     page.wait_for_function("document.querySelector('#lp').innerText.startsWith('LP 93,33')")
     if not FALLBACK:
@@ -164,7 +178,7 @@ def instrument(page,unit):
     task('4 / 4')
     page.select_option('#fault','ok')
     task('пройдена')
-    if unit.startswith('3051CF'):
+    if unit!='3051L':
         # Подстройка нуля под давлением: трёхвентильный блок.
         page.click('#zeroPractice')
         for step,button in [('1 / 5','#b1'),('2 / 5','#eq'),('3 / 5','#zero'),('4 / 5','#eq'),('5 / 5','#b1')]:

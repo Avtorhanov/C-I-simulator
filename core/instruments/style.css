@@ -72,3 +72,6 @@ nav{gap:3px}#marks b{font-size:10px}
 #mountInfo{font-size:13px;margin:6px 0 0}.big #mountInfo{display:none}
 #detail.outside :is(.legend,#description,#source,.line){display:none}
 .actions{flex-wrap:wrap}
+#cuts{margin-bottom:8px;flex-wrap:wrap}#cuts button{flex:1 1 auto;white-space:nowrap}
+#facts{display:block;margin:-6px 0 12px;color:var(--ink);line-height:1.45}
+#optRow{margin-top:8px}
