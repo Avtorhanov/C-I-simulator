@@ -2,7 +2,8 @@
 const fs=require('node:fs'),path=require('node:path');
 const read=p=>fs.readFileSync(path.resolve(__dirname,'..',p),'utf8');
 let catalog=read('index.html').replace(/<link [^>]+>/g,'')
- .replace('</head>',()=>'<style>'+read('core/theme.css')+'</style></head>')
+ .replace('<script src="core/actions.js"></script>',()=>'<script>'+read('core/actions.js')+'</script>')
+ .replace('</head>',()=>'<style>'+read('core/theme.css')+read('core/actions.css')+'</style></head>')
  .replace(/function unavailable\(\)[\s\S]*?<\/script>/,"statusEl.textContent='Автономная версия';statusEl.dataset.ok='';</script>");
 for(const item of JSON.parse(read('units/index.json'))){
  const file='icons/units/'+item.id+'.webp';

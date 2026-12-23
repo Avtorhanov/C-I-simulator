@@ -513,6 +513,101 @@ def catalog(page,url):
     assert page.locator('a[data-id="ts800"] .tag').count()==0 and page.inner_text('[data-dir="valves"]').startswith('Клапаны')
     print('✓ Каталог: папки, теги, названия',flush=True)
 
+def hold(page,target):
+    """Долгое нажатие пальцем: настоящие касания, затем меню."""
+    box=page.locator(target).first
+    box.scroll_into_view_if_needed()
+    # Во время перехода между страницами касания достаются слою анимации.
+    page.wait_for_timeout(300)
+    r=box.bounding_box()
+    cdp=page.context.new_cdp_session(page)
+    cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':r['x']+r['width']/2,'y':r['y']+r['height']/2}]})
+    page.wait_for_selector('.ciMenu[open]')
+    cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+    cdp.detach()
+
+def pick(page,text):
+    page.locator('.ciMenu[open] button',has_text=text).first.click()
+
+def fill(page,value,everywhere=False):
+    page.fill('.ciForm[open] input:not([type=checkbox])',value)
+    if everywhere:
+        page.check('.ciForm[open] input[type=checkbox]')
+    page.click('.ciForm[open] .main')
+    page.wait_for_selector('.ciForm',state='detached')
+
+def names(page,url):
+    """Удержание: карточка, раздел, заголовок, подпись; названия переживают перезагрузку."""
+    page.click('[data-dir="all"]')
+    hold(page,'[data-dir="valves"]')
+    pick(page,'Переименовать раздел')
+    page.fill('#f_name','Арматура')
+    page.click('#catOk')
+    assert page.inner_text('[data-dir="valves"]').startswith('Арматура')
+    page.click('[data-dir="all"]')
+    for item,field,value,where in [('Изменить тип','type','Регулятор','.type'),('Изменить описание','desc','Стоит на площадке 3','.copy p'),('Изменить тег','tag','PV-12','.tag')]:
+        hold(page,'a[data-id="ts800"]')
+        assert page.url.startswith(url) and 'units/' not in page.url
+        pick(page,item)
+        page.fill('#f_'+field,value)
+        page.click('#catOk')
+        assert page.text_content('a[data-id="ts800"] '+where)==value
+    page.click('a[data-id="ts800"]')
+    page.wait_for_selector('#commandsBtn')
+    hold(page,'.modelPicker summary')
+    pick(page,'Изменить название прибора')
+    fill(page,'Позиционер печи')
+    assert page.text_content('#model')=='PV-12 · Позиционер печи'
+    hold(page,'#chartDrawer summary')
+    pick(page,'Изменить название')
+    fill(page,'Тренд',True)
+    page.goto('about:blank')
+    page.goto(url+'units/lab/index.html#samson')
+    page.wait_for_selector('#commandsBtn')
+    assert page.locator('summary',has_text='Тренд').count()==1
+    for w,h in [(360,780),(412,915),(430,932),(390,844)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),('names',w)
+    hold(page,'#chartDrawer summary')
+    pick(page,'Сбросить все подписи')
+    page.click('.ciForm[open] .bad')
+    page.wait_for_selector('.ciForm',state='detached')
+    assert page.locator('summary',has_text='Тренд').count()==0
+    page.goto(url+'index.html')
+    page.click('[data-dir="all"]')
+    hold(page,'a[data-id="ts800"]')
+    assert 'Позиционер печи' in page.inner_text('.ciMenu[open]')
+    pick(page,'Вернуть исходную карточку')
+    hold(page,'[data-dir="valves"]')
+    pick(page,'Переименовать раздел')
+    page.click('#catReset')
+    assert page.evaluate("JSON.stringify(Cat.state())")=='{"dirs":[],"names":{},"items":{}}'
+    print('✓ Удержание: названия, теги, типы, подписи',flush=True)
+
+def order(page,text,result):
+    page.click('#commandsBtn')
+    if page.locator('.ciNote button').count():
+        page.click('.ciNote button')
+    page.locator('.ciSheet .cmd',has_text=text).first.click()
+    if page.locator('.ciAsk .main').count():
+        page.click('.ciAsk .main')
+    page.wait_for_function("([t,r])=>{const x=document.querySelector('.ciToast')?.textContent||'';return x.includes(t)&&x.includes(r)}",arg=[text,result])
+    page.wait_for_selector('.ciSheet',state='detached')
+
+def commands(page,url):
+    """Команды: калибровка и тест доходят до конца, урок их не пропускает."""
+    for path,todo in {'lab/index.html#samson':[('Инициализация MAX','завершена')],'lab/index.html#sov':[('Подать 24 В','задано 24 В')],
+        'gas/index.html#atom':[('Токовый выход 12 мА','концентрацию')],'instruments/index.html#CD':[('50 %','задано 50 %')],
+        'drives/esd-ball-rp/index.html':[('Частичный ход PST','PST не готов'),('Открыть','открыт, ход')],'communicators/sg004a.html':[('12 мА','12,00 мА')]}.items():
+        page.goto('about:blank')
+        page.goto(url+'units/'+path)
+        page.wait_for_selector('#commandsBtn')
+        for text,result in todo:
+            order(page,text,result)
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),path
+    page.goto(url+'index.html')
+    print('✓ Команды стендам',flush=True)
+
 def quick(page):
     # Миниатюры режимов на весь экран: переключают вид, открывают «Детали», скрываются и возвращаются.
     first=page.get_attribute('#quick [aria-pressed="true"]','data-q')
@@ -627,6 +722,8 @@ def run(browser, url):
     assert f'{len(TODO)} из {len(ITEMS)}' in page.inner_text('#progress')
     if PART[0]==1:
         catalog(page,url)
+        names(page,url)
+        commands(page,url)
     for unit in UNITS+['instruments','gas','communicators']:
         page.goto(url+'units/'+unit+'/?offline')
         target='#view' if unit=='communicators' else '#stage'

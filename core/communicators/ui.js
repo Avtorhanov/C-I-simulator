@@ -922,8 +922,12 @@
   try {
     const skin = JSON.parse(localStorage.getItem('cis.skin') || '"navy"');
     if (skin) document.documentElement.dataset.skin = skin;
-    const meta = JSON.parse(localStorage.getItem('cis.catalog') || '{}').items?.trex;
-    if (meta) $('title').textContent = [meta.tag, meta.title || 'AMS Trex'].filter(Boolean).join(' · ');
+    const naming = () => {
+      const meta = JSON.parse(localStorage.getItem('cis.catalog') || '{}').items?.trex || {};
+      $('title').textContent = [meta.tag, meta.title || 'AMS Trex'].filter(Boolean).join(' · ');
+    };
+    addEventListener('cis:catalog', naming);
+    naming();
   } catch {}
   for (let [id, name, k] of [
     ['reset', 'Сброс', 'reset'],

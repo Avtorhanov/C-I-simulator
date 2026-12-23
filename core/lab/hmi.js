@@ -62,6 +62,17 @@ function startTune(short=false){
  if(!allow())return;
  H.short=short;H.mode='cal';H.at=s.t;H.stage=5;H.locked=true;H.max=0;H.min=1;H.low=1;H.stack=[]
 }
+// Команды стенда для ASD-5000. Путь меню открыт так же, как после входа кнопками.
+const asdCommands=()=>{
+ const tests=i=>{H.stack=[{name:'ROOT',i:5},{name:'TEST',i}];H.locked=false},cal=()=>['cal','end'].includes(H.mode);
+ return [
+  {g:'Калибровка',t:'Автокалибровка',note:'ROTARY, SINGLE, CAL-1',move:1,go(){Object.assign(config,{TYPE:'ROTARY',ACT:'SINGLE',CAL:'CAL-1'});startTune()},busy:cal},
+  {g:'Калибровка',t:'Калибровка STA/END',note:'Только ноль и конец хода',move:1,go:()=>startTune(true),busy:cal},
+  {g:'Тесты',t:'Ступенчатый тест',note:'Ступень 10 %, интервал 10 с. Остановка — «Вернуть в RUN»',move:1,go(){tests(0);config.CMD=10;config.TIME=10;startTest()},end:()=>'тест идёт'},
+  {g:'Тесты',t:'Проверка монтажа INSTALL',note:'Ent на панели подтверждает каждый упор',move:1,go(){tests(1);H.mode='install';H.idx=0;H.at=s.t},end:()=>'дождитесь упора и нажмите Ent'},
+  {g:'Настройка',t:'Вход '+(config.INPUT==='4-20mA'?'20-4mA':'4-20mA'),note:'Сейчас '+config.INPUT,move:1,go(){config.INPUT=config.INPUT==='4-20mA'?'20-4mA':'4-20mA';log('INPUT '+config.INPUT)},end:()=>'INPUT '+config.INPUT}];
+};
+function startTest(){H.mode='test';H.sp=0;H.at=s.t;H.dir=1;H.steps=0;H.autosteps=0;H.reached=H.test=false}
 function finishEdit(){
  let k=H.field,v=H.draft;
  if(k==='LIN/SHA'){config[k]=v;if(v==='SHAPE')return edit('SHAPE');if(v==='USER')return push('USER')}
@@ -71,7 +82,7 @@ function finishEdit(){
  if(k==='CAL'){if(H.job==='cal'&&v!=='CAL-1')return err('Для этого задания выбран обычный режим CAL-1.');config.CAL=v;return startTune()}
  if(k==='INPUT'&&v!==config.INPUT){if(H.job==='inv'&&v!=='20-4mA')return err('Для задания нужен обратный вход 20-4mA.');if(!allow())return}
  if(k==='CMD'){if(H.job==='test'&&v!==10)return err('Проверьте размер ступени. Требуется 10 %.');config.CMD=v;return edit('TIME')}
- if(k==='TIME'){if(H.job==='test'&&v!==10)return err('Требуется интервал 10 секунд.');if(!allow())return;config.TIME=v;H.mode='test';H.sp=0;H.at=s.t;H.dir=1;H.steps=0;H.autosteps=0;H.reached=H.test=false;return}
+ if(k==='TIME'){if(H.job==='test'&&v!==10)return err('Требуется интервал 10 секунд.');if(!allow())return;config.TIME=v;startTest();return}
  if(k==='HARTADD'){
   if(!H.offline)return err('Сеанс HART активен. Отключите обмен на стенде до записи.');
   if(H.job==='hart'&&v!==0)return err('Адрес должен быть 00. Запись отменена тренажёром.');

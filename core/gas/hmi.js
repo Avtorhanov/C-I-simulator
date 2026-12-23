@@ -384,13 +384,46 @@ const GasHmi=(()=>{
  }
 
  function drop(s){
-  const h=s.h;for(const n of h.stack.splice(0).reverse())n.leave?.();
+  const h=s.h;if(h.remote)stopRemote(s,{bad:'прервана'});for(const n of h.stack.splice(0).reverse())n.leave?.();
   h.view='main';h.edit=h.ask=h.note=h.svc=null;h.open=false;h.key=null;h.sleep=false;h.seq='';release(s);
  }
  function power(s,on){
   if(on===s.power)return;
   drop(s);s.pc.mode=null;s.pc.wait=0;if(!on&&s.pc.stage!=='off'){s.pc.stage='off';s.pc.msg='Связь потеряна'}
   G.power(s,on);log(s,'power',{on});
+ }
+ // ---------- Команда с пульта стенда: стенд сам подаёт газ, ждёт 30 с и сохраняет результат.
+ // Расчёт нуля и чувствительности тот же, что у калибровки из меню.
+ const WAIT=30;
+ function remote(s,k,arg){
+  const h=s.h;h.result=null;
+  if(!live(s))return {bad:'прибор ещё не в режиме измерения'};
+  if(h.view!=='main'||h.svc||h.note||h.ask||h.edit||h.remote||s.pc.on)return {bad:'прибор занят, вернитесь в режим измерения'};
+  if(k==='display'){displayTest(s);return}
+  const ch=k==='zero'?s.channels.map((c,i)=>i):[s.chosen];
+  h.remote={k,ch,t:0,arg};
+  if(k==='relay'){s.relayTest={fault:true,p1:true,p2:true};return}
+  if(k==='amp'){s.channels[s.chosen].force=arg;return}
+  service(s,k,ch);
+  G.feed(s,k==='zero'?'png':'pgs',k==='zero'?0:arg);
+  if(!s.led)ask(s,{q:k+'-wait',live:ch,opts:['ОТМЕНА','СОХРАНИТЬ'],min:WAIT,cancel:()=>stopRemote(s,{bad:'отменена на приборе'}),pick:i=>{if(i)saveRemote(s);else stopRemote(s,{bad:'отменена на приборе'})}});
+ }
+ function stopRemote(s,result){
+  const r=s.h.remote;s.h.remote=null;s.h.result=result;
+  if(r.k==='relay')s.relayTest=null;
+  if(r.k==='zero'||r.k==='span'){s.h.ask=null;G.feed(s,'air',0,r.ch[0])}
+  release(s);
+ }
+ function saveRemote(s){
+  const {k,ch,arg}=s.h.remote,ok=ch.map(i=>k==='zero'?G.zero(s.channels[i]):G.span(s.channels[i],arg)).every(Boolean);
+  log(s,k,{ch,ok,gas:s.feed,wait:s.h.remote.t,conc:[arg],via:'remote'});
+  stopRemote(s,ok?'завершена':{bad:'сигнал не похож на поданный газ'});
+ }
+ function stepRemote(s,dt){
+  const r=s.h.remote;r.t+=dt;
+  if(r.k==='relay'){if(r.t>=5)stopRemote(s,'реле возвращены в работу')}
+  else if(r.k==='amp'){if(r.t>=6)stopRemote(s,'выход снова показывает концентрацию')}
+  else if(r.t>=WAIT)saveRemote(s);
  }
  // Вызывается после Gas.step с тем же dt.
  function step(s,dt){
@@ -401,12 +434,13 @@ const GasHmi=(()=>{
   h.slide=Math.max(0,h.slide-dt);
   if(h.note){h.note.t-=dt;if(h.note.t<=0){const f=h.note.then;h.note=null;f?.()}}
   if(h.ask)h.ask.t+=dt;
-  if(h.view==='test'){h.testT+=dt;if(h.testT>7){h.view='menu';log(s,'dtest')}}
+  if(h.view==='test'){h.testT+=dt;if(h.testT>7){h.view=h.stack.length?'menu':'main';log(s,'dtest')}}
   // Удержание «вниз» в режиме измерения: вход в калибровку нуля после того, как ключ убран.
   if(!s.dual&&!h.svc&&!s.pc.mode&&h.view==='main'&&h.key==='D'&&h.held>=2&&!h.fired){h.fired=true;h.after='zero'}
   if(h.after&&!h.key){h.after=null;phase(s,'enter',3)}
   if(!s.dual)stepMagnet(s,dt);
   if(s.led)stepPc(s,dt);
+  if(h.remote)stepRemote(s,dt);
   h.idle=h.key||h.ask||h.note||h.svc?0:h.idle+dt;
   // 2 минуты без ключа — выход в измерение. Идущая процедура не прерывается.
   if(h.view!=='main'&&h.view!=='test'&&h.idle>120&&!h.stack.at(-1)?.trim){drop(s);log(s,'timeout')}
@@ -442,6 +476,6 @@ const GasHmi=(()=>{
   const v=h.svc&&{enter:'ВХОД В КАЛИБРОВКУ',zero:'КАЛИБРОВКА НУЛЯ',span:'КАЛИБРОВКА ДИАПАЗОНА',save:h.svc.ok?'СОХРАНЕНИЕ':'ОШИБКА КАЛИБРОВКИ',exit:'ВЫХОД'}[h.svc.k];
   return {k:'main',rows,service:v||'',info:s.set.info==='ВКЛ'?'Iout '+r.results[0].current.toFixed(2)+' мА':'',...top};
  }
- return {init,down,up,step,screen,power,pc,items,drop,PC_ADDR};
+ return {init,down,up,step,remote,screen,power,pc,items,drop,PC_ADDR};
 })();
 if(typeof module==='object')module.exports=GasHmi;

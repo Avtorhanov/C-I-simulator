@@ -10,6 +10,8 @@
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="core/theme.css">
+<link rel="stylesheet" href="core/actions.css">
+<script src="core/actions.js"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--f-ui)}
@@ -72,6 +74,7 @@ footer{border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-s
 #catFields .note{font-size:12px;margin-top:4px}
 #catErr{color:var(--wire);min-height:1.2em;margin:8px 0 0}
 .dlgBtns{display:flex;gap:6px;margin-top:12px}.dlgBtns button{flex:1}
+#holdHint{display:block;margin-bottom:8px;color:var(--ink)}
 #catOk{background:var(--fluid);color:var(--bg);border-color:transparent}
 </style></head>
 <body>
@@ -86,7 +89,7 @@ footer{border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-s
 <h1>Учебные стенды <span id="total" aria-live="polite"></span></h1>
 <div class="folders" id="folders" role="group" aria-label="Разделы каталога"></div>
 <div id="scrollTrack" aria-hidden="true" hidden><i></i></div>
-<p id="editHint" hidden>Нажмите на карточку, чтобы изменить название, тег или папку.</p>
+<p id="editHint" hidden>Нажмите на карточку, чтобы изменить название, тег, тип, описание или папку.</p>
 <div class="cards" id="cards">
 <nav id="instruments" aria-label="Приборы">
 <a class="unit" href="units/instruments/index.html#CD" data-id="3051CD">
@@ -152,6 +155,7 @@ footer{border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-s
 </div><p class="empty" id="noMatch" hidden>Ничего не найдено. Измените запрос или выберите «Все».</p>
 <dialog id="catDlg"><form method="dialog" id="catForm"><h2 id="catHead"></h2><div id="catFields"></div><p id="catErr" role="alert"></p><div class="dlgBtns"><button value="cancel" formnovalidate>Отмена</button><button value="reset" id="catReset" formnovalidate>Сбросить</button><button value="ok" id="catOk">Сохранить</button></div></form></dialog>
 <footer><span id="offline" role="status">Проверка офлайн-доступа</span><span id="progress"></span></footer>
+<small id="holdHint">Удерживайте карточку, раздел или любую подпись, чтобы изменить название.</small>
 <small>Учебные модели. Для работы на объекте используйте документацию производителя и регламенты предприятия.</small>
 </main>
 <script>
@@ -183,6 +187,7 @@ const Cat=(()=>{
   if(['sg004a','rzu420'].includes(a.dataset.id))type.textContent='Калибратор';
   if(a.dataset.id==='booster')type.textContent='Пневматика';
   lbl.before(type);
+  a.dataset.type=type.textContent;const own=lbl.firstChild;a.dataset.kind=own.data.trim();a.dataset.desc=a.querySelector('p').textContent;
  });
  const query=$('query');
  function track(){
@@ -225,6 +230,9 @@ const Cat=(()=>{
   for(const a of units){
    const it=st.items[a.dataset.id]||{},dir=ids.has(it.dir)?it.dir:home(a);
    a.querySelector('h2').textContent=it.title||a.dataset.title;
+   a.querySelector('.type').textContent=it.type||a.dataset.type;
+   a.querySelector('.lbl').firstChild.data=it.type?a.dataset.kind.split(' · ')[0]+' · '+it.type:a.dataset.kind;
+   a.querySelector('.copy p').textContent=it.desc||a.dataset.desc;
    let tag=a.querySelector('.tag');
    if(it.tag){if(!tag){tag=document.createElement('span');tag.className='tag';a.querySelector('.lbl').append(tag)}tag.textContent=it.tag}else tag?.remove();
    nav(dir).append(a);
@@ -297,16 +305,22 @@ const Cat=(()=>{
   if(typeof r==='string'){e.preventDefault();$('catErr').textContent=r;return}
   save();layout();
  });
- function editUnit(a){
+ function editUnit(a,only){
   const id=a.dataset.id,it=st.items[id]||{};
-  ask('Карточка «'+a.dataset.title+'»',[
+  const all_=[
    {k:'title',label:'Название',value:it.title||a.dataset.title,max:48},
    {k:'tag',label:'Тег позиции',value:it.tag||'',ph:'например FV-217B',max:24,note:'Тег видно на карточке и в шапке стенда.'},
-   {k:'dir',label:'Папка',value:all().some(d=>d.id===it.dir)?it.dir:home(a),options:all().map(d=>[d.id,d.name])}],
-   v=>{if(!v.title)return 'Название не может быть пустым.';
-    const n={};if(v.title!==a.dataset.title)n.title=v.title;if(v.tag)n.tag=v.tag;if(v.dir!==home(a))n.dir=v.dir;
-    if(Object.keys(n).length)st.items[id]=n;else delete st.items[id];currentFolder=v.dir},
-   ()=>{delete st.items[id];currentFolder=home(a)});
+   {k:'type',label:'Тип',value:it.type||a.dataset.type,max:32},
+   {k:'desc',label:'Описание',value:it.desc||a.dataset.desc,max:90},
+   {k:'dir',label:'Папка',value:all().some(d=>d.id===it.dir)?it.dir:home(a),options:all().map(d=>[d.id,d.name])}];
+  const values=Object.fromEntries(all_.map(f=>[f.k,f.value]));
+  ask('Карточка «'+(it.title||a.dataset.title)+'»',only?all_.filter(f=>f.k===only):all_,
+   v=>{v={...values,...v};if(!v.title)return 'Название не может быть пустым.';
+    const n={};if(v.title!==a.dataset.title)n.title=v.title;if(v.tag)n.tag=v.tag;if(v.type&&v.type!==a.dataset.type)n.type=v.type;if(v.desc&&v.desc!==a.dataset.desc)n.desc=v.desc;if(v.dir!==home(a))n.dir=v.dir;
+    if(Object.keys(n).length)st.items[id]=n;else delete st.items[id];if(!only||only==='dir')currentFolder=v.dir},
+   ()=>{
+    if(only&&st.items[id]){delete st.items[id][only];if(Object.keys(st.items[id]).length)return}
+    delete st.items[id];if(!only)currentFolder=home(a)});
  }
  const unique=(name,self)=>name.toLowerCase()==='все'||all().some(d=>d.id!==self&&d.name.toLowerCase()===name.toLowerCase());
  $('editCat').onclick=()=>{editing=!editing;layout()};
@@ -320,6 +334,23 @@ const Cat=(()=>{
  $('delDir').onclick=()=>{const d=all().find(x=>x.id===currentFolder);if(!d?.own)return;
   ask('Удалить папку «'+d.name+'»?',[],()=>{st.dirs=st.dirs.filter(x=>x.id!==d.id);for(const k in st.items)if(st.items[k].dir===d.id){delete st.items[k].dir;if(!Object.keys(st.items[k]).length)delete st.items[k]}currentFolder=base[0].id});
   const p=document.createElement('p');p.textContent='Стенды из неё вернутся в исходные разделы.';$('catFields').append(p)};
+ // Удержание карточки или раздела: выпадающее меню.
+ CIActions.provide(t=>{
+  const a=t.closest('.unit'),b=t.closest('.folders button');
+  if(a){
+   const it=st.items[a.dataset.id]||{},edit=(t,k,note)=>({t,note,run:()=>editUnit(a,k)});
+   return {title:it.title||a.dataset.title,items:[
+    {t:'Открыть стенд',run:()=>a.click()},
+    edit('Изменить название','title',it.title||a.dataset.title),edit('Изменить тег','tag',it.tag||'не задан'),edit('Изменить тип','type',it.type||a.dataset.type),
+    edit('Изменить описание','desc'),edit('Перенести в раздел','dir',all().find(d=>d.id===a.parentElement.id)?.name),
+    ...(st.items[a.dataset.id]?[{t:'Вернуть исходную карточку',bad:true,run(){delete st.items[a.dataset.id];save();layout()}}]:[])]};
+  }
+  if(!b)return null;
+  const id=b.dataset.dir,go=f=>()=>{folder(id);f()},own=st.dirs.some(d=>d.id===id);
+  return {title:id==='all'?'Все разделы':all().find(d=>d.id===id).name,items:[
+   ...(id==='all'?[]:[{t:'Переименовать раздел',run:go(()=>$('renDir').click())}]),{t:'Новый раздел',run:()=>$('addDir').click()},
+   ...(own?[{t:'Удалить раздел',bad:true,run:go(()=>$('delDir').click())}]:[])]};
+ });
  document.addEventListener('click',e=>{const a=editing&&e.target.closest('.unit');if(!a)return;e.preventDefault();e.stopPropagation();editUnit(a)},true);
  addEventListener('storage',e=>{if(e.key===KEY){st=load();layout()}});
  for(const d of st.dirs)nav(d.id);
