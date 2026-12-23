@@ -58,7 +58,7 @@ function sceneDock({scene,read,adjust,pause}){
   exit.setAttribute('aria-label',on?'Свернуть':'На весь экран');
   exit.setAttribute('aria-pressed',String(on));
   exit.textContent=on?'✕':'⛶';
-  for(const node of document.querySelectorAll('header,nav,aside,footer,main > .trend'))node.inert=on;
+  for(const node of document.querySelectorAll(':is(header,nav,aside,footer,main > .trend):not(.partView *)'))node.inert=on;
   exit.focus({preventScroll:true});sync();
   window.dispatchEvent(new Event('resize'));
  }

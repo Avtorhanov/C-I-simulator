@@ -98,22 +98,57 @@ function asdArt(){
   +[['U',405,'△'],['D',557,'▽'],['M',711,'Mo'],['E',863,'Ent']].map(([k,cx,s])=>key(k,cx,506,41,'orange')
    +(k==='U'?`<path d="M${cx-15} 442h30L${cx} 416Z" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>`:k==='D'?`<path d="M${cx-15} 418h30L${cx} 444Z" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>`:label(cx,442,s,34,'#fff','middle'))).join(''));
 }
-/* TS800: клеммы A1/A2 и IN–OUT, вал обратной связи, ЖК и четыре кнопки */
+/* TS800 по фото платы: литая белая накладка с нишей, вал обратной связи, съёмная колодка A1/A2,
+   барьерная колодка IN–OUT и кнопки-язычки. ЖК крупнее настоящего, чтобы читался на телефоне. */
 function tsArt(){
- const ink='#2b333a',soft='#57616a',xs=[502,634,766,898];
- return face(600,shell(600,'alu','alu2')
-  +label(114,76,'A1',28,ink,'middle')+label(210,76,'A2',28,ink,'middle')+block(66,88,4,'green',48,true)
-  +range(4,i=>label(90+i*48,170,'+−'[i%2],28,ink,'middle'))
-  +block(66,204,5,'black',62)
-  +['IN +','IN −','F.G','OUT +','OUT −'].map((s,i)=>label(134,246+i*62,s,28,ink)).join('')
-  +stroke('M226 226h10v78h-10',soft,2.5)+stroke('M226 412h10v78h-10',soft,2.5)
-  +label(246,274,'4–20 мА',24,soft)+label(246,446,'9–28 В',24,soft)+label(246,474,'DC',24,soft)
-  +[['LS1',98],['LS2',150]].map(([s,y])=>`<g filter="url(#mx-soft)">${rect(342,y-20,66,32,4,'#f4f2ea')+rect(347,y-15,56,22,2,'#c9c5b8')+range(3,i=>rect(353+i*17,y-9,9,10,1,'#5b574c'))}</g>`+label(334,y+4,s,24,ink,'end')).join('')
-  +`<g filter="url(#mx-shade)">${dot(380,350,43,'metal')+dot(380,350,39,'#0f2f1c')+dot(380,350,35,'#2c7a4e')+dot(380,350,24,'#184a2f')+dot(380,350,17,'steel')}<path d="M366 350h28" stroke="#30332f" stroke-width="5"/></g>`
-  +`<g filter="url(#mx-shade)">${rect(434,46,532,512,16,'#8f98a0')+rect(436,48,528,508,14,'alu')}</g>`
-  +lcdFrame(448,60,504,300)
-  +['U','D','E','X'].map((k,i)=>key(k,xs[i],436,42,'white',({U:stroke(`M${xs[i]} 453v-34m-14 14 14-14 14 14`,ink),D:stroke(`M${xs[i]} 419v34m-14-14 14 14 14-14`,ink),E:stroke(`M${xs[i]-15} 437l11 11 20-23`,ink),X:stroke(`M${xs[i]-14} 440h22q9 0 9-9t-9-9h-3M${xs[i]-4} 429l-11 11 11 11`,ink)})[k])
-   +label(xs[i],520,['UP','DOWN','ENTER','ESC'][i],27,ink,'middle')).join(''));
+ const ink='#4d545c',xs=[656,750,844,938],step=61,ty=276;
+ const relief=(d,fill,w=5)=>`<path d="${d}" fill="${fill}" stroke="#8d96a3" stroke-width="${w}" stroke-linejoin="round"/><path d="${d}" transform="translate(2 3)" fill="none" stroke="#fff" stroke-width="${w*.5}" stroke-linejoin="round" opacity=".9"/>`;
+ const hole=(x,y,r)=>dot(x+1,y+2,r+2,'#fff')+dot(x,y,r,'#17181b');
+ const win=(x,y,w,h,r=5)=>relief(`M${x+r} ${y}h${w-2*r}q${r} 0 ${r} ${r}v${h-2*r}q0 ${r} ${-r} ${r}h${2*r-w}q${-r} 0 ${-r} ${-r}v${2*r-h}q0 ${-r} ${r} ${-r}Z`,'#d9dde5',3);
+ const cross=(x,y,r,a=0)=>dot(x,y,r+2,'#0009')+dot(x,y,r,'metal')+dot(x,y,r-3,'steel')+`<path transform="translate(${x} ${y}) rotate(${a})" d="M${-r*.6} 0H${r*.6}M0 ${-r*.6}V${r*.6}" stroke="#3a3833" stroke-width="${r*.26}" stroke-linecap="round"/>`;
+ const dash=(x,y,w)=>`<path d="M${x} ${y}h${w}" stroke="${ink}" stroke-width="2.5"/><path d="M${x} ${y+8}h${w}" stroke="${ink}" stroke-width="2.5" stroke-dasharray="${w/4} ${w/8}"/>`;
+ const icons={
+  U:x=>`<path d="M${x} 368l13 14h-7v12h-12v-12h-7Z" fill="${ink}"/>`,
+  D:x=>`<path d="M${x} 395l13-14h-7v-12h-12v12h-7Z" fill="${ink}"/>`,
+  E:x=>stroke(`M${x-11} 383l8 9 14-19`,ink,6),
+  X:x=>`<path d="M${x-12} 395c0-14 6-19 13-19v-8l13 12-13 12v-8c-6 0-10 3-13 11Z" fill="${ink}"/>`};
+ return face(620,`<linearGradient id="mx-cast" x2="1" y2="1"><stop stop-color="#f4f5f9"/><stop offset=".45" stop-color="#e3e6ed"/><stop offset="1" stop-color="#cfd4dd"/></linearGradient>
+<linearGradient id="mx-niche" x2="1" y2="1"><stop stop-color="#d3d8e1"/><stop offset=".5" stop-color="#e0e4eb"/><stop offset="1" stop-color="#e9ecf1"/></linearGradient>
+<linearGradient id="mx-cream" x2="1" y2="1"><stop stop-color="#efe9d8"/><stop offset="1" stop-color="#c4bca6"/></linearGradient>
+<radialGradient id="mx-well"><stop offset=".2" stop-color="#2b2420"/><stop offset="1" stop-color="#070708"/></radialGradient>`
+  // Корпус, проём кабельного ввода и угловые отверстия
+  +rect(2,2,996,616,26,'cream')+rect(14,430,220,164,26,'#a79f8b')+rect(22,434,214,152,20,'well')
+  +'<path d="M62 446q-14 52 4 104M84 442q-14 58 4 114" stroke="#6b5644" stroke-width="9" fill="none" opacity=".75"/>'
+  +[[30,590],[30,30],[968,30]].map(([x,y])=>dot(x,y,14,'#a79f8b')+hole(x,y,10)).join('')
+  // Накладка
+  +`<g filter="url(#mx-shade)"><path d="M10 74Q10 64 18 58L48 36Q56 14 70 12H914Q930 12 936 24L944 40Q950 50 964 52L984 60Q992 64 992 76V560Q992 572 980 580L960 594Q950 604 934 604H318Q306 604 306 592V440H196Q190 434 180 434H22Q10 434 10 422Z" fill="${paint('cast')}" stroke="#fff" stroke-width="3"/></g>`
+  // Ниша с окнами и валом
+  +relief('M254 36H556Q566 36 566 46V292H586Q596 292 596 302V482Q596 492 586 492H406Q396 492 396 482V440H386V272Q386 262 376 262H254Q244 262 244 252V46Q244 36 254 36Z',paint('niche'),6)
+  +win(288,56,28,190,10)+win(404,70,22,38,8)+hole(384,206,9)+win(436,158,92,62)+win(436,378,92,62)+win(556,322,30,20,7)+hole(560,456,9)
+  +`<g>${dot(482,300,59,'#0a2f1d')+dot(482,300,56,'#1d6b46')+dot(482,300,43,'#0d3a25')+dot(482,300,38,'#0b0b0c')+cross(482,300,19,20)}</g>`
+  // A1 / A2: съёмная зелёная колодка
+  +label(58,102,'A1',28,ink,'middle')+label(134,102,'A2',28,ink,'middle')
+  +[30,106].map(x=>stroke(`M${x} 128v-14h54v14`,ink,3)+label(x+2,150,'+',25,ink,'middle')+label(x+54,150,'−',25,ink,'middle')).join('')
+  +`<g filter="url(#mx-soft)">${rect(12,158,174,116,4,'#15181a')+`<path d="M4 172H176L184 232V272H26L4 232Z" fill="#2f7a47"/><path d="M4 172H176L182 214H8Z" fill="#4fa568"/><path d="M8 216H182" stroke="#8ed3a2" stroke-width="3"/>`
+   +range(4,i=>dot(28+i*42,193,17,'#256239')+slot(28+i*42,193,[-30,20,-15,40][i],13)+rect(22+i*39,240,28,20,2,'#0f1a13'))}</g>`
+  +dash(36,284,50)+dash(112,284,50)
+  // LS1 / LS2
+  +label(217,92,'LS1',26,ink,'middle')+label(217,204,'LS2',26,ink,'middle')
+  +[[42,64],[152,176]].map(([a,b])=>stroke(`M231 ${a}h-16V${b}`,ink,3)).join('')+[[106,126],[218,238]].map(([a,b])=>stroke(`M215 ${a}V${b}h16`,ink,3)).join('')
+  // Назначение клемм
+  +['IN +','IN −','OUT +','OUT −'].map((t,i)=>label(12,[322,350,384,412][i],t,21,ink)).join('')
+  +stroke('M78 315h14v28h-14',ink,2)+stroke('M88 377h10v28h-10',ink,2)+label(98,337,'4–20 мА',22,ink)+label(104,399,'9–28 В',22,ink)
+  // Барьерная колодка
+  +`<g filter="url(#mx-soft)">${rect(210,ty-6,98,step*5+14,3,'#0c0d0f')+range(5,i=>{const y=ty+i*step;return rect(203,y-6,112,9,2,'#24272b')+rect(222,y+8,74,46,3,'#17191c')
+   +(i<3?rect(232,y+11,52,40,3,'steel')+cross(258,y+31,18,[10,-20,35][i]):rect(232,y+9,52,44,4,'steel')+rect(240,y+16,36,30,3,'#77756c')+dot(258,y+31,11,'#0b0b0c'))})+rect(203,ty+step*5-4,112,9,2,'#24272b')}</g>`
+  +['IN +','IN −','F.G','OUT +','OUT −'].map((t,i)=>label(320,ty+40+i*step,t,25,ink)).join('')+dash(322,ty+55,44)+dash(322,ty+55+step*3,44)
+  // Предупреждение
+  +stroke('M432 536L406 582H458Z',ink,5)+stroke('M432 552v13M432 573v.1',ink,5)
+  +label(466,556,'НЕ ПОДКЛЮЧАТЬ источник 9–28 В ко входу',21,ink)+label(466,582,'IN+ / IN− (4–20 мА): плата выйдет из строя',21,ink)
+  // ЖК и кнопки
+  +`<g filter="url(#mx-soft)">${rect(588,54,394,244,14,'#f7f8fb')+rect(592,58,386,236,11,'cast')+rect(602,68,366,216,5,'#15171a')}</g>${rect(606,72,352,208,3,'glass')}`
+  +relief('M618 318H978Q988 318 988 328V476Q988 486 978 486H618Q608 486 608 476V328Q608 318 618 318Z','#dfe3ea',4)
+  +['U','D','E','X'].map((k,i)=>{const x=xs[i];return `<g class="fpKey" part="k${k}"><path d="M${x-30} 474V382a30 30 0 0 1 60 0V474" fill="#e9ecf1" stroke="#2a2d31" stroke-width="5" stroke-linecap="round"/><path d="M${x-22} 474V400M${x+22} 474V400" stroke="#fff" stroke-width="3"/><g class="cap">${dot(x,383,25,'#aeb5c0')+dot(x,381,24,'white')+icons[k](x)}</g></g>`+label(x,512,['UP','DOWN','ENTER','ESC'][i],21,ink,'middle')}).join(''));
 }
 /* SAMSON 3730-3: клеммы 11/12 и 31/32, дроссель Q, ЖК, поворотная кнопка, INIT, переключатель */
 function smArt(){
@@ -420,7 +455,7 @@ function TS800(){
  E.face=`<div class="fp">${tsArt()}<div class="lcdG fpLcd tsLcd"><div class="tsIcons"><i data-i="A1">A1</i><i data-i="A2">A2</i><i data-i="H">HART</i><i data-i="ERR">ERR</i><i data-i="MOD">✎</i><i data-i="LOCK">LOCK</i><i data-i="UNL">UNLOCK</i></div>
 <div class="tsMain"><span class="tsTop"><small class="tsInfo"></small><small class="tsSep"></small></span><strong class="tsVal"></strong><small class="tsUnit"></small></div><div class="tsBar"><i></i></div><div class="tsText"></div></div>
 <div class="fpKeys tsKeys"><button data-key="U" aria-label="UP"></button><button data-key="D" aria-label="DOWN"></button><button data-key="E" aria-label="ENTER"></button><button data-key="X" aria-label="ESC"></button></div></div>
-<p class="tsWarn">⚠ Не подключайте источник напряжения 9–28 В ко входу IN+ / IN− — плата выйдет из строя.</p>`;
+<p class="tsWarn">⚠ Не подавайте 9–28 В на IN+ / IN−: плата сгорит.</p>`;
  E.hold=k=>{const m=E.H.mode;if(m==='run'&&k==='U')return {ms:3000,code:'LU'};if(m==='run'&&k==='E')return {ms:3000,code:'LE'};return null};
  E.repeat=k=>(k==='U'||k==='D')&&(['vz','ve','opcl','out'].includes(E.H.mode)||E.H.mode==='edit'&&!!nums[E.H.field]);
  E.drawFace=box=>{

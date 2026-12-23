@@ -1,7 +1,7 @@
 // Версия меняется вместе с набором файлов. Кэш ограничен текущим каталогом приложения.
 const scope = new URL(self.registration.scope);
 const prefix = 'ci-simulator:' + scope.pathname + ':';
-const version = prefix + '0.18.0';
+const version = prefix + '0.19.0';
 const files = [
   'index.html', 'manifest.webmanifest', 'units/index.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
@@ -14,7 +14,7 @@ const files = [
   ...['castings.js','routes.js','model.js','diagram.js','hmi.js','panels.js','tutor.js','main.js','lab.css'].map(x=>'core/lab/'+x),
   'units/communicators/index.html', 'units/communicators/sg004a.html',
   ...['style.css','model.js','view.js','ui.js'].map(x=>'core/communicators/'+x),
-  'units/gas/index.html', 'core/fullscreen.js', 'core/inspect.js', 'core/inspect.css',
+  'units/gas/index.html', 'core/fullscreen.js', 'core/inspect.js', 'core/quick.js', 'core/inspect.css',
   ...['model.js','hmi.js','lessons.js','oled.js','diagram.js','view.js','panel.js','ui.js','panel.css'].map(x=>'core/gas/'+x),
   'core/theme.css', 'core/shell.css', 'core/shell.js', 'core/sim-core.js',
   // Снимки стендов для карточек каталога (tools/thumbs.js)

@@ -81,3 +81,32 @@ dialog{border-radius:16px}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 /* Панель ASD-5000: отступ между вкладками вида и строкой задания */
 .panelMode #views:not([hidden]){margin-bottom:8px}
+
+/* Миниатюры режимов на весь экран (core/quick.js) */
+#quick{display:none}
+.big .full>#quick{display:flex!important;flex:none;align-items:center;gap:4px;width:100%;max-width:680px;margin:0 auto;padding:4px 0;position:relative}
+#quick .row{display:flex;flex:1;min-width:0;gap:3px;overflow-x:auto;scrollbar-width:none}
+#quick .row::-webkit-scrollbar{display:none}
+#quick button{flex:1 0 38px;min-width:0;width:auto;min-height:42px;height:42px;margin:0;padding:3px 0 2px;display:grid;justify-items:center;align-content:center;gap:1px;border:1px solid transparent;border-radius:9px;background:none;color:var(--muted);font:600 9px/1.1 var(--f-ui);letter-spacing:-.01em;white-space:nowrap}
+#quick svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#quick button[aria-pressed=true]{color:var(--accent);background:var(--tint);border-color:var(--edge)}
+#quick button:disabled{opacity:.35}
+#quick .quickHide{flex:0 0 32px;margin-left:auto;color:var(--ink);background:var(--chip);border-color:var(--line)}
+/* Скрыто: остаётся только стрелка поверх пустого угла, сцена занимает всю высоту */
+.quickOff.big .full>#quick{height:0;padding:0;z-index:8}
+.quickOff #quick .row{display:none}
+.quickOff #quick .quickHide{position:absolute;right:2px;bottom:6px;width:40px;opacity:.85}
+.big .full>#presets{display:flex!important;gap:4px;width:100%;max-width:680px;margin:0 auto 4px!important;padding:0!important;flex:none;background:none!important;border:0!important}
+.big .full>#presets button{flex:1;min-width:0;min-height:36px;padding:3px;font-size:12px;white-space:nowrap}
+.quickOff.big .full>#presets{display:none!important}
+.big .full>:is(#stage,#hmi,#gasPanel){order:0}.big .full>#meter{order:1}.big .full>#quick{order:2}.big .full>#presets{order:3}.big .full>#minimal{order:4}
+.big .partPick{bottom:10px}
+.big .full>#meter{padding-bottom:6px}
+.big .full #minimal button:is(#decrease,#increase):is([aria-label="Уменьшить"],[aria-label="Увеличить"]){font-size:23px}
+@media(max-height:500px){.big:not(.panelMode):not(.showPanel) .full>#presets{display:none!important}}
+/* Панель без других видов: стрелка стоит в одной строке с пресетами */
+.quickOnly.big:not(.quickOff) .full>#quick{height:0;padding:0;z-index:8}
+.quickOnly:not(.quickOff) #quick .quickHide{position:absolute;right:0;top:0;width:32px;height:36px;min-height:36px}
+.quickOnly.big .full>#presets{padding-right:36px!important}
+@media(max-width:380px){#quick button{flex-basis:36px;font-size:8.5px;letter-spacing:-.03em}#quick .row{gap:1px}}
+@media(max-width:345px){#quick button{flex-basis:32px;font-size:7.6px}#quick .quickHide{flex-basis:28px}}

@@ -232,6 +232,10 @@ def gas_panel(page,item):
         page.set_viewport_size(dict(width=w,height=h))
         assert page.is_visible('#face')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(item['id'],w)
+    # На весь экран лицевая панель тоже видна.
+    page.click('#full')
+    assert page.is_visible('#face') and page.is_visible('#quick .row')
+    page.click('#full')
     if item['id']!='dgs':
         # Ключ у зоны ✓ дольше 5 с открывает меню.
         page.wait_for_function("document.querySelector('#faceInk').ariaLabel.length>0")
@@ -290,11 +294,19 @@ def positioner(page,unit):
     else:
         assert page.is_hidden('#views') and page.is_hidden('#stage') and page.is_visible('#hmi')
     assert page.is_hidden('#tutor')
+    assert page.locator('#tabs button').all_text_contents()[-4:]==['PG','Tissin','Samson','Maxonic'],page.locator('#tabs button').all_text_contents()
+    assert page.evaluate("document.querySelector('#meter').getBoundingClientRect().top>=document.querySelector('#presets').getBoundingClientRect().bottom-1")
     assert page.evaluate("document.querySelector('#minimal').getBoundingClientRect().top >= document.querySelector('#hmi .case').getBoundingClientRect().bottom")
     page.click('[data-vv="12"]')
     assert page.input_value('#drive')=='12'
     page.click('#full')
-    assert page.is_visible('#hmi .case') and page.is_visible('#increase')
+    assert page.is_visible('#hmi .case') and page.is_visible('#increase') and page.is_visible('#meter')
+    page.click('[data-vv="4"]')
+    assert page.input_value('#drive')=='4'
+    if unit!='asd':
+        page.click('.quickHide')
+        assert page.is_hidden('#presets')
+        page.click('.quickHide')
     page.click('#full')
     if not page.is_visible('#safe'):
         page.click('#settingsDrawer summary')
@@ -473,18 +485,37 @@ def catalog(page,url):
     assert page.locator('a[data-id="ts800"] .tag').count()==0 and page.inner_text('[data-dir="valves"]').startswith('Клапаны')
     print('✓ Каталог: папки, теги, названия',flush=True)
 
+def quick(page):
+    # Миниатюры режимов на весь экран: переключают вид, открывают «Детали», скрываются и возвращаются.
+    first=page.get_attribute('#quick [aria-pressed="true"]','data-q')
+    if not FALLBACK:
+        for key in ('cut','xray','explode','solid','two','cut'):
+            page.click(f'#quick [data-q="{key}"]')
+            assert page.locator('#quick [aria-pressed="true"]').evaluate_all('x=>x.map(b=>b.dataset.q)')==[key]
+        page.click('#quick [data-q="parts"]')
+        page.click('.partView [data-a="close"]')
+    page.click(f'#quick [data-q="{first}"]')
+    high=page.evaluate("document.querySelector('#stage').offsetHeight")
+    page.click('#quick .quickHide')
+    assert page.is_hidden('#quick .row') and page.evaluate("document.querySelector('#stage').offsetHeight")>high+30
+    page.click('#quick .quickHide')
+    assert page.is_visible('#quick .row')
+
 def dock(page):
     page.click('#full')
     for w,h in [(320,568),(844,390),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
         assert page.evaluate("""() => {
           const stage=document.querySelector('#stage').getBoundingClientRect();
-          const buttons=Array.from(document.querySelectorAll('button')).filter(b=>b.offsetWidth && b.closest('.full'));
+          const buttons=Array.from(document.querySelectorAll('button')).filter(b=>b.offsetWidth && b.closest('.full') && !b.closest('#quick,#presets'));
+          const mini=[...document.querySelectorAll('#quick button')].filter(b=>b.offsetWidth);
+          if(!mini.length||!mini.every(b=>{const r=b.getBoundingClientRect();return r.top>=stage.bottom-1&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight}))return false;
           return stage.height>190 && buttons.length===4 && buttons.every(b=>{
            const rect=b.getBoundingClientRect();
            return rect.top>=stage.bottom-1 && rect.left>=0 && rect.right<=innerWidth+1 && rect.bottom<=innerHeight+1;
           })
         }"""),(w,h)
+    quick(page)
     pause='#pause' if page.locator('#pause').count() else '#miniPause'
     page.click(pause)
     assert page.inner_text(pause)=='▶'

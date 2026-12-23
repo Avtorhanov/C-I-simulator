@@ -58,3 +58,19 @@
 .showPanel #scene{display:flex;flex-direction:column}
 .showPanel #scene>*{order:2}.showPanel #scene>.tools:first-child{order:0}.showPanel #scene>#gasPanel{order:1}
 .showPanel #scene>*{width:100%;margin-inline:0!important}
+/* Панель на весь экран: лицевая сторона крупно, урок и кнопки под рукой */
+.big.showPanel #scene.full{overflow:hidden}
+.big.showPanel .full>#gasPanel{display:flex!important;flex-direction:column;justify-content:safe center;flex:1 1 0;min-height:0;overflow:auto;max-width:none;margin:0 auto!important}
+.big.showPanel #gasPanel>*{width:100%;max-width:680px;margin-inline:auto;flex:none}
+.big.showPanel #face{width:min(100%,calc(100dvh - 330px))}
+.big.showPanel #stage{display:none!important}
+.big.showPanel #scene>#gasPanel{order:0}.big.showPanel #scene>#quick{order:2}.big.showPanel #scene>#presets{order:3}.big.showPanel #scene>#minimal{order:4}
+.big.showPanel #scene>:is(#quick,#presets){margin-inline:auto!important;width:100%;max-width:680px}
+.big.showPanel #scene>#minimal{margin-inline:auto!important;width:min(100%,520px)}
+@media(max-height:500px) and (orientation:landscape){
+ .big.showPanel .full>#gasPanel{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-content:safe center;width:100%;max-width:760px}
+ .big.showPanel #gasPanel>*{grid-column:1}
+ .big.showPanel #gasPanel>#face{grid-column:2;grid-row:1/span 5;width:calc(100dvh - 160px);align-self:center}
+ .big.showPanel.quickOff #gasPanel>#face{width:calc(100dvh - 72px)}
+ .big.showPanel #guide{padding:6px 9px;font-size:13px}
+}

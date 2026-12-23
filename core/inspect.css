@@ -23,5 +23,7 @@ dialog.partView[open]{display:flex;flex-direction:column}
 .partView nav button{white-space:nowrap}
 .partView .chips button{min-height:40px;font-family:var(--f-mono);font-size:12px;border-style:dashed}
 .partView small{flex:none;padding:6px 10px 8px;color:var(--muted);font-size:11px;line-height:1.3;text-align:center}
+/* Полноэкранный режим прячет шапку и меню стенда, но не экран детали. */
+body.big .partView :is(header,nav){visibility:visible}
 /* На весь экран сцена без кнопок поверх: деталь выбирают касанием. */
 .big .partsBtn{display:none}

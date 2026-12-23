@@ -27,7 +27,7 @@ function toView(v){
  if(v!=='diagram'&&v!=='hmi'&&!lab&&!failed)try{lab=makeKomoto3D($('gl'))}catch(e){fallback(e);return}
  if(failed&&v!=='hmi')v='diagram';mode=v;const panel=v==='hmi',three=!panel&&mode!=='diagram';
  $('stage').hidden=$('options').hidden=panel;
- $('hmi').hidden=$('journal').hidden=$('book').hidden=$('preflight').hidden=!panel;
+ $('hmi').hidden=$('meter').hidden=$('journal').hidden=$('book').hidden=$('preflight').hidden=!panel;
  document.body.classList.toggle('panelMode',panel);
  (panel?$('jobs'):$('views')).append($('full'));
  if(panel)$('jobs').insertBefore($('pause'),$('restart'));else $('minimal').append($('pause'));
@@ -43,7 +43,7 @@ function full(){big=!big;document.body.classList.toggle('big',big);$('scene').cl
  if(mode==='hmi'){
   if(big)$('minimal').insertBefore($('pause'),$('full'));else $('jobs').insertBefore($('pause'),$('restart'));
  }
- for(const n of document.querySelectorAll('header,nav,aside'))n.inert=big;
+ for(const n of document.querySelectorAll(':is(header,nav,aside):not(.partView *)'))n.inert=big;
  $('full').focus({preventScroll:true});$('full').ariaLabel=big?'Свернуть':'На весь экран';refresh(true)}
 function refresh(force=false){
  const pc=s.x*100,q=s.q,vent=q<-.012,feed=q>.012,fail=s.fault==='fail',bar=v=>num(v,2)+' бар';
@@ -97,7 +97,7 @@ function init(){
  }catch{}
  put('family',custom.title||(valve?'Клапаны':id==='asd'?'Позиционер':'Приводы'));put('model',custom.tag?custom.tag+' · '+m[1]:m[1]);put('device',custom.title||m[0]);put('about',m[0]);put('bad',m[8]);put('traceName','Вход и отклик · нормированные шкалы');
  $('math').innerHTML=valve?'<p>'+explain[id]+'</p><p>Арматура с пневмоприводом. Воздушный сигнал и обвязка показаны на отдельном стенде комплекса. Профиль корпуса, посадки и каналы — учебная реконструкция. В разрезе размеры малых зазоров и меток потока увеличены. Прямое задание хода с постоянной времени 0,29 с. Частицы показывают только направление потока.</p>':'<p>'+about[id]+'</p><p>Изотермическая модель воздуха. dP/dt = (Pатм Qн − Pабс dV/dt) / V. Давление на шкалах избыточное. Расход через дроссель пропорционален √(P₁² − P₂²) в абсолютных давлениях, с ограничением при критическом отношении 0,528. Коэффициенты учебные.</p>';
- for(const [code,key] of Object.entries(codes))if(!!explain[key]===valve){let b=document.createElement('button');b.textContent=({'komoto-lv':'Плунжер','komoto-xzv':'Диск',ball:'Шар',fr:'ФР',booster:'AVB',sov:'ESV',asd:'ASD-5000',ts800:'TS800',samson:'3730-3',maxonic:'Maxonic'})[code];b.onclick=()=>navigate(code);press(b,codes[firstDevice]?code===firstDevice:key===id);$('tabs').append(b)}
+ for(const [code,key] of Object.entries(codes))if(!!explain[key]===valve){let b=document.createElement('button');b.textContent=({'komoto-lv':'Плунжер','komoto-xzv':'Диск',ball:'Шар',fr:'ФР',booster:'AVB',sov:'ESV',asd:'PG',ts800:'Tissin',samson:'Samson',maxonic:'Maxonic'})[code];b.onclick=()=>navigate(code);press(b,codes[firstDevice]?code===firstDevice:key===id);$('tabs').append(b)}
  $('tabs').classList.toggle('many',$('tabs').children.length>4);
  $('drive').min=m[4];$('drive').max=m[5];$('drive').step=m[6];$('drive').value=s.cmd;$('drive').oninput=e=>change(+e.target.value);
  for(const [n,d] of [['decrease',-1],['increase',1]]){

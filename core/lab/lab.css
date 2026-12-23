@@ -101,18 +101,19 @@ button{touch-action:manipulation;cursor:pointer}button:disabled{opacity:.42}
 @media(prefers-reduced-motion:reduce){.blink,#hmi [data-key].cue{animation:none}}
 
 /* TS800 */
-.tsLcd{left:46.8cqw;top:8cqw;width:46.4cqw;height:26cqw;padding:1.1cqw 1.3cqw .8cqw;display:flex;flex-direction:column;justify-content:space-between}
+.tsLcd{left:60.6cqw;top:7.2cqw;width:35.2cqw;height:20.8cqw;padding:.9cqw 1cqw .6cqw;display:flex;flex-direction:column;justify-content:space-between}
 .tsIcons,.smIcons{display:flex;justify-content:space-between;font:700 2.7cqw/1.15 var(--f-mono);letter-spacing:-.12cqw}
 .tsIcons i,.smIcons i{font-style:normal;opacity:.12}.tsIcons .lit,.smIcons .lit{opacity:1}
+.tsLcd .tsIcons{font-size:2.15cqw;letter-spacing:-.14cqw}
 .tsMain{display:flex;align-items:flex-end;gap:.9cqw}
-.tsTop{display:grid;align-content:space-between;align-self:stretch;font:700 2.7cqw/1.15 var(--f-mono);min-height:9cqw;white-space:nowrap}
+.tsTop{display:grid;align-content:space-between;align-self:stretch;font:700 2.4cqw/1.15 var(--f-mono);min-height:7.4cqw;white-space:nowrap}
 .tsTop small{font:inherit}
-.tsVal{flex:1;min-width:0;font:600 9cqw/1 var(--f-mono);text-align:right}
-.tsUnit{font:700 3cqw/1 var(--f-mono);min-width:3.6cqw}
+.tsVal{flex:1;min-width:0;font:600 7.4cqw/1 var(--f-mono);text-align:right}
+.tsUnit{font:700 2.6cqw/1 var(--f-mono);min-width:2.6cqw}
 .tsBar,.smBar{height:1.1cqw;background:#1d302a1c;border-radius:1cqw;overflow:hidden}.tsBar i,.smBar i{display:block;height:100%;width:0;background:#1d302a}
-.tsText{font:700 5.6cqw/1.12 var(--f-mono);letter-spacing:-.1cqw;white-space:pre;text-align:center;border-top:1px solid #2b3f3866;padding-top:.4cqw;min-height:6.6cqw}
-.tsKeys{left:43.6cqw;top:38.4cqw;width:52.8cqw;height:15.8cqw}
-.tsWarn{margin:0;padding:1.6cqw 3cqw 1.8cqw;font:600 max(11px,2.5cqw)/1.35 var(--f-ui);color:#ffd98a;background:#2a2415}
+.tsText{font:700 4.8cqw/1.12 var(--f-mono);letter-spacing:-.1cqw;white-space:pre;text-align:center;border-top:1px solid #2b3f3866;padding-top:.4cqw;min-height:5.7cqw}
+.tsKeys{left:60.9cqw;top:32cqw;width:37.6cqw;height:20cqw}
+.tsWarn{margin:0;padding:1cqw 2.4cqw 1.2cqw;text-align:center;font:600 max(11px,2cqw)/1.35 var(--f-ui);color:#ffd98a;background:#2a2415}
 
 /* SAMSON 3730-3 */
 .smLcd{left:29.2cqw;top:8cqw;width:62.8cqw;height:19.6cqw;padding:1.1cqw 1.8cqw;display:flex;flex-direction:column;justify-content:space-between;transition:transform .3s}
