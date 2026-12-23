@@ -30,7 +30,7 @@ def slab(x1,x2,y1,y2,d,r,axis='|Y'):
 def turned(*pts):
     return cq.Workplane('XY').polyline(list(pts)).close().revolve(360,(0,0),(0,1)).val()
 def save(name,m,tol=.24):
-    if only and name not in only:
+    if only and name not in only and name in old:
         parts[name]=json.loads(old[name]);return
     if not isinstance(m,cq.Shape): m=m()
     geo=m.intersect(box(-850,850,-850,850,900).translate((0,0,-900))).clean()
@@ -78,18 +78,29 @@ def bowl():
     m=m.fuse(*[rib(k+.5,12,24,34.5,-82,-36,1.6) for k in range(12)]).clean()
     return m.cut(turned((0,-28),(26,-28),(25,-79),(20,-94),(6,-101),(0,-101)),Y(3,-115,-99))
 save('frBowl',bowl)
-# AVB: lower annulus under spring-loaded poppet and upper chamber.
-# Round casting, wider rim under the diaphragm ring. The bypass drilling joins OUT from above.
+# AVB: narrow bar-shaped body under a round flange, SUP and OUT on one axis (photos of the real part).
+# SUP feeds the chamber under the spring-loaded poppet, OUT climbs to the chamber above the seat.
+# The bypass drilling joins OUT from above.
 def avb():
-    m=Y(48,-31,31).fuse(Y(54,22,31),X(13,-52,0,-17),X(13,0,52,11)).clean()
-    return m.cut(Y(31,-35,-6),Y(34,0,40),Y(9,-9,4),X(6,-60,-20,-17),X(6,23,60,11),Y(1.7,8,33,50.3))
-save('avb',avb)
+    side=cq.Workplane('XY').polyline([(-53,24),(-53,-20),(-49,-22),(-34,-22),(-20,-28),(20,-28),(34,-22),(49,-22),(53,-20),(53,24)]).close().extrude(30,both=True)
+    half=[(-53,15),(-44,15),(-33,14),(-20,19),(0,22),(20,19),(33,14),(44,15),(53,15)]
+    plan=cq.Workplane('XZ').moveTo(*half[0]).spline(half[1:],includeCurrent=True).lineTo(53,-15).spline([(x,-z) for x,z in half[-2::-1]],includeCurrent=True).close().extrude(40,both=True)
+    bar=side.intersect(plan).val()
+    m=bar.fuse(turned((0,22),(53.2,22),(54,22.8),(54,31),(0,31)),Y(19,-31,24),*[slab(x-6,x+6,-23.6,-18,11,2) for x in (-42,42)]).clean()
+    return m.cut(Y(15,-35,-6),Y(17,3,28),Y(34,26,40),Y(9,-9,4),X(6,-60,-12,-8),*pipe(6,(60,-8,0),(33,-8,0),(17,9,0)),Y(1.7,-8,33,50.3))
+save('avb',avb,.04)
 def avbCap():
-    # Chamfered lid with a hexagonal SIG boss and a web to the sensitivity screw.
-    hexa=cq.Workplane('XZ').polygon(6,42).extrude(-16).val().translate((0,73,0))
-    m=turned((0,67),(54,67),(54,72),(51,76),(0,76)).fuse(hexa,box(0,44,73,86,9),Y(9,73,90,44)).clean()
-    return m.cut(Y(48,60,71),Y(5,69,95),X(1.7,0,50.3,79),Y(1.7,65,79,50.3),Y(2.6,79,95,44))
+    # Cast lid: hexagonal SIG boss, web to the sensitivity screw, screw seats open to the rim.
+    hexa=cq.Workplane('XZ').polygon(6,48).extrude(-14).val().translate((0,67,0))
+    end=box(37,60,67,85,9).intersect(Y(53.6,60,90))
+    m=turned((0,59),(54,59),(54,67),(53,68),(0,68)).fuse(hexa,box(0,44,67,81,7.5),end).clean()
+    seats=[]
+    for k in range(6):
+        seats.append(cq.Workplane('XZ').center(56,0).slot2D(32.8,12.8).extrude(-4).val().translate((0,66,0)).rotate(cq.Vector(0,0,0),cq.Vector(0,1,0),30+60*k))
+    return m.cut(*seats).cut(Y(48,52,63.5),Y(5,60,95),X(1.7,0,50.3,72),Y(1.7,57,72,50.3),Y(2.6,72,95,44))
 save('avbCap',avbCap)
+# Forged elbow of the SIG line: arms down and to +x, one bore.
+save('elbow',lambda:slab(-7,8,-8,7,7,2.5,'|Z').fuse(Y(6,-14,0),X(6,0,14)).clean().cut(Y(3.4,-16,0),X(3.4,0,16),orb(3.4)))
 # Diaphragm stack, outlet to atmosphere via hollow pusher between diaphragms.
 # The relief valve vents from the centre hole into the spring housing.
 def frCap():
@@ -97,7 +108,7 @@ def frCap():
     m=m.fuse(*[rib(k+.5,4,28,38.5,36,60,2.2) for k in range(4)]).clean()
     return m.cut(turned((0,28),(29,28),(29,89),(23,101),(8,107),(0,107)),X(3.6,-46,-20,46),Y(4.9,100,125))
 save('frCap',frCap)
-save('stack',Y(54,31,67).cut(Y(48,27,73),X(4,-63,-41,49),Y(1.7,27,73,50.6)))
+save('stack',Y(54,31,59).cut(Y(48,27,65),X(4,-63,-41,44.5),Y(1.7,27,65,50.6)))
 # ESV-31, 3/2 NC spool valve after the section on p. 6 and parts list on p. 8 of the PDF. Horizontal axis.
 # Galleries P -17, A 0, R +17 mm. The pilot drilling leaves P, passes behind port A and returns to the section plane.
 def esv():

@@ -426,7 +426,7 @@ window.makeKomoto3D = function(canvas) {
   const nbr=M.rubber({color:[.05,.05,.055],cap:0x17a48c}),nbr2=M.rubber({color:[.05,.05,.055],cap:0xe0a020}),
     winding=M.copper({roughness:.45,cap:0xb8632c}),epoxy=M.paint({color:0x26364a,roughness:.55,clearcoat:.3}),
     inox=M.aluminium({color:[.66,.67,.66],metalness:.62,roughness:.5}),bronze=M.brass({metalness:.62,roughness:.38}),
-    bakelite=M.plastic({color:0x0d0f11,roughness:.5}),stamped=M.steel({roughness:.35});
+    machined=M.aluminium({color:[.76,.77,.77],metalness:.7,roughness:.3}),bakelite=M.plastic({color:0x0d0f11,roughness:.5}),stamped=M.steel({roughness:.35});
   // Сливает неподвижные детали группы по материалам: много мелочи при малом числе вызовов отрисовки.
   // Узлы с userData.live, литые половины, потоки и картинки не трогает.
   function bake(g){
@@ -532,7 +532,7 @@ window.makeKomoto3D = function(canvas) {
     casting(p,'fr',inox);
     const G0=()=>group(p),screw=G0(),nut=G0(),cap=G0(),capBolts=G0(),press=G0(),coil=G0(),dia=G0(),valve=G0(),vspring=G0(),
       holder=G0(),filter=G0(),fseat=G0(),oring=G0(),bowl=G0(),bowlBolts=G0(),drain=G0(),end=solo?100:53;
-    if(solo)tag(p,'Корпус фильтра-регулятора',[screw,nut],'Регулировочный винт',[cap,capBolts],'Крышка пружины',[press,coil],'Пружина с опорой',dia,'Мембранный узел',[valve,vspring],'Впускной клапан',holder,'Держатель клапана',filter,'Фильтр 5 мкм',fseat,'Опора фильтра',[bowl,bowlBolts,oring],'Стакан',drain,'Слив конденсата');
+    if(solo)tag(p,'Корпус фильтра-редуктора',[screw,nut],'Регулировочный винт',[cap,capBolts],'Крышка пружины',[press,coil],'Пружина с опорой',dia,'Мембранный узел',[valve,vspring],'Впускной клапан',holder,'Держатель клапана',filter,'Фильтр 5 мкм',fseat,'Опора фильтра',[bowl,bowlBolts,oring],'Стакан',drain,'Слив конденсата');
     union(p,-1,38,-16,end);union(p,1,38,13,end);
     // 1/8 · Регулировочный винт со штурвалом и контргайкой
     const adj=live(group(screw));thread(adj,metal,4.7,96,166);
@@ -541,7 +541,7 @@ window.makeKomoto3D = function(canvas) {
     hex(nut,metal,9.5,6,0,124.2,0,'y',true);bake(adj);
     // 2/9 · Крышка пружины
     casting(cap,'frCap',inox);
-    label(cap,['ФИЛЬТР-РЕГУЛЯТОР','FR21 / FR31','OUT 0…8 бар','SUP ≤ 10 бар','фильтр 5 мкм'],44,32,0,68,0,{arc:35.4});
+    label(cap,['ФИЛЬТР-РЕДУКТОР','FR21 / FR31','OUT 0…8 бар','SUP ≤ 10 бар','фильтр 5 мкм'],44,32,0,68,0,{arc:35.4});
     const bolt=(g,x,z,y,d)=>{cylinder(g,metal,4.6,4.5,x,y+d*2.2,z,'y',0,true);cylinder(g,bakelite,2.3,.6,x,y+d*4.5,z,'y',0,true);cylinder(g,metal,2.6,13,x,y-d*6.5,z,'y',0,true)};
     for(const x of [-29,29])for(const z of [-29,29]){bolt(capBolts,x,z,37,1);bolt(bowlBolts,x,z,-37,-1)}
     bake(capBolts);bake(bowlBolts);
@@ -585,36 +585,50 @@ window.makeKomoto3D = function(canvas) {
       relief(dt,k<0?-q:0,[[10,13],[10,up],[0,up],[0,46],[-48,46]]);
     }};
   }
-  // Бустер. Каталог AVB с. 1–2 (AVB-1133: Ø92, нерж.): SIG сверху, винт чувствительности с контргайкой
-  // в приливе крышки (внутренний байпас SIG — OUT), SUP и OUT по бокам, резьбовой выхлоп, пробка снизу.
+  // Бустер. Каталог AVB с. 1–2, форма корпуса по фотографиям: узкий литой корпус с SUP и OUT на одной оси под круглым
+  // фланцем, три точёных пояса, литая крышка с шестигранным приливом SIG и винтом чувствительности (байпас SIG — OUT).
+  // Условно: выхлоп показан со стороны SUP, чтобы он попал в плоскость разреза.
   function unitBooster(p,ext,solo=false){
     casting(p,'avb',inox);
-    const G0=()=>group(p),ring=G0(),dia=G0(),lid=G0(),lidBolts=G0(),adj=G0(),pop=G0(),coil=G0(),cup=G0(),end=solo?121:67;
+    const G0=()=>group(p),ring=G0(),dia=G0(),lid=G0(),lidBolts=G0(),adj=G0(),pop=G0(),coil=G0(),cup=G0(),end=solo?96:67;
     if(solo)tag(p,'Корпус бустера',ring,'Кольцо с выхлопом',dia,'Мембранный узел',[lid,lidBolts],'Крышка',adj,'Винт чувствительности',[pop,coil],'Клапан с пружиной',cup,'Нижняя пробка');
-    union(p,-1,52,-17,end,6);union(p,1,52,11,end,6);
-    casting(ring,'stack',inox);port(ring,-72,-54,49,4,8);ferrule(ring,-66,49,10,4);
-    for(let i=0;i<3;i++){const a=(52+i*12)*pi/180,b=cylinder(ring,sinter,4.6,1.6,Math.sin(a)*54,49,Math.cos(a)*54,'y',0,true);b.quaternion.setFromUnitVectors(up,new T.Vector3(Math.sin(a),0,Math.cos(a)))}
-    label(ring,['УСИЛИТЕЛЬ РАСХОДА 1 : 1','SIG ≤ 7 бар · SUP ≤ 10 бар','AVB-1133'],58,17,0,49,0,{arc:54.4,at:-.12,head:'#30424f'});
-    for(const [s,x,y] of [['SUP',-33,-17],['OUT',33,11]])sign(p,s,7,x,y,Math.sqrt(48*48-x*x)+4,'#16222b').rotation.y=Math.sign(x)*.5;
+    union(p,-1,52,-8,end,6);union(p,1,52,-8,end,6);
+    const band=(g,y1,y2,m=machined,r=54.08)=>mesh(g,G.tube(r,53.4,y2-y1,96),m,0,(y1+y2)/2,0,'y',true);
+    band(p,23,30.4);band(p,30.4,31.4,nbr);casting(ring,'stack',inox);band(ring,31.6,58.4);band(lid,58.6,59.6,nbr);band(lid,59.6,66);
+    mesh(ring,G.tube(6.4,4,1.4,36),bright,-54.4,44.5,0,'x',true);cylinder(ring,sinter,4,1,-53.8,44.5,0,'x',0,true);
+    label(ring,['УСИЛИТЕЛЬ РАСХОДА 1 : 1','AVB-1133','SIG ≤ 7 бар · SUP ≤ 10 бар'],74,20,0,45,0,{arc:54.5,head:'#30424f'});
+    for(const k of [-1,1]){const a=k*.74,r=cylinder(ring,metal,1.7,1,Math.sin(a)*54.3,45,Math.cos(a)*54.3,'y',0,true);r.quaternion.setFromUnitVectors(up,new T.Vector3(Math.sin(a),0,Math.cos(a)))}
+    // Надписи и стрелка снизу, как на литье
+    for(const [s,x] of [['SUP',-42],['OUT',42]]){const t=sign(p,s,8,x,-23.8,0,'#16222b');t.rotation.set(pi/2,0,x<0?-pi/2:pi/2)}
+    decal(p,30,12,0,21.8,36,(g,w,h)=>{g.strokeStyle='#26323a';g.lineWidth=h*.05;g.beginPath();[[.04,.34],[.62,.34],[.62,.1],[.96,.5],[.62,.9],[.62,.66],[.04,.66]].forEach(([x,y],i)=>g[i?'lineTo':'moveTo'](x*w,y*h));g.closePath();g.stroke()}).rotation.x=pi/2;
     casting(lid,'avbCap',inox);
-    sign(lid,'SIG',6,26,86.3,0,'#16222b').rotation.x=-pi/2;
-    ferrule(lid,0,93,12,5,'y',7);port(lid,96.5,solo?115:97,0,5,8,'y');
-    for(let i=0;i<6;i++){const a=i*pi/3,x=Math.sin(a)*46,z=Math.cos(a)*46;cylinder(lidBolts,metal,6.4,1.2,x,76.6,z,'y',0,true);hex(lidBolts,metal,4.8,4,x,79,z,'y',true);cylinder(lidBolts,metal,2.8,44,x,54,z,'y',0,true)}
+    {const f=new T.Shape();[[22,0],[26,-4.6],[37,-4.6],[37,4.6],[26,4.6]].forEach(([x,y],i)=>i?f.lineTo(x,y):f.moveTo(x,y));mesh(lid,extruded(f,.5,.3,1),inox,0,81,0,'y',true).rotation.x=-pi/2}
+    sign(lid,'SIG',5.6,31,82.1,0,'#16222b').rotation.x=-pi/2;
+    ferrule(lid,0,83.5,8,5,'y',5);
+    if(solo){casting(lid,'elbow',inox,0,100);
+      const pts=[[3.4,0]];for(let y=0;y<13;y+=1.6)pts.push([5.8,y],[6.8,y+.8]);pts.push([5.8,13],[3.4,13]);
+      mesh(lid,G.lathe(pts,32,{crease:20}),metal,14,100,0,'x',true)}
+    else port(lid,86,89,0,5,8,'y');
+    // Винты с полукруглой головкой и крестовым шлицем в открытых гнёздах крышки
+    for(let i=0;i<6;i++){const a=i*pi/3,x=Math.sin(a)*46,z=Math.cos(a)*46;
+      mesh(lidBolts,G.lathe([[0,66.2],[5.4,66.2],[5.4,68],[4.6,69.8],[2.8,71],[0,71.4]],28),metal,x,0,z,'y',true);cylinder(lidBolts,metal,2.8,45,x,44,z,'y',0,true);
+      for(const k of [0,1])block(lidBolts,bakelite,5.4,.5,1.1,x,71.1,z,.1,true).rotation.y=a+k*pi/2}
     bake(lidBolts);
-    const pin=live(group(adj));thread(pin,metal,2.5,83,104,{pitch:1.2,cone:5,x:44});block(pin,bakelite,4,.5,.8,44,104,0,.1);
-    hex(adj,metal,6.2,4.5,44,92.4,0,'y',true);
-    const setLow=membrane(dia,nbr,51,31,6,1.8,37,0,2.4),setTop=membrane(dia,nbr2,51,31,0,1.8,60,0,2.4),hub=live(group(dia));
-    for(const y of [37,60])for(const k of [0,1])cylinder(hub,metal,31,2,0,y+(k?1.1:-2.9),0,'y',y===60?0:6,true);
-    for(const k of [-1,1])cylinder(hub,bright,3.5,18,k*23,47,-13);
+    const pin=live(group(adj));thread(pin,metal,2.5,76,94,{pitch:1.2,cone:5,x:44});block(pin,bakelite,4,.5,.8,44,94,0,.1);
+    hex(adj,metal,6.6,4.5,44,87.3,0,'y',true);
+    const setLow=membrane(dia,nbr,51,31,6,1.8,37,0,2.4),setTop=membrane(dia,nbr2,51,31,0,1.8,53,0,2.4),hub=live(group(dia));
+    for(const y of [37,53])for(const k of [0,1])cylinder(hub,metal,31,2,0,y+(k?1.1:-2.9),0,'y',y===53?0:6,true);
+    for(const k of [-1,1])cylinder(hub,bright,3.5,11,k*23,43.6,-13);
     cylinder(hub,metal,9,25.5,0,28.25,0,'y',6,true);cylinder(hub,bronze,12,4,0,13.5,0,'y',6,true);bake(hub);
     mesh(pop,G.lathe([[0,-10],[12,-10],[12,-7.2],[2.7,-7.2],[2.7,9],[10,9],[10,11.5],[0,11.5]],36),bronze);
     mesh(pop,G.disc(11.4,1.2,.3,36,2.7),seal,0,-6.6,0);mesh(pop,G.disc(9.4,.8,.2,36,0),seal,0,11.4,0);
     mesh(p,G.lathe([[6.4,-6.4],[9,-6.4],[9,5],[10.5,5],[10.5,6.6],[6.4,6.6]],36),bronze,0,0,0,'y',true);
     const spring=mesh(coil,G.spring(8,1.4,5,21,140),stamped,0,-31,0);
-    mesh(cup,G.lathe([[0,-31],[5.6,-31],[5.6,-28],[7,-28],[7,-31],[30.6,-31],[30.6,-35],[34,-35],[34,-41],[18,-44],[0,-44]],40),inox,0,0,0,'y',true);
-    mesh(cup,G.lathe([[30.8,-32.6],[32,-31.6],[33.2,-32.6],[32,-33.6]],36),nbr,0,0,0,'y',true);hex(cup,inox,17,11,0,-46.5,0,'y',true);
-    const airIn=trail(p,IN,19,1.25,4),airOut=trail(p,OUT,10,1.5,4),
-      bleed=trail(p,EX,14,1.5,4),pilot=trail(p,SIG,5,1.5,4),bypassFlow=trail(p,SIG,17,.95,3.2);
+    mesh(cup,G.lathe([[0,-31],[5.6,-31],[5.6,-28],[7,-28],[7,-31],[14.8,-31],[18.4,-31],[18.4,-33],[0,-33]],48),inox,0,0,0,'y',true);
+    mesh(cup,G.lathe([[14.9,-30.8],[15.9,-29.9],[16.9,-30.8],[15.9,-31.7]],36),nbr,0,0,0,'y',true);hex(cup,machined,18.4,11,0,-38.5,0,'y',true);
+    const airIn=trail(p,IN,19,1.25,4),airOut=trail(p,OUT,14,1.5,4),
+      bleed=trail(p,EX,14,1.5,4),pilot=trail(p,SIG,solo?9:5,1.5,4),bypassFlow=trail(p,SIG,17,.95,3.2),
+      inlet=solo?[[27,100],[0,100]]:[[0,89]];
     return {update(st,e=0,dt=0){
       const q=st.q,by=st.by||0,dir=branch(q),lift=dir*(3.4+1.1*clamp01(Math.abs(q)/3)),open=Math.max(0,lift);
       setLow(-lift);setTop(-lift);hub.position.y=-lift;pin.position.y=.4+3.4*(st.screw??.35);
@@ -622,11 +636,11 @@ window.makeKomoto3D = function(canvas) {
       pop.position.y=-open-52*e;at(coil,e,0,-68);at(cup,e,0,-88);
       spring.scale.y=1-open/21;
       const gap=-6-lift/2;
-      airIn(dt,dir>0?q:0,[[-end,-17],[-16,-17],[-15,gap],[-6,gap],[-4.24,gap,-4.24],[0,gap,-6],[4.24,gap,-4.24],[6,gap],[6,2],[15,2],[21,11]]);
-      airOut(dt,Math.abs(q+by)>.012?q+by:0,[[21,11],[end,11]]);
-      bleed(dt,dir<0?-q:0,[[21,11],[15,11],[14,11.5-lift/2],[0,11.5-lift/2],[0,49],[-72,49]]);
-      pilot(dt,Math.abs(st.pilot)>.012?st.pilot:0,[[0,solo?115:97],[0,68]]);
-      bypassFlow(dt,Math.abs(by)>.012?by:0,[[0,solo?115:97],[0,79],[50.3,79],[50.3,12]]);
+      airIn(dt,dir>0?q:0,[[-end,-8],[-16,-8],[-13.5,gap],[-6,gap],[-4.24,gap,-4.24],[0,gap,-6],[4.24,gap,-4.24],[6,gap],[6,7],[15,9]]);
+      airOut(dt,Math.abs(q+by)>.012?q+by:0,[[15,9],[33,-8],[end,-8]]);
+      bleed(dt,dir<0?-q:0,[[33,-8],[17,9],[14,11.5-lift/2],[0,11.5-lift/2],[0,44.5],[-60,44.5]]);
+      pilot(dt,Math.abs(st.pilot)>.012?st.pilot:0,[...inlet,[0,60]]);
+      bypassFlow(dt,Math.abs(by)>.012?by:0,[...inlet,[0,72],[50.3,72],[50.3,-7]]);
     }};
   }
   // Соленоид ESV-31, 3/2 НЗ. MESV-31-32, PDF с. 5 (исполнение, порты), 6 (принцип, разрез), 8 (28 позиций), каталог ESV с. 2.
@@ -635,7 +649,7 @@ window.makeKomoto3D = function(canvas) {
   function unitSOV(p,ext,solo=false){
     const g=group(p,solo?-38:0,0,0);if(!solo)g.rotation.z=pi/2;
     const G0=()=>group(g),cover=G0(),ret=G0(),spool=G0(),orifice=G0(),core=G0(),box=G0(),tube=G0(),vent=G0(),coil=G0(),jacket=G0(),plug=G0(),nut=G0(),
-      head=group(g,84,0,0),topCap=group(g,84,0,0),wires=G0(),front=solo?1:-1,end=solo?62:43,part=solo?epoxy:inox;
+      head=group(g,84,0,0),topCap=group(g,84,0,0),wires=G0(),front=solo?1:-1,end=solo?62:43,part=inox;
     if(solo)tag(g,'Корпус золотника',cover,'Крышка золотника',[spool,ret],'Золотник с пружиной',orifice,'Корпус дросселя',core,'Сердечник с пружиной',tube,'Трубка сердечника',vent,'Выпускной канал',coil,'Катушка',jacket,'Кожух катушки',box,'Коробка катушки',[plug,nut],'Крышка катушки',head,'Клеммная коробка',topCap,'Крышка клеммной коробки',wires,'Выводы катушки');
     if(!solo)head.rotation.y=pi;
     // 1 · Корпус золотника, 2 · крышка
@@ -726,7 +740,7 @@ window.makeKomoto3D = function(canvas) {
     }else if(avb){
      frame={center:.031,r:.225,width:.275,az:-.3,el:.2,shift:.03,exp:.72,apart:[-.45,.24,1]};
      marks=[[2,5,'SIG'],[60,4,'Винт чувств.'],[66,30,'Мембраны'],[2,30,'EXH'],[2,80,'SUP'],[72,76,'OUT']];
-     mounts=(s,o,e)=>[[0,.104+e*.104,0],[.044,.1+e*.136,0],[.036,.06+e*.096,0],[-.069,.049+e*.034,0],[-.078,-.017,0],[.075,.011,0]];
+     mounts=(s,o,e)=>[[.02,.1+e*.104,0],[.044,.092+e*.136,0],[.036,.052+e*.096,0],[-.055,.0445+e*.034,0],[-.078,-.008,0],[.075,-.008,0]];
     }else{
      frame={center:.016,r:.2,width:.222,az:-.21,el:.16,shift:.03,exp:1.5,apart:[-.4,.26,1]};
      marks=[[2,5,'P · 1'],[27,5,'R · 3'],[60,5,'Клеммы'],[72,90,'Катушка'],[46,90,'Сердечник'],[2,90,'Золотник'],[2,72,'A · 2']];
@@ -1097,19 +1111,19 @@ window.makeKomoto3D = function(canvas) {
     spG.rotation.y=srG.rotation.y=pi;
     const fr=unitFR(frG,frG),bo=unitBooster(boG,boG),sovP=unitSOV(spG,spG),sovR=unitSOV(srG,srG);
     const teeG=group(panel,-390,228,210);block(teeG,bright,26,26,26,0,0,0,3);cylinder(teeG,bright,8,18,0,18,0);
-    tag(frG,'Фильтр-регулятор',boG,'Бустер',spG,'SOV ПАЗ',srG,'SOV РСУ',posG,'Позиционер',teeG,'Тройник');
+    tag(frG,'Фильтр-редуктор',boG,'Бустер',spG,'SOV ПАЗ',srG,'SOV РСУ',posG,'Позиционер',teeG,'Тройник');
     for(const g of [frG,boG,spG,srG,posG])g.userData.whole=true;
     Object.assign(groups,{fr:frG,booster:boG,sovP:spG,sovR:srG,tee:teeG,pos:posG});
     const T6=(pts)=>hose(panel,bright,5,pts);
     const tubes={
       supply:T6([[-690,30,250],[-620,140,236],[-548,199,214],[-523,199,210]]),
       frTee:T6([[-417,228,210],[-403,228,210]]),
-      teeBoost:T6([[-377,228,210],[-361,225,211],[-339,200,217],[-317,198,220]]),
+      teeBoost:T6([[-377,228,210],[-361,225,211],[-339,207,217],[-317,207,220]]),
       teePos:T6([[-390,255,210],[-399,300,198],[-450,360,186],[-470,470,178],[-430,620,160],[-250,680,140],[60,690,120],[300,690,60],[384,755,-40]]),
       posSov:T6([[384,725,-90],[405,700,40],[410,600,175],[415,470,178],[300,330,206],[170,206,205],[135,188,205],[113,188,205]]),
       sovSov:T6([[27,205,205],[8,205,205],[-20,188,205],[-37,188,205]]),
-      sovBoost:T6([[-123,205,205],[-150,211,229],[-179,268,249],[-230,344,220],[-250,337,220],[-250,312,220]]),
-      boostAct:T6([[-183,226,220],[-162,229,220],[-139,290,211],[-77,344,148],[-78,332,88],[-78,257,13],[-78,260,0],[-78,286,0]])
+      sovBoost:T6([[-123,205,205],[-150,211,229],[-179,268,249],[-230,336,220],[-250,329,220],[-250,304,220]]),
+      boostAct:T6([[-183,207,220],[-162,212,220],[-139,290,211],[-77,344,148],[-78,332,88],[-78,257,13],[-78,260,0],[-78,286,0]])
     };
     const C=(pts)=>hose(extern,seal,8,pts);
     C([[140,Y+270,0],[158,Y+238,80],[200,Y+170,150],[222,Y-50,192],[230,-160,200]]);
@@ -1117,7 +1131,7 @@ window.makeKomoto3D = function(canvas) {
     for(const x of [-80,70])C([[x+34,297,205],[x+48,290,205],[x+52,200,212],[x+52,-160,214]]);
     const flows={};for(const k in tubes)flows[k]=airStream(panel,tubes[k],k==='teePos'||k==='posSov'?14:7,k.length);
     const vents={
-      booster:puffs(panel,[-322,264,220],[-1,.3,.1],{size:12,reach:90,ref:6}),
+      booster:puffs(panel,[-308,260,220],[-1,.3,.1],{size:12,reach:90,ref:6}),
       sovP:puffs(panel,[-31,221,205],[1,.3,1],{size:8}),
       sovR:puffs(panel,[119,221,205],[1,.3,1],{size:8}),
       pos:puffs(extern,[242,Y+232,-60],[0,-1,.2],{size:7}),
