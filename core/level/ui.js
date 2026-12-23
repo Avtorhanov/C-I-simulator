@@ -121,7 +121,6 @@
     r.value = v;
     a.level = Math.round(r.value * 100) / 100;
     $('val').textContent = c(a.level) + ' м';
-    $('presets').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.a.slice(3) === a.level));
     paint();
   }
   function choose(j) {
@@ -168,7 +167,6 @@
       sync();
       return paint();
     }
-    if (x.startsWith('set')) return adjust(+x.slice(3));
     if (x.startsWith('key')) {
       TekMenu.press(a, x.slice(3));
       return paint();

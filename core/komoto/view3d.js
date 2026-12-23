@@ -596,7 +596,7 @@ window.makeKomoto3D = function(canvas) {
     const band=(g,y1,y2,m=machined,r=54.08)=>mesh(g,G.tube(r,53.4,y2-y1,96),m,0,(y1+y2)/2,0,'y',true);
     band(p,23,30.4);band(p,30.4,31.4,nbr);casting(ring,'stack',inox);band(ring,31.6,58.4);band(lid,58.6,59.6,nbr);band(lid,59.6,66);
     mesh(ring,G.tube(6.4,4,1.4,36),bright,-54.4,44.5,0,'x',true);cylinder(ring,sinter,4,1,-53.8,44.5,0,'x',0,true);
-    label(ring,['УСИЛИТЕЛЬ РАСХОДА 1 : 1','AVB-1133','SIG ≤ 7 бар · SUP ≤ 10 бар'],74,20,0,45,0,{arc:54.5,head:'#30424f'});
+    label(ring,['УСИЛИТЕЛЬ РАСХОДА 1 : 1','AVB-2113-N','SIG ≤ 8 бар · SUP ≤ 10 бар'],74,20,0,45,0,{arc:54.5,head:'#30424f'});
     for(const k of [-1,1]){const a=k*.74,r=cylinder(ring,metal,1.7,1,Math.sin(a)*54.3,45,Math.cos(a)*54.3,'y',0,true);r.quaternion.setFromUnitVectors(up,new T.Vector3(Math.sin(a),0,Math.cos(a)))}
     // Надписи и стрелка снизу, как на литье
     for(const [s,x] of [['SUP',-42],['OUT',42]]){const t=sign(p,s,8,x,-23.8,0,'#16222b');t.rotation.set(pi/2,0,x<0?-pi/2:pi/2)}

@@ -59,10 +59,8 @@ button{touch-action:manipulation;cursor:pointer}button:disabled{opacity:.42}
 #stroke{display:flex;align-items:center;gap:12px;margin:9px 0;color:var(--fluid);font:600 12px var(--f-mono)}
 #stemBar{flex:1;height:8px;background:var(--line);border-radius:8px;overflow:hidden}
 #stemBar i{height:100%;display:block;background:var(--fluid);border-right:2px solid var(--ink)}
-#scene #presets{margin-bottom:6px;gap:4px}#scene #presets button{min-height:33px;padding:4px;font-size:12px}
-#scene #presets{width:100%;margin-bottom:6px}
 #options.flat{width:100%;justify-content:flex-end}
-@media(max-width:370px){#scene #presets button{font-size:10px}#options.flat button{font-size:10px}}
+@media(max-width:370px){#options.flat button{font-size:10px}}
 #views button{min-height:38px}
 
 #options{gap:4px}#options #focus{flex:.78}
@@ -73,7 +71,7 @@ button{touch-action:manipulation;cursor:pointer}button:disabled{opacity:.42}
 #minimal #out{flex:0 0 auto;font-size:12px}
 #minimal button{min-width:40px;padding:3px}
 #minimal #param{max-width:60%;overflow:hidden;text-overflow:ellipsis}
-#scene #presets button,#options button{min-height:37px}
+#options button{min-height:37px}
 #marks span{background:var(--bg);font-size:clamp(10px,2.9vw,13px)}
 #marks i{opacity:.82}
 #marks i:after{content:'';position:absolute;right:-2px;top:-2px;width:5px;height:5px;border-radius:50%;background:var(--fluid)}

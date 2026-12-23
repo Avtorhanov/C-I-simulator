@@ -1,7 +1,7 @@
 const src='https://powergenex.com/files/',doc=src+'manuals/ASD-standard-parameter-manual-English.pdf',link=(u,t)=>'<a target="_blank" rel="noopener" href="'+u+'">'+t+'</a>';
 const about={
  fr:'FR21 и FR31. Для исполнений на фото выбран диапазон 0–8 бар. Сетка 5 мкм, самосброс. Учебная сеть 8 бар. Пропускные коэффициенты 0,7 и 1,15 условны. При постоянном расходе возможна просадка. '+link('https://www.power-genex.fr/en/air-filter-regulator/fr20','FR21')+' · '+link('https://power-genex.fr/filtre-detendeur/fr30','FR31')+'. Внутренние детали — по взрыв-схемам: '+link(src+'manuals/FR20-instruction-manual-English.pdf#page=4','РЭ FR20, стр. 4')+', '+link(src+'manuals/FR30-instruction-manual-English.pdf#page=5','РЭ FR30, стр. 5'),
- booster:'AVB-1133. По шильдику SIG до 8 бар, SUP до 10 бар. Стенд ограничен 6 бар. Равновесие при SIG ≈ OUT. Учебная зона ±0,05 бар, объём 3 л. Байпас пропускает воздух в обе стороны. '+link(src+'PG_Catalog_2026_AVB.pdf','Каталог AVB')+' · '+link('https://www.askalon.com/uploads/downloads/instruction_manual_fisher_2625_volume_booster.pdf#page=5','Типовой двухмембранный механизм, аналог Fisher 2625'),
+ booster:'AVB-2113-N. По шильдику SIG до 8 бар, SUP до 10 бар. Стенд ограничен 6 бар. Равновесие при SIG ≈ OUT. Учебная зона ±0,05 бар, объём 3 л. Байпас пропускает воздух в обе стороны. '+link(src+'PG_Catalog_2026_AVB.pdf','Каталог AVB')+' · '+link('https://www.askalon.com/uploads/downloads/instruction_manual_fisher_2625_volume_booster.pdf#page=5','Типовой двухмембранный механизм, аналог Fisher 2625'),
  sov:'ESV-31C-D24K-FH50. По шильдику 24 В DC. Функция 3/2 НЗ. Учебный выходной объём 0,65 л. Клапан с пилотным управлением: сердечник катушки открывает сопло, воздух от P давит на поршень и двигает золотник. Состав и работа — по РЭ MESV-31-32, с. 4–7. Размеры каналов, ход золотника и плата клемм условные. '+link(src+'manuals/ESV-31-32-instruction-manual-English.pdf','РЭ ESV-31')+' · '+''+link(src+'PG_Catalog_2026_ESV.pdf#page=3','Каталог ESV, стр. 3'),
  asd:'ASD-5000, вход 4–20 мА, питание 1,4–7 бар по шильдику. См. приложенное РЭ, с. 12–13 и 26–29. Схематический разрез по функциональной схеме на с. 12. Показаны моментный двигатель, пилотный клапан с мембраной, платы и магнитный датчик положения. Расположение узлов — по РЭ, с. 9, 12, 33 и 34. Внутренние каналы и сёдла показаны условно. Позиционер сравнивает задание с положением и управляет I/P. Учебный привод одинарного действия. Пружина 1–4 бар экв., объём 0,38–0,93 л, демпфирование 0,55 бар·с. Команда от ошибки и скорости. Форсирование на краях.<p>'+link(src+'manuals/ASD-5000-instruction-manual-English.pdf#page=33','РЭ ASD-5000')+'. Панель Standard по фото. '+link(doc+'#page=4','Быстрый старт')+' · '+link(doc+'#page=9','Блокировка')+' · '+link(doc+'#page=14','TUNE')+' · '+link(doc+'#page=16','Тесты')+' · '+link(doc+'#page=42','HARTADD')+'.</p><p>Названия и переходы зависят от прошивки. Автокалибровка обычно занимает 3–5 мин, здесь около 19 с. Паузы перезапуска, команды движения и значения датчика учебные. Сервисные диапазоны и коэффициенты ПИД учебные. T-OFSET представлен справочно. Параметры компенсации и диагностики сохраняются только в текущем упражнении. Параметры настройки регулятора, выходного преобразователя и диагностики не воспроизводят алгоритм прошивки. Проверка оценивает действия в заданиях и достижение цели.</p><p>«Разрешить ход» и «Отключить HART» — условия упражнения вне клавиатуры. Реальный клапан во время калибровки перемещается. Смена адреса вызывает перезапуск, перед изменением требуется прекратить обмен. Не открывайте корпус при возможном присутствии взрывоопасной атмосферы.</p>'
 };
@@ -67,7 +67,6 @@ function refresh(force=false){
  $('decrease').disabled=s.cmd<=m[4];$('increase').disabled=s.cmd>=m[5];put('pause',s.paused?'▶':'Ⅱ');$('pause').ariaLabel=s.paused?'Продолжить':'Пауза';
  if(id==='fr'||id==='booster')put('otherVal',num(100*(id==='fr'?s.load:s.bypass),0)+' %');
  if(id==='fr'){press($('fr21'),s.frType===21);press($('fr31'),s.frType===31)}
- for(const b of $('presets').children)press(b,Number(b.dataset.vv)===s.cmd);
  $('marks').hidden=!labels||mode==='diagram'||mode==='hmi'||big;press($('labels'),labels);
  if(mode==='diagram')drawPneumatic($('scheme'),id,s,labels);
  else if(mode==='hmi'){
@@ -108,9 +107,6 @@ function init(){
   const b=$(n);let timer,repeat=false;const step=()=>change(s.cmd+d*m[6]);
   b.onpointerdown=e=>{if(e.button)return;b.setPointerCapture(e.pointerId);repeat=false;timer=setTimeout(function again(){if(b.disabled)return;step();repeat=true;timer=setTimeout(again,75)},380)};
   b.onpointercancel=b.onpointerup=b.onlostpointercapture=()=>clearTimeout(timer);addEventListener('blur',()=>clearTimeout(timer));b.onclick=e=>{if(!repeat||!e.detail)step();repeat=false};b.oncontextmenu=e=>e.preventDefault()
- }
- for(let a of (id==='sov'?[0,24]:id==='asd'?(dev==='ts800'?[4,8,12,18,20]:[4,8,12,16,20]):[m[4],m[5]/2,m[5]])){
-  let b=document.createElement('button');b.dataset.vv=a;b.textContent=a+' '+m[3];b.onclick=()=>change(a);$('presets').append(b)
  }
  $('other').hidden=$('extra').hidden=!['fr','booster'].includes(id);$('other').value=id==='fr'?0:35;$('other').step=5;
  put('otherName',id==='fr'?'Открытие потребителя':'Открытие байпаса');$('other').oninput=e=>{s[id==='fr'?'load':'bypass']=e.target.value/100;refresh()};

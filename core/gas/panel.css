@@ -78,8 +78,8 @@ body:not(.big) .learning #face{width:min(100%,310px,44dvh)}
 .big.showPanel #gasPanel>*{width:100%;max-width:680px;margin-inline:auto;flex:none}
 .big.showPanel #face{width:min(100%,calc(100dvh - 330px))}
 .big.showPanel #stage{display:none!important}
-.big.showPanel #scene>#gasPanel{order:0}.big.showPanel #scene>#quick{order:2}.big.showPanel #scene>#presets{order:3}.big.showPanel #scene>#minimal{order:4}
-.big.showPanel #scene>:is(#quick,#presets){margin-inline:auto!important;width:100%;max-width:680px}
+.big.showPanel #scene>#gasPanel{order:0}.big.showPanel #scene>#quick{order:2}.big.showPanel #scene>#minimal{order:4}
+.big.showPanel #scene>#quick{margin-inline:auto!important;width:100%;max-width:680px}
 .big.showPanel #scene>#minimal{margin-inline:auto!important;width:min(100%,520px)}
 @media(max-height:500px) and (orientation:landscape){
  .big.showPanel .full>#gasPanel{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-content:safe center;width:100%;max-width:760px}

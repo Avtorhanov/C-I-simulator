@@ -32,8 +32,10 @@
   };
   row.append(b);made.push([key,find,b]);
  }
- if(only)document.body.classList.add('quickOnly');
- document.body.classList.add('quickRail');rail.append(row,hide);bar.before(rail);
+ document.body.classList.add('quickRail');
+ // Панель без других видов: миниатюр нет, прятать нечего.
+ if(only)return document.body.classList.add('quickOnly');
+ rail.append(row,hide);bar.before(rail);
  let shut=false;try{shut=localStorage.getItem('cis.quick')==='0'}catch{}
  const set=(b,k,v)=>{if(b.getAttribute(k)!==String(v))b.setAttribute(k,v)};
  function sync(){

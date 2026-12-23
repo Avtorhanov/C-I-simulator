@@ -163,7 +163,7 @@ function resetAll(){
 
 // ── Поиск подписи под пальцем ──
 // Кнопки с повтором, ползунки и клавиши приборов занимают удержание сами.
-const BUSY=SKIP.replace(',canvas','').replace(',.cards,.folders','')+',input,#decrease,#increase,#add,#sub,#presets,#hold,[data-key]';
+const BUSY=SKIP.replace(',canvas','').replace(',.cards,.folders','')+',input,#decrease,#increase,#add,#sub,#hold,[data-key]';
 const inside=(r,x,y,p=0)=>x>=r.left-p&&x<=r.right+p&&y>=r.top-p&&y<=r.bottom+p;
 function texts(el){
  const w=doc.createTreeWalker(el,NodeFilter.SHOW_TEXT),out=[];let n;

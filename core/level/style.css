@@ -3,7 +3,6 @@ body{height:auto;min-height:100dvh}
 main{display:grid;min-height:0;max-height:none;margin:0;align-items:start}
 .rail a{flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:600;color:var(--muted);border-radius:9px}
 .rail [aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
-#presets [aria-pressed=true]{background:var(--accent);border-color:transparent;color:var(--on-accent)}
 #scene{flex:none;height:clamp(300px,44dvh,560px)}
 #side{display:grid;gap:8px;min-width:0}
 #side>section{border:1px solid var(--line);border-radius:var(--r-card);background:var(--panel);padding:12px}

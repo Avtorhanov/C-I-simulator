@@ -111,8 +111,7 @@ main {
   gap: 10px;
   white-space: nowrap;
 }
-.rail .on,
-#presets .on {
+.rail .on {
   background: var(--accent);
   border-color: transparent;
   color: var(--on-accent);
@@ -977,9 +976,6 @@ body.fold #mini {
   }
   .ctrl {
     margin: 2px 0 3px;
-  }
-  #presets button {
-    min-height: 24px;
   }
   .tilepair b {
     padding: 3px 0;

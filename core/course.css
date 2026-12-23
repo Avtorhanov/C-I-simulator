@@ -13,7 +13,7 @@
 .coachActs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .coachActs button{flex:1 1 auto}
 .courseHint{outline:3px solid #ff9d2e!important;outline-offset:-3px;animation:courseHint 1.1s ease-in-out infinite;position:relative;z-index:1}
-.tools .courseHint,#presets .courseHint,.rail .courseHint{outline-offset:0}
+.tools .courseHint,.rail .courseHint{outline-offset:0}
 @keyframes courseHint{50%{outline-color:#ffd79b}}
 dialog.courseList{width:min(560px,94vw);max-height:86dvh;padding:14px}
 .courseBox{display:grid;gap:6px}

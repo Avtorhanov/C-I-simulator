@@ -50,7 +50,8 @@ function select(tag){
   for(const t of ['lv','xzv','esd'])pressed($(t),t===tag);
   const T=TEXT[tag];
   put('type',T.type);put('title',T.title);put('unit',T.unit);put('commandTitle',T.cmd);
-  const cmds=rot?[[0,'Закрыть'],[1,'Открыть']]:[4,8,12,16,20].map(v=>[v,v]);
+  const cmds=rot?[[0,'Закрыть'],[1,'Открыть']]:[];
+  $('commands').hidden=!rot;
   $('commands').innerHTML=cmds.map(([v,t])=>`<button data-set="${v}">${t}</button>`).join('');
   for(const b of $('commands').children)b.onclick=()=>set(+b.dataset.set);
   const faults=esd?{ok:'Исправно',...Object.fromEntries(Object.entries(B.FI).map(([k,v])=>[k,v.n]))}

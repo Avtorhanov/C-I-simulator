@@ -719,16 +719,13 @@
     else s.p = v * 1e5;
     if (i === 1) s.I = (loop = app.solve()).i / 1000;
     $('val').textContent = F(v) + (i === 2 ? ' м' : i ? ' мА' : ' бар');
-    $('presets')
-      .querySelectorAll('button')
-      .forEach((b) => b.classList.toggle('on', +b.textContent === v));
     paint();
   }
   // Наладка панели стенда под прибор
   const rig = [
-    { icon: 'pt', kind: 'Давление', name: 'Давление', min: 0, max: 20, step: 0.1, set: [0, 5, 10, 15, 20], on: 'Убрать сдвиг', off: 'Сдвиг нуля', value: () => s.p / 1e5 },
-    { icon: 'fv', kind: 'Позиционер', name: 'Входной ток', min: 4, max: 20, step: 0.1, set: [4, 8, 12, 16, 20], on: 'Снять клин', off: 'Заклинить', value: () => s.dcs },
-    { icon: 'lt', kind: 'Уровень', name: 'Уровень продукта', min: 0, max: 2.95, step: 0.05, set: [0, 0.8, 1.4, 2, 2.6], value: () => s.level },
+    { icon: 'pt', kind: 'Давление', name: 'Давление', min: 0, max: 20, step: 0.1, on: 'Убрать сдвиг', off: 'Сдвиг нуля', value: () => s.p / 1e5 },
+    { icon: 'fv', kind: 'Позиционер', name: 'Входной ток', min: 4, max: 20, step: 0.1, on: 'Снять клин', off: 'Заклинить', value: () => s.dcs },
+    { icon: 'lt', kind: 'Уровень', name: 'Уровень продукта', min: 0, max: 2.95, step: 0.05, value: () => s.level },
   ];
   function choose(j) {
     i = j;
@@ -739,7 +736,6 @@
     $('label').textContent = g.name;
     Object.assign($('slider'), { min: g.min, max: g.max, step: g.step });
     $('slider').ariaLabel = g.name;
-    $('presets').innerHTML = g.set.map((v) => btn('set' + v, v)).join('');
     faultButton();
     loop = app.solve();
     adjust(g.value());
@@ -941,7 +937,6 @@
       slow = !slow;
       return render();
     }
-    if (a.startsWith('set')) return adjust(+a.slice(3));
     if (/^upper\d/.test(a)) {
       $('urv').value = a.slice(5);
       return;

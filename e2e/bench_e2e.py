@@ -61,6 +61,8 @@ def komoto(page, unit):
     def send(v):
         if tag=='esd':
             page.click('#increase' if v else '#decrease')
+        elif tag=='lv':
+            page.fill('#demand',str(v))
         else:
             page.click(f'[data-set="{v}"]')
     def wait(t):
@@ -329,7 +331,7 @@ def mechanism(page,item):
         page.click('#quick [data-q="home"]')
         page.click('#pause')
     page.click('#quick [data-q="two"]')
-    page.click('#presets button:last-child')
+    page.fill('#drive',page.get_attribute('#drive','max'))
     page.wait_for_timeout(320)
     page.click('#pause')
     assert page.locator('#scheme [data-tracer]').count()==0
@@ -353,18 +355,17 @@ def positioner(page,unit):
         assert page.is_hidden('#views') and page.is_hidden('#stage') and page.is_visible('#hmi')
     assert page.is_hidden('#tutor')
     assert page.locator('#tabs button').all_text_contents()[-4:]==['PG','Tissin','Samson','Maxonic'],page.locator('#tabs button').all_text_contents()
-    assert page.evaluate("document.querySelector('#meter').getBoundingClientRect().top>=document.querySelector('#presets').getBoundingClientRect().bottom-1")
+    assert page.evaluate("document.querySelector('#meter').getBoundingClientRect().top>=document.querySelector('#minimal').getBoundingClientRect().bottom-1")
     assert page.evaluate("document.querySelector('#minimal').getBoundingClientRect().top >= document.querySelector('#hmi .case').getBoundingClientRect().bottom")
-    page.click('[data-vv="12"]')
+    assert page.locator('#presets').count()==0
+    page.fill('#drive','12')
     assert page.input_value('#drive')=='12'
     page.click('#full')
     assert page.is_visible('#hmi .case') and page.is_visible('#increase') and page.is_visible('#meter')
-    page.click('[data-vv="4"]')
+    page.fill('#drive','4')
     assert page.input_value('#drive')=='4'
     if unit!='asd':
-        page.click('.quickHide')
-        assert page.is_hidden('#presets')
-        page.click('.quickHide')
+        assert page.locator('.quickHide').count()==0
     page.click('#full')
     if not page.is_visible('#safe'):
         page.click('#settingsDrawer summary')
@@ -539,7 +540,7 @@ def level(lab,item):
     lab.locator('#vLevel',has_text='1,400').wait_for()
     assert lab.locator('#title').inner_text()==item['title']
     assert lab.locator('#view canvas').count()==int(not FALLBACK)
-    lab.locator('[data-a="set2"]').click()
+    lab.locator('#slider').fill('2')
     lab.locator('#vLevel',has_text='2,000').wait_for()
     lab.locator('#failure').select_option('probe')
     tek=item['id']=='tekflex'
@@ -774,7 +775,7 @@ def dock(page):
         page.set_viewport_size(dict(width=w,height=h))
         assert page.evaluate("""() => {
           const stage=document.querySelector('#stage').getBoundingClientRect();
-          const buttons=Array.from(document.querySelectorAll('button')).filter(b=>b.offsetWidth && b.closest('.full') && !b.closest('#quick,#presets'));
+          const buttons=Array.from(document.querySelectorAll('button')).filter(b=>b.offsetWidth && b.closest('.full') && !b.closest('#quick'));
           const mini=[...document.querySelectorAll('#quick button')].filter(b=>b.offsetWidth);
           if(!mini.length||!mini.every(b=>{const r=b.getBoundingClientRect();return r.top>=stage.bottom-1&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight}))return false;
           return stage.height>190 && buttons.length===4 && buttons.every(b=>{

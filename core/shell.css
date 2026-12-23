@@ -84,7 +84,7 @@ dialog{border-radius:16px}
 
 /* Миниатюры режимов: одна строка под прибором на всех стендах (core/quick.js, core/communicators/view.js) */
 #quick{display:flex;flex:none;align-items:center;gap:4px;width:100%;max-width:680px;margin:0 auto;padding:4px 0;position:relative}
-.quickOnly:not(.big) #quick,body:not(.big) #quick .quickHide{display:none}
+body:not(.big) #quick .quickHide{display:none}
 .big .full>#quick{display:flex!important}
 .modeRail{display:flex;flex:1;min-width:0;gap:1px;overflow-x:auto;scrollbar-width:none}
 .modeRail::-webkit-scrollbar{display:none}
@@ -111,24 +111,15 @@ body.wide #left>#scene{flex:1 1 0;height:auto;min-height:0;max-height:none}
 body.wide #left>:is(#models,#mounts,#mountNote){display:none}
 body.wide #left>:is(.modeRail,#panel){width:100%;margin-inline:auto;max-width:680px}
 body.wide :is(header.shell,#side,#right){visibility:hidden}
-@media(max-height:500px){body.wide #presets{display:none}}
 #quick .quickHide{flex:0 0 32px;margin-left:auto;color:var(--ink);background:var(--chip);border-color:var(--line)}
 /* Скрыто: остаётся только стрелка поверх пустого угла, сцена занимает всю высоту */
 .quickOff.big .full>#quick{height:0;padding:0;z-index:8}
 .quickOff #quick .row{display:none}
 .quickOff #quick .quickHide{position:absolute;right:2px;bottom:6px;width:40px;opacity:.85}
-.big .full>#presets{display:flex!important;gap:4px;width:100%;max-width:680px;margin:0 auto 4px!important;padding:0!important;flex:none;background:none!important;border:0!important}
-.big .full>#presets button{flex:1;min-width:0;min-height:36px;padding:3px;font-size:12px;white-space:nowrap}
-.quickOff.big .full>#presets{display:none!important}
-.big .full>:is(#stage,#hmi,#gasPanel){order:0}.big .full>#meter{order:1}.big .full>#quick{order:2}.big .full>#presets{order:3}.big .full>#minimal{order:4}
+.big .full>:is(#stage,#hmi,#gasPanel){order:0}.big .full>#meter{order:1}.big .full>#quick{order:2}.big .full>#minimal{order:4}
 .big .partPick{bottom:10px}
 .big .full>#meter{padding-bottom:6px}
 .big .full #minimal button:is(#decrease,#increase):is([aria-label="Уменьшить"],[aria-label="Увеличить"]){font-size:23px}
-@media(max-height:500px){.big:not(.panelMode):not(.showPanel) .full>#presets{display:none!important}}
-/* Панель без других видов: стрелка стоит в одной строке с пресетами */
-.quickOnly.big:not(.quickOff) .full>#quick{height:0;padding:0;z-index:8}
-.quickOnly:not(.quickOff) #quick .quickHide{position:absolute;right:0;top:0;width:32px;height:36px;min-height:36px}
-.quickOnly.big .full>#presets{padding-right:36px!important}
 @media(max-width:380px){:is(#scene,#studio,#left) .modeRail button{min-width:32px;font-size:8.5px;letter-spacing:-.03em}.modeRail{gap:1px}}
 @media(max-width:345px){:is(#scene,#studio,#left) .modeRail button{min-width:29px;font-size:7.6px}#quick .quickHide{flex-basis:28px}}
 /* Калибраторы: схема, разбор и журнал в том же виде, что и строка миниатюр */
