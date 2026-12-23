@@ -252,7 +252,7 @@ def gas_panel(page,item):
     page.click('#guideStop')
 
 def folder(item):
-    return '[data-dir="'+{'Позиционеры':'positioners','Клапаны':'valves','Приводы':'drives','Приборы':'instruments','Газоанализаторы':'gas','Коммуникаторы':'communicators'}[item['category']]+'"]'
+    return '[data-dir="'+{'Позиционеры':'positioners','Клапаны':'valves','Приводы':'drives','Приборы':'instruments','Уровнемеры':'level','Газоанализаторы':'gas','Коммуникаторы':'communicators'}[item['category']]+'"]'
 
 def mechanism(page,item):
     unit=item['id']
@@ -454,6 +454,66 @@ def communicator(lab):
     assert lab.locator('#num2').inner_text()=='8.00'
 
 
+def widths(page,unit):
+    for w,h in [(320,568),(360,780),(390,844),(412,915),(430,932),(844,390),(1280,800),(390,844)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(unit,w)
+
+def level(lab,item):
+    """Уровнемер: модель следует за продуктом, отказ меняет ток. У ТЭКФЛЕКС работает меню."""
+    lab.locator('#vLevel',has_text='1,400').wait_for()
+    assert lab.locator('#title').inner_text()==item['title']
+    assert lab.locator('#view canvas').count()==int(not FALLBACK)
+    lab.locator('[data-a="set2"]').click()
+    lab.locator('#vLevel',has_text='2,000').wait_for()
+    lab.locator('#failure').select_option('probe')
+    tek=item['id']=='tekflex'
+    lab.locator('#vAmp',has_text='22,50' if tek else '21,75').wait_for()
+    lab.locator('#failure').select_option('ok')
+    if tek:
+        for key,text in [('P',''),('M','Уровень'),('ENT','Индикация'),('M','Настройка'),('ENT','L ЧЭ'),('ESC','Настройка'),('ESC','Уровень')]:
+            lab.locator(f'[data-a="key{key}"]').click()
+            lab.locator('#lcd',has_text=text).wait_for()
+    lab.locator('#reset').click()
+    lab.locator('#vLevel',has_text='1,400').wait_for()
+
+def loop_app(page):
+    """Приложение петли: ток на клеммах мА и отказ подать питание в запитанную петлю."""
+    def tap(key):
+        page.locator(f'[data-a="{key}"]').first.click()
+    tap('pick0')
+    for key in ('rootmenu','app','lwma'):
+        tap(key)
+    # В петле 5 bar из 20: диапазон изменён в communicator()
+    page.wait_for_function("document.querySelector('.gauges').innerText.includes('8,00')")
+    for key in ('lwpwr','lpower'):
+        tap(key)
+    page.wait_for_function("document.querySelector('#content').innerText.includes('уже')")
+    tap('lwhart')
+
+def course(page,unit=None):
+    """Каждый урок проходится до конца кнопкой «Показать», «Дальше» и верными ответами."""
+    page.click('#lessons')
+    ids=page.locator('[data-lesson]').evaluate_all('x=>x.map(b=>b.dataset.lesson)')
+    page.locator('.courseList [aria-label="Закрыть"]').click()
+    if unit:
+        ids=[x for x in ids if x[0]==('t' if unit=='tekflex' else 'r')]
+    assert len(ids)>=(4 if unit else 28)
+    for key in ids:
+        page.click('#lessons')
+        page.click(f'[data-lesson="{key}"]')
+        passed=page.evaluate("""async()=>{
+          for(const end=performance.now()+90000;performance.now()<end;await new Promise(r=>setTimeout(r,60))){
+            const c=document.querySelector('.coach');
+            if(c.classList.contains('ok'))return true;
+            if(document.documentElement.scrollWidth>innerWidth)return 'ширина: '+c.innerText;
+            (c.querySelector('[data-answer=yes]')||c.querySelector('.coachGo button'))?.click();
+          }
+          return document.querySelector('.coach').innerText;
+        }""")
+        assert passed is True,(key,passed)
+    print('✓ Уроки',unit or 'trex',len(ids),flush=True)
+
 def catalog(page,url):
     """Своя папка, перенос, название и тег карточки, переименование и удаление."""
     page.click('[data-dir="all"]')
@@ -468,7 +528,7 @@ def catalog(page,url):
     page.fill('#f_name','Установка 4150')
     page.click('#catOk')
     new=page.evaluate("Cat.state().dirs[0].id")
-    assert page.locator('#folders [data-dir]').count()==8 and page.is_visible(f'#{new} .empty')
+    assert page.locator('#folders [data-dir]').count()==9 and page.is_visible(f'#{new} .empty')
     assert page.evaluate("document.getElementById('folders').scrollWidth > document.getElementById('folders').clientWidth")
     page.click('[data-dir="positioners"]')
     page.click('a[data-id="ts800"]')
@@ -696,9 +756,21 @@ def run(browser, url):
                     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), (unit,w)
             if item['id']=='trex':
                 details(page,'Плата электроники')
+                widths(page,unit)
+                loop_app(page)
+                course(page)
             page.click('.back')
             page.wait_for_url(url+'index.html')
             assert page.get_attribute(folder(item),'aria-pressed')=='true'
+            continue
+        if item['kind']=='level':
+            level(page,item)
+            details(page)
+            widths(page,unit)
+            course(page,item['id'])
+            widths(page,unit)
+            page.click('.back')
+            page.wait_for_url(url+'index.html')
             continue
         page.wait_for_selector('#stage',state='attached')
         page.wait_for_selector('#minimal')
@@ -740,9 +812,9 @@ def run(browser, url):
         catalog(page,url)
         names(page,url)
         commands(page,url)
-    for unit in UNITS+['instruments','gas','communicators']:
+    for unit in UNITS+['instruments','gas','communicators','level']:
         page.goto(url+'units/'+unit+'/?offline')
-        target='#view' if unit=='communicators' else '#stage'
+        target='#view' if unit in ('communicators','level') else '#stage'
         page.wait_for_selector(target)
         page.goto((ROOT/'dist'/(unit+'.html')).as_uri())
         page.wait_for_selector(target)
@@ -755,15 +827,21 @@ def run(browser, url):
         lab=page.frame_locator('iframe')
         if item['kind']=='communicator':
             hart_or_loop(lab,item['id'])
+        elif item['kind']=='level':
+            level(lab,item)
         else:
             lab.locator('#stage').wait_for(state='attached')
         if item['kind']=='gas':
             assert item['title']==lab.locator('#title').inner_text()
         if item['kind']=='dp':
             assert item['title']==lab.locator('#title').inner_text()
-            lab.locator('.modelPicker summary').click()
-            lab.locator('[data-k="L"]').click()
-            assert lab.locator('#title').inner_text()=='Rosemount 3051L'
+            if item['id']=='3051L':
+                assert lab.locator('[data-k]').count()==1
+            else:
+                lab.locator('.modelPicker summary').click()
+                assert lab.locator('[data-k="L"]').count()==0
+                lab.locator('[data-k="CFA"]').click()
+                assert lab.locator('#title').inner_text()=='Rosemount 3051CFA'
         lab.locator('.back').click()
         page.wait_for_selector('iframe',state='detached')
     assert not errors, errors

@@ -3,6 +3,7 @@ Mobile adaptation of the supplied lab template. SI plant, mm drawings converted 
 3051T envelope 0.189 x 0.104 x 0.126 m (00809-0100-4051 AA, p.105).
 DVC6200 cover width 0.1481 m (D103543X012 fig 1). The linked single-acting
 bench actuator (D=0.20 m effective, 0.038 m stroke) and pipeline are illustrative.
+3051 sensor trim: PV = p_sensor*sg + bias; analog trim: mA = dac.z + dac.g*(trim.z + trim.g*AO).
 3051: process line, boss, hex, separator, pressure cell, neck, electronics,
 display, cast covers, gland, screws. Valve: pipe, flanges, bolts, body, seat,
 plug, bonnet, stem, yoke, spring, diaphragm, case, DVC, terminal box, gauges, tube.
@@ -52,19 +53,61 @@ const HartModel = (() => {
             lo: 0,
             hi: L,
           }
-        : { p: 5e5, pv: 5e5, bias: 0, u: 'bar', l: 0, h: 1e6, d: 0.3, fix: null }),
+        : {
+            // span — погрешность наклона сенсора; sg и bias — подстройка; low — нижняя точка подстройки
+            p: 5e5,
+            pv: 5e5,
+            bias: 0,
+            span: 1,
+            sg: 1,
+            low: null,
+            u: 'bar',
+            l: 0,
+            h: 1e6,
+            d: 0.3,
+            fix: null,
+            // dac — погрешность выходного каскада, trim — подстройка аналогового выхода
+            dac: { z: 0, g: 1 },
+            trim: { z: 0, g: 1 },
+          }),
     };
   }
   const log = (a, t) => {
     a.events.unshift(t);
     a.events.length = Math.min(25, a.events.length);
   };
-  const raw = (a) => a.p + (a.fault ? 25000 : 0) + a.bias,
+  const sensor = (a) => (a.p + (a.fault ? 25000 : 0)) * a.span,
+    raw = (a) => sensor(a) * a.sg + a.bias,
     pct = (a) => (a.pv - a.l) / (a.h - a.l),
     output = (a) => a.fix ?? clamp(4 + 16 * pct(a), 3.9, 20.8),
     pos = (a) => (a.x - a.lo) / (a.hi - a.lo);
   const input = (a) => clamp((a.I - 0.004) / 0.016),
     target = (a) => (a.rev ? 1 - input(a) : input(a));
+  // Подстройка сенсора: нижняя точка сдвигает характеристику, верхняя меняет наклон вокруг нижней
+  function lowerTrim(a, ref) {
+    a.bias += ref - raw(a);
+    a.low = { x: sensor(a), y: ref };
+  }
+  function upperTrim(a, ref) {
+    const low = a.low || { x: 0, y: a.bias },
+      x = sensor(a);
+    if (x - low.x < 1e4) return false;
+    const g = (ref - low.y) / (x - low.x);
+    if (!(g > 0.9 && g < 1.1)) return false;
+    a.sg = g;
+    a.bias = low.y - g * low.x;
+    return true;
+  }
+  // Действительный ток на клеммах и подстройка ЦАП по эталонному миллиамперметру
+  const amps = (a, x) => a.dac.z + a.dac.g * (a.trim.z + a.trim.g * x);
+  function analogTrim(a, m4, m20) {
+    const k = 16 / (m20 - m4);
+    if (!(k > 0.9 && k < 1.1 && Math.abs(m4 - 4) < 1)) return false;
+    // Новая команда y должна дать ток x: действительный ток линейно зависит от прежней команды
+    const z = 4 - k * m4;
+    a.trim = { z: a.trim.z + a.trim.g * z, g: a.trim.g * k };
+    return true;
+  }
   function complete(a, ok) {
     a.last = ok ? 'Success' : 'Failed';
     a.cal = null;
@@ -133,6 +176,6 @@ const HartModel = (() => {
       seconds -= dt;
     }
   }
-  return { init, advance, raw, pct, output, pos, clamp, log, L, eq, ps };
+  return { init, advance, sensor, lowerTrim, upperTrim, amps, analogTrim, raw, pct, output, pos, clamp, log, L, eq, ps };
 })();
 if (typeof module !== 'undefined') module.exports = HartModel;

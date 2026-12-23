@@ -10,16 +10,17 @@
 <link rel="stylesheet" href="../../core/shell.css">
 <link rel="stylesheet" href="../../core/inspect.css">
 <link rel="stylesheet" href="../../core/actions.css">
+<link rel="stylesheet" href="../../core/course.css">
 <script src="../../core/shell.js"></script>
 <script src="../../core/actions.js"></script>
 </head>
 <body>
-<header class="shell"><a class="back" href="../../index.html" aria-label="Каталог">←</a><div class="headTitle"><strong id="title">AMS Trex</strong><small>Коммуникатор HART</small></div><div class="headTools"><button id="learn"></button><button id="reset"></button></div></header>
+<header class="shell"><a class="back" href="../../index.html" aria-label="Каталог">←</a><div class="headTitle"><strong id="title">AMS Trex</strong><small>Коммуникатор HART</small></div><div class="headTools"><button id="lessons"></button><button id="learn"></button><button id="reset"></button></div></header>
 <main><section id="left"><div class="rail" id="models"></div>
 <div id="scene"><div id="view"></div><div class="tag" id="tag"></div><div id="readout"></div><div class="tools" id="tools"></div></div>
 <div id="panel"><div class="measure"><span id="label"></span><b id="val"></b><button class="push" id="fault"></button></div><div class="ctrl"><button id="sub" aria-label="Уменьшить">−</button><input id="slider" type="range"><button id="add" aria-label="Увеличить">+</button></div><div class="row" id="presets"></div></div></section>
 <section id="right"><div id="trex"><div class="top"><strong>AMS <span>Trex</span></strong><small>СИМУЛЯЦИЯ</small><span id="mini"></span><button class="push" id="fold"></button><button id="big"></button></div>
-<div id="screen"><div class="status"><span>Field Communicator</span><span id="link"></span></div><div class="titlebar" id="bar"></div><div id="content"></div><nav id="nav"></nav></div></div></section></main>
+<div id="screen"><div class="status"><span>Field Communicator</span><span id="link"></span></div><div class="titlebar" id="bar"></div><div id="content" data-scroll></div><nav id="nav"></nav></div></div></section></main>
 <dialog id="dialog"></dialog><div role="status" id="toast"></div>
 <script src="../../core/komoto/three.r170.js"></script>
 <script src="../../core/komoto/kit.js"></script>
@@ -28,6 +29,14 @@
 <script src="../../core/komoto/flow.js"></script>
 <script src="../../core/communicators/model.js"></script>
 <script src="../../core/communicators/view.js"></script>
+<script src="../../core/level/model.js"></script>
+<script src="../../core/level/echo.js"></script>
+<script src="../../core/level/parts.js"></script>
+<script src="../../core/course.js"></script>
+<script src="../../core/communicators/loop.js"></script>
+<script src="../../core/communicators/loop-app.js"></script>
+<script src="../../core/communicators/pages5300.js"></script>
+<script src="../../core/communicators/lessons.js"></script>
 <script src="../../core/communicators/ui.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(()=>{});</script>
 </body>

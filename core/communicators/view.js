@@ -5,7 +5,8 @@
 // DVC6200. Общеизвестный состав: корпус, основной модуль с платой, преобразователем I/P,
 // пневмореле и манометрами, отдельная клеммная коробка (LOOP, TALK), бесконтактный датчик
 // положения с магнитной сборкой на штоке. Форма, размеры, разводка и цвета жил условные.
-function HartView(canvas, context, host, tools, icon, refresh) {
+// builders — дополнительные сцены (core/level/parts.js); base = false оставляет только их.
+function HartView(canvas, context, host, tools, icon, refresh, { base = true, builders = [] } = {}) {
   const T = THREE,
     { MAT: M, GEO: G, studioEnvironment, clamp, section, setCaps } = MachineKit;
   setCaps('red', 0xc75440);
@@ -52,7 +53,7 @@ function HartView(canvas, context, host, tools, icon, refresh) {
     grey = M.paint({ color: 0x74828b }),
     pipeMat = M.steel({ roughness: 0.36 });
 
-  const labs = [0, 1].map(() => {
+  const labs = [...(base ? [0, 1] : []), ...builders].map(() => {
     const machine = new T.Group();
     scene.add(machine);
     return { machine, parts: [] };
@@ -296,6 +297,7 @@ function HartView(canvas, context, host, tools, icon, refresh) {
     pin = whole(M.brass()),
     ceramic = whole(M.ceramic()),
     bright = whole(M.steel());
+  if (base) {
   // Rosemount 3051T, process connection at y = 44 mm
   const U = 100,
     up = [0, U, 0],
@@ -424,6 +426,25 @@ function HartView(canvas, context, host, tools, icon, refresh) {
   }
   const lcd = textPlate([0, HY, 48.2], 51, 27, display, true);
   lab.parts.at(-1).obj.material.clippingPlanes = headCut.planes;
+  const call = ['ЖКИ', 0, 203, 48, display];
+  lab.info = {
+    height: 0.322, center: 0.096, spread: 1.36, rise: 0.05, side: -1,
+    azimuth: (st) => (st.explode ? 0.8 : st.cut ? 0.9 : 0.37),
+    calls: [call, ['Клеммы', -30, 158, -30, [0, U, -46], true], ['Сенсор', 0, 97, 14, [0, 50, 0]], ['Штуцер', 0, 60, 8, [0, 4, 0]]],
+    callName: (name, st) => (st.cut && name === 'ЖКИ' ? 'Плата' : name),
+    modes(st) {
+      headCut.set(st.cut ? [[-1, 0, 0, 1e-4]] : null);
+      call[3] = st.cut ? 16 : 48;
+    },
+    off: () => headCut.set(null),
+    miss: (p) => p.y < 120,
+    poses: [{ x: 0, y: 0.181, z: 0, az: 0.8, ph: 1.4, rad: 0.33 }, { x: 0, y: 0.181, z: 0, az: 2.35, ph: 1.4, rad: 0.33 }],
+    key: (s) => s.pv.toFixed(0) + s.u,
+    update(s) {
+      const u = { bar: 1e5, kPa: 1000, MPa: 1e6 }[s.u];
+      return lcd((s.pv / u).toFixed(s.u === 'MPa' ? 3 : 2), s.u);
+    },
+  };
   // Generic single-acting valve. Seat datum 0 mm, stem, plate and plug coupled.
   lab = labs[1];
   for (let n of [-1, 1]) {
@@ -730,18 +751,32 @@ function HartView(canvas, context, host, tools, icon, refresh) {
     o,
   );
   disc('Фитинг', gold, [222, 286, 62], 11, 22, 'x', o, false, 0, 6);
-  const sets = [
-      ['ЖКИ', 0, 203, 48, display],
-      ['Клеммы', -30, 158, -30, [0, U, -46], true],
-      ['Сенсор', 0, 97, 14, [0, 50, 0]],
-      ['Штуцер', 0, 60, 8, [0, 4, 0]],
-    ],
-    vsets = [
-      ['Привод', 0, 522, 90, [0, 125, 0]],
-      ['Шток', 0, 214, 10, [0, 8, 0]],
-      ['DVC6200', 129, 292, 90, step(170, 0, 24)],
-      ['Седло', 0, 0, 0, [0, -4, 0]],
-    ];
+  lab.info = {
+    height: 0.857, center: 0.26, spread: 1.22, rise: 0.057, side: 1,
+    azimuth: (st) => (st.explode ? -0.8 : -0.31),
+    calls: [['Привод', 0, 522, 90, [0, 125, 0]], ['Шток', 0, 214, 10, [0, 8, 0]], ['DVC6200', 129, 292, 90, step(170, 0, 24)], ['Седло', 0, 0, 0, [0, -4, 0]]],
+    // У позиционера снята передняя часть до z = 60 мм, манометры справа остаются в крышке.
+    modes: (st) => dvcCut.set(st.cut ? [[1, 0, 0, mm(-177)], [0, 0, -1, mm(60)]] : null),
+    off: () => dvcCut.set(null),
+    miss: (p) => p.x < 5 || p.y < 180 || p.y > 340 || p.z < 25,
+    poses: [{ x: 0.139, y: 0.263, z: 0.085, az: -0.2, ph: 1.36, rad: 0.4 }, { x: 0.045, y: 0.286, z: 0.08, az: -0.12, ph: 1.36, rad: 0.23 }],
+    key: (s) => s.x.toFixed(5),
+    update(s) {
+      const d = s.x || 0;
+      spring.scale.y = (0.134 - d) / 0.134;
+      for (let j = 0; j < arr.count; j++)
+        arr.array[3 * j + 1] = orig[j * 3 + 1] + d * clamp((0.154 - Math.hypot(orig[j * 3], orig[j * 3 + 2])) / 0.046);
+      arr.needsUpdate = true;
+      flex.geometry.computeVertexNormals();
+      return true;
+    },
+    shift: (p, s) => (moving.includes(p) || p.obj === spring ? s.x || 0 : 0),
+  };
+  }
+  builders.forEach((build, n) => {
+    lab = labs[(base ? 2 : 0) + n];
+    lab.info = build({ T, M, G, mm, V, add, disc, box, lathe, bolts, tube, mount, kit, textPlate, whole, group: lab.machine, last: () => lab.parts.at(-1) });
+  });
   let which = -1,
     dirty = true,
     last = '',
@@ -805,19 +840,14 @@ function HartView(canvas, context, host, tools, icon, refresh) {
     const hit = ray.intersectObject(labs[which].machine, true)[0];
     if (!hit) return;
     const p = hit.point.multiplyScalar(1000);
-    if (which ? p.x < 5 || p.y < 180 || p.y > 340 || p.z < 25 : p.y < 120) return;
+    const { miss, poses } = labs[which].info;
+    if (!poses || miss(p)) return;
     if (near === 2) return camera(true);
     const next = near + 1,
       before = pose(),
       wide = Math.max(1, 1 / cam.aspect);
-    swing.start(
-      before,
-      which
-        ? next === 1
-          ? { x: 0.139, y: 0.263, z: 0.085, az: -0.2, ph: 1.36, rad: 0.4 * wide }
-          : { x: 0.045, y: 0.286, z: 0.08, az: -0.12, ph: 1.36, rad: 0.23 * wide }
-        : { x: 0, y: 0.181, z: 0, az: next === 1 ? 0.8 : 2.35, ph: 1.4, rad: 0.33 * wide },
-    );
+    const to = poses[near];
+    swing.start(before, { ...to, rad: to.rad * wide });
     near = next;
     dirty = true;
   });
@@ -841,16 +871,16 @@ function HartView(canvas, context, host, tools, icon, refresh) {
     if (which < 0) return;
     const before = pose();
     swing.stop();
-    let h = which ? 0.857 : 0.322,
-      ctr = which ? 0.26 : 0.096;
+    const { info } = labs[which];
+    let h = info.height,
+      ctr = info.center;
     if (states.explode) {
-      h *= which ? 1.22 : 1.36;
-      ctr += which ? 0.057 : 0.05;
+      h *= info.spread;
+      ctr += info.rise;
     }
     let dist = (h / 2 / Math.tan((13 * Math.PI) / 180)) * Math.max(1, 0.95 / cam.aspect);
     center.set(0, ctr, 0);
-    const az = which ? (states.explode ? -0.8 : -0.31) : states.explode ? 0.8 : states.cut ? 0.9 : 0.37;
-    orbit.set(dist, 1.434, az);
+    orbit.set(dist, 1.434, info.azimuth(states));
     near = 0;
     turn();
     if (smooth) {
@@ -873,17 +903,9 @@ function HartView(canvas, context, host, tools, icon, refresh) {
   function modes() {
     if (which < 0) return;
     lab = labs[which];
-    section(states.cut, which ? 1 : -1);
-    headCut.set(states.cut && !which ? [[-1, 0, 0, 1e-4]] : null);
-    // У позиционера снята передняя часть до z = 60 мм, манометры справа остаются в крышке.
-    dvcCut.set(
-      states.cut && which
-        ? [
-            [1, 0, 0, mm(-177)],
-            [0, 0, -1, mm(60)],
-          ]
-        : null,
-    );
+    section(states.cut, lab.info.side);
+    labs.forEach((l) => l !== lab && l.info.off?.());
+    lab.info.modes?.(states);
     for (let p of lab.parts) {
       let m = p.obj;
       if (m.userData.outer) {
@@ -905,12 +927,11 @@ function HartView(canvas, context, host, tools, icon, refresh) {
       if (m.userData.screen) m.visible = !states.xray;
     }
     for (let el of labels) el.remove();
-    sets[0][3] = states.cut ? 16 : 48;
     labels = states.labels
-      ? (which ? vsets : sets).map(([name, , , , , hidden]) => {
+      ? lab.info.calls.map(([name, , , , , hidden]) => {
           let x = document.createElement('div');
           x.className = 'call';
-          x.textContent = states.cut && name === 'ЖКИ' ? 'Плата' : name;
+          x.textContent = lab.info.callName ? lab.info.callName(name, states) : name;
           // Клеммы видны только на разрезе и в разносе.
           x.hidden = !!hidden && !states.cut && !states.explode;
           host.append(x);
@@ -968,24 +989,13 @@ function HartView(canvas, context, host, tools, icon, refresh) {
       last = '';
       dirty = true;
     }
-    let key = i ? s.x.toFixed(5) : s.pv.toFixed(0) + s.u;
+    const { info } = labs[which],
+      key = info.key(s);
     if (last !== key) {
-      let d = s.x || 0;
-      if (!i) {
-        let u = { bar: 1e5, kPa: 1000, MPa: 1e6 }[s.u];
-        dirty = lcd((s.pv / u).toFixed(s.u === 'MPa' ? 3 : 2), s.u) || dirty || !last;
-      } else {
-        dirty = true;
-        spring.scale.y = (0.134 - d) / 0.134;
-        for (let j = 0; j < arr.count; j++)
-          arr.array[3 * j + 1] =
-            orig[j * 3 + 1] + d * clamp((0.154 - Math.hypot(orig[j * 3], orig[j * 3 + 2])) / 0.046);
-        arr.needsUpdate = true;
-        flex.geometry.computeVertexNormals();
-      }
-      for (let p of lab.parts) {
+      dirty = info.update(s, out) || dirty || !last;
+      for (let p of labs[which].parts) {
         p.obj.position.copy(p.base).addScaledVector(p.off, out);
-        if (i && (moving.includes(p) || p.obj === spring)) p.obj.position.y += d;
+        if (info.shift) p.obj.position.y += info.shift(p, s);
       }
       last = key;
     }
@@ -994,7 +1004,7 @@ function HartView(canvas, context, host, tools, icon, refresh) {
     r.render(scene, cam);
     dirty = false;
     labels.forEach((el, j) => {
-      let [, x, y, z, off] = (which ? vsets : sets)[j],
+      let [, x, y, z, off] = labs[which].info.calls[j],
         v = new T.Vector3(...V([x + off[0] * out, y + off[1] * out, z + off[2] * out])).project(cam);
       el.style.left =
         clamp(

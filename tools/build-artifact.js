@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path');
 const id = process.argv[2];
 if (!id) { console.error('usage: node tools/build-artifact.js <unit-id>'); process.exit(1); }
-const dir = path.join(__dirname, '..', 'units', ['instruments','gas','communicators'].includes(id)?'':'drives', id);
+const dir = path.join(__dirname, '..', 'units', ['instruments','gas','communicators','level'].includes(id)?'':'drives', id);
 let html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
 const read = (rel) => fs.readFileSync(path.resolve(dir, rel), 'utf8');
 html = html.replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, h) => `<style>\n${read(h)}\n</style>`);

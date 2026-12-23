@@ -1,0 +1,196 @@
+// Уроки по состоянию стенда. Шаг закрыт, когда выполнено условие ok(ctx), путь к нему свободный.
+// Course({id, lessons, ctx, title, onstart, onstop}) строит полосу подсказки под шапкой и окно со списком.
+// Шаг: {t, u, path, ok, ask}. t — действие, u — пояснение, path — селекторы от общего к конкретному:
+//   'имя' — кнопка [data-a="имя"], '#поле=значение' — ввод, '#список:значение' — выбор.
+//   Подсвечивается самый глубокий видимый пункт пути. Без ok и ask шаг закрывает кнопка «Дальше».
+function Course({ id, lessons, ctx, title, onstart, onstop }) {
+  const KEY = 'cis.course.' + id,
+    el = (tag, cls, text) => {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text != null) e.textContent = text;
+      return e;
+    };
+  let done = {};
+  try {
+    done = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
+  } catch {}
+  const bar = el('section', 'coach');
+  bar.hidden = true;
+  bar.setAttribute('aria-label', 'Урок');
+  const head = el('div', 'coachHead'),
+    name = el('b'),
+    slot = el('span', 'coachGo'),
+    quit = button('✕', stop),
+    text = el('p', 'coachText'),
+    why = el('p', 'coachWhy'),
+    acts = el('div', 'coachActs');
+  quit.setAttribute('aria-label', 'Закончить урок');
+  text.setAttribute('aria-live', 'polite');
+  head.append(name, slot, quit);
+  bar.append(head, text, why, acts);
+  document.querySelector('header.shell').after(bar);
+  const dlg = el('dialog', 'courseList');
+  document.body.append(dlg);
+  let cur = null,
+    n = 0,
+    mark = null,
+    lastHint = '',
+    miss = false;
+
+  function button(t, fn, cls = '') {
+    const b = el('button', cls, t);
+    b.type = 'button';
+    b.onclick = (e) => {
+      e.stopPropagation();
+      fn();
+    };
+    return b;
+  }
+  const passed = () => lessons.filter((l) => done[l.id]).length;
+  function open() {
+    const box = el('div', 'courseBox'),
+      top = el('div', 'coachHead');
+    top.append(el('b', '', title), button('✕', () => dlg.close()));
+    top.lastChild.setAttribute('aria-label', 'Закрыть');
+    box.append(top, el('p', 'coachWhy', 'Пройдено ' + passed() + ' из ' + lessons.length + '. Подсветка ведёт к нужной кнопке. «Показать» нажимает её за вас.'));
+    let group = '';
+    lessons.forEach((l) => {
+      if (l.g !== group) box.append(el('h4', '', (group = l.g)));
+      const b = button('', () => {
+        dlg.close();
+        start(l.id);
+      });
+      b.className = 'courseItem' + (done[l.id] ? ' ok' : '');
+      b.dataset.lesson = l.id;
+      const w = el('span');
+      w.append(el('strong', '', l.t), el('small', '', l.goal));
+      b.append(w, el('i', '', done[l.id] ? '✓' : '›'));
+      box.append(b);
+    });
+    dlg.replaceChildren(box);
+    dlg.showModal();
+  }
+  function start(key) {
+    const l = lessons.find((x) => x.id === key);
+    if (!l) return;
+    // Пока готовится стенд, шаги не проверяем: в нём ещё прежнее состояние
+    cur = null;
+    clear();
+    n = 0;
+    bar.hidden = false;
+    bar.classList.remove('ok');
+    document.body.classList.add('lesson');
+    l.init?.(ctx());
+    onstart?.(l);
+    cur = l;
+    show();
+    scrollTo?.(0, 0);
+  }
+  function stop() {
+    cur = null;
+    clear();
+    bar.hidden = true;
+    document.body.classList.remove('lesson');
+    onstop?.();
+  }
+  function clear() {
+    mark?.classList.remove('courseHint');
+    mark = null;
+    lastHint = '';
+  }
+  function next() {
+    n++;
+    miss = false;
+    clear();
+    if (n >= cur.steps.length) {
+      done[cur.id] = 1;
+      try {
+        localStorage.setItem(KEY, JSON.stringify(done));
+      } catch {}
+      dispatchEvent(new CustomEvent('cis:course'));
+    }
+    show();
+  }
+  const val = (v) => (typeof v === 'function' ? v(ctx()) : v);
+  function show() {
+    acts.replaceChildren();
+    slot.replaceChildren();
+    const end = n >= cur.steps.length;
+    bar.classList.toggle('ok', end);
+    name.textContent = end ? '✓ ' + cur.t : n + 1 + ' / ' + cur.steps.length + ' · ' + cur.t;
+    if (end) {
+      text.textContent = 'Урок пройден';
+      why.textContent = val(cur.end) || '';
+      const k = lessons.indexOf(cur),
+        after = lessons[k + 1];
+      if (after) acts.append(button('Следующий урок', () => start(after.id), 'main'));
+      acts.append(button('Повторить', () => start(cur.id)));
+      return;
+    }
+    const s = cur.steps[n];
+    text.textContent = val(s.t);
+    why.textContent = val(s.u) || '';
+    if (s.ask) {
+      s.ask.o.forEach((o, j) => {
+        const b = button(o, () => (j === s.ask.a ? next() : ((miss = true), b.classList.add('bad'), (why.textContent = s.ask.no || 'Проверьте показания ещё раз.'))));
+        b.dataset.answer = j === s.ask.a ? 'yes' : 'no';
+        acts.append(b);
+      });
+    } else if (s.ok) slot.append(button('Показать', act));
+    else slot.append(button('Дальше', next, 'main'));
+  }
+  const visible = (e) => e && e.offsetWidth > 0 && !e.disabled && e.getAttribute('aria-disabled') !== 'true';
+  // Куда смотреть сейчас: незаполненное поле важнее кнопки отправки
+  function find() {
+    const s = cur?.steps[n];
+    if (!s?.path) return null;
+    let best = null;
+    for (const p of val(s.path)) {
+      const field = p.match(/^#([\w-]+)([=:])(.*)$/),
+        e = field
+          ? document.getElementById(field[1])
+          : [...document.querySelectorAll('[data-a="' + p + '"]')].find(visible);
+      if (!visible(e)) continue;
+      if (field) {
+        if (String(e.value).replace(',', '.') !== field[3]) return { e, value: field[3] };
+      } else best = { e };
+    }
+    return best;
+  }
+  function act() {
+    const h = find();
+    if (!h) return;
+    if (h.value !== undefined) {
+      h.e.value = h.value;
+      h.e.dispatchEvent(new Event(h.e.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+    } else h.e.click();
+    tick();
+  }
+  function tick() {
+    if (!cur || n >= cur.steps.length) return;
+    const s = cur.steps[n];
+    if (s.ok && s.ok(ctx())) return next();
+    if (typeof s.t === 'function') text.textContent = val(s.t);
+    if (typeof s.u === 'function' && !miss) why.textContent = val(s.u);
+    const h = find(),
+      e = h?.e || null;
+    if (mark !== e) {
+      mark?.classList.remove('courseHint');
+      mark = e;
+    }
+    if (e && !e.classList.contains('courseHint')) e.classList.add('courseHint');
+    const key = e ? (e.dataset.a || e.id) + (h.value ?? '') : '';
+    if (key !== lastHint) {
+      lastHint = key;
+      // Прокручиваем только внутренний список, страница остаётся на месте
+      const box = e?.closest('[data-scroll]');
+      if (box) {
+        const a = e.getBoundingClientRect(),
+          b = box.getBoundingClientRect();
+        if (a.top < b.top || a.bottom > b.bottom) box.scrollTop += a.top - b.top - (b.height - a.height) / 2;
+      }
+    }
+  }
+  return { open, start, stop, tick, passed, count: lessons.length, get active() { return cur?.id || null; } };
+}

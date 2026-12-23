@@ -46,6 +46,7 @@ function hash(){
 }
 function unit(){
  const p=location.pathname,h=hash();
+ if(p.includes('/units/level/'))return p.includes('3051l')?'3051L':h||'5300';
  if(p.includes('/units/instruments/')||/^(CD|L|CFA|CFC|CFP)$/.test(h))return '3051'+(h||'CD');
  if(doc.body?.hasAttribute('data-initial')){if(h)return h;try{return parent.location.hash.slice(1)||'catalog'}catch{return 'catalog'}}
  if(p.includes('/units/lab/'))return h||'fr';

@@ -1,0 +1,27 @@
+/* Полоса урока под шапкой и список уроков (core/course.js) */
+.coach{flex:none;position:sticky;top:0;z-index:6;margin:0 0 8px;padding:8px 10px;border:1px solid var(--edge);border-radius:var(--r-card);background:color-mix(in srgb,var(--fluid) 9%,var(--panel));color:var(--ink)}
+.coach.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,var(--panel))}
+.coachHead{display:flex;align-items:center;gap:6px}
+.coachHead b{flex:1;min-width:0;font:700 12.5px/1.25 var(--f-ui);color:var(--fluid);overflow-wrap:anywhere}
+.coach.ok .coachHead b{color:var(--ok)}
+.coach button,.courseList button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;min-width:36px;padding:4px 11px;border:1px solid var(--line);border-radius:9px;background:var(--chip);color:var(--ink);font:600 13px/1.2 var(--f-ui)}
+.coach .main{background:var(--accent);border-color:transparent;color:var(--on-accent)}
+.coach .bad{border-color:var(--warn);color:var(--warn)}
+.coachText{margin:3px 0 0;font:600 15px/1.35 var(--f-ui);color:var(--ink)}
+.coachWhy{margin:2px 0 0;font:400 13px/1.35 var(--f-ui);color:var(--muted)}
+.coachWhy:empty{display:none}
+.coachActs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.coachActs button{flex:1 1 auto}
+.courseHint{outline:3px solid #ff9d2e!important;outline-offset:-3px;animation:courseHint 1.1s ease-in-out infinite;position:relative;z-index:1}
+.tools .courseHint,#presets .courseHint,.rail .courseHint{outline-offset:0}
+@keyframes courseHint{50%{outline-color:#ffd79b}}
+dialog.courseList{width:min(560px,94vw);max-height:86dvh;padding:14px}
+.courseBox{display:grid;gap:6px}
+.courseBox .coachHead b{font-size:18px;color:var(--ink)}
+.courseBox h4{margin:12px 0 2px;font:700 13px/1.3 var(--f-ui);color:var(--fluid)}
+.courseList .courseItem{width:100%;justify-content:space-between;text-align:left;gap:10px;min-height:52px;padding:8px 12px}
+.courseItem span{min-width:0}
+.courseItem strong{display:block;font:600 15px/1.3 var(--f-ui)}
+.courseItem small{display:block;margin-top:2px;font:400 12.5px/1.35 var(--f-ui);color:var(--muted)}
+.courseItem i{font-style:normal;font-size:18px;color:var(--muted)}
+.courseItem.ok i{color:var(--ok)}

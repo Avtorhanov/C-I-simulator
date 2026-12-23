@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru" data-skin="navy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Уровнемеры · C&amp;I Simulator</title>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="stylesheet" href="../../core/theme.css">
+<link rel="stylesheet" href="../../core/communicators/style.css">
+<link rel="stylesheet" href="../../core/shell.css">
+<link rel="stylesheet" href="../../core/inspect.css">
+<link rel="stylesheet" href="../../core/actions.css">
+<link rel="stylesheet" href="../../core/course.css">
+<link rel="stylesheet" href="../../core/level/style.css">
+<script src="../../core/shell.js"></script>
+<script src="../../core/actions.js"></script>
+</head>
+<body>
+<header class="shell"><a class="back" href="../../index.html" aria-label="Каталог">←</a><div class="headTitle"><strong id="title"></strong><small>Уровнемеры</small></div><div class="headTools"><button id="lessons" data-a="lessons" aria-label="Уроки"></button><button id="help" data-a="help" aria-label="Справка"></button><button id="reset" data-a="reset" aria-label="Сброс"></button></div></header>
+<main><section id="left"><div class="rail" id="models"><button data-a="pick5300">5300</button><button data-a="picktekflex">ТЭКФЛЕКС</button></div>
+<div id="scene"><div id="view"></div><div class="tag" id="tag"></div><div id="readout"></div><div class="tools" id="tools"></div></div>
+<div id="panel"><div class="measure"><span>Уровень продукта</span><b id="val"></b></div><div class="ctrl"><button id="sub" aria-label="Уменьшить">−</button><input id="slider" type="range" min="0" max="2.95" step="0.05" aria-label="Уровень продукта"><button id="add" aria-label="Увеличить">+</button></div><div class="row" id="presets"><button data-a="set0">0</button><button data-a="set0.8">0,8</button><button data-a="set1.4">1,4</button><button data-a="set2">2</button><button data-a="set2.6">2,6</button></div></div></section>
+<div id="side">
+<section><div class="reads"><div>Уровень<b id="vLevel"></b></div><div>Дальность<b id="vDist"></b></div><div>Эхо<b id="vSig"></b></div><div>Ток<b id="vAmp"></b></div></div><p id="state" role="status"></p></section>
+<section id="device"></section>
+<section><h2>Эхограмма</h2><div id="echo"></div></section>
+<section class="pair"><label>Продукт<select id="product"></select></label><label>Отказ стенда<select id="failure"></select></label></section>
+<p class="note0">Учебная модель. Не заменяет РЭ производителя.</p>
+</div></main>
+<dialog id="dialog"></dialog><div id="toast" role="status"></div>
+<script src="../../core/komoto/three.r170.js"></script>
+<script src="../../core/komoto/kit.js"></script>
+<script src="../../core/komoto/pcb.js"></script>
+<script src="../../core/inspect.js"></script>
+<script src="../../core/level/model.js"></script>
+<script src="../../core/level/tek-menu.js"></script>
+<script src="../../core/level/echo.js"></script>
+<script src="../../core/level/parts.js"></script>
+<script src="../../core/communicators/view.js"></script>
+<script src="../../core/course.js"></script>
+<script src="../../core/level/lessons.js"></script>
+<script src="../../core/level/ui.js"></script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(()=>{});</script>
+</body>
+</html>

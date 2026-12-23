@@ -1,7 +1,8 @@
 (()=>{
 const $=id=>document.getElementById(id), num=(x,n=2)=>x.toFixed(n).replace('.',','),fmt=x=>num(x/1000);
 try{const theme=JSON.parse(localStorage.getItem('cis.skin')??'"navy"');if(theme)document.documentElement.dataset.skin=theme;else delete document.documentElement.dataset.skin}catch{}
-const codes=Object.keys(Rose.specs),states={},isFilm=new URLSearchParams(location.search).has('film');
+// 3051L стоит в разделе «Уровнемеры» на своей странице: <html data-models="L">
+const only=document.documentElement.dataset.models,codes=Object.keys(Rose.specs).filter(k=>only?k===only:k!=='L'),states={},isFilm=new URLSearchParams(location.search).has('film');
 let view,s,three=true,mode='solid',labels=false,dirty=true,lastScheme='';
 const press=(node,on)=>{if(node.getAttribute('aria-pressed')!==String(on))node.setAttribute('aria-pressed',String(on))};
 const explanations={
@@ -174,7 +175,7 @@ function display(on){
  details();
 }
 function select(k,reset=false){
- if(!codes.includes(k))k='CD';
+ if(!codes.includes(k))k=codes[0];
  if(reset||!states[k])states[k]=Object.assign(Rose.init(k),{paused:false,slow:false,task:0,travel:0});
  s=states[k];const flow=Rose.flow(k),level=k==='L';
  $('title').textContent='Rosemount 3051'+k;$('kind').textContent=Rose.specs[k][0];$('scale').textContent='0–'+fmt(s.span)+' кПа';
@@ -284,6 +285,7 @@ addEventListener('keydown',e=>{
  if(e.code==='Space'){e.preventDefault();$('hold').click()}
  if(e.code==='KeyL')$('labels').click();if(e.code==='KeyS')$('slow').click();
 });
+if(!only&&location.hash==='#L'&&!document.body.hasAttribute('data-initial'))location.replace('../level/3051l.html');
 select(document.body.dataset.initial||location.hash.slice(1));
 // Команды стенда: подстройка нуля и точки шкалы.
 globalThis.CIActions?.register({title:()=>$('title').textContent,

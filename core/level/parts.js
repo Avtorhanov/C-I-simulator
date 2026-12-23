@@ -1,0 +1,147 @@
+// Трёхмерная сцена уровнемера для HartView: вскрытый резервуар, стержневой зонд, головка.
+// Миллиметры чертежа, высота резервуара сжата: 3 м показаны как 300 мм. Форма деталей типовая.
+const LevelParts = (() => {
+  const BOT = -200,
+    SCALE = 100, // мм сцены на метр
+    TOP = BOT + 300; // привалочная плоскость фланца
+  function build(kind) {
+    const tek = kind === 'tekflex';
+    return (c) => {
+      const { T, M, G, mm, add, disc, box, lathe, bolts, mount, kit, textPlate, group } = c;
+      const steel = M.stainless(),
+        dark = M.steelDark(),
+        black = M.rubber(),
+        shellM = M.stainless({ color: [0.6, 0.66, 0.71], roughness: 0.34 }),
+        paint = M.paint({ color: tek ? 0xa7b0b7 : 0x186bc3 }),
+        rim = M.paint({ color: tek ? 0x7c868e : 0x215698 }),
+        ptfe = M.ceramic(),
+        gold = M.brass();
+      shellM.side = T.DoubleSide;
+      // Резервуар с вырезом к камере
+      const from = 0.37 + 1.16,
+        len = Math.PI * 2 - 2.32,
+        wall = [
+          [0, BOT - 34], [60, BOT - 28], [96, BOT - 8], [104, BOT + 16], [104, TOP - 62], [96, TOP - 42], [60, TOP - 30], [24, TOP - 27],
+          [24, TOP - 31], [59, TOP - 34], [93, TOP - 45], [100, TOP - 63], [100, BOT + 17], [93, BOT - 5], [59, BOT - 24], [0, BOT - 30],
+        ];
+      add('Резервуар', G.lathe(wall.map(([x, y]) => [mm(x), mm(y)]), 72, { phi0: from, phiLen: len }), shellM, [0, 0, 0], 'y', [0, 0, 0], true);
+      const face = new T.Shape(wall.map(([x, y]) => new T.Vector2(mm(x), mm(y)))),
+        cutM = new T.MeshStandardMaterial({ color: 0xc75440, roughness: 0.55, side: T.DoubleSide });
+      for (const a of [from, from + len]) add('Срез стенки', new T.ShapeGeometry(face), cutM, [0, 0, 0], 'y', [0, 0, 0], true).rotation.y = a - Math.PI / 2;
+      for (const a of [2.2, 4, 5.8]) {
+        const x = 78 * Math.sin(a), z = 78 * Math.cos(a);
+        disc('Опора резервуара', dark, [x, BOT - 32, z], 6, 40, 'y');
+        disc('Пята опоры', dark, [x, BOT - 53, z], 12, 4, 'y');
+      }
+      // Продукт: единичный цилиндр растягивается по уровню
+      const liquidM = new T.MeshStandardMaterial({ color: 0x2f8fe0, transparent: true, opacity: 0.6, roughness: 0.12, metalness: 0, depthWrite: false }),
+        liquid = add('Продукт', new T.CylinderGeometry(mm(99), mm(99), 1, 64), liquidM, [0, 0, 0]),
+        topM = new T.MeshStandardMaterial({ color: 0x9bd4ff, transparent: true, opacity: 0.75, roughness: 0.08, side: T.DoubleSide }),
+        surface = add('Поверхность продукта', new T.CircleGeometry(mm(99), 64), topM, [0, 0, 0], 'z');
+      surface.rotation.set(-Math.PI / 2, 0, 0);
+      // Патрубок и фланцы
+      disc('Патрубок', steel, [0, TOP - 22, 0], 24, 24, 'y', [0, 0, 0], false, 20);
+      disc('Фланец резервуара', steel, [0, TOP - 6, 0], 46, 11, 'y', [0, 0, 0], false, 20);
+      const up = [0, 46, 0];
+      disc('Прокладка', black, [0, TOP - 0.2, 0], 33, 1.4, 'y', [0, 14, 0], false, 12);
+      disc('Фланец уровнемера', steel, [0, TOP + 6, 0], 46, 11, 'y', up, false, 6);
+      bolts([0, TOP + 11.5, 0], 8, 37, 5, 6, 'y', [0, 66, 0]);
+      // Зонд
+      const rod = [0, 22, 0];
+      disc('Изолятор зонда', ptfe, [0, TOP + 2, 0], 6, 30, 'y', up, false, 3.2);
+      const probe = disc('Стержневой зонд', steel, [0, TOP - 145, 0], 3.2, 290, 'y', rod);
+      disc('Гайка зонда', gold, [0, TOP - 17, 0], 6.5, 8, 'y', rod, false, 3.2, 6);
+      disc('Центрирующий диск', ptfe, [0, BOT + 14, 0], 17, 4, 'y', rod, false, 3.4);
+      const beam = box('Выступ патрубка', rim, [16, TOP - 45, 0], 22, 10, 26, 1.5, [0, 0, 0]);
+      // Импульс и отражение
+      const ringM = (color) => new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, toneMapped: false }),
+        pulse = add('Зондирующий импульс', new T.TorusGeometry(mm(12), mm(2.2), 12, 40), ringM(0xffb03a), [0, 0, 0], 'z'),
+        echo = add('Отражённый импульс', new T.TorusGeometry(mm(9), mm(1.8), 12, 40), ringM(0x4affd5), [0, 0, 0], 'z');
+      // Головка: горловина, двухкамерный корпус, плата, клеммы
+      const HY = TOP + 92,
+        head = [0, 96, 0];
+      lathe('Технологический адаптер', steel, [0, 0, 0], [[4, TOP + 12], [22, TOP + 12], [22, TOP + 24], [15, TOP + 30], [15, TOP + 40], [4, TOP + 40]], [0, 58, 0], true);
+      disc('Горловина', paint, [0, TOP + 44, 0], 19, 14, 'y', head, true, 11);
+      const cup = (name, m, pts, z, off, back) => {
+        const q = lathe(name, m, [0, HY, z], pts, off, true);
+        q.rotation.x = back ? -Math.PI / 2 : Math.PI / 2;
+        return q;
+      };
+      cup('Корпус электроники', paint, [[37, -34], [42, -34], [42, 34], [37, 34], [37, 1], [0, 1], [0, -5], [37, -5]], 0, head);
+      const front = [0, 96, 92],
+        rear = [0, 96, -86];
+      cup('Крышка со стеклом', paint, [[28, 54], [43, 54], [45, 52], [45, 35.5], [37.5, 35.5], [37.5, 48], [28, 48]], 0, front);
+      disc('Стекло', M.glass({ transmission: 0, opacity: 0.16 }), [0, HY, 50.5], 29, 2, 'z', front, true);
+      disc('Кольцо', rim, [0, HY, 54.6], 43, 2, 'z', front, true, 28.5);
+      cup('Крышка клемм', paint, [[0, 52], [43, 52], [45, 50], [45, 35.5], [37.5, 35.5], [37.5, 46], [0, 46]], 0, rear, true);
+      for (const n of [-1, 1]) {
+        disc('Кабельный ввод', paint, [n * 46, HY - 2, -20], 11, 18, 'x', head, true, 7);
+        disc('Гайка ввода', steel, [n * 58, HY - 2, -20], 9.5, 8, 'x', [n * 20, 96, 0], true, n < 0 ? 4 : 0, 6);
+      }
+      disc('Кабель петли', black, [-76, HY - 2, -20], 4, 30, 'x', [-20, 96, 0]);
+      const b = MachineKit.board({ r: 33, seed: tek ? 71 : 57, px: 20, traces: 90, name: 'Плата электроники' });
+      b.qfp(-9, 6, { size: 11, n: 13, label: ['MCU', '32 бит'] })
+        .qfp(12, 11, { size: 8, n: 9, label: ['ASIC', 'TDR'] })
+        .soic(11, -5, { n: 16, h: 6, label: ['HART', 'МОДЕМ'] })
+        .soic(-15, -11, { n: 8, label: ['ЦАП', '4–20'] })
+        .soic(-1, -17, { n: 8, label: 'EEPROM' })
+        .crystal(-9, 19, { label: '16.000' })
+        .elcap(21, -2, { r: 3.4, h: 7, label: '47 µF' })
+        .screw(-28, 0)
+        .screw(28, 0)
+        .fill(22);
+      mount(b.build(), [0, HY, 10], [0, 96, 40]);
+      const t = kit({ r: 32, t: 5, color: 'black', px: 20, name: 'Клеммный блок' });
+      t.terminal(0, 3, 2, { pitch: 12, depth: 14, z: 10, color: 0x2b3338, wires: [0xd3382c, 0x262b33] })
+        .text(-6, 15, '+', 5)
+        .text(6, 15, '−', 5)
+        .text(0, 21, '4–20 мА', 3.6)
+        .screw(-26, 0)
+        .screw(26, 0);
+      mount(t.build(), [0, HY, -14], [0, 96, -44], [0, Math.PI, 0]);
+      const lcdAt = [0, 96, 66];
+      disc('Рамка индикатора', M.plastic({ color: 0x14181b }), [0, HY, 33], 31, 9, 'z', lcdAt, true);
+      const lcd = textPlate([0, HY + (tek ? 7 : 0), 38], 42, tek ? 20 : 25, lcdAt, true);
+      if (tek) for (let j = 0; j < 4; j++) disc('Кнопка индикатора', dark, [-16.5 + j * 11, HY - 13, 38.6], 4, 2, 'z', lcdAt);
+      let color = '';
+      return {
+        height: 0.6, center: -0.018, spread: 1.26, rise: 0.055, side: -1,
+        azimuth: (st) => (st.explode ? 0.62 : 0.37),
+        calls: [
+          ['Электроника', 0, HY + 14, 44, head],
+          ['Привалочная плоскость', 40, TOP, 20, [0, 0, 0]],
+          ['Зонд', 0, TOP - 90, 0, rod],
+          ['Конец зонда', 0, BOT + 12, 0, rod],
+        ],
+        key: (s) => [s.level.toFixed(3), s.product, !!s.obstacle, s.noProbe, s.view, s.r?.status, s.pulse ? performance.now() : 0].join(),
+        update(s) {
+          const top = Math.max(0.02, s.level) * SCALE;
+          liquid.scale.y = mm(top + 14);
+          liquid.userData.y = mm(BOT - 14 + (top + 14) / 2);
+          surface.userData.y = mm(BOT + top);
+          if (color !== s.product) {
+            color = s.product;
+            liquidM.color.set({ water: 0x2f8fe0, acid: 0x53c9b2, oil: 0xb9791c }[color]);
+            topM.color.set({ water: 0x9bd4ff, acid: 0xb6f3e6, oil: 0xf0bf62 }[color]);
+          }
+          beam.visible = !!s.obstacle;
+          probe.visible = !s.noProbe;
+          pulse.visible = echo.visible = !!s.pulse && !s.noProbe;
+          if (pulse.visible) {
+            const hit = s.r?.hit ? Math.min(2.9, s.r.hit.d) : 2.9,
+              u = (performance.now() / 1600) % 1,
+              d = hit * (u < 0.5 ? 2 * u : 2 - 2 * u);
+            pulse.visible = u < 0.5;
+            echo.visible = u >= 0.5;
+            pulse.userData.y = echo.userData.y = mm(TOP - d * SCALE);
+          }
+          const [a, b] = (s.view || '— ').split('|');
+          lcd(a, b || '');
+          return true;
+        },
+        shift: (p) => p.obj.userData.y || 0,
+      };
+    };
+  }
+  return { build };
+})();

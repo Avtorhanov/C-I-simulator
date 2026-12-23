@@ -9,7 +9,7 @@ const server=http.createServer((q,r)=>{
  r.writeHead(200,{'content-type':types[path.extname(file)]||'application/octet-stream'});fs.createReadStream(file).pipe(r);
 });
 const panels=['ts800','samson','maxonic'];
-const target=u=>panels.includes(u.id)?'#hmi .case':u.id==='asd'?'#hmi .case':u.id==='trex'?'#trex':['sg004a','rzu420','h375'].includes(u.id)?'#face':'#stage';
+const target=u=>panels.includes(u.id)?'#hmi .case':u.id==='asd'?'#hmi .case':u.id==='trex'?'#trex':u.kind==='level'?'#view':['sg004a','rzu420','h375'].includes(u.id)?'#face':'#stage';
 server.listen(0,'127.0.0.1',async()=>{
  fs.mkdirSync(out,{recursive:true});
  const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
@@ -20,7 +20,7 @@ server.listen(0,'127.0.0.1',async()=>{
    await page.goto('http://127.0.0.1:'+server.address().port+'/'+u.path);await page.waitForTimeout(700);
    if(u.id==='asd')await page.click('[data-v="hmi"]');
    else if(u.kind==='pneumatic'&&!panels.includes(u.id)){await page.click('[data-v="solid"]');if(await page.getAttribute('#labels','aria-pressed')==='true')await page.click('#labels')}
-   await page.addStyleTag({content:'html,body,main,.layout,#scene,#studio,#stage,#rig,#plate{background:transparent!important;border-color:transparent!important}#stage:before,#pad,#expand,.partsBtn{display:none!important}#minimal{visibility:hidden!important}'});
+   await page.addStyleTag({content:'html,body,main,.layout,#scene,#studio,#stage,#rig,#plate{background:transparent!important;border-color:transparent!important}#stage:before,#pad,#expand,.partsBtn{display:none!important}#minimal,#view~*{visibility:hidden!important}'});
    await page.waitForTimeout(1500);
    const png=await page.locator(target(u)).screenshot({omitBackground:true});
    // Обрезаем прозрачные поля и вписываем в карточку 480 × 400.
