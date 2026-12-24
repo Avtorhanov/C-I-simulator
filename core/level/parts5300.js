@@ -32,7 +32,8 @@ const Level5300 = (() => {
   };
   const pw = (v) => Math.sign(v) * Math.abs(v) ** (2 / N);
   function build(c) {
-    const { T, M, G, mm, add, disc, box, lathe, mount, kit, textPlate, ownCut, parts } = c;
+    const { T, M, G, mm, add, disc, box, lathe, mount, kit, textPlate, ownCut, parts, cam, canvas, group } = c,
+      still = matchMedia('(prefers-reduced-motion:reduce)');
     const cut = ownCut([new T.Plane(new T.Vector3(1, 0, 0), 1e5)]);
     const own = (m) => cut.wrap(m);
     // Материалы головки режутся своей плоскостью x = 0: виден весь продольный разрез
@@ -131,6 +132,9 @@ const Level5300 = (() => {
     shellM.side = T.DoubleSide;
     const from = AZ + 1.16,
       len = Math.PI * 2 - 2.32;
+    const { FACE, tank, chamber, fill, pipe, inlets, stem } = LevelTank,
+      toScene = (p) => p.map(([r, y]) => [r, BOT + y]),
+      round = tank(25, 28);
     function vessel(name, wall) {
       add(name, G.lathe(wall.map(([x, y]) => [mm(x), mm(y)]), 72, { phi0: from, phiLen: len }), shellM, [0, 0, 0], 'y', up(0), true);
       const face = new T.Shape(wall.map(([x, y]) => new T.Vector2(mm(x), mm(y))));
@@ -148,47 +152,100 @@ const Level5300 = (() => {
       }
     }
     let beam;
+    // Вентили камеры: dir — вдоль отводов, face — ось шпинделя, к наблюдателю
+    const dir = new T.Vector3(Math.cos(AZ), 0, -Math.sin(AZ)),
+      face = new T.Vector3(Math.sin(AZ), 0, Math.cos(AZ)),
+      Y1 = new T.Vector3(0, 1, 0),
+      byPipe = new T.Quaternion().setFromUnitVectors(Y1, dir),
+      byStem = new T.Quaternion().setFromUnitVectors(Y1, face),
+      castM = M.steelDark({ roughness: 0.55 }),
+      bright = M.steel(),
+      wheelM = M.paint({ color: 0xb8432f, roughness: 0.45 }),
+      holeM = new T.MeshBasicMaterial({ color: 0x0b1116, side: T.DoubleSide }),
+      spindles = [];
     only('rod rope coax', () => {
-      vessel('Резервуар', [
-        [0, BOT - 34], [60, BOT - 28], [96, BOT - 8], [104, BOT + 16], [104, TOP - 66], [96, TOP - 46], [60, TOP - 34], [28, TOP - 31],
-        [28, TOP - 35], [59, TOP - 38], [93, TOP - 49], [100, TOP - 67], [100, BOT + 17], [93, BOT - 5], [59, BOT - 24], [0, BOT - 30],
-      ]);
+      vessel('Резервуар', toScene(round.wall));
       for (const a of [2.2, 4, 5.8]) {
         const x = 78 * Math.sin(a), z = 78 * Math.cos(a);
         disc('Опора резервуара', dark, [x, BOT - 32, z], 6, 40, 'y');
         disc('Пята опоры', dark, [x, BOT - 53, z], 12, 4, 'y');
       }
-      disc('Патрубок', steel, [0, TOP - 25, 0], 29, 28, 'y', up(0), false, 25);
+      {
+        const h = FACE - 11 - round.lip;
+        disc('Патрубок', steel, [0, TOP - 11 - h / 2, 0], 29, h, 'y', up(0), false, 25);
+      }
       beam = box('Выступ патрубка', dark, [18, TOP - 45, 0], 16, 9, 22, 1.5, up(0));
     });
     only('chamber', () => {
-      vessel('Выносная камера', [[22, BOT - 4], [27, BOT - 4], [27, TOP - 11], [22, TOP - 11]]);
+      vessel('Выносная камера', toScene(chamber.wall));
       flange('Нижний фланец камеры', BOT - 9, 54, 11, 0, up(0));
       flange('Нижний фланец камеры', BOT + 3, 54, 11, 22, up(0));
       studs(BOT - 3, 43, 8, 21, -21, up(0));
-      // Вводы 0,3 и 2,5 м: верхний ровно в 500 мм от фланца
-      const dir = new T.Vector3(Math.cos(AZ), 0, -Math.sin(AZ)),
-        turn = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), dir);
-      for (const [name, m] of [['Нижний ввод камеры', 0.3], ['Верхний ввод камеры', 2.5]]) {
-        const y = BOT + m * SCALE,
-          put = (n, g, d, u = 0, w = 0) => {
-            const o = add(n, g, n === 'Крепёж' ? dark : steel, [dir.x * d + dir.z * w, y + u, dir.z * d - dir.x * w]);
-            o.quaternion.copy(turn);
+      // Вводы 0,3 и 2,5 м: верхний ровно в 500 мм от фланца. На каждом отсечной вентиль и отвод к ёмкости
+      for (const [k, name] of [['low', 'Нижний ввод камеры'], ['up', 'Верхний ввод камеры']]) {
+        const y = BOT + inlets[k],
+          out = [dir.x * 30, 0, dir.z * 30],
+          open = [out[0] + face.x * 26, 0, out[2] + face.z * 26];
+        // d — вдоль отвода, w — к наблюдателю; n = поворот детали: вдоль отвода или вдоль шпинделя
+        const put = (n, g, m, d, w = 0, turn = byPipe, off = up(0), v = 0) => {
+          const o = add(n, g, m, [dir.x * d + face.x * w, y + v, dir.z * d + face.z * w], 'y', off, true);
+          o.quaternion.copy(turn);
+          o.userData.valve = k;
+          return o;
+        };
+        const ring = (r, h, ri) => G.disc(mm(r), mm(h), mm(0.5), 48, mm(ri)),
+          rod = new T.CylinderGeometry(mm(3), mm(3), mm(30), 6),
+          bolt = (d, off) => {
+            for (let j = 0; j < 8; j++) {
+              const a = ((j + 0.5) * Math.PI) / 4;
+              put('Крепёж', rod, dark, d, 22.5 * Math.cos(a), byPipe, off, 22.5 * Math.sin(a));
+            }
           };
-        put(name, G.disc(mm(12), mm(34), mm(0.5), 48, mm(9)), 41);
-        put(name, G.disc(mm(29), mm(8), mm(0.6), 48, mm(9)), 60);
-        put(name, G.disc(mm(29), mm(8), mm(0.6), 48, mm(9)), 69.5);
-        const rod = new T.CylinderGeometry(mm(3), mm(3), mm(30), 6);
-        for (let j = 0; j < 8; j++) put('Крепёж', rod, 64.7, 22.5 * Math.sin(((j + 0.5) * Math.PI) / 4), 22.5 * Math.cos(((j + 0.5) * Math.PI) / 4));
+        put(name, ring(12, 34, inlets.r), steel, 41);
+        put(name, ring(29, 8, inlets.r), steel, 60);
+        bolt(64.7, up(0));
+        // Проход в стенке камеры: тёмный круг, изогнутый по её радиусу
+        const hole = new T.CircleGeometry(inlets.r, 40),
+          q = hole.attributes.position;
+        for (let j = 0; j < q.count; j++) {
+          const a = q.getX(j) / 21.8;
+          q.setXYZ(j, mm(21.8 * Math.cos(a)), mm(q.getY(j)), mm(21.8 * Math.sin(a)));
+        }
+        const h = add('Проход ввода', hole, holeM, [0, y, 0]);
+        h.quaternion.setFromUnitVectors(new T.Vector3(1, 0, 0), dir);
+        // Вентиль: корпус, крышка с сальником, шпиндель с затвором и маховик
+        const V = 'Отсечной вентиль', g = inlets.gate;
+        put(V, ring(29, 8, inlets.r), castM, 69.5, 0, byPipe, out);
+        put(V, ring(29, 8, inlets.r), castM, 2 * g - 69.5, 0, byPipe, out);
+        put(V, G.lathe([[inlets.r, -15], [14, -15], [17.5, -8], [17.5, 8], [14, 15], [inlets.r, 15]].map(([r, h]) => [mm(r), mm(h)]), 48), castM, g, 0, byPipe, out);
+        put(V, ring(13, 14, 10.5), castM, g, 20, byStem, out);
+        put(V, ring(19, 7, 3), castM, g, 30, byStem, out);
+        put('Сальник вентиля', ring(7, 9, 3), steel, g, 38, byStem, out);
+        const lug = new T.CylinderGeometry(mm(2.4), mm(2.4), mm(11), 6);
+        for (let j = 0; j < 6; j++) {
+          const a = (j * Math.PI) / 3;
+          put('Крепёж', lug, dark, g + 15.2 * Math.sin(a), 30, byStem, out, 15.2 * Math.cos(a));
+        }
+        put('Отвод к ёмкости', ring(29, 8, inlets.r), steel, 2 * g - 60, 0, byPipe, out);
+        put('Отвод к ёмкости', ring(12, inlets.end - 2 * g + 64, inlets.r), steel, (inlets.end + 2 * g - 64) / 2, 0, byPipe, out);
+        bolt(2 * g - 64.7, out);
+        const from = parts().length;
+        put('Затвор вентиля', ring(9.4, 6, 0), steel, g).userData.outer = false;
+        put('Шпиндель вентиля', new T.CylinderGeometry(mm(2.6), mm(2.6), mm(47), 20), bright, g, 29.5, byStem, open).userData.outer = false;
+        const rim = new T.TorusGeometry(mm(17), mm(2.1), 14, 56).rotateX(Math.PI / 2);
+        const move = [put('Маховик', rim, wheelM, g, 48, byStem, open), put('Маховик', ring(5, 7, 0), wheelM, g, 48, byStem, open)];
+        for (const a of [0, Math.PI / 2]) move.push(put('Маховик', G.rbox(mm(33), mm(2.6), mm(4), mm(0.8), 2).rotateY(a), wheelM, g, 48, byStem, open));
+        move.push(put('Маховик', new T.CylinderGeometry(mm(3.4), mm(3.4), mm(4), 6), steel, g, 53, byStem, open));
+        for (const o of move) o.userData.outer = false;
+        spindles.push({ k, was: -1, list: parts().slice(from).map((p) => ({ p, at: p.base.clone(), turn: p.obj.quaternion.clone(), spin: p.obj.name !== 'Затвор вентиля' })) });
       }
     });
     disc('Ответный фланец', steel, [0, TOP - 6, 0], 54, 11, 'y', up(0), false, 25);
     // ───────── Продукт
     const liquidM = new T.MeshStandardMaterial({ color: 0x2f8fe0, transparent: true, opacity: 0.6, roughness: 0.12, metalness: 0, depthWrite: false }),
-      liquid = add('Продукт', new T.BufferGeometry(), liquidM, [0, 0, 0]),
       topM = new T.MeshStandardMaterial({ color: 0x9bd4ff, transparent: true, opacity: 0.75, roughness: 0.08, side: T.DoubleSide }),
-      surface = add('Поверхность продукта', new T.CircleGeometry(mm(99), 64), topM, [0, 0, 0], 'z');
-    surface.rotation.set(-Math.PI / 2, 0, 0);
+      product = LevelParts.product(c, liquidM, topM),
+      feed = [0, 1, 2, 3].map(() => add('Продукт', new T.BufferGeometry(), liquidM, [0, 0, 0]));
 
     // ───────── Присоединение
     const seal = up(34);
@@ -249,7 +306,7 @@ const Level5300 = (() => {
         tube.userData.outer = true;
         disc('Муфта трубы', steel, [0, TOP - 10, 0], 11.5, 18, 'y', rodOff, false, 9);
         // Отверстия выравнивают уровень внутри трубы
-        const holeM = new T.MeshBasicMaterial({ color: 0x060809 });
+        
         for (let j = 0; j < 9; j++)
           for (const a of [AZ + 0.25, AZ + 0.25 + Math.PI]) {
             const o = add('Отверстия трубы', new T.CylinderGeometry(mm(holeR), mm(holeR), mm(0.7), 24), holeM, [9.95 * Math.sin(a), TOP - 38 - j * 28, 9.95 * Math.cos(a)], 'y', rodOff, true);
@@ -426,7 +483,9 @@ const Level5300 = (() => {
     let was = '',
       color = '',
       filled = '',
-      brim = 99;
+      cutaway = false,
+      state = null,
+      hush = 0;
     const calls = [
       ['Индикатор', 30, Y(215), 44, oFront],
       ['Крышка клемм', 0, Y(238), -58, oRear],
@@ -439,7 +498,10 @@ const Level5300 = (() => {
       height: 0.62, center: 0.02, spread: 1.36, rise: 0.075, side: 1,
       azimuth: (st) => (st.cut ? -1.12 : st.explode ? -0.95 : AZ),
       calls,
-      modes: (st) => cut.set(st.cut ? [[1, 0, 0, 1e-4]] : null),
+      modes: (st) => {
+        cutaway = st.cut;
+        cut.set(st.cut ? [[1, 0, 0, 1e-4]] : null);
+      },
       off: () => cut.set(null),
       // Касание головки в разрезе: электроника, затем клеммный отсек
       miss: (p) => p.y < TOP + 40,
@@ -456,35 +518,50 @@ const Level5300 = (() => {
         calls.forEach((q, i) => (q[2] = q.y0 + (i < 4 ? lift : 0)));
         info.height = 0.59 + mm(lift);
         info.center = 0.018 + mm(lift) / 2;
+        info.calls = k === 'chamber' ? [...calls, ...[['Верхний вентиль', 'up', -36], ['Нижний вентиль', 'low', 36]].map(([t, v, h]) => [t, dir.x * 100, BOT + inlets[v] + h, dir.z * 100, [dir.x * 30, 0, dir.z * 30]])] : calls;
         info.poses[0].y = mm(Y(178) + lift);
         info.poses[1].y = mm(Y(205) + lift);
         return true;
       },
-      key: (s) => [s.mount, s.level.toFixed(3), s.product, !!s.obstacle, s.noProbe, s.view, s.r?.status, Math.floor(performance.now() / 1000) % 2, s.pulse ? performance.now() : 0].join(),
-      update(s) {
+      key: (s) => [s.mount, s.level.toFixed(3), s.cl.toFixed(4), s.valves.low.u.toFixed(4), s.valves.up.u.toFixed(4), s.product, !!s.obstacle, s.noProbe, s.view, s.r?.status, Math.floor(performance.now() / 1000) % 2, s.pulse ? performance.now() : 0].join(),
+      update(s, out = 0) {
         const k = s.mount || 'rod',
           narrow = k === 'chamber',
-          top = Math.max(0.02, s.level) * SCALE;
+          top = LevelModel.seen(s) * SCALE;
+        state = s;
         for (const { obj } of parts()) {
           const u = obj.userData;
           if (u.only || u.probe) obj.visible = (!u.only || u.only.includes(k)) && !(u.probe && s.noProbe);
           u.hidden = !obj.visible && !!u.only && !u.only.includes(k);
         }
         beam.visible = !!s.obstacle && !narrow;
-        const size = narrow + '|' + top.toFixed(2);
+        // Вводы: до затвора уровень камеры, за ним — уровень ёмкости. В разносе труб нет на местах, продукт в них скрыт
+        const size = [narrow, cutaway, top.toFixed(2), s.level.toFixed(3)].join();
         if (size !== filled) {
           filled = size;
-          // Форма налитого объёма повторяет днище
-          const wall = narrow ? [[0, -3], [21.8, -3]] : [[0, -29], [58.5, -23], [92.5, -4.5], [99.5, 17]],
-            under = wall.filter((q) => q[1] < top),
-            rim = under.at(-1),
-            next = wall[under.length];
-          brim = next ? rim[0] + ((next[0] - rim[0]) * (top - rim[1])) / (next[1] - rim[1]) : rim[0];
-          liquid.geometry.dispose();
-          liquid.geometry = new T.LatheGeometry([...under, [brim, top]].map(([x, y]) => new T.Vector2(mm(x), mm(BOT + y))), 64);
+          product.set(fill(narrow ? chamber : round, top, { az: AZ, side: 1, cut: cutaway }));
+          feed.forEach((o, j) => {
+            const h = inlets[j < 2 ? 'low' : 'up'],
+              q = narrow && (j % 2 ? pipe(h, inlets.r, inlets.gate + 3.2, inlets.end - 0.3, s.level * SCALE) : pipe(h, inlets.r, inlets.from, inlets.gate - 3.2, top));
+            o.userData.full = !!q;
+            if (q) product.put(o, q);
+          });
         }
-        surface.scale.setScalar(brim / 99);
-        surface.userData.y = mm(BOT + top);
+        for (const o of feed) {
+          o.visible = narrow && o.userData.full && out < 0.001;
+          o.userData.hidden = !narrow;
+        }
+        for (const v of spindles) {
+          const { u } = s.valves[v.k];
+          if (u === v.was) continue;
+          v.was = u;
+          const { angle, lift } = stem(u),
+            spin = new T.Quaternion().setFromAxisAngle(face, angle);
+          for (const q of v.list) {
+            q.p.base.copy(q.at).addScaledVector(face, mm(lift));
+            if (q.spin) q.p.obj.quaternion.copy(spin).multiply(q.turn);
+          }
+        }
         if (color !== s.product) {
           color = s.product;
           liquidM.color.set({ water: 0x2f8fe0, acid: 0x53c9b2, oil: 0xb9791c }[color]);
@@ -506,6 +583,35 @@ const Level5300 = (() => {
       },
       shift: (p) => p.obj.userData.y || 0,
     };
+    for (const o of feed) o.rotation.y = Math.atan2(-dir.z, dir.x);
+    // Двойное касание вентиля крутит маховик. Палец шире детали: пробуем точки вокруг, ближние первыми
+    const ray = new T.Raycaster(),
+      wheelAt = (e) => {
+        const b = canvas.getBoundingClientRect(),
+          list = parts().map((p) => p.obj).filter((o) => o.visible);
+        for (const r of [0, 11, 22])
+          for (let j = 0; j < (r ? 8 : 1); j++) {
+            const x = e.clientX + r * Math.cos((j * Math.PI) / 4), y = e.clientY + r * Math.sin((j * Math.PI) / 4);
+            ray.setFromCamera(new T.Vector2((2 * (x - b.left)) / b.width - 1, 1 - (2 * (y - b.top)) / b.height), cam);
+            const hit = ray.intersectObjects(list, true).find((h) => !h.object.material.transparent);
+            // Стенка камеры и фланцы загораживают вентиль, крепёж отвода — ещё не вентиль
+            if (hit?.object.userData.valve && /вентил|маховик/i.test(hit.object.name)) return hit.object.userData.valve;
+          }
+        return null;
+      };
+    // Плашка выбранной детали всплывает под пальцем: второе касание должно дойти до сцены
+    canvas.addEventListener('pointerup', () => {
+      const plate = canvas.parentElement.querySelector('.partPick');
+      if (!plate || !group.visible) return;
+      plate.style.pointerEvents = 'none';
+      clearTimeout(hush);
+      hush = setTimeout(() => (plate.style.pointerEvents = ''), 400);
+    });
+    MachineKit.twice(canvas, (e) => {
+      if (!group.visible || state?.mount !== 'chamber') return;
+      const k = wheelAt(e);
+      if (k) LevelModel.setValve(state, k, !state.valves[k].open, still.matches);
+    });
     return info;
   }
   return { build };

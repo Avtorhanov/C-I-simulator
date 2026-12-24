@@ -51,3 +51,12 @@ main{display:grid;min-height:0;max-height:none;margin:0;align-items:start}
 #mountNote{margin:8px 4px 2px}
 body.lesson #mounts,body.lesson #mountNote{display:none}
 #mounts{margin-top:6px}
+#valves{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+#valves button{min-height:44px;padding:0 6px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font-size:14px}
+#valves button[aria-pressed=false]{border-color:var(--warn);color:var(--warn)}
+#valveNote{grid-column:1/-1;margin:0 4px;color:var(--muted);font-size:12.5px;line-height:1.4;min-height:2.8em}
+#valves.shut #valveNote{color:var(--warn)}
+body.lesson #valves{display:none}
+/* Плашка выбранной детали не закрывает нижний вентиль камеры */
+[data-mount=chamber] .partPick{margin:0;right:auto;max-width:178px;flex-wrap:wrap;padding:6px}
+[data-mount=chamber] .partPick b{flex:1 0 100%;padding:0 4px}

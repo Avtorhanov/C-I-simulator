@@ -59,6 +59,7 @@
   function sync() {
     $('mounts').hidden = k !== '5300';
     $('mountNote').hidden = k !== '5300';
+    document.body.dataset.mount = k === '5300' ? a.mount : '';
     if (k === '5300') {
       document.querySelectorAll('#mounts button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.a === 'mount:' + a.mount));
       $('mountNote').textContent = M.mounts[a.mount].note + (a.mount === 'coax' && a.obstacle ? ' Поэтому помеха от патрубка не видна на эхограмме.' : '');
@@ -88,6 +89,22 @@
     box.querySelector('.on')?.scrollIntoView?.({ block: 'nearest' });
     box.setAttribute('aria-label', box.textContent.slice(0, 160));
   }
+  function valves() {
+    const box = $('valves'), on = k === '5300' && a.mount === 'chamber', set = (el, t) => el.textContent !== t && (el.textContent = t);
+    if (box.hidden === on) box.hidden = !on;
+    if (!on) return;
+    for (const b of box.querySelectorAll('button')) {
+      const v = b.dataset.a.slice(6), { open } = a.valves[v];
+      set(b, (v === 'up' ? 'Верхний' : 'Нижний') + ': ' + (open ? 'открыт' : 'закрыт'));
+      b.setAttribute('aria-pressed', open);
+      b.setAttribute('aria-label', (v === 'up' ? 'Верхний' : 'Нижний') + ' вентиль камеры ' + (open ? 'открыт. Закрыть' : 'закрыт. Открыть'));
+    }
+    const { low, up } = a.valves;
+    set($('valveNote'), M.locked(a)
+      ? (low.open || up.open ? 'Вентиль камеры закрыт' : 'Вентили камеры закрыты') + ': уровень заперт. В камере ' + c(a.cl) + ' м, в ёмкости ' + c(a.level) + ' м.'
+      : 'Вентили камеры открыты: уровень как в ёмкости.');
+    box.classList.toggle('shut', M.locked(a));
+  }
   let echoKey = '',
     ticks = 0;
   function paint() {
@@ -106,12 +123,13 @@
       $('readout').innerHTML = 'Ток петли<b>' + r + ' <i>мА</i></b>';
     }
     a.view = bad ? 'Err|' + (k === 'tekflex' ? 'код ' + M.code(a) : 'NO ECHO') : k === 'tekflex' ? Math.round(a.pv * 1000) + '|мм' : a.pv.toFixed(3) + '|m';
-    const key = [k, a.mount, a.r?.d, st, a.thr, a.hold, a.level, a.product, a.atc?.length, a.filter.mask.length, a.obstacle?.d, a.noProbe].join();
+    const key = [k, a.mount, a.r?.d, st, a.thr, a.hold, M.seen(a).toFixed(3), a.product, a.atc?.length, a.filter.mask.length, a.obstacle?.d, a.noProbe].join();
     if (key !== echoKey) {
       echoKey = key;
       $('echo').innerHTML = EchoPlot(a);
       sync();
     }
+    valves();
     if (k === 'tekflex') lcd();
     scene?.update(kinds.indexOf(k), a);
     if ((ticks = (ticks + 1) % 3) === 0) course.tick();
@@ -144,11 +162,11 @@
   function help() {
     $('dialog').innerHTML =
       '<div class="dlgHead"><h2>Как работает стенд</h2><button data-a="close" aria-label="Закрыть">✕</button></div>' +
-      '<p>Ползунок меняет настоящий уровень в резервуаре. Прибор измеряет расстояние от привалочной плоскости фланца до продукта и вычисляет уровень. Кнопки под моделью включают разрез, рентген, разнос, подписи и движение импульса.</p>' +
+      '<p>Ползунок меняет настоящий уровень в резервуаре. Прибор измеряет расстояние от привалочной плоскости фланца до продукта и вычисляет уровень. Кнопки под моделью включают разрез, рентген, разнос, подписи и движение импульса.</p><p>У выносной камеры два отсечных вентиля. Двойное касание маховика или кнопка закрывает и открывает вентиль. Пока закрыт хотя бы один, уровень в камере заперт и прибор показывает его, а не уровень в ёмкости.</p>' +
       '<p>На эхограмме сплошная линия — отражения, пунктир — порог, заливка слева — зона, где прибор поверхность не ищет. Метка ▼ стоит на пике, который прибор принял за поверхность.</p>' +
       '<h3>Rosemount 5300</h3><p>Источник: РЭ 00809-0107-4530, ред. ЕА. Правила порога из приложения C: около 1/3 самого слабого эха, не ниже 700 мВ на 0–6 м, запас 500 мВ. Насыщение 3,9 и 20,8 мА, авария 3,75 и 21,75 мА. Настройка по HART — на стенде AMS Trex.</p><p>Исполнения: стержень (рис. A-14), выносная камера (рис. 3-20, 3-27), трос с грузом (рис. A-22), коаксиал HTHP (рис. A-23). Головка построена по габаритам 180 × 133 × 257,5 мм. Крышки, гайка, подпружиненный контакт и клеммный блок — по рис. 7-26, 4-1 и 4-11. Резервуар по высоте сжат, поэтому головка крупнее его масштаба. Платы и СВЧ-модуль в РЭ не показаны, их вид условный. Логотипа и надписей изготовителя на корпусе нет намеренно.</p>' +
       '<h3>ТЭКФЛЕКС</h3><p>Источник: РЭ ГРВТ.407629.001, версия 11. Меню индикатора по §2.5, коды состояния по §2.4.17. Уровень считается от конца зонда плюс базовое смещение. Аварийный ток в РЭ указан двояко: &lt; 3,2 и &gt; 22,5 мА в характеристиках, &lt; 3,8 и &gt; 21 мА в меню. Стенд выдаёт 3,2 и 22,5 мА.</p>' +
-      '<h3>Границы модели</h3><p>Резервуар 3 м, зонд 2,9 м. Амплитуды, затухание, форма импульса и время отклика учебные: U = 8000·r·e<sup>−0,1·D</sup> мВ. Граница раздела сред, пена, пар и давление не моделируются. Форма корпуса и внутренние детали типовые. Стенд не заменяет РЭ производителя.</p>';
+      '<h3>Границы модели</h3><p>Резервуар 3 м, зонд 2,9 м. Амплитуды, затухание, форма импульса, время отклика, ход вентилей и выравнивания уровня в камере учебные: U = 8000·r·e<sup>−0,1·D</sup> мВ. Граница раздела сред, пена, пар и давление не моделируются. Форма корпуса и внутренние детали типовые. Стенд не заменяет РЭ производителя.</p>';
     $('dialog').showModal();
   }
   function setField(id) {
@@ -167,6 +185,11 @@
       sync();
       return paint();
     }
+    if (x.startsWith('valve:')) {
+      const v = x.slice(6);
+      M.setValve(a, v, !a.valves[v].open, matchMedia('(prefers-reduced-motion:reduce)').matches);
+      return paint();
+    }
     if (x.startsWith('key')) {
       TekMenu.press(a, x.slice(3));
       return paint();
@@ -177,7 +200,7 @@
       return paint();
     }
     if (x === 'learn') {
-      if (M.H - a.level < 0.5) return toast('До продукта нужно не менее 0,5 м');
+      if (M.H - M.seen(a) < 0.5) return toast('До продукта нужно не менее 0,5 м');
       M.learn(a);
       toast(a.atc.length ? 'Порог поднят над помехой' : 'Помех не найдено');
       return paint();
@@ -255,7 +278,7 @@
         prev = '';
       },
       update() {
-        const key = [k, a.mount, a.level, a.view, a.product, a.noProbe, a.obstacle?.d, c(mA())].join();
+        const key = [k, a.mount, M.seen(a).toFixed(3), a.valves.low.open, a.valves.up.open, a.view, a.product, a.noProbe, a.obstacle?.d, c(mA())].join();
         if (key !== prev) $('view').innerHTML = LevelScheme(a, c(mA()) + ' мА');
         prev = key;
       },

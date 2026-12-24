@@ -144,3 +144,104 @@ test('3051L · страница раздела «Уровнемеры» совп
     .replace('<strong>Приборы</strong>', '<strong>Уровнемеры</strong>');
   assert.equal(read('level/3051l.html'), page);
 });
+
+const Tank = require('../core/level/tank.js');
+// Наибольший внутренний радиус на высоте y: ступени профиля дают больший из двух
+function bore(shape, y) {
+  let r = 0;
+  shape.bore.slice(1).forEach(([r1, y1], j) => {
+    const [r0, y0] = shape.bore[j];
+    if (y < Math.min(y0, y1) || y > Math.max(y0, y1)) return;
+    r = Math.max(r, y1 === y0 ? Math.max(r0, r1) : r0 + ((r1 - r0) * (y - y0)) / (y1 - y0));
+  });
+  return r;
+}
+
+test('Продукт не выходит за внутренний профиль ёмкости и выше фланца', () => {
+  for (const [name, shape] of [['5300', Tank.tank(25, 28)], ['ТЭКФЛЕКС', Tank.tank(20, 24)], ['камера', Tank.chamber]])
+    for (const cut of [false, true]) {
+      let last = -Infinity;
+      for (let level = 0; level <= 3.2; level += 0.05) {
+        const f = Tank.fill(shape, level * 100, { az: -0.78, cut });
+        assert.ok(f.y > last || level > 3, name + ': зеркало поднимается монотонно');
+        if (level < 2.99) near(f.y, level * 100, 1e-6);
+        last = f.y;
+        for (const { pos, idx } of [...f.body, f.top]) {
+          assert.ok(idx.every((i) => i < pos.length / 3) && pos.every(Number.isFinite));
+          for (let j = 0; j < pos.length; j += 3) {
+            const r = Math.hypot(pos[j], pos[j + 2]), y = pos[j + 1];
+            assert.ok(y <= f.y + 1e-6 && y < Tank.FACE, name + ' ' + level + ': вершина выше зеркала или фланца, y = ' + y);
+            assert.ok(y > shape.bore[0][1] && r <= bore(shape, y) + 1e-6, name + ' ' + level + ': вершина вне стенки, r = ' + r + ', y = ' + y);
+          }
+        }
+      }
+    }
+});
+
+test('Продукт замкнут и смотрит наружу: объём растёт с уровнем и близок к объёму профиля', () => {
+  const volume = (f) => {
+    let v = 0;
+    for (const { pos, idx } of [...f.body, f.top])
+      for (let i = 0; i < idx.length; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => pos.slice(idx[i + k] * 3, idx[i + k] * 3 + 3));
+        v += (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+      }
+    return v;
+  };
+  const shape = Tank.tank(25, 28), at = (y) => volume(Tank.fill(shape, y));
+  assert.ok(at(0) > 0 && at(100) > at(0) && at(260) > at(200) && at(295) > at(270));
+  // Обечайка: круг без сегмента, отрезанного плоскостью выреза
+  const w = Tank.OPEN, area = 99.6 ** 2 * (Math.PI - w + Math.sin(w) * Math.cos(w));
+  near((at(200) - at(100)) / 100 / area, 1, 0.005);
+});
+
+test('Труба ввода заполнена только до уровня', () => {
+  assert.equal(Tank.pipe(30, 9, 0, 10, 20), null);
+  for (const y of [24, 30, 36, 90]) {
+    const { pos } = Tank.pipe(30, 9, 0, 10, y);
+    for (let j = 0; j < pos.length; j += 3) assert.ok(pos[j + 1] <= y + 1e-9 && Math.hypot(pos[j + 1] - 30, pos[j + 2]) < 9);
+  }
+});
+
+test('Маховик: угол и ход шпинделя связаны шагом резьбы', () => {
+  assert.deepEqual(Tank.stem(0), { angle: 0, lift: 0 });
+  near(Tank.stem(1).lift, 18, 1e-9);
+  for (const u of [0.1, 0.37, 0.8]) near(Tank.stem(u).lift / Tank.stem(u).angle, Tank.screw.pitch / (2 * Math.PI), 1e-9);
+});
+
+test('5300 · отсечные вентили камеры запирают уровень и выравнивают его при открытии', () => {
+  for (const shut of [['low'], ['up'], ['low', 'up']]) {
+    const a = M.init('5300');
+    M.setMount(a, 'chamber');
+    run(a, 1);
+    shut.forEach((k) => M.setValve(a, k, false));
+    assert.ok(M.locked(a));
+    run(a, 1.3);
+    assert.equal(a.valves[shut[0]].u, 0);
+    a.level = 2.4;
+    run(a, 20);
+    assert.equal(a.cl, 1.4);
+    near(a.pv, 1.4);
+    near(M.output(a), 12);
+    shut.forEach((k) => M.setValve(a, k, true));
+    let last = a.cl;
+    for (let j = 0; j < 20; j++) {
+      run(a, 0.1);
+      assert.ok(a.cl >= last && a.cl <= 2.4);
+      last = a.cl;
+    }
+    assert.ok(last > 1.6, 'уровень выравнивается');
+    run(a, 25);
+    assert.equal(a.cl, 2.4);
+    near(a.pv, 2.4);
+  }
+  // Без движения вентилей и в других исполнениях датчик видит ёмкость
+  const b = M.init('5300');
+  M.setValve(b, 'low', false, true);
+  assert.equal(b.valves.low.u, 0);
+  assert.ok(!M.locked(b));
+  b.level = 2;
+  near(run(b, 30).pv, 2);
+  M.setMount(b, 'chamber');
+  assert.ok(!M.locked(b) && b.cl === 2);
+});
