@@ -22,9 +22,18 @@ function focusView(on){
   lab.view(-.05,.05,zoom,pan);
  }else lab.home()
 }
+// Рукоятки 3D-сцены: двойное касание крутит их, значения и ползунки идут следом.
+function grips(){
+ const set={
+  fr:[()=>s.cmd,change,0,m[7]],
+  bypass:[()=>s.bypass,v=>{s.bypass=v;$('other').value=100*v;refresh(true)},0,.35],
+  manual:[()=>s.manual,v=>{s.manual=v;refresh(true)},0,1]};
+ const name={fr:'fr',booster:'bypass',sov:'manual'}[id],k=set[name];
+ if(k)lab.turn[name]={get:k[0],set:k[1],shut:k[2],work:k[3]};
+}
 function toView(v){
  if(focused)focusView(false);
- if(v!=='diagram'&&v!=='hmi'&&!lab&&!failed)try{lab=makeKomoto3D($('gl'))}catch(e){fallback(e);return}
+ if(v!=='diagram'&&v!=='hmi'&&!lab&&!failed)try{lab=makeKomoto3D($('gl'));grips()}catch(e){fallback(e);return}
  if(failed&&v!=='hmi')v='diagram';mode=v;const panel=v==='hmi',three=!panel&&mode!=='diagram';
  $('stage').hidden=$('options').hidden=panel;
  $('hmi').hidden=$('meter').hidden=$('journal').hidden=$('book').hidden=$('preflight').hidden=!panel;
@@ -52,6 +61,7 @@ function refresh(force=false){
  if(valve){ph=fail?'Заклинивание':pc<.01?'Закрыто':pc>99.99?'Открыто':Math.abs(s.cmd-v)>.05?'В движении':'Промежуточное положение';txt=({plug:'Плунжер меняет зазор над седлом. При посадке на седло проход закрыт.',disc:'При 0° диск стоит поперёк потока. При 90° его плоскость параллельна трубе.',ball:'При 90° канал шара совпадает с осью трубы. В закрытом положении среду удерживают сёдла.'})[id]}
  else if(id==='fr'){ph=vent?'Самосброс':feed?'Впуск открыт':'Равновесие';txt=vent?'Давление поднимает мембрану. Избыток воздуха уходит через разгрузочный канал.':feed?'Пружина отжимает клапан от седла. Воздух проходит через фильтр к выходу.':'Выходное давление уравновешивает пружину. Добавьте расход или измените уставку.'}
  else if(id==='booster'){ph=feed?'SUP → OUT':vent?'OUT → EXH':Math.abs(s.qBy)>.01?'Работает байпас':'Сёдла закрыты';txt=feed?'SIG выше OUT. Мембраны опускаются, и привод заполняется из линии питания.':vent?'OUT выше SIG. Мембраны поднимаются, и воздух из привода уходит через выхлоп.':'При малой разнице давлений работает байпас. Усилитель увеличивает расход при смене задания.'}
+ else if(id==='sov'&&s.manual>.5){ph='Ручной дублёр: P → A';txt='Винт дублёра повёрнут в положение 1: сопло открыто вручную, воздух проходит P → A без напряжения на катушке. Двойное касание винта возвращает его в 0.'}
  else if(id==='sov'){ph=s.pass?'P → A · подача':'A → R · сброс';txt=s.pass?'Катушка притянула сердечник: сопло открыто, пилотный воздух сдвинул золотник. Вход P соединён с выходом A.':'Сердечник закрыл сопло, пружина вернула золотник. Вход P перекрыт, выход A сообщается с атмосферой через R.'}
  else{ph=feed?'Наполнение':vent?'Сброс':'Удержание';txt='Микропроцессор сравнивает задание с ходом. Через I/P и пилот меняется давление в приводе.'}
  if(id==='asd'&&mode==='cut'){
