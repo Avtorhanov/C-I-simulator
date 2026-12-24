@@ -61,7 +61,7 @@ save('globe',outer.cut(inside.intersect(left),inside.intersect(right),Y(34,-14,2
 save('butterfly',X(184,-52,52).fuse(Y(57,156,251)).cut(X(150,-54,54),Y(23,-155,260)))
 shell=Y(178,-22,22).fuse(cq.Solid.makeCone(178,129,116,(0,22,0),(0,1,0)),cq.Solid.makeCone(178,129,116,(0,-22,0),(0,-1,0))).rotate((0,0,0),(0,0,1),90).fuse(X(129,-166,166),Y(72,136,251),Y(64,-228,-134),X(196,-126,-98)).clean()
 save('ball',shell.cut(X(139,-97,97),X(76,-186,186),X(114,-117,117),Y(27,123,270)))
-save('rack',X(140,-300,300).fuse(box(-130,130,110,157,75),box(-130,130,-157,-110,75),Y(36,-145,145,-78)).cut(X(122,-310,310),Y(24,-174,174),Y(10,-172,-105,-78)))
+save('rack',X(140,-300,300).fuse(box(-130,130,110,157,75),box(-130,130,-157,-110,75),Y(20,-160,-120,-140)).clean().cut(X(122,-310,310),Y(24,-174,174),Y(10,-172,-105,-140)))
 save('yoke',rounded(204,182,192,22).cut(rounded(170,148,160,14),Y(24,-110,110),X(23,-122,122)))
 save('diaphragm',Y(145,405,469).fuse(cq.Solid.makeCone(106,145,34,(0,371,0),(0,1,0)),X(19,116,161,426)).cut(Y(137,409,480),cq.Solid.makeCone(101,137,28,(0,381,0),(0,1,0)),Y(12,357,396),X(10,110,175,426)))
 # FR: supply goes down outside filter. Central return enters the lower seat.

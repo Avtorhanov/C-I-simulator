@@ -5,6 +5,8 @@
  *     За сужением добавляется вихревое отклонение.
  *   MachineKit.pool()    — заполнение полости средой в плоскости разреза: до затвора полость под давлением,
  *     за затвором наполняется по мере открытия.
+ *   MachineKit.route()   — трасса трубки или кабеля: прямые и дуги одного радиуса
+ *   MachineKit.follow()  — плавное следование рукоятки за заданием
  * Скорость и вид условные: по ним нельзя судить о расходе.
  */
 (()=>{
@@ -85,5 +87,46 @@
   let filled=0;
   return {mesh,update(dt,q){filled+=((q>.001?.35+.65*Math.min(1,q*2):.05)-filled)*(1-Math.exp(-dt*3));u.t.value+=dt*(.25+Math.sqrt(q))*(q>.0005);u.q.value=q;u.side.value.set(1,filled)}};
  }
- Object.assign(MachineKit,{stream,pool});
+ // Трасса трубки: ломаная с дугами радиуса R вместо углов. Радиус не больше половины соседнего участка,
+ // у крайних участков остаётся прямой хвост под гайку. Точка и касательная берутся точно по длине.
+ function route(pts,R){
+  const sub=(a,b)=>a.map((v,i)=>v-b[i]),add=(a,b,k)=>a.map((v,i)=>v+b[i]*k),len=a=>Math.hypot(...a),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+  const n=pts.length-1,L=[],D=[];for(let i=0;i<n;i++){const v=sub(pts[i+1],pts[i]);L.push(len(v));D.push(v.map(x=>x/len(v)))}
+  const room=i=>i===0||i===n-1?L[i]*.85:L[i]/2,segs=[];let from=pts[0],length=0;
+  const push=s=>{s.at=length;length+=s.len;segs.push(s)};
+  for(let i=1;i<=n;i++){
+   const turn=i<n?Math.acos(clamp(dot(D[i-1],D[i]),-1,1)):0;
+   if(turn<1e-4){if(i===n){const v=sub(pts[n],from);if(len(v)>1e-6)push({from,d:D[n-1],len:len(v)})}continue}
+   const cut=Math.min(R*Math.tan(turn/2),room(i-1),room(i)),r=cut/Math.tan(turn/2),a=add(pts[i],D[i-1],-cut),b=add(pts[i],D[i],cut);
+   const v=sub(a,from);if(len(v)>1e-6)push({from,d:D[i-1],len:len(v)});
+   const side=add(D[i],D[i-1],-dot(D[i],D[i-1])),nrm=side.map(x=>x/len(side));
+   push({c:add(a,nrm,r),nrm,d:D[i-1],r,turn,len:r*turn});from=b;
+  }
+  function at(s){
+   s=clamp(s,0,length);let g=segs[0];for(const q of segs)if(q.at<=s+1e-9)g=q;const t=Math.min(s-g.at,g.len);
+   if(!g.r)return [add(g.from,g.d,t),g.d];
+   const w=t/g.r;return [g.c.map((c,k)=>c+g.r*(g.d[k]*Math.sin(w)-g.nrm[k]*Math.cos(w))),g.d.map((d,k)=>d*Math.cos(w)+g.nrm[k]*Math.sin(w))];
+  }
+  // Сечения сетки: концы прямых и дуга с шагом около 9°.
+  const stations=[0];for(const g of segs){const k=g.r?Math.max(2,Math.ceil(g.turn/.16)):1;for(let i=1;i<=k;i++)stations.push(g.at+g.len*i/k)}
+  // Кривая для TubeGeometry и меток воздуха: u — доля длины либо доля номера сечения.
+  function follow(marks){
+   const c=new T.Curve(),s=u=>marks?marks[Math.round(u*(marks.length-1))]:u*length;
+   c.getPoint=c.getPointAt=(u,o=new T.Vector3())=>o.set(...at(s(u))[0]);c.getTangent=c.getTangentAt=(u,o=new T.Vector3())=>o.set(...at(s(u))[1]);
+   c.getLength=()=>length;return c;
+  }
+  return {length,segs,at,stations,follow};
+ }
+ // Плавное следование: значение догоняет цель с постоянной времени tau, скорость не выше cap в секунду.
+ function follow({tau=.1,cap=Infinity}={}){
+  let v=null,old=0;const calm=matchMedia('(prefers-reduced-motion:reduce)');
+  const go=want=>{
+   const now=performance.now(),dt=Math.min(.1,(now-old)/1000);old=now;
+   if(v===null||calm.matches){v=want;go.active=false;return v}
+   v+=clamp((want-v)*(1-Math.exp(-dt/tau)),-cap*dt,cap*dt);
+   if(Math.abs(want-v)<1e-3)v=want;go.active=v!==want;return v;
+  };
+  go.active=false;return go;
+ }
+ Object.assign(MachineKit,{stream,pool,route,follow});
 })();

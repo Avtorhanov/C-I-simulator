@@ -69,6 +69,11 @@ function select(tag){
 function changeView(use3d){
   if(use3d && !lab && !failed){
     try{lab=makeKomoto3D($('gl'))}catch(err){fallback(err);return}
+    // Рукоятки сцены: двойное касание крутит их и меняет модель.
+    const grip=(name,get,shut,work)=>lab.turn[name]={get,set:v=>{B.turn(s,name,v);render()},shut,work};
+    grip('air',()=>s.own.air,0,1);
+    grip('fr',()=>s.sim.cfg.supply.p,0,B.BASE.supply.p);
+    grip('bypass',()=>s.sim.cfg.booster.bypass,0,B.BASE.booster.bypass);
   }
   three=use3d && !failed;
   for(const id of ['gl','modes','zoom','home'])$(id).hidden=!three;
@@ -90,6 +95,8 @@ function reason(o){
   if(s.kind==='esd'){
     const r=o.o;
     if(s.fault!=='ok')return B.FI[s.fault].n+'. '+B.FI[s.fault].sym[0];
+    if(s.own.air<.15)return 'Вентиль воздуха КИП перед ФР закрыт. Давление питания упало до нуля, кран закрывается пружинами. Двойное касание вентиля в 3D открывает его.';
+    if(s.own.fr===0)return 'Винт ФР вывернут, пружина ослаблена: редуктор не подаёт воздух. Двойное касание маховика возвращает уставку.';
     if(r.pst)return 'Идёт PST: '+({down:'позиционер снижает сигнал, кран отходит от ОТКР',hold:'выдержка в нижней точке',up:'возврат в открытое положение'})[r.pst.phase]+'.';
     if(r.pazTrip)return o.shut?'ПАЗ сработала: SOV-ПАЗ сбросил сигнал бустера, пружины закрыли кран. Позиционер при этом может выдавать давление.':'ПАЗ сработала. Бустер стравливает привод, пружины закрывают кран.';
     if(o.open)return 'Кран открыт: оба SOV под напряжением, бустер держит привод под давлением. Флажок перед датчиком ОТКР, ток '+fmt(r.sensors[1].i)+' мА.';

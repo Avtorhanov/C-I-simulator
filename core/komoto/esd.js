@@ -247,7 +247,7 @@ function initial() {
   const sim = E.createEsd(BASE);
   sim.run(1);
   const s = { kind: 'esd', sim, t: 0, input: 0, paz: false, fault: 'ok', paused: false, slow: false, task: -1, history: [],
-    part: '', angle: { pilot: false, p: 0, x: 1 }, x: 0, p: 0, o: null };
+    part: '', own: { air: 1, fr: null, bypass: null }, angle: { pilot: false, p: 0, x: 1 }, x: 0, p: 0, o: null };
   sync(s);
   return s;
 }
@@ -257,9 +257,20 @@ function sync(s) {
 }
 function setFault(s, k) {
   s.fault = k || 'ok';
+  s.own.fr = s.own.bypass = null;
+  tune(s);
+}
+// Положение рукояток поверх исправной настройки и отказа: вентиль воздуха (0…1), винт ФР (бар), винт байпаса (0…1).
+// Закрытый вентиль для модели — то же, что перекрытый вход ФР. null — рукоятку не трогали.
+function tune(s) {
+  const w = s.own, c = s.sim.cfg;
   s.sim.set(E.createEsd(BASE).cfg);
   if (s.fault !== 'ok') s.sim.applyFault(s.fault);
+  if (w.air < 0.15) c.fr.blocked = true;
+  if (w.fr != null) c.supply.p = w.fr;
+  if (w.bypass != null) c.booster.bypass = w.bypass;
 }
+function turn(s, name, v) { s.own[name] = Math.max(0, v); tune(s); }
 function command(s, name, v) {
   if (name === 'cmd') s.input = v ? 1 : 0;
   if (name === 'paz') s.paz = !!v;
@@ -269,6 +280,7 @@ function command(s, name, v) {
 }
 // Подготовка к сценарию без записи тренда: модель прогоняется до крайнего положения.
 function prepare(s, pre) {
+  s.own = { air: 1, fr: null, bypass: null }; tune(s);
   s.paz = false; s.input = pre === 'open' ? 1 : 0;
   s.sim.paz(false); s.sim.cmd(!!s.input);
   const done = () => pre === 'open' ? s.sim.state.diOpen : s.sim.state.diClosed;
@@ -299,5 +311,5 @@ function alarms(o) { return (o.alarms || []).map((k) => ALARM_RU[k] || ['al', k]
 function pstText(r) { return r ? (r.ok ? 'PST пройден · мин. ' + (r.minA * 90).toFixed(1).replace('.', ',') + '°' : 'PST ' + (PST_RU[r.error] || r.error)) : ''; }
 
 return { HELP, FI, ALARM_RU, PARTS, SEQS, TASKS, BASE, FAULTS: E.FAULTS, NAMUR: E.NAMUR,
-  initial, observe, step, goals, setFault, command, prepare, alarms, pstText, angleStep };
+  initial, observe, step, goals, setFault, turn, command, prepare, alarms, pstText, angleStep };
 });
