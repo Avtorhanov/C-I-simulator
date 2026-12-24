@@ -104,7 +104,7 @@ function start(){
  const s=new URLSearchParams(location.search).get('seed');
  job=NaryadModel.create(task.id,{seed:s!=null?+s:Math.floor(Math.random()*1e6)});
  // Панель хранит адрес и настройки прибора: новой заявке — новая.
- panel=null;node=part=point=null;busy=false;wasFixed=wasReady=handed=false;wasLink='';sent={address:job.address,needTune:false};trail=[];sheetKey='';cardOpen=told=false;stages=new Set();waitFuse='';
+ panel=null;node=part=point=null;busy=false;wasFixed=wasReady=handed=false;wasLink='';sent={address:job.address,needTune:false};trail=[];sheetKey='';cardOpen=told=false;stages=new Set();waitFuse='';asked.clear();hideAsk();
  V=job.view;wasFixed=!!V.fixed;wasLink=V.arm.link;
 }
 function show(which){
@@ -253,23 +253,41 @@ function read(){
  meter.set(job.measure(point.id,meter.mode));
 }
 
-// ── Предохранитель в шкафу АСУ ТП ──
-// Окно стоит, пока обучаемый не сообщит. Про катушку оно не говорит: это видно по замерам и по клапану.
-const fuseNames=(v,state)=>Object.keys(v.fuse).filter(c=>v.fuse[c]===state).map(c=>NaryadModel.FUSE[c]).join(', ');
-let waitFuse='';
+// ── Замер под напряжением: катушка и предохранитель ──
+// Сначала предлагается проверить катушку, предохранитель — когда её обрыв подтверждён. Что показать, решает view.fuse.
+const circuits=(v,state)=>Object.keys(v.fuse).filter(c=>v.fuse[c]===state),fuseNames=l=>l.map(c=>NaryadModel.FUSE[c]).join(', ');
+let waitFuse='',asked=new Set(),askAt=0,ask='';
 function fuse(v){
- const box=$('n-fuse'),blown=fuseNames(v,'blown'),wait=fuseNames(v,'wait');
- if(!!blown===box.hidden){
-  box.hidden=!blown;for(const id of ['n-bar','n-sheet','n-stage'])$(id).inert=!!blown;
-  if(blown){put($('n-fuseText'),'Цепь: '+blown+'. Питания нет, нужна замена предохранителя.');if(has('meter')>=0)drop('meter');$('n-fuseGo').focus()}
+ const blown=circuits(v,'blown'),burnt=circuits(v,'coil'),wait=fuseNames(circuits(v,'wait'));
+ for(const c of asked)if(!burnt.includes(c))asked.delete(c);
+ const coil=burnt.find(c=>!asked.has(c)),want=blown.length?'fuse:'+blown:coil?'coil:'+coil:'';
+ if(want!==ask){
+  if(!want)hideAsk();
+  // Показание на приборе успевают увидеть, начатая анимация и открытый АРМ не перекрываются.
+  else if(!askAt)askAt=performance.now()+1500;
+  else if(performance.now()>=askAt&&!busy&&!['arm','panel','nodes'].includes(top())){showAsk(want,blown,coil)}
  }
- if(waitFuse&&!wait&&!blown)news('Предохранитель заменён','Цепь: '+waitFuse+'. Питание подано.','ok',5200);
- if(wait||!blown)waitFuse=wait;
+ if(waitFuse&&!wait&&!blown.length)news('Предохранитель заменён','Цепь: '+waitFuse+'. Старый был неисправен.','ok',5200);
+ if(wait||!blown.length)waitFuse=wait;
 }
-$('n-fuseGo').onclick=()=>{
- const r=job.do('fuse.report');if(!r.ok)return;
- V=job.view;fuse(V);toast('АСУ ТП: принято, меняем предохранитель');
-};
+function hideAsk(){ask='';askAt=0;$('n-fuse').hidden=true;for(const id of ['n-bar','n-sheet','n-stage'])$(id).inert=false}
+function showAsk(want,blown,coil){
+ ask=want;askAt=0;const box=$('n-fuse'),isFuse=blown.length>0;
+ put($('n-fuseName'),isFuse?'Возможно, сгорел предохранитель в шкафу АСУ ТП':'Возможно, катушка сгорела');
+ put($('n-fuseText'),isFuse?'Цепь: '+fuseNames(blown)+'. Сообщить, чтобы предохранитель проверили и при неисправности заменили на новый.':NODES[coil]+'. Снять крышку с кабелем, освободить катушку и замерить её сопротивление?');
+ put($('n-fuseGo'),isFuse?'Сообщить в АСУ ТП':'Проверить');$('n-fuseNo').hidden=isFuse;
+ $('n-fuseGo').onclick=()=>isFuse?report():check(coil);$('n-fuseNo').onclick=()=>{asked.add(coil);hideAsk()};
+ box.dataset.kind=isFuse?'fuse':'coil';box.hidden=false;for(const id of ['n-bar','n-sheet','n-stage'])$(id).inert=true;
+ if(has('meter')>=0)drop('meter');$('n-fuseGo').focus();
+}
+function report(){
+ if(!job.do('fuse.report').ok)return;
+ V=job.view;fuse(V);toast('АСУ ТП: принято, проверяем предохранитель');
+}
+function check(c){
+ asked.add(c);hideAsk();
+ after(()=>{if(node!==c)pick({node:c,part:'coil',kind:'tap'});part='coil';sheetKey='';act(c+'.coil.replace')});
+}
 
 // ── Нижний лист ──
 function sheet(v){

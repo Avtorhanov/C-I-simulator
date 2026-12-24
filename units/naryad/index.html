@@ -35,9 +35,11 @@
  <div id="n-news" role="status" aria-live="assertive"></div>
  <div id="n-toast" role="status"></div>
  <div id="n-fuse" role="alertdialog" aria-modal="true" aria-labelledby="n-fuseName" aria-describedby="n-fuseText" hidden><div>
-  <svg viewBox="0 0 120 40" aria-hidden="true"><path d="M2 20h22M96 20h22"/><rect x="24" y="8" width="72" height="24" rx="5"/><path d="M24 20h22l5-5M96 20H74l-5 5"/></svg>
-  <h2 id="n-fuseName">Сгорел предохранитель в шкафу АСУ ТП</h2><p id="n-fuseText"></p>
-  <button type="button" class="nMain" id="n-fuseGo">Сообщить в АСУ ТП</button>
+  <svg class="coil" viewBox="0 0 120 40" aria-hidden="true"><path d="M2 26h18c0-20 16-20 16 0 0-20 16-20 16 0M118 26h-18c0-20-16-20-16 0 0-20-16-20-16 0"/></svg>
+  <svg class="fuse" viewBox="0 0 120 40" aria-hidden="true"><path d="M2 20h22M96 20h22"/><rect x="24" y="8" width="72" height="24" rx="5"/><path d="M24 20h22l5-5M96 20H74l-5 5"/></svg>
+  <h2 id="n-fuseName"></h2><p id="n-fuseText"></p>
+  <button type="button" class="nMain" id="n-fuseGo"></button>
+  <button type="button" id="n-fuseNo">Не сейчас</button>
  </div></div>
  <div id="n-shade" hidden></div>
  <section id="n-arm" role="dialog" aria-label="АРМ оператора" hidden></section>

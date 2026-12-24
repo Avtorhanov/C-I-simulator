@@ -31,6 +31,16 @@ function refuse5(j, c) {
   run(j, 4.9); assert.equal(j.view.fuse[c], 'wait');
   run(j, 0.2); assert.equal(j.view.fuse[c], 'ok');
 }
+// Соленоид: 24 В остаётся, катушка снята и замерена, только потом речь о предохранителе.
+function burnAndFix(j, k) {
+  j.measure(k + '.term', 'ohm'); assert.equal(j.view.fuse[k], 'coil'); assert.deepEqual(j.actions('fuse'), []);
+  assert.equal(j.measure(k + '.term', 'V').text, '24,0 В');
+  const v = run(j, 15); assert.ok(v.cfg[k].coilBurnt && !v.o[k].energized && v.arm.di.closed && !v.fixed);
+  assert.equal(j.measure(k + '.term', 'V').text, '24,0 В'); j.measure(k + '.term', 'ohm'); assert.equal(j.view.fuse[k], 'coil');
+  go(j, k + '.coil.replace', 2); assert.equal(j.view.fuse[k], 'coil', 'до замера снятой катушки о предохранителе не говорим');
+  assert.equal(j.measure(k + '.old', 'ohm').text, 'OL'); refuse5(j, k);
+  assert.equal(j.measure(k + '.new', 'ohm').text, '169,4 Ом'); go(j, k + '.coil.fit', 2);
+}
 
 test('тексты заявок: две заявки, симптом есть, причина не названа', () => {
   assert.deepEqual(J.list.map((x) => x.id), ['hart', 'coil']);
@@ -148,9 +158,9 @@ for (const k of ['sovR', 'sovP']) {
     const N = k === 'sovR' ? 'SOV РСУ' : 'SOV ПАЗ';
     go(j, k + '.box.open'); assert.equal(j.measure(k + '.term', 'V').text, '24,0 В');
     const live = j.measure(k + '.term', 'ohm'); assert.ok(live.ol && live.value === null);
-    refuse5(j, k);
     go(j, k + '.box.close');
     changeCoil(j, k);
+    refuse5(j, k);
     assert.equal(j.view.coil[k].stage, 'new');
     let v = until(j, (x) => x.arm.di.open, 12); assert.ok(v.fixed && !v.done);
     assert.equal(j.finish().ok, false, 'до порогов и PST сдать нельзя'); assert.equal(j.view.closed, false);
@@ -261,15 +271,10 @@ test('точки замера — только при открытых крыш�
 });
 
 for (const id of ['hart', 'coil']) for (const k of ['sovR', 'sovP']) {
-  test(`омметр под напряжением, ${id}, ${k}: предохранитель и катушка, после замены 24 В есть, клапан стоит`, () => {
+  test(`омметр под напряжением, ${id}, ${k}: сгорает катушка, 24 В есть, предохранитель после замера катушки`, () => {
     const seed = id === 'coil' ? seedFor(other(k)) : 2, j = M.create(id, { seed }); run(j, 2);
     go(j, k + '.box.open'); j.measure(k + '.term', 'V'); assert.equal(j.view.fuse[k], 'ok');
-    j.measure(k + '.term', 'ohm');
-    assert.equal(j.measure(k + '.term', 'V').value, 0); assert.ok(j.view.cfg[k].coilBurnt);
-    let v = run(j, 10); assert.ok(v.arm.di.closed && !v.fixed);
-    refuse5(j, k);
-    v = run(j, 15); assert.equal(j.measure(k + '.term', 'V').text, '24,0 В'); assert.ok(!v.o[k].energized && v.arm.di.closed && !v.fixed);
-    changeCoil(j, k);
+    burnAndFix(j, k);
     if (id === 'coil') changeCoil(j, other(k)); else j.setPanel({ address: 0 });
     v = until(j, (x) => x.done); assert.ok(v.arm.di.open);
     const r = j.finish(); assert.ok(r.ok); assert.ok(r.remarks.some((x) => /предохранитель.* и исправная катушка/.test(x)));
@@ -291,6 +296,13 @@ test('омметр в цепи БКВ: клапан открыт, АРМ не в
   assert.equal(j.measure('bkv.1', 'V').value, 0);
   const v = run(j, 5); assert.ok(v.o.a > 0.99 && !v.arm.di.open && !v.arm.di.closed && !v.ready && v.arm.alarms.includes('БКВ: нет сигнала датчиков'));
   refuse5(j, 'bkv'); until(j, (x) => x.done); assert.ok(j.finish().ok);
+});
+
+for (const way of ['coil', 'swap']) test('сожжённую катушку заменили без замера (' + way + '): питания нет, пока не сменят предохранитель', () => {
+  const j = M.create('hart', { seed: 2 }), k = 'sovR'; go(j, k + '.box.open'); j.measure(k + '.term', 'ohm');
+  if (way === 'swap') go(j, k + '.swap', 2); else { go(j, k + '.coil.replace', 2); go(j, k + '.coil.fit', 2); }
+  let v = run(j, 15); assert.equal(v.o[k].u, 0); assert.ok(v.arm.di.closed);
+  refuse5(j, k); v = run(j, 12); assert.ok(v.o[k].energized && v.arm.di.open);
 });
 
 test('омметр без напряжения предохранитель не трогает', () => {
