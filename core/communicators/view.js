@@ -6,7 +6,7 @@
 // пневмореле и манометрами, отдельная клеммная коробка (LOOP, TALK), бесконтактный датчик
 // положения с магнитной сборкой на штоке. Форма, размеры, разводка и цвета жил условные.
 // builders — дополнительные сцены (core/level/parts.js); base = false оставляет только их.
-function HartView(canvas, context, host, tools, refresh, { base = true, builders = [] } = {}) {
+function HartView(canvas, context, host, tools, refresh, { base = true, builders = [], onValve } = {}) {
   const T = THREE,
     { MAT: M, GEO: G, studioEnvironment, clamp, section, setCaps } = MachineKit;
   setCaps('red', 0xc75440);
@@ -467,7 +467,7 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     },
     shift: (p) => (raised.has(p) ? lab0.info.lift : 0),
     poses: [{ x: 0, y: 0.181, z: 0, az: 0.8, ph: 1.4, rad: 0.33 }, { x: 0, y: 0.181, z: 0, az: 2.35, ph: 1.4, rad: 0.33 }],
-    key: (s) => s.pv.toFixed(0) + s.u + (s.mf ? [s.mf, s.iso, s.bleed, s.pc.toFixed(0), s.p] : ''),
+    key: (s) => s.pv.toFixed(0) + s.u + (s.mf ? [s.mf, s.iso, s.bleed, s.pc.toFixed(0), s.p, s.turn?.at('iso').toFixed(4), s.turn?.at('bleed').toFixed(4)] : ''),
     update(s) {
       const u = { bar: 1e5, kPa: 1000, MPa: 1e6 }[s.u];
       if (s.mf) block.update(s);
@@ -854,8 +854,12 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
   for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => (down = Math.max(0, down - 1)));
   // Нажатие на прибор в разрезе приближает электронику, повторное — отсек клемм, третье — общий вид.
   const ray = new T.Raycaster();
+  // Вентиль под пальцем: одиночное касание не двигает камеру, двойное крутит вентиль.
+  const knobs = onValve && ValvePick({ canvas, camera: cam, root: () => labs[which].machine, key: (o) => o.userData.valve });
   canvas.addEventListener('pointerup', (e) => {
-    if (!tap || !states.cut || states.explode) return;
+    if (!tap) return;
+    if (knobs?.find(e)) return void ((tap = null), knobs.guard());
+    if (!states.cut || states.explode) return;
     tap = null;
     const b = canvas.getBoundingClientRect();
     ray.setFromCamera(
@@ -1061,5 +1065,12 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     mat: (m) => m.userData.orig,
     list: () => MachineKit.partList((labs[which]?.parts || []).map((p) => p.obj).filter((o) => !o.userData.hidden)),
   });
+  if (knobs)
+    MachineKit.twice(canvas, (e) => {
+      const id = knobs.find(e);
+      if (!id) return;
+      inspector.clear();
+      onValve(id);
+    });
   return { update, reset, inspector };
 }

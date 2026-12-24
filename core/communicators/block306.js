@@ -12,6 +12,8 @@ function Manifold306({ T, M, G, mm, V, lab, add, disc, cut, socket }) {
     room = media(),
     out = media(),
     hot = new T.Color(0xf0a13a),
+    spun = new T.Quaternion(),
+    along = new T.Vector3(0, 1, 0),
     off = new T.Color(0x3d474e);
   function body(key) {
     const [n, , blob] = RoseBodies.m306[key],
@@ -32,6 +34,8 @@ function Manifold306({ T, M, G, mm, V, lab, add, disc, cut, socket }) {
     const k = kinds[n],
       from = lab.parts.length,
       strokes = [];
+    // Подвижная деталь идёт по оси и вращается вокруг неё: угол связан с ходом резьбой.
+    const screw = (id, d, part) => strokes.push({ id, d, part, z: part.obj.position.z, rest: part.obj.quaternion.clone() });
     // У одновентильного входной вентиль стоит с другой стороны корпуса, поэтому поворот обратный.
     const a = n === 1 ? 'r' : 'l';
     add('Блок Rosemount 306', body('m' + n + '_block'), steel, [0, k.y0, 0], a, [0, 0, 0], true);
@@ -44,7 +48,8 @@ function Manifold306({ T, M, G, mm, V, lab, add, disc, cut, socket }) {
       const z = (v) => [0, k.y0 + y, d * v],
         o = [0, 0, d * 34],
         ax = d > 0 ? 'z' : 'nz',
-        turned = (name, m, pts, at = 19) => add(name, G.lathe(pts.map(V), 40), m, z(at), ax, o, true);
+        own = (q) => ((q.userData.valve = id), q),
+        turned = (name, m, pts, at = 19) => own(add(name, G.lathe(pts.map(V), 40), m, z(at), ax, o, true));
       turned(title, steel, [[2.8, -9], [6.9, -9], [6.9, 0], [9.6, 0], [9.6, 12], [8, 13], [8, 26], [5.3, 26], [5.3, 0], [2.8, -1]]);
       turned('Набивка сальника', pack, [[2.65, 0.4], [5.2, 0.4], [5.2, 11], [2.65, 11]]);
       turned('Гайка сальника', dark, [[2.8, 11.3], [5.2, 11.3], [5.2, 26.2], [8.4, 26.2], [8.4, 33], [2.8, 33]]);
@@ -52,15 +57,16 @@ function Manifold306({ T, M, G, mm, V, lab, add, disc, cut, socket }) {
       const stem = turned('Шпиндель', bright, [[0, -1.6], [1.2, -1.2], [2.5, 3], [2.5, 74], [0, 74]], 5),
         bar = new T.CylinderGeometry(mm(4.4), mm(4.4), mm(45), 24);
       bar.rotateX(Math.PI / 2);
-      const grip = add('Рукоятка', bar, bright, z(79), ax, o, true);
-      for (const q of [stem, grip]) strokes.push([id, d, lab.parts.find((p) => p.obj === q), q.position.z]);
+      const grip = own(add('Рукоятка', bar, bright, z(79), ax, o, true));
+      for (const q of [stem, grip]) screw(id, d, lab.parts.find((p) => p.obj === q));
     };
     valve('Входной вентиль', k.iso, 'iso', 0x2f8fe0);
     if (n === 2) valve('Дренажный вентиль', k.bleed, 'bleed', 0xd8382e);
     else {
-      const y = k.y0 + 80,
-        q = add('Дренажный винт', G.lathe([[0, -10.8], [1, -10.6], [3.7, -7], [3.7, 0], [7, 0], [7, 8], [0, 8]].map(V), 6), bright, [0, y, -19], 'nz', [0, 0, -30], true);
-      strokes.push(['bleed', -1, lab.parts.at(-1), q.position.z]);
+      const y = k.y0 + 80;
+      add('Дренажный винт', G.lathe([[0, -10.8], [1, -10.6], [3.7, -7], [3.7, 0], [7, 0], [7, 8], [0, 8]].map(V), 6), bright, [0, y, -19], 'nz', [0, 0, -30], true);
+      lab.parts.at(-1).obj.userData.valve = 'bleed';
+      screw('bleed', -1, lab.parts.at(-1));
     }
     sets[n] = { own: lab.parts.slice(from), strokes };
   }
@@ -83,7 +89,11 @@ function Manifold306({ T, M, G, mm, V, lab, add, disc, cut, socket }) {
       room.color.lerpColors(off, hot, x);
       out.color.lerpColors(off, hot, s.bleed && s.pc > 2000 ? x : 0);
       for (const m of [line, room, out]) m.userData.capColor?.copy(m.color);
-      for (const [id, d, part, z] of sets[s.mf].strokes) part.base.z = z + (s[id] ? d * mm(3.2) : 0);
+      for (const { id, d, part, z, rest } of sets[s.mf].strokes) {
+        const x = s.turn ? s.turn.at(id) : +s[id];
+        part.base.z = z + x * d * mm(3.2);
+        part.obj.quaternion.copy(rest).multiply(spun.setFromAxisAngle(along, ValveTurn.angle(x)));
+      }
     },
   };
 }

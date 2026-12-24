@@ -100,3 +100,62 @@ function RoseShell(){
  }
  return {BLUE,crease,fuse,slab,body,lid,ribs,plug,tag,funnel,neck,rim};
 }
+/* Ход вентиля. Шпиндель идёт по резьбе: угол строго пропорционален осевому ходу, x — доля хода от седла (0…1).
+ * Правая резьба: открытие — против часовой, если смотреть на ручку снаружи, и наружу; закрытие — по часовой и внутрь.
+ * Среда переключается, когда игла сходит с седла: при открытии в начале хода, при закрытии в конце.
+ *   ValveTurn({v0:true}, {apply(id,open), still}) — положения по состоянию модели; apply вызывается в момент переключения среды
+ *   go(id, open?) повернуть, put(id, open) поставить сразу, settle() довести все ходы, at(id) доля хода, want(id) куда идёт
+ *   step(dt) — вызывать в каждом кадре с настоящим временем (и на паузе модели); true, если кадр надо перерисовать
+ */
+const ValveTurn=(()=>{
+ const TURNS=3,LIP=.02,DT=.002,SPEED=1.35,PUSH=6;// обороты, отрыв от седла, шаг расчёта, скорость и разгон в долях хода
+ const angle=(x,turns=TURNS)=>2*Math.PI*turns*x;
+ function create(start,{apply=()=>{},still=false}={}){
+  const wheels=new Map(Object.entries(start).map(([id,open])=>[id,{x:+!!open,v:0,goal:!!open,open:!!open}]));let rest=0;
+  const pass=(id,w)=>{const open=w.x>LIP;if(open!==w.open){w.open=open;apply(id,open)}};
+  const moving=w=>w.x!==+w.goal;
+  const put=(id,open)=>{const w=wheels.get(id);if(!w)return;w.goal=!!open;w.x=+w.goal;w.v=0;pass(id,w)};
+  function advance(w){
+   const d=+w.goal-w.x,to=Math.sign(d)*Math.min(SPEED,Math.sqrt(2*PUSH*Math.abs(d))),dv=PUSH*DT;
+   w.v+=Math.max(-dv,Math.min(dv,to-w.v));w.x+=w.v*DT;
+   if(Math.abs(+w.goal-w.x)<.0006||w.x<0||w.x>1){w.x=+w.goal;w.v=0}
+  }
+  return {put,has:id=>wheels.has(id),at:id=>wheels.get(id)?.x??0,want:id=>!!wheels.get(id)?.goal,
+   get active(){return [...wheels.values()].some(moving)},
+   settle(){for(const [id,w] of wheels)if(moving(w))put(id,w.goal)},
+   go(id,open){const w=wheels.get(id);if(!w)return false;w.goal=open===undefined?!w.goal:!!open;if(still)put(id,w.goal);return true},
+   step(dt){
+    if(!this.active){rest=0;return false}
+    rest+=Math.min(.1,dt);let n=Math.floor(rest/DT+1e-9);rest-=n*DT;
+    for(;n>0;n--)for(const [id,w] of wheels)if(moving(w)){advance(w);pass(id,w)}
+    return true;
+   }};
+ }
+ return Object.assign(create,{TURNS,LIP,angle});
+})();
+/* Вентиль под пальцем: луч в точку касания и ещё два кольца лучей, допуск 22 px. Срезанное, скрытое и загороженное не нажимается.
+ *   ValvePick({canvas,camera,root,key}) → find(e): id или null; key(hit|object) → id вентиля у детали
+ *   guard() — на время второго касания убрать из-под пальца плашку выбранной детали */
+function ValvePick({canvas,camera,root,key}){
+ const T=THREE,ray=new T.Raycaster(),p=new T.Vector2(),REACH=22;
+ const spots=[[0,0]];for(const [r,n] of [[REACH/2,6],[REACH,12]])for(let i=0;i<n;i++)spots.push([r*Math.cos(2*Math.PI*i/n),r*Math.sin(2*Math.PI*i/n)]);
+ const paint=h=>[].concat(h.object.material)[h.face?.materialIndex||0]||[].concat(h.object.material)[0];
+ const kept=h=>{const m=paint(h),c=m.clippingPlanes;return !c?.length||(m.clipIntersection?c.some(a=>a.distanceToPoint(h.point)>=-1e-5):c.every(a=>a.distanceToPoint(h.point)>=-1e-5))};
+ const solid=h=>{const m=paint(h);return !(m.transparent&&(m.map||m.opacity<.6))};
+ function find(e){
+  const b=canvas.getBoundingClientRect(),all=[],own=[];
+  root().traverseVisible(o=>{if(!o.isMesh||o.isInstancedMesh||o.userData.flow)return;(key(o)?own:all).push(o)});
+  if(!own.length)return null;
+  for(const [dx,dy] of spots){
+   ray.setFromCamera(p.set(2*(e.clientX+dx-b.left)/b.width-1,1-2*(e.clientY+dy-b.top)/b.height),camera);ray.far=Infinity;
+   const hit=ray.intersectObjects(own,false).find(kept);if(!hit)continue;
+   ray.far=hit.distance-1e-4;
+   if(!ray.intersectObjects(all,false).some(h=>kept(h)&&solid(h)))return key(hit.object);
+  }
+  return null;
+ }
+ let timer;
+ function guard(){const bar=canvas.parentElement.querySelector('.partPick');if(!bar)return;bar.style.pointerEvents='none';clearTimeout(timer);timer=setTimeout(()=>bar.style.pointerEvents='',420)}
+ return {find,guard};
+}
+if(typeof module!=='undefined')module.exports={ValveTurn};

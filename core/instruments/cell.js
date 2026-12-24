@@ -14,6 +14,8 @@ const RoseCell=(()=>{
   const x=side+(Math.max(0,Math.min(1,(p-low)/Math.max(gap,1)))-side)*sure,gone=p<low-1?Math.min(1,(low-p)/Math.max(1,low-Rose.receiver))*.9:0;
   return LP.map((v,j)=>mix(mix(v,HP[j],x),NONE[j],gone));
  }
+ // Ход дренажной иглы 3051L, мм.
+ const TRAVEL=6;
  // Equal swept volumes: ∫w·2πr dr = πR²w₀/3 for this profile.
  const isolate=(u,d,w)=>25+Rose.profile(u)*(-d*5.6*(13/14)**2*w+.48*Math.cos(8*Math.PI*u));
  const center=(u,w)=>5.6*w*Rose.profile(u);
@@ -32,7 +34,7 @@ const RoseCell=(()=>{
  }
  function stamp(s,r){
   const draining=s.vent.some((v,i)=>v&&[r.h,r.l][i]>Rose.receiver+1);
-  return [s.k,s.paused,s.focus,s.fault,s.vent,s.block,s.eq,Math.round(r.h),Math.round(r.l),Math.round(r.hp),Math.round(r.lp),s.opt,draining?Math.floor(s.clock*24):0].join();
+  return [s.k,s.paused,s.focus,s.fault,s.vent,s.block,s.eq,Math.round(r.h),Math.round(r.l),Math.round(r.hp),Math.round(r.lp),s.opt,draining?Math.floor(s.clock*24):0,s.k==='L'&&s.turn?s.turn.at('v1').toFixed(3):0].join();
  }
  // band — полоса фланца под модулем для 2D-схемы: в 3D на её месте настоящее тело узла.
  function draw(g,s,r,band=false){
@@ -100,7 +102,7 @@ const RoseCell=(()=>{
    g.save();g.scale(d,1);
    // Вентиль в сечении: корпус, сальник, шпиндель с конусом на седле.
    function needle(y,seat,open){
-    const key='vent',shift=open?9:0,tip=seat+shift,outlet=seat+4,end=76,pack=57.5;
+    const key='vent',x=s.turn?s.turn.at('v'+i):+open,shift=TRAVEL*x,tip=seat+shift,outlet=seat+4,end=76,pack=57.5;
     // Выход стоит за седлом: при закрытом конусе среда до него не доходит.
     const after=open?c:hollow;
     solid([[51.5,y-8.4],[51.5,y+8.4],[64,y+8.4],[64,y+6.4],[70,y+6.4],[70,y-6.4],[64,y-6.4],[64,y-8.4]],STEEL,{key,round:.8});
@@ -116,6 +118,8 @@ const RoseCell=(()=>{
     }
     path([[tip-1.1,y],[tip+3.6,y+2.5],[end+shift,y+2.5],[end+shift,y-2.5],[tip+3.6,y-2.5]],ramp(0,y-2.6,0,y+2.6,...BAR),ink,.42);
     path([[end-4+shift,y-3.6],[end+shift,y-3.6],[end+shift,y+3.6],[end-4+shift,y+3.6]],open?'#4fd1a5':'#46535c',ink,.4);
+    // Рёбра шестигранника идут поперёк вида: видно, что игла вращается.
+    for(let q=0;q<6;q++){const a=ValveTurn.angle(x)+q*Math.PI/3;if(Math.cos(a)>0)path([[end-4+shift,y+3.6*Math.sin(a)],[end+shift,y+3.6*Math.sin(a)]],null,ink,.3)}
     };
    }
    const stems=[];
@@ -165,5 +169,5 @@ const RoseCell=(()=>{
    arrow(-sign*6.6,49,sign*(5.6+Math.abs(center(0,w))),0,'#ffe37a',1.5);
   }
  }
- return {draw,stamp,tint,pick,center,isolate};
+ return {TRAVEL,draw,stamp,tint,pick,center,isolate};
 })();

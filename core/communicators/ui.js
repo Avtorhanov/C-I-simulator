@@ -732,7 +732,8 @@
     $('blockRow').hidden = i !== 0;
     if (i) return;
     $('mf').value = s.mf;
-    for (const [id, name, on] of [['iso', 'Входной', s.iso], ['bleed', 'Дренаж', s.bleed]]) {
+    for (const [id, name] of [['iso', 'Входной'], ['bleed', 'Дренаж']]) {
+      const on = s.turn ? s.turn.want(id) : s[id];
       $(id).hidden = !s.mf;
       $(id).innerHTML = name + '<small>' + (on ? 'открыт' : 'закрыт') + '</small>';
       $(id).setAttribute('aria-pressed', on);
@@ -740,17 +741,35 @@
   }
   $('mf').onchange = (e) => {
     HartModel.fit(s, +e.target.value);
+    seat();
+    if (s.mf && scene && !scene.flat) toast('Вентили блока крутятся двойным касанием');
     log(s, s.mf ? 'Блок 306 · ' + s.mf + (s.mf > 1 ? ' вентиля' : ' вентиль') : 'Без вентильного блока');
     valves();
     paint();
   };
-  for (const id of ['iso', 'bleed'])
-    $(id).onclick = () => {
-      s[id] = !s[id];
-      valves();
-      if (s.iso && s.bleed) toast('Входной и дренаж открыты: среда уходит из трубы в сброс');
-      else if (!s.iso && s.bleed) toast('Камера датчика сбрасывается');
-    };
+  // Ход вентилей: вращение ведёт ValveTurn (core/instruments/shell.js), среда переключается в свой момент хода.
+  function seat() {
+    const a = s;
+    a.turn = ValveTurn(
+      { iso: a.iso, bleed: a.bleed },
+      {
+        still: matchMedia('(prefers-reduced-motion:reduce)').matches,
+        apply(id, open) {
+          a[id] = open;
+          if (a.iso && a.bleed) toast('Входной и дренаж открыты: среда уходит из трубы в сброс');
+          else if (!a.iso && a.bleed) toast('Камера датчика сбрасывается');
+        },
+      },
+    );
+  }
+  // Один обработчик для кнопки и двойного касания. На схеме 2D хода не видно, поэтому там без задержки.
+  function twist(id) {
+    if (i || !s.mf) return;
+    s.turn.go(id);
+    if (!scene || scene.flat) s.turn.settle();
+    valves();
+  }
+  for (const id of ['iso', 'bleed']) $(id).onclick = () => twist(id);
   function choose(j) {
     i = j;
     s = S[i];
@@ -798,7 +817,7 @@
       `<p>Вкладки сверху меняют прибор. Вращайте модель пальцем, масштабируйте двумя. Кнопки под моделью включают разрез, рентген, разнесение, подписи и исходный ракурс. В меню Trex можно замедлить расчёт или поставить его на паузу.</p>
 <p>Удерживайте строку меню для русской подсказки. Оба стенда работают в пределах открытой страницы. Сверните коммуникатор стрелкой или потяните его шапку вниз. При выходе через Exit можно подключить виртуальные щупы заново.</p>
 <h3>Rosemount 3051T</h3><p>При 5 bar нажмите на правую шкалу → Set Range Points → 20 → Send. Ток изменится с 12 до 8 мА. Для фиксации тока откройте Service Tools → Simulate → Loop Test. Для коррекции сдвига подайте 0 bar и выберите Configure → Guided Setup → Zero Trim.</p>
-<p>Под датчик можно поставить вентильный блок Rosemount 306. Закройте входной и откройте дренаж: камера сбросится до 0 bar при рабочем давлении в трубе, и можно делать Zero Trim. Перед возвратом закройте дренаж, затем откройте входной. Наружная форма блока по каталогу изготовителя, ход каналов внутри условный.</p>
+<p>Под датчик можно поставить вентильный блок Rosemount 306. Вентиль на модели закрывается и открывается двойным касанием или кнопкой. Закройте входной и откройте дренаж: камера сбросится до 0 bar при рабочем давлении в трубе, и можно делать Zero Trim. Перед возвратом закройте дренаж, затем откройте входной. Наружная форма блока по каталогу изготовителя, ход каналов внутри условный.</p>
 <h3>Fisher DVC6200</h3><p>Откройте Menu → Задание «Клин на 32 %» или нажмите «Заклинить» в произвольном положении и измените ток. Проверьте Alerts и Pressure Variables. Для автокалибровки снимите клин. В Configure → Manual Setup → Mode and Protection выберите Out of Service. Затем Configure → Calibration → Travel Calibration → Auto Calibration. Верните In Service вручную.</p>
 <h3>Rosemount 5300</h3><p>Стержневой зонд в резервуаре высотой 3 м. Ползунок меняет настоящий уровень. Echo Curve показывает отражения, порог и мёртвую зону. В «Отказах» есть потеря эха, помеха от патрубка, отключённый зонд, сдвиг дальности, неверная высота и погрешность тока. Амплитуды эха и время отклика учебные.</p>
 <h3>Токовая петля</h3><p>Menu → Диагностика токовой петли. Источник РСУ 24 В, 250 Ом, два участка кабеля по 20 Ом. Питание с клемм HART + pwr: 22,9 В без нагрузки, 16,4 В при 22,5 мА. Коммуникатор отказывает в питании, если на клеммах уже 8 В.</p>
@@ -1257,6 +1276,7 @@
     $('tools').replaceChildren();
     let prev = '';
     return {
+      flat: true,
       reset() {
         prev = '';
       },
@@ -1290,7 +1310,7 @@
     paint();
   } else
     try {
-      scene = HartView(canvas, context, $('view'), $('tools'), () => paint(), { builders: [LevelParts.build('5300')] });
+      scene = HartView(canvas, context, $('view'), $('tools'), () => paint(), { builders: [LevelParts.build('5300')], onValve: twist });
       paint();
       $('view')
         .querySelector('canvas')
@@ -1308,6 +1328,7 @@
   function frame(t) {
     let dt = Math.max(0, Math.min(0.5, (t - last) / 1000));
     last = t;
+    s.turn?.step(dt);
     advance(dt);
     // Сцена обновляется в каждом кадре, экран Trex — 30 раз в секунду.
     if (t - drawn > 30) {

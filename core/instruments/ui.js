@@ -4,10 +4,11 @@ try{const theme=JSON.parse(localStorage.getItem('cis.skin')??'"navy"');if(theme)
 // 3051L стоит в разделе «Уровнемеры» на своей странице: <html data-models="L">
 const only=document.documentElement.dataset.models,codes=Object.keys(Rose.specs).filter(k=>only?k===only:k!=='L'),states={};
 const units=globalThis.RoseUnits||{},blocks=globalThis.RoseManifolds,U=()=>s.mf&&blocks?.unit(s.k,s.mf)||units[s.k];
-let view,s,three=true,mode='solid',labels=false,dirty=true,lastScheme='';
+let view,s,turn,three=true,mode='solid',labels=false,dirty=true,lastScheme='',held=0;
+const hint='Вентиль на модели крутится двойным касанием.';
 const press=(node,on)=>{if(node.getAttribute('aria-pressed')!==String(on))node.setAttribute('aria-pressed',String(on))};
 const explanation='Закрытый сосуд с сухой линией LP. HP = Pгаза + ρgh, LP = Pгаза. Вода 998 кг/м³, g = 9,80665 м/с². Уровень от 0 до 3 м отсчитывается от оси разделителя. Принята компенсация постоянного смещения нуля. Сосуд в 3D показан в сокращённом масштабе.';
-try{if(!$('gl').getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'}))throw Error('WebGL 2');view=makeRose($('gl'),key=>{if(!['cut','cell'].includes(mode))setMode('cut');highlight(key)})}catch(err){console.warn('2D',err);three=false;$('three').disabled=true}
+try{if(!$('gl').getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'}))throw Error('WebGL 2');view=makeRose($('gl'),key=>{if(!['cut','cell'].includes(mode))setMode('cut');highlight(key)},id=>twist(id))}catch(err){console.warn('2D',err);three=false;$('three').disabled=true}
 $('gl').addEventListener('webglcontextlost',e=>{
  e.preventDefault();view=null;$('three').disabled=true;display(false);
 });
@@ -33,7 +34,7 @@ function highlight(key){
  if(!data[key])return;
  s.focus=key;dirty=true;
  const [,body,page,pages]=data[key],links=U()?data[key][2]||[]:null;
- $('part').value=key;$('description').textContent=body;
+ $('part').value=key;$('description').textContent=body+(view&&['vent','block','equal'].includes(key)?' '+hint:'');
  const refs=$('source');refs.replaceChildren();
  if(links){
   links.forEach(([text,href],i)=>{
@@ -71,7 +72,7 @@ function details(){
   for(const b of row.children)press(b,b.dataset.cut===view.cut());
  }
  const shot=list.find(c=>c.id===view?.cut());
- $('mountInfo').textContent=U()?U().info:'Нижний фланец воспринимает давление жидкости и газа. Верхний отбор передаёт на LP давление газа.';
+ $('mountInfo').textContent=(U()?U().info:'Нижний фланец воспринимает давление жидкости и газа. Верхний отбор передаёт на LP давление газа.')+' '+hint;
  $('caption').textContent=shot?.hint||(shown?'Прогиб увеличен · выберите узел':U()?.mount||mount);
  $('labels').disabled=!three;
  $('legendHP').textContent=s.k==='L'?'● HP · Silicone 200':'● HP';
@@ -81,12 +82,14 @@ function controls(r,set){
  const flow=Rose.manifold(s.k);
  for(let i=0;i<2;i++){
   const side=i?'LP':'HP';
-  set('v'+i,'Дренаж '+side+(s.vent[i]?' открыт':' закрыт'));press($('v'+i),s.vent[i]);
-  if(flow){set('b'+i,(s.mf?'Входной ':'Вход ')+side+(s.block[i]?' закрыт':' открыт'));press($('b'+i),s.block[i])}
+  // Кнопка показывает, куда идёт вентиль. Среда переключается в свой момент хода.
+  const v=turn.want('v'+i),b=!turn.want('b'+i);
+  set('v'+i,'Дренаж '+side+(v?' открыт':' закрыт'));press($('v'+i),v);
+  if(flow){set('b'+i,(s.mf?'Входной ':'Вход ')+side+(b?' закрыт':' открыт'));press($('b'+i),b)}
  }
  if(flow){
-  const one=s.gas?s.e[0]:s.eq;set('eq','Уравнительный'+(s.gas?' HP':'')+(one?' открыт':' закрыт'));press($('eq'),one);
-  if(s.gas){set('eq2','Уравнительный LP'+(s.e[1]?' открыт':' закрыт'));press($('eq2'),s.e[1]);set('vm','Дренаж блока'+(s.mv?' открыт':' закрыт'));press($('vm'),s.mv)}
+  const one=turn.want('eq'),two=turn.want('eq2'),mid=turn.want('vm');set('eq','Уравнительный'+(s.gas?' HP':'')+(one?' открыт':' закрыт'));press($('eq'),one);
+  if(s.gas){set('eq2','Уравнительный LP'+(two?' открыт':' закрыт'));press($('eq2'),two);set('vm','Дренаж блока'+(mid?' открыт':' закрыт'));press($('vm'),mid)}
  }
  set('balance','Δp '+fmt(r.cell)+' кПа');
 }
@@ -103,6 +106,7 @@ function scheme(r){
   }
   return;
  }
+ if(performance.now()<held)return;
  lastScheme=id;
  const h='var(--wire)',l='var(--air)',f='var(--fluid)',d='var(--line)',b='var(--chip)',ink='var(--ink)';
  const text=(x,y,t,c=ink,z=14)=>`<text x="${x}" y="${y}" fill="${c}" font-size="${z}" text-anchor="middle" stroke="none">${t}</text>`;
@@ -133,7 +137,10 @@ function scheme(r){
  ${s.fault==='equal'?path('M120 241H280',f):''}
  <g id="processDiagram" style="pointer-events:visiblePainted;cursor:pointer">${lower}</g></g>`;
 }
+// Пока палец на схеме, она не перерисовывается: иначе узел под пальцем заменяется и касание теряется.
+$('scheme').addEventListener('pointerdown',()=>{held=performance.now()+500});
 $('scheme').onclick=e=>{
+ held=0;
  // data-valve="b0|b1|v0|v1|eq" переключает вентиль, data-part — открывает пояснение.
  const hit=e.target.closest('[data-valve],[data-part]');
  if(hit){if(hit.dataset.valve)$(hit.dataset.valve).click();else highlight(hit.dataset.part);return}
@@ -145,12 +152,25 @@ $('diagram').onclick=e=>{
  if(key)highlight(key);
 };
 $('part').onchange=e=>highlight(e.target.value);
-for(let i=0;i<2;i++)for(const type of ['vent','block']){
- $(type[0]+i).onclick=()=>{Rose.valve(s,type,i);highlight(type);update(0)};
+// Вентили: тип и номер для модели, пояснение, открыт ли сейчас. Имя совпадает с кнопкой и с data-valve на схеме.
+const taps={
+ v0:['vent',0,()=>s.vent[0]],v1:['vent',1,()=>s.vent[1]],b0:['block',0,()=>!s.block[0]],b1:['block',1,()=>!s.block[1]],
+ eq:['equal',0,()=>s.gas?s.e[0]:s.eq],eq2:['equal',1,()=>s.e[1]],vm:['mid',0,()=>s.mv]
+};
+const fitted=()=>s.k==='L'?['v1']:['v0','v1','b0','b1','eq',...(s.gas?['eq2','vm']:[])];
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+// Положения вентилей прибора: сразу по модели, дальше ход ведёт ValveTurn и сам переключает среду.
+function seat(){
+ const own=s;
+ turn=s.turn=ValveTurn(Object.fromEntries(fitted().map(id=>[id,taps[id][2]()])),{still:still.matches,apply(id){Rose.valve(own,taps[id][0],taps[id][1]);dirty=true}});
 }
-$('eq').onclick=()=>{Rose.valve(s,'equal',0);highlight('equal');update(0)};
-$('eq2').onclick=()=>{Rose.valve(s,'equal',1);highlight('equal');update(0)};
-$('vm').onclick=()=>{Rose.valve(s,'mid');highlight('vent');update(0)};
+// Один обработчик для кнопки, схемы и двойного касания. На 2D-схеме хода не видно, поэтому там без задержки.
+function twist(id){
+ if(!turn.has(id))return;
+ turn.go(id);if(!three)turn.settle();
+ highlight(id==='vm'?'vent':taps[id][0]);dirty=true;update(0);
+}
+for(const id in taps)$(id).onclick=()=>twist(id);
 $('zero').onclick=()=>{
  const ok=Rose.trimZero(s);s.said=[ok?'Ноль подстроен. Верните вентили в рабочее положение.':'Подстройка отклонена: показание дальше 3 % ВПИ от нуля. Уравняйте камеры.',s.clock+6];dirty=true;
  if(ok)s.trimmed=s.clock;
@@ -160,7 +180,7 @@ function setMode(m){
  document.querySelectorAll('[data-mode]').forEach(n=>press(n,n.dataset.mode===m));
 }
 function display(on){
- three=!!(view&&on);dirty=true;
+ three=!!(view&&on);dirty=true;if(!three)turn?.settle();
  $('gl').hidden=$('modes').hidden=document.querySelector('.zoom').hidden=!three;
  $('scheme').toggleAttribute('hidden',three);$('home').disabled=!three;$('labels').disabled=!three;
  $('marks').hidden=!three||!labels;$('leaders').toggleAttribute('hidden',!three||!labels);
@@ -169,15 +189,15 @@ function display(on){
 }
 function select(k,reset=false){
  if(!codes.includes(k))k=codes[0];
- const kept=states[k]?.mf;
+ turn?.settle();const kept=states[k]?.mf;
  if(reset||!states[k])states[k]=Object.assign(Rose.init(k),{opt:units[k]?.option?.list[0][0],paused:false,slow:false,task:0,travel:0});
  if(reset&&kept)Rose.fit(states[k],kept,!!blocks.types[kept].gas);
- s=states[k];const flow=Rose.flow(k),level=k==='L';
+ s=states[k];seat();const flow=Rose.flow(k),level=k==='L';
  $('title').textContent='Rosemount 3051'+k;$('kind').textContent=Rose.specs[k][0];$('scale').textContent='0–'+fmt(s.span)+' кПа';
  $('explain').textContent=(U()?.explain||explanation)+(flow?' При постоянных плотности и коэффициенте расхода Δp = Δp₁₀₀ · (Q/Q₁₀₀)². Расход задан в % от Q₁₀₀, шкала '+fmt(s.span)+' кПа выбрана для занятия. Абсолютный расход без расчётного листа не определяется.':'');
  $('driveName').textContent=flow?'Расход Q':level?'Уровень h':'Давление HP';
  $('baseName').textContent=level?'Давление газа':flow?'Давление LP':'Давление LP';
- Object.assign($('drive'),{min:k==='CD'?90:0,max:level?3:flow?110:150,step:level?.01:flow?1:.5,value:s.input});
+ Object.assign($('drive'),{min:k==='CD'?90:0,max:level?3:flow?110:150,step:level?.01:.1,value:s.input});
  $('base').value=s.base;$('fault').value=s.fault;$('tf').hidden=!flow;$('transfer').value=s.root?'sqrt':'linear';
  for(const n of $('models').children)press(n,n.dataset.k===k);
  $('v0').hidden=level;$('blocks').hidden=$('equalRow').hidden=$('zeroPractice').hidden=!Rose.manifold(k);
@@ -218,6 +238,7 @@ const goal=p=>{
  return s.k==='CD'?'Задайте HP '+num(s.base+40*n,1)+' кПа':s.k==='L'?'Задайте уровень '+num(3*n,1)+' м':'Задайте расход '+100*n+' %';
 };
 function update(dt){
+ if(turn.step(dt))dirty=true;
  const r=advance(dt);
  const set=(id,v)=>{if($(id).textContent!==v)$(id).textContent=v};
  if(!$('detail').hidden)controls(r,set);
@@ -227,6 +248,7 @@ function update(dt){
  set('out',num(s.input,s.k==='L'?2:1)+(s.k==='L'?' м':s.k==='CD'?' кПа':' %'));set('baseOut',num(s.base,1)+' кПа');
  syncDock();set('hold',s.paused?'Пуск':'Пауза');press($('hold'),s.paused);press($('slow'),s.slow);
  const facts=U()?.facts?.(s,r)||'';set('facts',facts);if($('facts').hidden===!!facts)$('facts').hidden=!facts;
+ $('drive').setAttribute('aria-valuetext',$('out').textContent+', '+num(r.i)+' мА');
  $('fill').style.width=Math.max(0,Math.min(100,(r.i-4)*6.25))+'%';
  const warning=s.fault!=='ok'||r.i<4-.001||r.i>20.001;
  $('note').classList.toggle('warn',warning);
@@ -258,7 +280,7 @@ $('base').oninput=e=>{s.base=+e.target.value;dirty=true};
 $('fault').onchange=e=>{Rose.fault(s,e.target.value);dirty=true};
 $('opt').onchange=e=>{s.opt=e.target.value;s.gain=U().gain?.(s.opt)||1;dirty=true};
 // Другой вентильный блок: процесс и настройки прибора прежние, вентили в рабочем положении.
-$('mf').onchange=e=>{const was=mode,flat=!three;Rose.fit(s,e.target.value,!!blocks.types[e.target.value]?.gas);s.task=0;s.focus='block';select(s.k);if(flat)display(false);else if(was!=='solid')setMode(was);highlight('block')};
+$('mf').onchange=e=>{const was=mode,flat=!three;turn.settle();Rose.fit(s,e.target.value,!!blocks.types[e.target.value]?.gas);s.task=0;s.focus='block';select(s.k);if(flat)display(false);else if(was!=='solid')setMode(was);highlight('block')};
 $('transfer').onchange=e=>s.root=e.target.value==='sqrt';
 $('hold').onclick=()=>s.paused=!s.paused;$('slow').onclick=()=>s.slow=!s.slow;
 $('practice').onclick=()=>{if(s.task)s.task=0;else{select(s.k,true);$('practice').parentElement.after($('task'));s.task=1}};
@@ -271,7 +293,8 @@ $('plus').onclick=()=>view.scale(1.23);$('minus').onclick=()=>view.scale(1/1.23)
 const syncDock=sceneDock({
  scene:$('scene'),
  read:()=>({value:($('driveName').textContent.split(' ')[0]+' '+$('out').textContent)+'\n'+$('mini').textContent,paused:s.paused,low:s.input<=+$('drive').min,high:s.input>=+$('drive').max}),
- adjust(d){const input=$('drive');if(d>0)input.stepUp();else input.stepDown();input.oninput({target:input});update(0)},
+ // Ползунок идёт мелким шагом, кнопки — заметным.
+ adjust(d){const input=$('drive'),step=s.k==='L'?.05:s.k==='CD'?.5:1;input.value=+(Math.round(s.input/step+d)*step).toFixed(2);input.oninput({target:input});update(0)},
  pause(){s.paused=!s.paused;update(0)}
 });
 addEventListener('resize',()=>{dirty=true});

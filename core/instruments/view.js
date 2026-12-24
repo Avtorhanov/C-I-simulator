@@ -22,7 +22,7 @@
  * В «Разрезе» корпус головы повёрнут на шейке (он поворотный и в приборе)
  * и вскрыт своей продольной плоскостью, чтобы были видны обе камеры.
  */
-function makeRose(canvas,onPick){
+function makeRose(canvas,onPick,onValve=()=>{}){
  const T=THREE,{MAT:M,GEO:G,studioEnvironment,section}=MachineKit,pi=Math.PI,Shell=RoseShell();
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
  renderer.localClippingEnabled=true;renderer.toneMapping=T.ACESFilmicToneMapping;
@@ -167,13 +167,15 @@ function makeRose(canvas,onPick){
   return l.concat(letter==='H'?[bar(1.3,8,-2.4,0),bar(1.3,8,2.4,0),bar(4.8,1.2,0,0)]:[bar(1.3,8,-1.8,0),bar(4.6,1.2,0,-3.4)]);
  }
  function needle(i,type,y,off){
-  const d=i*2-1,stroke={i,type,d};
+  const d=i*2-1,stroke={i,type,dir:new T.Vector3(d,0,0),travel:RoseCell.TRAVEL};
   // Дренажный клапан на торце фланца: корпус, боковой выход и игла под ключ.
-  const o=[d*28,off[1],0],keep=(q,still)=>{q.userData.stroke={...stroke,still};q.rotation.z=-d*pi/2;return q};
+  const o=[d*28,off[1],0],keep=(q,still)=>{q.userData.stroke={...stroke,still};q.userData.valve=valveId(type,i);q.rotation.z=-d*pi/2;return q};
   keep(part('Корпус дренажа',fuse([cyl(9,50.5,52.5,36),cyl(8.4,52.5,64,6,0,1),cyl(6.4,64,69,36)]),metal,0,y,0,o,true),true);
   keep(part('Игла',fuse([cyl(3.4,67,72,24),cyl(5,72,78,6,0,.8)]),shine,0,y,0,[d*50,off[1],0]));
   const spout=disc('Выход дренажа',metal,3,6,d*58,y-9.5,0,'y',o,true,1.6);spout.userData.stroke={...stroke,still:true};
  }
+ // Имя вентиля то же, что у его кнопки.
+ const valveId=(type,i=0)=>type==='equal1'?'eq2':type.startsWith('equal')?'eq':type==='mid'?'vm':type[0]+i;
  // Рёбра крышки одной геометрией.
  function ribs(d,off){part('Рёбра крышки',Shell.ribs(),paintH,0,157,d*49.5,off,true)}
  // Лазерная гравировка на корпусе модуля, табличка и рельефная надпись крышки. Номера условные.
@@ -490,7 +492,7 @@ function makeRose(canvas,onPick){
   * at — центр седла, dir — ось наружу, face — от седла до грани корпуса, long — вылет рукоятки от грани. */
  function needleValve({at,dir,face,type,i=0,ring='blue',long=62,grip=62,name,off=[0,0,0],spin=0}){
   const Y=new T.Vector3(...dir).normalize(),far=Y.clone().multiplyScalar(face).add(new T.Vector3(...at)).toArray(),note=type.startsWith('equal')?'equal':type==='mid'?'vent':type;
-  const title=name||(type==='equal'?'Уравнительный вентиль':'Запорный вентиль'),add=(n,g,m,p,shell)=>{const q=placed(n,g,m,p,dir,off,shell,spin);q.userData.note=note;return q};
+  const title=name||(type==='equal'?'Уравнительный вентиль':'Запорный вентиль'),add=(n,g,m,p,shell)=>{const q=placed(n,g,m,p,dir,off,shell,spin);q.userData.note=note;q.userData.valve=valveId(type,i);return q};
   add(title,body('bonnet','common'),metal,far,true);
   add('Гайка сальника',body('gland','common'),glandMat,far,true);
   add('Набивка сальника',cyl(5.2,.4,11,32,2.65,.3),packing,far,false);
@@ -505,10 +507,10 @@ function makeRose(canvas,onPick){
  }
  // Дренажный клапан: корпус ввёрнут в грань, седло на 9 мм глубже неё, выход вбок (out — угол выхода вокруг оси).
  function drainValve({at,dir,i,off=[0,0,0],out=0}){
-  const add=(n,g,m,shell)=>{const q=placed(n,g,m,at,dir,off,shell,out);q.userData.note='vent';return q};
+  const add=(n,g,m,shell)=>{const q=placed(n,g,m,at,dir,off,shell,out);q.userData.note='vent';q.userData.valve='v'+i;return q};
   add('Корпус дренажа',body('vent','common'),metal,true);
   const s=add('Игла дренажа',fuse([G.lathe([[0,-6.6],[.9,-6.4],[2.95,-3],[2.95,17],[0,17]],32),cyl(4.6,17,23,6,0,.6)]),bright,false);
-  s.userData.stroke={type:'vent',i,dir:s.userData.axis,travel:3};
+  s.userData.stroke={type:'vent',i,dir:s.userData.axis,travel:3,turns:2};
   return s;
  }
  // Метки движения: показываются только там, где среда действительно течёт (сброс, переток через уравнительный).
@@ -589,6 +591,7 @@ function makeRose(canvas,onPick){
   if(!U||mode!=='cut')return;
   const before=pose();swing.stop();cut=U.cuts.find(c=>c.id===id)||U.cuts[0];pickMode('cut');swing.start(before,pose());
  }
+ const spun=new T.Quaternion(),along=new T.Vector3(0,1,0);
  const flowing=(s,r)=>k==='CD'?(Math.abs(r.dp)>.001?Math.sign(r.dp)*Math.min(1,Math.abs(r.dp)/60):0):s.input/110;
  function draw(s,r,dt,force=false){
   if(MachineKit.inspecting)return;
@@ -629,12 +632,13 @@ function makeRose(canvas,onPick){
   headPlane.normal.set(Math.cos(yaw),0,-Math.sin(yaw));headCut.value.set(Math.cos(yaw),0,-Math.sin(yaw),headPlane.constant);
   for(const {obj} of parts){
    if(obj.userData.fault)obj.visible=(U||!cutFace.visible)&&s.fault===obj.userData.fault;
-   if(obj.userData.stroke){
-    const {d,i,type,back,still,dir,travel=4.5}=obj.userData.stroke;
-    if(dir){if(opened(s,type,i))obj.position.addScaledVector(dir,travel);continue}
-    if(still||!(type==='equal'?s.eq:type==='vent'?s.vent[i]:!s.block[i]))continue;
-    if(type==='equal')obj.position.z+=9;else if(back)obj.position.z-=9;else obj.position.x+=9*d;
-   }
+   const stroke=obj.userData.stroke;
+   if(!stroke||stroke.still)continue;
+   // Угол и осевой ход связаны резьбой, поворот — вокруг собственной оси поверх исходной ориентации.
+   const {type,i,dir,travel=4.5,turns}=stroke,x=s.turn?s.turn.at(valveId(type,i)):+opened(s,type,i);
+   stroke.rest??=obj.quaternion.clone();
+   obj.position.addScaledVector(dir,travel*x);
+   obj.quaternion.copy(stroke.rest).multiply(spun.setFromAxisAngle(along,ValveTurn.angle(x,turns)));
   }
   const bow=Rose.bow(r.cell,s.span);
   if(lastBow!==bow&&!cutFace.visible&&(mode!=='solid'||k==='L')){flex.forEach(f=>f(bow));lastBow=bow}
@@ -683,8 +687,21 @@ function makeRose(canvas,onPick){
  }
  let tap=null;
  const ray=new T.Raycaster();
+ const knobs=ValvePick({canvas,camera,root:()=>root,key:o=>o.userData.valve});
+ // У 3051L игла в сечении нарисована на плоскости разреза.
+ function valveAt(e){
+  if(!U&&cutFace.visible){
+   const b=canvas.getBoundingClientRect();ray.setFromCamera({x:2*(e.clientX-b.left)/b.width-1,y:1-2*(e.clientY-b.top)/b.height},camera);
+   const p=ray.intersectObject(cutFace)[0]?.point;return p&&p.x>0&&RoseCell.pick(p.x*1000,p.y*1000,k)==='vent'?'v1':null;
+  }
+  return knobs.find(e);
+ }
  canvas.addEventListener('pointerup',e=>{
-  if(!tap||!(U?mode==='cut'||mode==='cell':cutFace.visible)||Math.hypot(e.x-tap.x,e.y-tap.y)>6)return;
+  if(!tap||Math.hypot(e.x-tap.x,e.y-tap.y)>6)return;
+  // Под пальцем вентиль: первое касание показывает пояснение и не трогает камеру, второе крутит.
+  const id=valveAt(e);
+  if(id){knobs.guard();if(mode==='cut'||mode==='cell')onPick(id[0]==='b'?'block':id[0]==='e'?'equal':'vent');return}
+  if(!(U?mode==='cut'||mode==='cell':cutFace.visible))return;
   const b=canvas.getBoundingClientRect();
   ray.setFromCamera({x:2*(e.x-b.left)/b.width-1,y:1-2*(e.y-b.top)/b.height},camera);
   const hit=cutFace.visible&&ray.intersectObject(cutFace)[0];
@@ -708,6 +725,7 @@ function makeRose(canvas,onPick){
   zoom(f){zoom=Math.max(.65,Math.min(8,zoom*f))},
   pan(x,y){const step=(seen?.span||top-bottom)/(H||1)/zoom,go=x*step;dy=lim(dy+y*step);px=lim(px-go*Math.cos(az));pz=lim(pz+go*Math.sin(az))}
  });
+ MachineKit.twice(canvas,e=>{const id=valveAt(e);if(id){inspector.clear();onValve(id)}});
  new ResizeObserver(()=>dirty=true).observe(canvas);
- return {build,draw,reset,inspector,setMode,setCut,cuts:()=>U?.cuts||[],cut:()=>cut?.id,scale,pose(a,e,z=1,y=0,x){swing.stop();hand.stop();az=a;el=e;zoom=z;dy=y;px=pz=0;if(x!==undefined){explode=x;spread.set(x)}dirty=true},stats:()=>[parts.length,renderer.info.render.triangles]};
+ return {build,draw,reset,inspector,valveAt,setMode,setCut,cuts:()=>U?.cuts||[],cut:()=>cut?.id,scale,pose(a,e,z=1,y=0,x){swing.stop();hand.stop();az=a;el=e;zoom=z;dy=y;px=pz=0;if(x!==undefined){explode=x;spread.set(x)}dirty=true},stats:()=>[parts.length,renderer.info.render.triangles]};
 }

@@ -44,12 +44,13 @@ function build(kit,k,id,t){
   tubes(kit,k,t,i);
   kit.plug(i,[d*t.port,t.bottom+7,0],'y',5,6);
  }
+ // У газового блока три вентиля рядом: ручки короче, чтобы при вращении не задевали друг друга.
  t.eq.forEach((v,j)=>{const two=t.eq.length>1,side=j?'LP':'HP';
-  kit.needleValve({...v,type:two?'equal'+j:'equal',ring:'green',long:53,grip:45,name:'Уравнительный вентиль'+(two?' '+side:''),off:along([0,-34,0],v.dir,46)});
+  kit.needleValve({...v,type:two?'equal'+j:'equal',ring:'green',long:53,grip:two?34:45,name:'Уравнительный вентиль'+(two?' '+side:''),off:along([0,-34,0],v.dir,46)});
   kit.label(kit.part('Метка уравнительного',new T.BufferGeometry(),mats.dark,...along(v.at,v.dir,v.face+20),along([0,-34,0],v.dir,40)),(two?'Уравнит. '+side:'Уравнительный'),two?j*2-1:-1,two?.59:.78).userData.note='equal';
  });
  if(t.mid){
-  kit.needleValve({...t.mid,type:'mid',ring:'red',long:53,grip:45,name:'Дренаж блока',off:[0,-34,46]});
+  kit.needleValve({...t.mid,type:'mid',ring:'red',long:53,grip:42,name:'Дренаж блока',off:[0,-34,46]});
   note(set('Полость между уравнительными',id+'_mid',kit.fluid('gasMid',s=>s.mid,.5),B,false),'equal');
   note(set('Сброс блока',id+'_ventM',kit.fluid('gasOut',s=>s.mv?s.mid:0,.5),B,false),'vent');
   kit.label(kit.part('Метка дренажа блока',new T.BufferGeometry(),mats.dark,0,-80,34,[0,-34,46]),'Дренаж',1,.8).userData.note='vent';
