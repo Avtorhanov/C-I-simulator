@@ -4,6 +4,7 @@
  *   MachineKit.tween()   — единый плавный разнос: 1,1 с, одинаковая кривая, обратимый на ходу
  *   MachineKit.glide()   — плавный доворот камеры за то же время
  *   MachineKit.hand()    — жесты: поворот, щипок, сдвиг с одинаковым сглаживанием и инерцией
+ *   MachineKit.twice()   — двойное касание: крутит вентиль или рукоятку под пальцем
  *   MachineKit.sharp()   — чёткость кадра: на слабом телефоне ниже во время движения, в покое полная
  *   MachineKit.board(o)  — плата с дорожками, шёлкографией и корпусами SOIC, QFP, DIP, разъёмами и клеммами
  * Маркировка на деталях типовая (назначение узла), без торговых марок.
@@ -42,7 +43,10 @@
    if(e.type==='pointerup'&&!fingers.size&&!still.matches&&e.timeStamp-at<50&&Math.hypot(vx,vy)>120)fly=true;else vx=vy=0;
    stir();
   }
-  canvas.addEventListener('pointerdown',e=>{if(e.button)return;grab?.();stop();try{canvas.setPointerCapture(e.pointerId)}catch{}fingers.set(e.pointerId,e);at=e.timeStamp});
+  canvas.addEventListener('pointerdown',e=>{if(e.button)return;grab?.();stop();
+   // Первый палец нового касания: если отпускание прошлого не дошло (шторка, звонок, свёрнутая вкладка), забываем его, иначе поворот принимается за щипок.
+   if(e.isPrimary!==false)fingers.clear();
+   try{canvas.setPointerCapture(e.pointerId)}catch{}fingers.set(e.pointerId,e);at=e.timeStamp});
   canvas.addEventListener('pointermove',e=>{
    const p=fingers.get(e.pointerId);if(!p)return;
    const two=fingers.size>1,was=two?gap():0,dx=e.clientX-p.clientX,dy=e.clientY-p.clientY;fingers.set(e.pointerId,e);
@@ -55,6 +59,8 @@
    at=e.timeStamp;stir();
   });
   for(const n of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(n,drop);
+  const release=()=>{fingers.clear();stop();stir()};
+  window.addEventListener('blur',release);document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});
   canvas.addEventListener('wheel',e=>{e.preventDefault();grab?.();z-=e.deltaY*(e.deltaMode?.03:.0015);stir()},{passive:false});
   return {stop,get held(){return fingers.size>0},
    // Масштаб кнопками идёт тем же плавным ходом.
@@ -69,6 +75,22 @@
     if(px||py)pan(px*k,py*k);
     ax*=1-k;ay*=1-k;z*=1-k;px*=1-k;py*=1-k;return true;
    }};
+ }
+ // Двойное касание одним пальцем в одну точку: fn(e) получает событие второго отпускания.
+ function twice(canvas,fn){
+  const GAP=380,NEAR=26,STILL=9;let from=null,first=null;
+  const off=()=>{from=first=null};
+  canvas.addEventListener('pointerdown',e=>{
+   if(e.button||e.isPrimary===false)return off();
+   if(first&&(e.timeStamp-first.t>GAP||Math.hypot(e.clientX-first.x,e.clientY-first.y)>NEAR))first=null;
+   from={x:e.clientX,y:e.clientY,t:e.timeStamp};
+  });
+  canvas.addEventListener('pointermove',e=>{if(from&&Math.hypot(e.clientX-from.x,e.clientY-from.y)>STILL)off()});
+  canvas.addEventListener('pointercancel',off);
+  canvas.addEventListener('pointerup',e=>{
+   const f=from;from=null;if(!f||e.timeStamp-f.t>350){first=null;return}
+   if(first){first=null;fn(e)}else first={x:f.x,y:f.y,t:e.timeStamp};
+  });
  }
  // Держит частоту кадров: если во время движения кадр дольше 20 мс, рисует его с меньшим разрешением.
  function sharp(cap=2){
@@ -251,5 +273,5 @@
   };
   return b;
  }
- Object.assign(MachineKit,{tween,glide,hand,sharp,board});
+ Object.assign(MachineKit,{tween,glide,hand,twice,sharp,board});
 })();

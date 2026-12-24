@@ -4,7 +4,7 @@ function setup(reduce=false){
  let now=0;const any=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0:any,apply:()=>any,construct:()=>any,set:()=>true});
  const on={},canvas={addEventListener:(n,f)=>(on[n]??=[]).push(f),setPointerCapture(){}},kit={GEO:{}};
  vm.runInNewContext(fs.readFileSync(require.resolve('../core/komoto/pcb.js'),'utf8'),{THREE:any,MachineKit:kit,performance:{now:()=>now},matchMedia:()=>({matches:reduce}),devicePixelRatio:3,document:any,window:any});
- const fire=(n,id,x,y=0)=>on[n].forEach(f=>f({type:n,pointerId:id,clientX:x,clientY:y,button:0,timeStamp:now}));
+ const fire=(n,id,x,y=0,isPrimary=id===1)=>on[n].forEach(f=>f({type:n,pointerId:id,isPrimary,clientX:x,clientY:y,button:0,timeStamp:now}));
  return {kit,canvas,fire,tick:ms=>now+=ms};
 }
 function drag(fps,reduce){
@@ -39,4 +39,18 @@ test('Разрешение снижается только при медленн
  }
  // Телефон в режиме экономии держит 30 кадров при любом разрешении: чёткость не теряем.
  const s=setup(),q=s.kit.sharp(2);for(let i=0;i<120;i++){s.tick(33);q.step(true)}assert.equal(q.ratio,2);
+});
+test('Потерянное отпускание не превращает следующий поворот в щипок',()=>{
+ const s=setup(true);let z=1,az=0;const hand=s.kit.hand(s.canvas,{turn:a=>az+=a,zoom:k=>z*=k,pan(){}});
+ s.fire('pointerdown',1,0);// pointerup не пришёл
+ s.fire('pointerdown',2,300,0,true);s.fire('pointermove',2,400);
+ for(let i=0;i<90;i++){s.tick(16);hand.step()}
+ assert.equal(z,1);assert.ok(az<-1);
+ s.fire('pointerup',2,400);assert.equal(hand.held,false);
+});
+test('Двойное касание: только быстро и в одну точку',()=>{
+ const tap=(s,x)=>{s.fire('pointerdown',1,x,0,true);s.tick(40);s.fire('pointerup',1,x)};
+ for(const [gap,dx,want] of [[120,4,1],[600,0,0],[120,80,0]]){
+  const s=setup();let n=0;s.kit.twice(s.canvas,()=>n++);tap(s,50);s.tick(gap);tap(s,50+dx);assert.equal(n,want);
+ }
 });
