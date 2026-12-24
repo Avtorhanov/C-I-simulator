@@ -86,6 +86,9 @@ def komoto(page, unit):
         for mode in ('cut','xray','explode','solid'):
             page.click(f'#quick [data-q="{mode}"]')
         details(page,{'lv':'Шток с плунжером','xzv':'Диск с валом','esd':'Шар со штоком'}[tag])
+        if tag=='esd':
+            for part in ('Муфта с прорезью','Индикатор БКВ','Позиционер'):
+                details(page,part)
     page.click('#hold')
     if tag=='esd' and not FALLBACK:
         nested(page)

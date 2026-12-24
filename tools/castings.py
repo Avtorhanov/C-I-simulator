@@ -161,8 +161,6 @@ def asdBlock():
     return m.cut(X(4,100,142,-33),X(4,100,110,-13),*pipe(4,(110,-13,0),(110,32,0),(142,32,0)),*[X(6.6,128,142,k) for k in (32,0,-33)],X(4,120,130,0))
 save('asdBlock',asdBlock)
 # Limit switch box, hollow, with a lid for the beacon dome.
-save('lsbBox',lambda:slab(-105,105,-55,15,75,12).cut(slab(-97,97,-47,20,67,6),X(9,-110,-90,-20),X(9,90,110,-20),Y(9,-60,-40)),.4)
-save('lsbLid',lambda:slab(-105,105,15,57,75,12).cut(slab(-97,97,10,49,67,6),Y(40,40,60)),.4)
 # Illustrative rain guard with ten radial inlet bores.
 guard=cq.Workplane('XY').polyline([(30,-106),(35,-106),(35,-148),(29,-148),(29,-161),(20,-171.5),(12,-171.5),(12,-167),(24,-159),(24,-144),(30,-144)]).close().revolve(360,(0,0),(0,1)).val()
 save('guard',guard.cut(*[X(4,25,41,-137).rotate((0,0,0),(0,1,0),36*i) for i in range(10)]))
