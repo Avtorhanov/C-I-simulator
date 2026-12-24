@@ -130,7 +130,7 @@ def instrument(page,unit):
                     assert cuts.nth(i).get_attribute('aria-pressed')=='true'
                     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(unit,'cuts')
     page.click('#full')
-    assert page.is_visible('#increase') and page.is_hidden('#drive')
+    assert page.is_visible('#increase') and page.is_visible('#drive')
     page.click('#full')
     page.click('#quick [data-q="two"]')
     assert page.is_visible('#scheme') and page.is_visible('#diagram')

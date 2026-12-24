@@ -94,7 +94,7 @@
  }
  // Двойное касание одним пальцем в одну точку: fn(e) получает событие второго отпускания.
  function twice(canvas,fn){
-  const GAP=380,NEAR=26,STILL=9;let from=null,first=null;
+  const GAP=450,NEAR=26,STILL=9;let from=null,first=null;
   const off=()=>{from=first=null};
   canvas.addEventListener('pointerdown',e=>{
    if(e.button||e.isPrimary===false)return off();
