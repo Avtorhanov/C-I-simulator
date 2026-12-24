@@ -247,7 +247,7 @@ $('gl').onkeydown=e=>{
 $('gl').addEventListener('cis:glgone',()=>fallback('Контекст WebGL потерян'));
 for(const b of $('modes').children)b.onclick=()=>{mode=b.dataset.mode;render(true)};
 // ---------- узлы: полный стенд поверх сборки или узел в цепи ----------
-// Имена узлов 3D-сцены и схемы → стенд в units/lab. БКВ и углового клапана отдельно нет, их смотрят здесь.
+// Имена узлов 3D-сцены и схемы → стенд в units/lab. Углового клапана отдельно нет; БКВ есть в units/switchbox, но в сборке его смотрят здесь.
 const STAND={fr:'fr',booster:'booster',pos:'asd',sovR:'sov',sovP:'sov',valve:'ball',shaft:'ball',act:'ball'};
 function openStand(name){
   const r=s.o,sv=name==='sovR'?r.sovR:r.sovP;
