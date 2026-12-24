@@ -3,11 +3,12 @@ const fs=require('node:fs'),path=require('node:path');
 const read=p=>fs.readFileSync(path.resolve(__dirname,'..',p),'utf8');
 let catalog=read('index.html').replace(/<link [^>]+>/g,'')
  .replace('<script src="core/actions.js"></script>',()=>'<script>'+read('core/actions.js')+'</script>')
+ .replace('<script src="core/naryad/jobs.js"></script>',()=>'<script>'+read('core/naryad/jobs.js')+'</script>')
  .replace('</head>',()=>'<style>'+read('core/theme.css')+read('core/actions.css')+'</style></head>')
  .replace(/function unavailable\(\)[\s\S]*?<\/script>/,"statusEl.textContent='Автономная версия';statusEl.dataset.ok='';</script>");
 for(const item of JSON.parse(read('units/index.json'))){
  const file='icons/units/'+item.id+'.webp';
- catalog=catalog.replace('"'+file+'"',()=>'"data:image/webp;base64,'+fs.readFileSync(path.resolve(__dirname,'..',file)).toString('base64')+'"');
+ catalog=catalog.replaceAll('"'+file+'"','"data:image/webp;base64,'+fs.readFileSync(path.resolve(__dirname,'..',file)).toString('base64')+'"');
 }
 const files={},pages={};
 for(const item of JSON.parse(read('units/index.json'))){
@@ -30,13 +31,16 @@ function bundle(){
  // Стенд узла поверх сборки (core/nest.js).
  window.labPage=id=>page('units/lab/index.html',id);
  function route(){
-  const item=[...document.querySelectorAll('.unit')].find(a=>a.dataset.id===location.hash.slice(1));
+  // #стенд или #naryad/заявка
+  const [id,sub]=location.hash.slice(1).split('/'),item=[...document.querySelectorAll('.unit')].find(a=>a.dataset.id===id);
   if(!item){frame.remove();frame.srcdoc='';document.body.style.overflow='';refresh();return}
   if(currentFolder!=='all')folder(item.closest('nav').id);
   const [p,k]=item.getAttribute('href').split('#');
-  frame.srcdoc=page(p,k);document.body.style.overflow='hidden';if(!frame.isConnected)document.body.append(frame);
+  frame.srcdoc=page(p,sub||k);document.body.style.overflow='hidden';if(!frame.isConnected)document.body.append(frame);
  }
  for(const a of document.querySelectorAll('.unit'))a.onclick=e=>{e.preventDefault();location.hash=a.dataset.id};
+ // Баннер перерисовывается, поэтому касание ловим на ленте.
+ document.getElementById('ad').addEventListener('click',e=>{const a=e.target.closest('.adGo');if(a){e.preventDefault();location.hash='naryad/'+a.dataset.job}});
  window.closeLab=()=>{history.replaceState(null,'',location.href.split('#')[0]);route()};
  window.addEventListener('hashchange',route);route();
 }

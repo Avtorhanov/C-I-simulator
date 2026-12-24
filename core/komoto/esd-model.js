@@ -4,6 +4,7 @@
  *                 └─→ бустер: питание → выход → привод (центральная камера, против пружин)
  *   позиционер OUT → SOV-РСУ (3/2) → SOV-ПАЗ (3/2) → сигнальный вход бустера
  *   Любой SOV обесточен → сигнал бустера сброшен → бустер сбрасывает привод → пружины закрывают кран.
+ *   Сброс ПАЗ снимает команду РСУ: клапан закрыт до новой команды «Открыть» с АРМ (подтвердил user).
  * БКВ: 3 индуктивных NAMUR-датчика (ЗАКР, ОТКР, 3-й — «сошёл с ОТКР», вероятно PST — сверить).
  * Детерминированно, шаг 1 мс. Давление — бар изб. Числа типовые, сверяет эксперт. Не заменяет РЭ производителя.
  */
@@ -12,7 +13,7 @@
   else root.CISimESD = factory(root.CISim);
 })(typeof self !== 'undefined' ? self : this, function (C) {
   'use strict';
-  const VERSION = '0.2.0';
+  const VERSION = '0.3.0';
   const DT = C.DT, PATM = C.PATM;
   const PILOT_MIN = 0.5;
   const orifice = C.orifice;
@@ -37,7 +38,8 @@
       cutLo: 1, cutHi: 99,              // %, отсечки: полное закрытие / открытие
       relayK: 0.35, relayKex: 0.8,
       supBlocked: false,                // перекрыт отвод тройника на SUP позиционера
-      pstSize: 10,                      // %, ход частичного теста (типовое 10–15 %)
+      char: null,                       // функция мА → 0…1 вместо линейной 4–20 мА (панель позиционера)
+      pstSize: 15,                      // %, ход частичного теста (подтвердил user)
       pstHold: 1.0,                     // с, выдержка в нижней точке
       pstTimeout: 10                    // с, не дошёл — тест не пройден
     },
@@ -58,7 +60,7 @@
     bkv: {
       camShiftDeg: 0,                   // сдвиг кулачка (неверная настройка), °
       broken: [false, false, false],    // обрыв линии датчика
-      thClosed: 3, thOpen: 87, thPst: 83 // °: ЗАКР ≤3°, ОТКР ≥87°, 3-й ≤83° (сошёл с ОТКР)
+      thClosed: 3, thOpen: 87, thPst: 83 // °: ЗАКР ≤3°, ОТКР ≥87°, 3-й ≤83° (сошёл с ОТКР; PST 15 % уходит до 76,5°)
     },
     logic: { tMis: 15 }                 // с, контроль рассогласования (типовое, сверить с проектом)
   };
@@ -116,7 +118,7 @@
       const vRaw = (s.a - s.aPrev) / dt;
       s.aPrev = s.a;
       s.vEst += (vRaw - s.vEst) * Math.min(1, dt / 0.05);
-      const w = clamp((i - 4) / 16, 0, 1);
+      const w = clamp(typeof p.char === 'function' ? +p.char(i) || 0 : (i - 4) / 16, 0, 1);
       const r = { w, sp: w, u: -1, mode: 'auto' };
       if (s.pst && (s.pazTrip || !s.cmdOpen || !powered)) endPst(false, 'ABORT');
       if (!powered) { r.mode = 'off'; return r; }
@@ -296,7 +298,7 @@
       set(patch) { merge(cfg, patch); return api; },
       applyFault(name) { if (FAULTS[name]) merge(cfg, clone(FAULTS[name])); return api; },
       cmd(open) { s.cmdOpen = !!open; return api; },
-      paz(trip) { s.pazTrip = !!trip; return api; },
+      paz(trip) { if (s.pazTrip && !trip) s.cmdOpen = false; s.pazTrip = !!trip; return api; },
       setMa(v) { s.maOverride = v == null ? null : clamp(+v, 0, 24); return api; },
       startPst() {
         const o = s.out, p = cfg.posit;

@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 import subprocess
 import threading
+import time
 from playwright.sync_api import sync_playwright
 
 FALLBACK = os.getenv('TEST_2D') == '1'
@@ -131,8 +132,10 @@ def komoto(page, unit):
         page.select_option('#fault','camShift')
         page.wait_for_function("document.querySelector('#finfo').textContent.includes('Признаки')")
         page.select_option('#fault','ok')
-        send(0)
+        # Сброс ПАЗ снимает команду РСУ: кран закрыт до новой команды «Открыть».
         page.click('#paz')
+        page.wait_for_function("document.querySelector('[data-set=\"0\"]').getAttribute('aria-pressed')==='true'&&document.querySelector('#requested').textContent==='Закрыть'")
+        assert page.text_content('#pstBtn')=='PST 15 %' and page.text_content('#pst')=='PST 15 %'
     elif tag=='xzv':
         send(1)
         wait('2 / 4')
@@ -525,7 +528,7 @@ def gas_ops(page,item):
     page.click('.courseList[open] [aria-label="Закрыть"]')
 
 def folder(item):
-    return '[data-dir="'+{'Позиционеры':'positioners','Клапаны':'valves','Приводы':'drives','Приборы':'instruments','Уровнемеры':'level','Газоанализаторы':'gas','Коммуникаторы':'communicators'}[item['category']]+'"]'
+    return '[data-dir="'+{'Наряды':'naryad','Позиционеры':'positioners','Клапаны':'valves','Приводы':'drives','Приборы':'instruments','Уровнемеры':'level','Газоанализаторы':'gas','Коммуникаторы':'communicators'}[item['category']]+'"]'
 
 def sov_parts(page):
     """Соленоид по узлам: штекер рвёт цепь катушки, коробка и катушка снимаются с вынутым штекером."""
@@ -850,6 +853,271 @@ def course(page,unit=None):
         assert passed is True,(key,passed)
     print('✓ Уроки',unit or 'trex',len(ids),flush=True)
 
+def banner(page,url):
+    """Баннер заявок: листание, точки, свёрнутый вид, где виден и где нет."""
+    page.evaluate("localStorage.removeItem('cis.naryad')")
+    page.goto(url+'index.html')
+    page.click('[data-dir="all"]')
+    wide=lambda: page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    card=lambda: page.evaluate("Math.round(document.querySelector('.adTrack').scrollLeft/document.querySelector('.adTrack').clientWidth)")
+    assert page.is_visible('#ad') and page.is_hidden('#adMini')
+    n=page.locator('.adCard').count()
+    assert n==2 and page.locator('.adDots button').count()==n and page.locator('.adUrg').count()==1
+    box=page.locator('.adTrack').bounding_box()
+    y=box['y']+60
+    cdp=page.context.new_cdp_session(page)
+    cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':300,'y':y}]})
+    for x in range(280,60,-20):
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x,'y':y}]})
+        page.wait_for_timeout(16)
+    cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+    cdp.detach()
+    page.wait_for_function("document.querySelectorAll('.adDots button')[1].getAttribute('aria-current')==='true'")
+    page.wait_for_timeout(600)
+    assert card()==1
+    page.locator('.adDots button').first.click()
+    page.wait_for_function("document.querySelector('.adTrack').scrollLeft<2")
+    for w,h in [(320,568),(360,780),(390,844),(412,915),(430,932),(844,390),(1280,800),(390,844)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        assert wide(),('banner',w)
+        assert page.evaluate("[...document.querySelectorAll('.adCard')].every(c=>{const b=c.querySelector('.adGo').getBoundingClientRect(),r=c.getBoundingClientRect(),p=c.querySelector('p').getBoundingClientRect();return b.height>=44&&b.bottom<=r.bottom&&p.bottom<=b.top+1})"),('banner',w)
+    page.click('.adFold')
+    assert page.is_hidden('#ad') and page.is_visible('#adMini')
+    page.reload()
+    assert page.is_hidden('#ad') and page.is_visible('#adMini')
+    page.click('#adMini')
+    page.click('[data-dir="valves"]')
+    assert page.is_hidden('#ad') and page.is_hidden('#adMini')
+    page.click('[data-dir="naryad"]')
+    assert page.is_visible('#ad') and page.locator('.unit:visible').count()==1
+    page.click('#find')
+    page.fill('#query','клапан')
+    assert page.is_hidden('#ad')
+    page.click('#find')
+    page.click('[data-dir="all"]')
+    page.evaluate("localStorage.setItem('cis.naryad',JSON.stringify({coil:{date:'05.12.2026',time:300,remarks:0}}))")
+    page.reload()
+    done=page.locator('.adCard[data-job="coil"]')
+    assert '05.12.2026' in done.locator('.adStamp').inner_text() and done.locator('.adGo').inner_text()=='Повторить'
+    page.click('.adCard[data-job="hart"] .adGo')
+    page.wait_for_url('**/units/naryad/index.html#hart')
+    page.click('.back')
+    page.wait_for_url(url+'index.html')
+    page.evaluate("localStorage.removeItem('cis.naryad')")
+    page.reload()
+    print('✓ Баннер заявок',flush=True)
+
+SPOT='''([node,part])=>{
+ // Деталь ищем лучами от центра свободной части сцены к краям, затем сдвигаемся к середине пятна.
+ const top=document.querySelector('#n-bar').getBoundingClientRect().bottom,low=document.querySelector('#n-sheet').getBoundingClientRect().top,sc=NaryadUI.scene,stage=sc.stage;
+ stage.scene.updateMatrixWorld();
+ const is=(x,y)=>{if(x<6||y<top+4||x>innerWidth-6||y>low-4)return false;const h=stage.pick(x,y);return !!h&&h.node===node&&(!part||h.part===part)};
+ const a=sc.anchor(node),cx=NaryadUI.node?innerWidth/2:a.x,cy=NaryadUI.node?(top+low)/2:a.y,grid=[];
+ for(let y=top+6;y<low-4;y+=11)for(let x=8;x<innerWidth-6;x+=11)grid.push([x,y]);
+ grid.sort((p,q)=>Math.hypot(p[0]-cx,p[1]-cy)-Math.hypot(q[0]-cx,q[1]-cy));
+ const hit=grid.find(p=>is(...p));if(!hit)return null;
+ let [x,y]=hit;
+ for(const [dx,dy] of [[1,0],[0,1]]){let l=0,r=0;while(l<24&&is(x-dx*(l+4),y-dy*(l+4)))l+=4;while(r<24&&is(x+dx*(r+4),y+dy*(r+4)))r+=4;x+=dx*(r-l)/2;y+=dy*(r-l)/2}
+ return {x,y}}'''
+
+class Order:
+    """Наряд целиком: касания 3D (без WebGL — список узлов), АРМ, прибор, панель, сдача."""
+    def __init__(self,page):
+        self.page=page
+    def state(self,js):
+        return self.page.evaluate('NaryadUI.'+js)
+    def idle(self):
+        self.page.wait_for_function('!NaryadUI.busy')
+    def tap(self,x,y):
+        self.page.touchscreen.tap(x,y)
+    def start(self,job,seed,full=True):
+        page=self.page
+        page.goto(re.sub(r'(index\.html)?([?#].*)?$','',page.url)+f'index.html?seed={seed}#{job}')
+        page.wait_for_selector('#n-go')
+        assert 'Допуск' in page.inner_text('.nPaper') and 'seed' not in page.inner_text('main')
+        # Размер окна в полном экране не меняется, поэтому ширины проверяем без него.
+        if not full:
+            page.evaluate("Element.prototype.requestFullscreen=null")
+        page.click('#n-go')
+        page.wait_for_selector('#n-scene.on')
+        self.idle()
+        page.wait_for_function('v=>!!document.fullscreenElement===v',arg=full)
+    def spot(self,node,part=None):
+        """Где на экране деталь. Кадр после касания может ещё подвинуться под лист — ждём, пока встанет."""
+        view=lambda: self.page.evaluate('JSON.stringify([Object.values(NaryadUI.scene.stage.now),NaryadUI.scene.stage.camera.view?.offsetY])')
+        was=None
+        for _ in range(30):
+            self.page.wait_for_timeout(600)
+            seen=view()
+            if seen==was:
+                break
+            was=seen
+        p=self.page.evaluate(SPOT,[node,part])
+        assert p,(node,part)
+        return p
+    def node(self,node):
+        page=self.page
+        if self.state('node')==node:
+            return
+        if self.state('node'):
+            page.click('.nBack')
+            page.wait_for_function('!NaryadUI.node')
+        if FALLBACK:
+            page.click(f'#n-nogl [data-node="{node}"]')
+        else:
+            self.idle()
+            p=self.spot(node)
+            self.tap(p['x'],p['y'])
+        page.wait_for_function('n=>NaryadUI.node===n',arg=node)
+        self.idle()
+    def part(self,node,part):
+        """Касание детали. Без WebGL деталь выбирают кнопкой."""
+        page=self.page
+        self.node(node)
+        self.idle()
+        if FALLBACK:
+            page.click(f'#n-sheet [data-part="{part}"]')
+        else:
+            p=self.spot(node,part)
+            self.tap(p['x'],p['y'])
+        page.wait_for_function('n=>NaryadUI.part===n',arg=part)
+    def screw(self,i,out):
+        """Двойное касание винта."""
+        page=self.page
+        self.node('pos')
+        self.idle()
+        if FALLBACK:
+            self.part('pos',f'screw{i}')
+            self.act(f'pos.screw.{i}')
+        else:
+            p=self.spot('pos',f'screw{i}')
+            cdp=page.context.new_cdp_session(page)
+            # Время касаний задаём сами: на медленной машине второе иначе опаздывает.
+            at=time.time()
+            for shift,kind in ((0,'touchStart'),(.05,'touchEnd'),(.2,'touchStart'),(.25,'touchEnd')):
+                cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[p] if kind=='touchStart' else [],'timestamp':at+shift})
+            cdp.detach()
+        page.wait_for_function('([i,out])=>NaryadUI.job.view.screws[i]===out',arg=[i,out])
+        self.idle()
+    def act(self,ident):
+        self.page.click(f'#n-sheet [data-act="{ident}"]:not([disabled])')
+        self.idle()
+    def measure(self,point,mode,text):
+        page=self.page
+        page.click(f'[data-point="{point}"]:not([disabled])')
+        self.idle()
+        page.click('.nmZones button[aria-label^="'+{'V':'Постоянное','ohm':'Сопротивление','mA':'Постоянный ток'}[mode]+'"]')
+        page.wait_for_function('t=>document.querySelector("#n-meter").textContent.includes(t)',arg=text)
+    def unprobe(self):
+        self.page.click('[aria-label="Убрать прибор"]')
+        self.page.wait_for_function("!NaryadUI.layers.includes('meter')")
+        self.idle()
+    def arm(self):
+        self.page.click('#n-armBtn')
+        self.page.wait_for_selector('#n-arm.on')
+        self.page.wait_for_timeout(350)
+    def off(self):
+        self.page.click('#n-aClose')
+        self.page.wait_for_selector('#n-arm',state='hidden')
+    def widths(self):
+        for w,h in [(360,780),(412,915),(430,932),(844,390),(390,844)]:
+            self.page.set_viewport_size(dict(width=w,height=h))
+            assert self.page.evaluate('document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll("#n-arm.on .aBody,#n-sheet,#n-bar")].every(e=>e.scrollWidth<=e.clientWidth)'),('naryad',w,self.state('layers'))
+    def finish(self,remarks):
+        page=self.page
+        page.wait_for_selector('#n-hand',timeout=180000)
+        page.click('#n-hand')
+        page.wait_for_selector('.nStamp')
+        assert 'Неисправность устранена' in page.inner_text('.nVerdict')
+        assert (page.locator('.nReport .warn li').count()==0)==(not remarks),page.inner_text('.nReport')
+        self.page.wait_for_timeout(1100)
+        self.widths()
+        page.click('#n-toList')
+        page.wait_for_selector('.nLog li')
+
+def naryad(page,url):
+    job=Order(page)
+    page.wait_for_selector('.nTicket')
+    assert page.locator('.nTicket').count()==2 and page.is_visible('.nEmpty')
+    # 1. Нет обратной связи: адрес HART в позиционере.
+    job.start('hart',3,False)
+    job.arm()
+    page.wait_for_function("document.querySelector('#n-aLink').textContent==='Нет ответа'")
+    page.click('#n-aDev')
+    info=page.inner_text('#n-aInfo')
+    assert re.search(r'Адрес опроса\s+00',info)
+    assert page.text_content('#n-aPv')=='—' and page.get_attribute('#n-aSteps','aria-disabled')=='true'
+    job.widths()
+    # ПАЗ: после сброса клапан ждёт новой команды.
+    page.click('[data-act="arm.trip"]')
+    page.click('#n-aYes')
+    page.wait_for_function("document.querySelector('#n-aNow').textContent==='ЗАКРЫТ'")
+    page.click('[data-act="arm.reset"]')
+    page.click('#n-aYes')
+    page.wait_for_timeout(1500)
+    assert page.text_content('#n-aNow')=='ЗАКРЫТ' and page.text_content('#n-aCmd')=='ЗАКРЫТЬ'
+    page.click('[data-act="arm.open"]')
+    page.click('#n-aYes')
+    page.wait_for_function("document.querySelector('#n-aNow').textContent==='ОТКРЫТ'")
+    job.off()
+    for i in range(4):
+        job.screw(i,True)
+    job.part('pos','cover')
+    job.act('pos.cover.off')
+    job.measure('pos.loop','mA','20')
+    page.go_back()
+    page.wait_for_function("!NaryadUI.layers.includes('meter')")
+    job.idle()
+    job.part('pos','lcd')
+    if not FALLBACK:
+        page.wait_for_function("NaryadUI.layers.includes('panel')")
+    else:
+        job.act('pos.panel')
+    page.wait_for_timeout(300)
+    job.widths()
+    page.wait_for_timeout(300)
+    number=job.state('job.address')
+    assert number>0
+    for key in 'MEE'+'D'+'EE'+'D'*8+'E'+'D'*7+'E'+'D'*number+'E':
+        page.click(f'[data-key="{key}"]',delay=20)
+    page.wait_for_selector('#n-news.on')
+    assert 'Связь восстановлена' in page.inner_text('#n-news')
+    page.wait_for_function("NaryadUI.layers.join()==='scene'")
+    page.wait_for_selector('.nMarks .now')
+    job.part('pos','cover')
+    job.act('pos.cover.on')
+    for i in range(4):
+        job.screw(i,False)
+    page.click('.nBack')
+    job.finish(False)
+    print('✓ Наряд: связь HART',flush=True)
+    # 2. Катушка: на одной стороне меняем катушку, на другой — весь соленоид.
+    for seed,whole in ((1,False),(7,True)):
+        job.start('coil',seed)
+        side=page.evaluate("['sovR','sovP'].find(k=>NaryadUI.job.view.cfg[k].coilBurnt)")
+        if whole:
+            job.part(side,'body')
+            assert page.locator('#n-sheet [data-act]').count()==1
+            job.act(side+'.swap')
+        else:
+            job.part(side,'head')
+            job.act(side+'.box.open')
+            job.measure(side+'.term','V','24')
+            job.unprobe()
+            job.part(side,'coil')
+            assert page.locator('#n-sheet [data-act]').all_inner_texts()==['Заменить катушку']
+            job.act(side+'.coil.replace')
+            job.measure(side+'.old','ohm','OL')
+            job.measure(side+'.new','ohm','169')
+            job.unprobe()
+            job.act(side+'.coil.fit')
+        page.wait_for_selector('#n-news.on')
+        page.wait_for_function("NaryadUI.layers.join()==='scene'")
+        # Замечание: коробка осталась открытой либо соленоид заменён целиком без нужды.
+        job.finish(True)
+        print('✓ Наряд: катушка',side,flush=True)
+    assert page.locator('.nTicket.done').count()==2 and page.locator('.nLog li').count()==2
+
 def catalog(page,url):
     """Своя папка, перенос, название и тег карточки, переименование и удаление."""
     page.click('[data-dir="all"]')
@@ -864,7 +1132,7 @@ def catalog(page,url):
     page.fill('#f_name','Установка 4150')
     page.click('#catOk')
     new=page.evaluate("Cat.state().dirs[0].id")
-    assert page.locator('#folders [data-dir]').count()==9 and page.is_visible(f'#{new} .empty')
+    assert page.locator('#folders [data-dir]').count()==10 and page.is_visible(f'#{new} .empty')
     assert page.evaluate("document.getElementById('folders').scrollWidth > document.getElementById('folders').clientWidth")
     page.click('[data-dir="positioners"]')
     page.click('a[data-id="ts800"]')
@@ -1063,6 +1331,12 @@ def run(browser, url):
         unit=item['id']
         page.click(folder(item))
         page.click(f'a[data-id="{unit}"]')
+        if item['kind']=='job':
+            naryad(page,url)
+            page.click('.back')
+            page.wait_for_url(url+'index.html')
+            assert page.get_attribute(folder(item),'aria-pressed')=='true' and page.locator('.adStamp').count()==2
+            continue
         if item['kind']=='communicator':
             hart_or_loop(page,item['id'])
             if item['id'] in ('rzu420','h375'):
@@ -1133,11 +1407,12 @@ def run(browser, url):
     seen,total=re.search(r'(\d+) из (\d+)',page.inner_text('#progress')).groups()
     assert int(total)==len(ITEMS) and len(TODO)<=int(seen)<=len(ITEMS)
     if PART[0]==1:
+        banner(page,url)
         catalog(page,url)
         names(page,url)
-    for unit in UNITS+['instruments','gas','communicators','level','switchbox']:
+    for unit in UNITS+['instruments','gas','communicators','level','switchbox','naryad']:
         page.goto(url+'units/'+unit+'/?offline')
-        target='#view' if unit in ('communicators','level') else '#stage'
+        target='#view' if unit in ('communicators','level') else '#n-list' if unit=='naryad' else '#stage'
         page.wait_for_selector(target)
         page.goto((ROOT/'dist'/(unit+'.html')).as_uri())
         page.wait_for_selector(target)
@@ -1152,6 +1427,18 @@ def run(browser, url):
             hart_or_loop(lab,item['id'])
         elif item['kind']=='level':
             level(lab,item)
+        elif item['kind']=='job':
+            lab.locator('[data-job="coil"]').click()
+            lab.locator('#n-go').click()
+            lab.locator('#n-armBtn').click()
+            lab.locator('#n-aAlarms .bad').first.wait_for()
+            lab.locator('#n-aClose').click()
+            lab.locator('#n-exit').click()
+            lab.locator('.back').click()
+            page.wait_for_selector('iframe',state='detached')
+            # Кнопка баннера открывает сразу нужную заявку.
+            page.locator('.adGo').first.click()
+            lab.locator('#n-go').wait_for()
         else:
             lab.locator('#stage').wait_for(state='attached')
         if item['kind'] in ('gas','switchbox'):

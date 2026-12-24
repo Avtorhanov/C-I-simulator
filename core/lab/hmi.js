@@ -112,7 +112,7 @@ function tickPanel(){
  if(H.mode==='test'){while(s.t-H.at>=config.TIME){testStep(H.dir,true);H.at+=config.TIME}
   if(H.autosteps>=2&&s.x>=.19&&config.CMD===10&&config.TIME===10)H.reached=true}
  if(H.mode==='cal'){
-  let idx=Math.floor((s.t-H.at)/3.2);
+  let idx=Math.floor((s.t-H.at)/(H.stageTime||3.2)); // в комплексе ход дольше, время шага даёт страница
   H.max=Math.max(H.max,s.x);H.min=Math.min(H.min,s.x);
   if(idx===1)H.low=Math.min(H.low,s.x);
   if(idx>=1&&H.max<.94||idx>=2&&H.low>.06||s.fault==='fail'&&idx>=1){H.mode='error';err('Ход не подтверждён. Проверьте подачу воздуха на стенде.');return}
@@ -195,13 +195,17 @@ function guidance(){
 }
 // Семисегментные цифры рисует общая графика панелей. Без неё остаётся текст.
 function digits(v){const g=globalThis.Positioners?.art;if(g)g.seg($('digits'),v);else put('digits',v)}
+// Всё, что видно на ЖК: число, строка, знаки и горящие слева метки.
+function lcdState(){
+ const v=config.PVRVDV,pc=(v==='REV'?1-s.x:v==='DEV'?s.target-s.x:s.x)*100;
+ const cat=H.stack[0]?.i,st=['run','test','cal','end','boot'].includes(H.mode)?'RUN':['DISP','MAN','MON','AUTO','PARM','TEST','LOCK'][cat];
+ return {what:v,value:H.mode==='boot'?'----':pc.toFixed(1),text:screenText(),lit:[st,(H.locked||H.mode==='test')&&'LOCK'].filter(Boolean),
+  flags:((H.beat??!H.offline)?'♥  ':'')+(s.fault==='fail'?'⚠':s.err>.003?'▲':s.err<-.003?'▼':'○')+(H.mode==='run'&&config['SV%/MA']==='LOOP MA'?'  mA':'')};
+}
 function drawPanel(){
  $('stemBar').firstChild.style.width=(s.x*100)+'%';put('travel','PT '+num(outputMA(),2)+' мА');
- let v=config.PVRVDV,pc=(v==='REV'?1-s.x:v==='DEV'?s.target-s.x:s.x)*100;
- put('what',v);digits(H.mode==='boot'?'----':pc.toFixed(1));put('legendLCD',screenText());
- put('flags',(!H.offline?'♥  ':'')+(s.fault==='fail'?'⚠':s.err>.003?'▲':s.err<-.003?'▼':'○')+(H.mode==='run'&&config['SV%/MA']==='LOOP MA'?'  mA':''));
- const cat=H.stack[0]?.i,st=['run','test','cal','end','boot'].includes(H.mode)?'RUN':['DISP','MAN','MON','AUTO','PARM','TEST','LOCK'][cat];
- for(const i of $('indicators').children)i.classList.toggle('lit',i.textContent===st||i.textContent==='LOCK'&&(H.locked||H.mode==='test'));
+ const l=lcdState();put('what',l.what);digits(l.value);put('legendLCD',l.text);put('flags',l.flags);
+ for(const i of $('indicators').children)i.classList.toggle('lit',l.lit.includes(i.textContent));
  put('crumb',H.stack.map(z=>menu[z.name][z.i]).join(' › ')||('RUN · HART '+String(config.HARTADD).padStart(2,'0')));
  put('score',H.done?'✓ Готово · ошибок '+H.errors:'Ошибок '+H.errors);
  put('guide',guidance());$('guide').style.color=H.done?'var(--fluid)':H.message?'var(--wire)':'var(--ink)';

@@ -82,14 +82,15 @@ test('катушка SOV-РСУ сгорела: 24 В есть, но SOV не п
   assert.equal(o.sovR.u, 24); assert.equal(o.sovR.pass, false); assert.equal(o.deg, 0);
 });
 
-test('PST 10 %: отходит к ~81° и возвращается, тест пройден, 3-й датчик сработал', () => {
+test('PST 15 %: отходит к ~76,5° и возвращается, тест пройден, 3-й датчик сработал', () => {
   const s = opened();
   assert.ok(s.startPst());
   let min = 90, pst3 = false;
   s.run(15, (o) => { min = Math.min(min, o.deg); if (o.diPst) pst3 = true; }, 0.01);
   const r = s.state.pstResult;
   assert.ok(r.ok, JSON.stringify(r));
-  assert.ok(min < 82 && min > 75, `мин. угол ${min}`);
+  assert.ok(min <= 76.51 && min > 73, `мин. угол ${min}`);
+  assert.equal(r.target, 0.85);
   assert.ok(pst3); assert.equal(s.state.deg, 90); assert.equal(s.state.diOpen, true);
 });
 
@@ -166,4 +167,23 @@ test('команда ПАЗ блокирует запуск PST даже до с
   const s = opened();
   s.paz(true);
   assert.equal(s.startPst(), false);
+});
+
+test('сброс ПАЗ снимает команду РСУ: закрыт до новой команды, затем открывается', () => {
+  const s = opened(); s.paz(true); s.run(10); s.paz(false);
+  let o = s.run(20);
+  assert.equal(o.cmdOpen, false); assert.equal(o.i, 4); assert.equal(o.deg, 0); assert.ok(o.diClosed);
+  assert.equal(o.sovP.energized, true); assert.equal(o.sovR.u, 0);
+  assert.ok(!o.alarms.includes('MIS_OPEN'), 'рассогласования нет: команда снята');
+  s.cmd(true); o = s.run(15); assert.equal(o.deg, 90);
+  s.paz(false); o = s.run(5); assert.equal(o.deg, 90, 'повторный сброс без срабатывания команду не трогает');
+});
+
+test('внешняя характеристика позиционера заменяет линейную 4–20 мА, null возвращает её', () => {
+  const s = opened(); s.setMa(8); let o = s.run(15);
+  assert.ok(Math.abs(o.a - 0.25) < 0.01, `линейная ${o.a}`);
+  s.set({ posit: { char: (mA) => 1 - (mA - 4) / 16 } }); o = s.run(15);
+  assert.equal(o.w, 0.75); assert.ok(Math.abs(o.a - 0.75) < 0.01, `обратная ${o.a}`);
+  s.set({ posit: { char: () => NaN } }); assert.equal(s.run(10).a, 0, 'не число — закрыть');
+  s.set({ posit: { char: null } }); assert.ok(Math.abs(s.run(15).a - 0.25) < 0.01);
 });

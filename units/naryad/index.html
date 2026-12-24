@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru" data-skin="navy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Наряды · C&amp;I Simulator</title>
+<meta name="theme-color" content="#081421">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="stylesheet" href="../../core/theme.css">
+<link rel="stylesheet" href="../../core/lab/lab.css">
+<link rel="stylesheet" href="../../core/shell.css">
+<link rel="stylesheet" href="../../core/naryad/devices.css">
+<link rel="stylesheet" href="../../core/naryad/style.css">
+<script src="../../core/shell.js"></script>
+</head>
+<body>
+<main id="n-page">
+<header class="shell">
+ <a class="back" href="../../index.html" aria-label="Каталог">←</a>
+ <div class="headTitle"><b id="n-title">Наряды</b><small id="n-sub">31-XZV-700</small></div>
+</header>
+<section id="n-list" aria-label="Заявки"></section>
+<section id="n-order" aria-label="Наряд-заявка" hidden></section>
+<p class="nNote">Учебная модель. Не заменяет РЭ производителя, наряд-допуск и регламенты предприятия.</p>
+</main>
+<div id="n-scene" aria-hidden="true">
+ <div id="n-stage"><canvas id="n-gl" tabindex="0" aria-label="Комплекс клапана 31-XZV-700. Вращение пальцем, масштаб щипком, касание выбирает узел"></canvas><div id="n-nogl" hidden></div></div>
+ <div id="n-panel" hidden></div>
+ <div id="n-bar">
+  <button id="n-exit" aria-label="Назад"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button>
+  <div id="n-who"><b id="n-no"></b><small id="n-tag"></small></div>
+  <button id="n-armBtn" aria-haspopup="dialog"><i id="n-lamp" aria-hidden="true"></i><span>АРМ</span><small id="n-armMini"></small></button>
+ </div>
+ <div id="n-sheet" role="region" aria-live="polite" aria-label="Действия"></div>
+ <div id="n-news" role="status" aria-live="assertive"></div>
+ <div id="n-toast" role="status"></div>
+ <div id="n-shade" hidden></div>
+ <section id="n-arm" role="dialog" aria-label="АРМ оператора" hidden></section>
+ <section id="n-list9" role="dialog" aria-label="Узлы комплекса" hidden></section>
+</div>
+<section id="n-report" aria-label="Отчёт" hidden></section>
+<script src="../../core/komoto/three.r170.js"></script>
+<script src="../../core/komoto/kit.js"></script>
+<script src="../../core/komoto/pcb.js"></script>
+<script src="../../core/komoto/flow.js"></script>
+<script src="../../core/sim-core.js"></script>
+<script src="../../core/komoto/esd-model.js"></script>
+<script src="../../core/lab/castings.js"></script>
+<script src="../../core/lab/routes.js"></script>
+<script src="../../core/switchbox/model.js"></script>
+<script src="../../core/switchbox/body.js"></script>
+<script src="../../core/komoto/view3d.js"></script>
+<script src="../../core/naryad/jobs.js"></script>
+<script src="../../core/naryad/model.js"></script>
+<script src="../../core/naryad/scene.js"></script>
+<script src="../../core/lab/hmi.js"></script>
+<script src="../../core/lab/panels.js"></script>
+<script src="../../core/naryad/panel.js"></script>
+<script src="../../core/naryad/meter.js"></script>
+<script src="../../core/naryad/ui.js"></script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(()=>{});</script>
+</body>
+</html>

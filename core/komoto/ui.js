@@ -278,8 +278,8 @@ function chainState(s){
  q:s.part==='fr'?r.frFlow:s.part==='sov'?(a?r.q1-r.ex1:r.q2-r.ex2):s.part==='asd'?r.qRelay:r.qB,
  target:r.sp,pass:sv.pass,qBy:r.qBy,supply:s.part==='sov'?(a?r.pPos:r.pMid):s.part==='fr'?8:s.part==='asd'?r.pSupPos:r.pSup}
 }
-$('chain').innerHTML='<button id="trip">ПАЗ</button><button id="test10">PST 10 %</button><button id="side">ESV · ПАЗ</button><button id="openNode">К узлу ↗</button>';
-$('trip').onclick=()=>$('paz').click();$('test10').onclick=()=>$('pst').click();
+$('chain').innerHTML='<button id="trip">ПАЗ</button><button id="pstBtn">PST 15 %</button><button id="side">ESV · ПАЗ</button><button id="openNode">К узлу ↗</button>';
+$('trip').onclick=()=>$('paz').click();$('pstBtn').onclick=()=>$('pst').click();
 $('side').onclick=()=>{s.sovSide=s.sovSide==='R'?'P':'R';render(true)};
 $('openNode').onclick=()=>openStand(nodeOf(s.part||'valve'));
 function chainSync(s,three){

@@ -1,0 +1,44 @@
+/* Наряд: панель позиционера и мультиметр. Подключать после core/theme.css и core/lab/lab.css: разметка ЖК и клавиш берётся оттуда. */
+
+/* ── Панель позиционера ── */
+.nPanel{position:absolute;inset:0;display:flex;flex-direction:column;margin:0!important;overflow:hidden;color:var(--ink);background:var(--stage),var(--bg);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.nPanel *{box-sizing:border-box}
+.npBar{flex:none;display:flex;align-items:center;gap:12px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
+.npBar b{flex:1;text-align:right;font:600 15px var(--f-ui);color:var(--muted)}
+.npBack{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font:600 15px var(--f-ui)}
+.npStage{flex:1;min-height:0;display:grid;place-items:center;position:relative;container-type:size;padding-bottom:env(safe-area-inset-bottom)}
+/* Ширина корпуса: вписать в место целиком, но не мельче, чем нужно пальцу и глазу. Поле рисунка 1120 × 740. */
+.npUnit{--w:min(100cqw - 24px,(100cqh - 20px)*1.5135,1100px);position:relative;width:var(--w);aspect-ratio:1120/740;filter:drop-shadow(0 18px 22px #0009)}
+.npBody{position:absolute;inset:0;width:100%;height:100%;display:block}
+.nPanel .asdCase{position:absolute;left:5.357%;top:8.1%;width:89.286%;max-width:none;margin:0;filter:none;border-radius:0}
+/* Телефон стоя: крупный план. Корпус целиком справа, слева обрез по кабельной нише, клеммы и клавиши видны полностью. */
+@container (max-aspect-ratio:1/1){.npUnit{--w:min(116cqw,(100cqh - 20px)*1.5135);position:absolute;right:4px;top:47%;transform:translateY(-50%)}}
+.nPanel #lcd>*{transition:opacity .18s,visibility .18s}.nPanel #lcd.off>*{opacity:0;visibility:hidden}
+.nPanel .fpKeys button:focus-visible{outline-color:var(--wire)!important}
+
+/* ── Мультиметр ── */
+/* Высота не больше 38 % экрана стоя. Лёжа прибор стоит сбоку, поэтому ограничен всей высотой. Место на экране задаёт страница. */
+.nMeter{position:relative;flex:none;width:min(100%,400px,37.5dvh*1.357);min-width:min(100%,324px);aspect-ratio:760/560;margin:0 auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;filter:drop-shadow(0 10px 14px #0008);animation:nmIn .32s cubic-bezier(.2,.8,.3,1)}
+@media(orientation:landscape) and (max-height:500px){.nMeter{width:min(100%,340px,(100dvh - 24px)*1.357)}}
+@keyframes nmIn{from{transform:translateY(60%);opacity:0}}
+.nmArt{display:block;overflow:visible;width:100%;height:100%;font-family:Arial,sans-serif;font-weight:700}
+.nmZones button,.nmGrab{position:absolute;margin:0;padding:0;border:0;background:none;touch-action:none;cursor:pointer;border-radius:14px}
+.nmZones button:active{transform:none;background:#fff1}
+.nmZones button:focus-visible{outline:2px solid #ffd257;outline-offset:-3px}
+.nmGrab{border-radius:50%;cursor:grab}
+.nmKnob{transition:transform .3s cubic-bezier(.3,1.45,.5,1)}
+.drag .nmKnob{transition:none}
+.nmInk{fill:#e9edf1}
+.nmMark{fill:#a7b1bb;transition:fill .2s}.nmDC{font-size:.72em}
+.nmTicks path{stroke:#a7b1bb;stroke-width:5;stroke-linecap:round}
+.nMeter[data-state=off] [data-m=off],.nMeter[data-state=V] [data-m=V],.nMeter[data-state=ohm] [data-m=ohm],.nMeter[data-state=mA] [data-m=mA]{fill:#ffb35e}
+.nmLcd{fill:#1a221c;stroke:none}
+.nmLcd [data-s]{opacity:.045}.nmLcd [data-s].on{opacity:.93}
+.nmLcd [data-s="-"]{stroke:#1a221c;stroke-width:14}
+.nmBar path{stroke:#1a221c;stroke-width:4;opacity:.07}.nmBar path.on{opacity:.85}
+.nmLcd.off :is(.nmTop,.nmUnit){visibility:hidden}
+.nmLead{fill:none;transition:transform .28s ease,opacity .2s}
+/* Красный щуп: для тока стоит в гнезде мА, иначе в VΩ. */
+.nMeter[data-state=mA] [data-lead=red],.nMeter:not([data-state=mA]) [data-lead=mA]{transform:translateY(120px);opacity:0}
+.nmSay{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.nMeter{animation:none}.nmKnob,.nmLead,.nmMark{transition:none}}

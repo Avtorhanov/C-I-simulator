@@ -19,7 +19,7 @@ test('практика проходит по состоянию модели: о
   B.command(s, 'cmd', 1); run(s, 12); assert.equal(s.task, 1);
   B.command(s, 'pst'); run(s, 15); assert.equal(s.task, 2);
   B.command(s, 'paz', true); run(s, 10); assert.equal(s.task, 3);
-  B.command(s, 'cmd', 0); B.command(s, 'paz', false); run(s, 3); assert.equal(s.task, 4);
+  B.command(s, 'paz', false); run(s, 3); assert.equal(s.task, 4);
   assert.equal(B.observe(s).value, 0);
   assert.equal(s.history.at(-1).length, 6);
 });
@@ -57,4 +57,12 @@ test('угловой клапан НО: пилот 4,5 бар закрывает
 test('NAMUR: ОТКР при 90° — ток не более 1 мА, ЗАКР свободен — не менее 3 мА', () => {
   const s = B.initial(); B.command(s, 'cmd', 1); const o = run(s, 12).o;
   assert.ok(o.sensors[1].i <= 1 && o.sensors[0].i >= 3);
+});
+
+test('сброс ПАЗ на стенде: кнопка команды переходит в «Закрыть», повторное «Открыть» открывает', () => {
+  const s = B.initial(); B.command(s, 'cmd', 1); run(s, 10);
+  B.command(s, 'paz', true); run(s, 10); assert.equal(s.input, 1, 'срабатывание команду не снимает');
+  B.command(s, 'paz', false); assert.equal(s.input, 0);
+  let o = run(s, 10); assert.ok(o.shut && !o.o.cmdOpen && o.o.i === 4);
+  B.command(s, 'cmd', 1); o = run(s, 10); assert.ok(o.open);
 });
