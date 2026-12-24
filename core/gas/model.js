@@ -2,9 +2,9 @@
 // for Advant 2 (manual §8.4), ATOM IR §3.3, ATOM App. Л / Advant 2 tab. 5.
 // ДГС ЭРИС-210: РЭ v8.6, табл. 2–4. Панель и меню — в hmi.js, они задают c.force, s.led и s.relayTest.
 const Gas=(()=>{
- const OFF='#183137',GREEN='#41ff9a',RED='#ff3439',YELLOW='#ffcd32',WHITE='#f4f8ff';
+ const OFF='#183137',GREEN='#41ff9a',RED='#ff3439',YELLOW='#ffcd32',WHITE='#f4f8ff',RGB=[RED,GREEN,'#4a7dff'];
  // Длительности запуска и прогрева сокращены для занятия.
- const START=2,WARM=15;
+ const START=2,WARM=15,INIT=5;
  function init(id){
   const dual=id==='advant',led=id==='dgs';
   function channel(gas,unit,t90,p1,p2){
@@ -40,14 +40,14 @@ const Gas=(()=>{
    const {color,mode}=s.lamp;status=color;
    lit=mode==='on'||(mode==='fast'?s.time*10%1<.5:mode==='blink'?p<.55:pulse(mode==='double'?2:1,p));
   }
-  if(on&&s.phase==='start'){status=s.phaseT<1.5?[RED,GREEN,'#4a7dff'][Math.floor(s.phaseT*6)%3]:WHITE;lit=true}
-  if(on&&s.phase==='warm'){status=WHITE;lit=p<.55}
+  if(on&&s.phase==='start'){status=!s.led&&s.phaseT<1.5?RGB[Math.floor(s.phaseT*6)%3]:WHITE;lit=true}
+  if(on&&s.phase==='warm'){const init=s.led&&s.phaseT<INIT;status=init?RGB[Math.floor(s.phaseT*3)%3]:WHITE;lit=init||p<.55}
   const blink=run&&!!((alarm||lost||over)&&flash);
   const starting=on&&s.phase==='start';
   // Красные светодиоды: три на лицевой панели АТОМ и Advant, восемь по кольцу у ДГС ЭРИС-210.
   const n=s.led?8:3,leds=Array.from({length:n},(_,i)=>{
    if(starting)return true;
-   if(s.led&&on&&s.phase==='warm'&&s.phaseT<4)return Math.floor(s.phaseT*8)%8===i;
+   if(s.led&&on&&s.phase==='warm'&&s.phaseT<INIT)return Math.floor(s.phaseT*8)%8===i;
    return blink&&(!lost||over||(s.led?i%2===0:i!==1));
   });
   const relays={fault:!on||lost||over,p1:run&&(alarm>0||over),p2:run&&(alarm>1||over)};
@@ -70,7 +70,8 @@ const Gas=(()=>{
   const prev=s.time;s.time+=dt;
   if(s.power&&s.phase!=='run'){
    s.phaseT+=dt;
-   if(s.phase==='start'&&s.phaseT>=START){s.phase='warm';s.phaseT-=START}
+   const start=s.led?4:START;
+   if(s.phase==='start'&&s.phaseT>=start){s.phase='warm';s.phaseT-=start}
    if(s.phase==='warm'&&s.phaseT>=WARM)s.phase='run';
   }
   for(const c of s.channels){
@@ -111,6 +112,6 @@ const Gas=(()=>{
  // Сохранение нуля и чувствительности. Ошибка — если сигнал не похож на поданный газ.
  function zero(c){const x=signal(c);if(c.fault==='sensor'||Math.abs(x)>15)return false;c.cal.zero=x;return true}
  function span(c,conc){const x=signal(c)-c.cal.zero;if(c.fault==='sensor'||x<15||conc<=0||x/conc<.5||x/conc>2)return false;c.cal.gain=conc/x;c.conc=conc;return true}
- return {init,step,observe,power,feed,fault,zero,span,START,WARM};
+ return {init,step,observe,power,feed,fault,zero,span,START,WARM,INIT};
 })();
 if(typeof module==='object')module.exports=Gas;

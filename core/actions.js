@@ -103,7 +103,9 @@ function sheet(cls,label){
 let toastTimer;
 function toast(text,bad=false){
  let t=doc.querySelector('.ciToast');
- if(!t){t=h('div','ciUI ciToast');t.setAttribute('role','status');doc.body.append(t)}
+ if(!t){t=h('div','ciUI ciToast');t.setAttribute('role','status');t.popover='manual';doc.body.append(t)}
+ // Верхний слой: сообщение видно и над открытым окном.
+ try{t.hidePopover();t.showPopover()}catch{}
  t.textContent=text;t.classList.toggle('bad',bad);t.classList.add('on');
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),bad?5200:2800);
 }

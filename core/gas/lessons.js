@@ -1,9 +1,12 @@
 // Учебник по газоанализаторам. Шаг: t — текст, ok(s) — условие, остальное — подсказка для next().
 //  path — путь по меню, val — значение в редакторе, dlg — вопросы, которые надо подтвердить,
+//  u — пояснение, sig — сигналы, которые увидит обучаемый, pose — состояние, в котором держать прибор,
+//  read — шаг закрывает «Дальше», ask — варианты ответа (id сигналов), верный — pose, hold — секунды под газом.
 //  feed / wait / power / meter / pc — действия на стенде. next(s,step) возвращает одно следующее действие.
 const GasLessons=(()=>{
  const H=typeof GasHmi==='object'?GasHmi:require('./hmi');
  const G=typeof Gas==='object'?Gas:require('./model');
+ const S=typeof GasSignals==='object'?GasSignals:require('./signals');
  const did=(s,k,f=()=>true)=>s.h.log.some(e=>e.k===k&&f(e));
  const saved=(s,n,v)=>did(s,'save',e=>e.n===n&&e.v===v);
  const res=(s,i=0)=>G.observe(s).results[i];
@@ -12,6 +15,54 @@ const GasLessons=(()=>{
  const PNG='png',PGS='pgs';
  const home={t:'Выйдите в режим измерения: удерживайте ✓ 2 с на каждом уровне.',ok:main,path:[]};
 
+ // ---------- ДГС ЭРИС-210: работа у прибора, вся информация — от лампы. РЭ v8.6, разд. 13–14, 16.1–16.2
+ const FIELD='У прибора · по лампе';
+ const count=(s,k)=>s.h.log.filter(e=>e.k===k).length;
+ const SEQ='UEUDE';
+ function field(add,drift){
+  const zero=n=>[
+   {t:'Держите ключ у ▼ 2 секунды и уберите.',u:'Прибор должен быть прогрет: для IR 10 минут после включения.',sig:['enter','zero'],ok:s=>s.h.svc?.k==='zero'||did(s,'zero'),enter:'zero'},
+   {t:'Подайте ПНГ.',u:'Через калибровочную насадку, 0,5–1,0 л/мин.',sig:['zero'],ok:s=>s.feed===PNG||did(s,'zero'),feed:PNG},
+   {t:'Ждите 3 минуты.',u:'Кнопка «+1 мин» ускоряет время.',sig:['zero'],hold:180,ok:s=>s.h.svc?.gasT>=180||did(s,'zero',e=>e.wait>=180),wait:30,svc:'zero',gas:PNG},
+   {t:'Коротко поднесите ключ к ▼.',u:'Синий 5 секунд — нуль записан.',sig:['save','zero'],ok:s=>did(s,'zero',e=>e.ok&&e.gas===PNG&&e.wait>=180),key:'D',svc:'zero',gas:PNG},
+   {t:'Отключите ПНГ.',sig:['zero'],ok:s=>s.feed==='air',feed:'air'},
+   {t:'Коротко поднесите ключ к ✓.',u:'Без ключа прибор выйдет сам через 2 минуты.',sig:['exit','ok'],ok:s=>count(s,'exit')>=n&&!s.h.svc,key:'E',svc:'zero'}];
+  const span=n=>[
+   {t:'Поднесите ключ по очереди: ▲ ✓ ▲ ▼ ✓.',u:'Каждый раз коротко.',seq:true,sig:['enter','span'],ok:s=>s.h.svc?.k==='span'||did(s,'span'),enter:'span'},
+   {t:'Подайте ПГС 50 %.',u:'Через калибровочную насадку, 0,4–0,6 л/мин. Допустимо 25–75 % диапазона.',sig:['span'],ok:s=>s.feed===PGS||did(s,'span'),feed:PGS},
+   {t:'Ждите 3 минуты.',u:'Кнопка «+1 мин» ускоряет время.',sig:['span'],hold:180,ok:s=>s.h.svc?.gasT>=180||did(s,'span',e=>e.wait>=180),wait:30,svc:'span',gas:PGS},
+   {t:'Коротко поднесите ключ к ▼.',u:'Синий 5 секунд — диапазон записан.',sig:['save','span'],ok:s=>did(s,'span',e=>e.ok&&e.gas===PGS&&e.wait>=180),key:'D',svc:'span',gas:PGS},
+   {t:'Отключите ПГС.',sig:['span'],ok:s=>s.feed==='air',feed:'air'},
+   {t:'Коротко поднесите ключ к ✓.',u:'Без ключа прибор выйдет сам через 5 минут.',sig:['exit','ok'],ok:s=>count(s,'exit')>=n&&!s.h.svc,key:'E',svc:'span'},
+   {t:'Верните влагозащитную насадку.',u:'Красный сразу после выхода — остаток ПГС у сенсора. Дождитесь зелёного.',sig:['ok'],read:true}];
+  add('signals','Сигналы прибора','Все сигналы лампы по порядку. Листайте и смотрите на прибор.',S.list.map(x=>({t:x.name,u:x.see+' '+x.mean,pose:x.id,sig:[x.id],read:true})));
+  const quiz=[['ok','warm','p1'],['p2','lost','p1'],['lost','over','p2'],['zero','save','span'],['p1','p2','over'],['span','exit','zero'],['over','lost','p2'],['save','zero','warm'],['init','p1','start']];
+  add('quiz','Проверьте себя','Прибор даёт сигнал, вы называете режим.',quiz.map((q,n)=>({t:'Что показывает прибор?',pose:q[0],ask:q.map((_,i)=>q[(i+n)%3])})));
+  add('start','Включение','От подачи питания до зелёного.',[
+   {t:'Снимите питание.',sig:['off'],ok:s=>did(s,'power',e=>!e.on),power:false},
+   {t:'Подайте питание. Кольцо загорится красным: это запуск, не тревога.',sig:['start','init'],ok:s=>s.power&&(s.phase==='warm'||did(s,'power',e=>e.on)&&s.phase==='run'),power:true,wait:1},
+   {t:'Дождитесь белого «Статус»: идёт прогрев.',sig:['warm'],ok:s=>s.power&&(s.phase==='run'||s.phase==='warm'&&s.phaseT>=G.INIT),wait:1},
+   {t:'Дождитесь зелёного: прибор измеряет.',u:'После первого включения калибруют нуль. Красный до калибровки ещё не означает газ.',sig:['ok'],ok:s=>s.power&&s.phase==='run',wait:3}]);
+  add('gas','Сработка по газу','Порог 1, порог 2 и выход за диапазон.',[
+   {t:'Поставьте ползунок на 15 %. Одна вспышка кольца — порог 1.',sig:['p1'],ok:s=>res(s).alarm===1,input:15},
+   {t:'Поднимите до 50 %. Двойная вспышка — порог 2.',sig:['p2'],ok:s=>res(s).alarm===2,input:50},
+   {t:'Поднимите до 115 %. Тройная вспышка и жёлтый — выше диапазона.',sig:['over'],ok:s=>res(s).over,input:115},
+   {t:'Верните 0 и дождитесь зелёного.',sig:['ok'],ok:s=>s.channels[0].input===0&&!res(s).alarm&&!res(s).over,input:0}]);
+  add('mzero','Калибровка нуля ключом','Ключ, ПНГ, 3 минуты.',zero(1),drift);
+  add('mspan','Калибровка диапазона ключом','Ключ, ПГС 50 %, 3 минуты. Делают после нуля.',span(1),s=>{drift(s);s.channels[0].cal.zero=3.2});
+  add('mfull','Нуль и диапазон подряд','Полная калибровка у прибора.',[...zero(1),...span(2)],drift);
+  add('relay','Проверка реле','Питание и ПГС. Оператор подтверждает сигналы на щите.',[
+   {t:'Снимите питание. На щите — «Авария».',sig:['off'],ok:s=>did(s,'power',e=>!e.on),power:false},
+   {t:'Подайте питание и дождитесь зелёного.',sig:['warm','ok'],ok:s=>s.power&&s.phase==='run',power:true,wait:5},
+   {t:'Подайте ПГС 50 %. На щите — «Порог 1» и «Порог 2».',sig:['p2'],ok:s=>{const r=G.observe(s).relays;return r.p1&&r.p2&&s.feed===PGS},feed:PGS,wait:5},
+   {t:'Отключите ПГС. Реле вернутся сами.',sig:['ok'],ok:s=>s.feed==='air'&&!G.observe(s).relays.p1,feed:'air',wait:5}]);
+  add('faults','Неисправности','Что видно по лампе, а что нет.',[
+   {t:'Нажмите «Нет сенсора».',u:'Жёлтый горит ровно, вспыхивает половина кольца. На щите 1,5 мА.',sig:['lost'],ok:s=>res(s).lost,fault:'sensor'},
+   {t:'Нажмите «Исправно».',sig:['ok'],ok:s=>s.channels[0].fault==='ok'&&!res(s).lost,fault:'ok'},
+   {t:'Нажмите «Обрыв петли».',u:'По лампе обрыв не виден: она зелёная, а на щите 0 мА.',sig:['ok'],ok:s=>s.channels[0].fault==='loop',fault:'loop'},
+   {t:'Нажмите «Исправно».',sig:['ok'],ok:s=>s.channels[0].fault==='ok',fault:'ok'}]);
+ }
+
  function lessons(id){
   const atom=id==='atom',dual=id==='advant',led=id==='dgs';
   const SPAN=atom?'50–100 %':'25–75 %';
@@ -19,10 +70,12 @@ const GasLessons=(()=>{
   const drift=s=>G.fault(s.channels[0],'drift');
   const open={t:'Удерживайте ключ у ✓ 5 с. Откроется главное меню.',ok:s=>did(s,'menu'),path:['*']};
   const list=[];
-  const add=(id,title,goal,steps,setup)=>list.push({id,title,goal,steps,setup});
+  let group='';
+  const add=(id,title,goal,steps,setup)=>list.push({id,title,goal,steps,setup,g:group});
 
+  if(led)group=FIELD,field(add,drift);
   // ---------- Общие
-  add('start','Включение и индикация','Запуск, прогрев и сигналы при росте концентрации.',[
+  if(!led)add('start','Включение и индикация','Запуск, прогрев и сигналы при росте концентрации.',[
    {t:'Снимите питание.',ok:s=>did(s,'power',e=>!e.on),power:false},
    {t:'Подайте питание. Красные светодиоды загорятся, «Статус» переберёт цвета и станет белым.',ok:s=>did(s,'power',e=>e.on),power:true},
    {t:'Прогрев: «Статус» мигает белым, выход 2 мА. Дождитесь зелёного.',ok:s=>s.power&&s.phase==='run',wait:5},
@@ -135,7 +188,7 @@ const GasLessons=(()=>{
    }
   }
 
-  if(!dual){
+  if(atom){
    const e0={t:'Удерживайте ключ у ▼ 2 с и уберите. «Статус» часто мигает зелёным, затем розовым 1 раз в секунду.',ok:s=>s.h.svc?.k==='zero'||did(s,'zero'),enter:'zero'};
    add('mzero','Нуль магнитным ключом','Калибровка без меню. ПНГ подают 3 минуты.',[
     e0,{t:'Подайте ПНГ, 0,5–1,0 л/мин.',ok:s=>s.feed===PNG||did(s,'zero'),feed:PNG},
@@ -144,13 +197,12 @@ const GasLessons=(()=>{
     {t:'Дождитесь розовой одиночной вспышки, поднесите ключ к ✓ — выход.',ok:s=>did(s,'exit')&&!s.h.svc,key:'E',svc:'zero'},
     {t:'Отключите ПНГ.',ok:s=>s.feed==='air',feed:'air'}],drift);
    add('mspan','Диапазон магнитным ключом','ПГС '+SPAN+' диапазона. Прибор считает, что подана концентрация 50 %.',[
-    led?{t:'Поднесите ключ по очереди: ▲ ✓ ▲ ▼ ✓. «Статус» — двойная розовая вспышка.',ok:s=>s.h.svc?.k==='span'||did(s,'span'),enter:'span'}:e0,
-    ...(led?[]:[{t:'Коротко ▲: двойная вспышка — калибровка диапазона.',ok:s=>s.h.svc?.k==='span'||did(s,'span'),key:'U'}]),
+    e0,{t:'Коротко ▲: двойная вспышка — калибровка диапазона.',ok:s=>s.h.svc?.k==='span'||did(s,'span'),key:'U'},
     {t:'Подайте ПГС 50 %.',ok:s=>s.feed===PGS||did(s,'span'),feed:PGS},
     {t:'Держите ПГС 3 минуты.',ok:s=>s.h.svc?.gasT>=180||did(s,'span',e=>e.wait>=180),wait:30,svc:'span',gas:PGS},
     {t:'Коротко ▼. Синий «Статус» 5 с — диапазон записан.',ok:s=>did(s,'span',e=>e.ok&&e.gas===PGS&&e.wait>=180),key:'D',svc:'span',gas:PGS},
     {t:'После записи — ключ к ✓, выход.',ok:s=>did(s,'exit')&&!s.h.svc,key:'E',svc:'span'},
-    {t:'Проверьте показание: 50 ± 1 %. Отключите ПГС'+(led?' и верните влагозащитную насадку':'')+'.',ok:s=>s.feed==='air',feed:'air'}],s=>{drift(s);s.channels[0].cal.zero=3.2});
+    {t:'Проверьте показание: 50 ± 1 %. Отключите ПГС.',ok:s=>s.feed==='air',feed:'air'}],s=>{drift(s);s.channels[0].cal.zero=3.2});
   }
 
   if(led){
@@ -158,11 +210,7 @@ const GasLessons=(()=>{
     {t:'Порт — COM15.',ok:s=>s.pc.port==='COM15',pc:['port','COM15']},
     {t:'Адрес Modbus — две последние цифры зав. № ER00000000'+H.PC_ADDR+'.',ok:s=>s.pc.addr===H.PC_ADDR,pc:['addr',H.PC_ADDR]},
     {t:'Нажмите «Старт».',ok:s=>s.pc.stage!=='off',pc:['start']}],box={t:'Нажмите «Калибровка».',ok:s=>s.pc.stage==='cal',pc:['cal']};
-   add('relay','Проверка реле','Реле «Авария» размыкается без питания, пороговые — от газа.',[
-    {t:'Снимите питание: сработает «Авария».',ok:s=>did(s,'power',e=>!e.on),power:false},
-    {t:'Подайте питание и дождитесь зелёного «Статус».',ok:s=>s.power&&s.phase==='run',power:true,wait:5},
-    {t:'Подайте ПГС 50 %: замкнутся «Порог 1» и «Порог 2».',ok:s=>{const r=G.observe(s).relays;return r.p1&&r.p2&&s.feed===PGS},feed:PGS,wait:5},
-    {t:'Отключите ПГС. Реле вернутся сами.',ok:s=>s.feed==='air'&&!G.observe(s).relays.p1,feed:'air',wait:5}]);
+   group='С компьютера · RS-485';
    add('pczero','Нуль с ПК','Прибор связан с компьютером через преобразователь RS-485 / USB.',[...link,box,
     {t:'«Калибровка нуля». Выход 2,6 мА.',ok:s=>s.pc.mode==='zero'||did(s,'zero'),pc:['zero']},
     {t:'Подайте ПНГ.',ok:s=>s.feed===PNG||did(s,'zero'),feed:PNG},
@@ -188,7 +236,7 @@ const GasLessons=(()=>{
     {t:'Верните 0.',ok:s=>s.channels[0].input===0&&res(s).alarm===0,input:0}]);
   }
 
-  add('faults','Поиск неисправности','Чем отличаются отказ сенсора и обрыв петли.',[
+  if(!led)add('faults','Поиск неисправности','Чем отличаются отказ сенсора и обрыв петли.',[
    {t:'В списке «Отказ» выберите «Нет связи с сенсором». Выход 1,5 мА, «Статус» жёлтый.',ok:s=>res(s).lost,fault:'sensor'},
    {t:'Верните «Исправно».',ok:s=>s.channels[0].fault==='ok'&&!res(s).lost,fault:'ok'},
    {t:'Выберите «Обрыв петли». Прибор работает, у приёмника 0 мА.',ok:s=>s.channels[0].fault==='loop',fault:'loop'},
@@ -196,6 +244,8 @@ const GasLessons=(()=>{
   return list;
  }
 
+ // Сколько касаний последовательности ▲ ✓ ▲ ▼ ✓ уже принято.
+ const seqDone=s=>{for(let n=SEQ.length-1;n>0;n--)if(s.h.seq.endsWith(SEQ.slice(0,n)))return n;return 0};
  // ---------- Подсказчик
  const press=(k,hold=0)=>({k,hold});
  function digits(e,want){
@@ -211,6 +261,7 @@ const GasLessons=(()=>{
  function next(s,step){
   const h=s.h;
   if(h.key||step.manual)return null;
+  if(step.read||step.ask)return {ack:1};
   if('fault' in step)return {fault:step.fault};
   if(step.power!=null&&s.power!==step.power)return {power:step.power};
   if('input' in step&&s.channels[0].input!==step.input)return {input:step.input};
@@ -224,7 +275,7 @@ const GasLessons=(()=>{
   if(mode&&h.svc?.k!==mode&&!(step.key==='E'&&!h.svc)){
    if(h.svc)return mode==='span'&&h.svc.k==='zero'&&!s.led?press('U'):press('E');
    if(h.view!=='main'||h.stack.length)return leave(s);
-   return mode==='zero'||!s.led?press('D',2):press('UEUDE'['UEUDE'.startsWith(h.seq)?h.seq.length:0]);
+   return mode==='zero'||!s.led?press('D',2):press(SEQ[seqDone(s)]||'U');
   }
   if(step.enter)return null;
   if(step.gas&&s.feed!==step.gas)return {feed:step.gas};
@@ -273,9 +324,10 @@ const GasLessons=(()=>{
  }
  // Текущий урок хранится в s.lesson: {id, i, done}.
  const cache={};
- const base=id=>cache[id]??=lessons(id);
+ const base=id=>cache[id]??=lessons(id).map(l=>({...l,steps:l.steps.map((x,n)=>x.read||x.ask?{...x,ok:acked(n)}:x)}));
  // Свои операции и убранные уроки: {own:[{id, dev, name, goal, steps:[текст]}], hidden:['прибор.урок']}.
  // Условия для чужого текста неизвестны, поэтому шаг отмечает обучаемый.
+ const acked=n=>s=>(s.lesson?.ack||0)>n;
  let book={own:[],hidden:[]},shown={};
  const manual=(t,n)=>({t,manual:true,ok:s=>(s.lesson?.ack||0)>n});
  function use(b){book=b;shown={}}
@@ -288,17 +340,19 @@ const GasLessons=(()=>{
   const f=G.init(s.id);
   s.channels.forEach((c,i)=>Object.assign(c,f.channels[i]));
   H.init(s);s.feed='air';s.paused=false;s.slow=false;s.task=0;s.phase='run';s.phaseT=0;s.chosen=0;
-  L.setup?.(s);s.lesson={id,i:0,done:false};
+  s.posed=null;L.setup?.(s);s.lesson={id,i:0,done:false};
   G.step(s,0);
   return L;
  }
  function step(s){
-  const a=s.lesson;if(!a||a.done)return;
-  const L=of(s.id).find(l=>l.id===a.id);
-  if(!L){s.lesson=null;return}
+  const a=s.lesson,L=a&&of(s.id).find(l=>l.id===a.id);
+  if(a&&!L)s.lesson=null;
+  const at=L&&!a.done&&L.steps[a.i]?.pose;
+  if(at)S.pose(s,at);else if(s.posed)S.pose(s,null);
+  if(!L||a.done)return;
   if(a.i<L.steps.length&&L.steps[a.i].ok(s))a.i++;
   if(a.i>=L.steps.length)a.done=true;
  }
- return {of,base,use,mark,begin,step,next};
+ return {of,base,use,mark,begin,step,next,seqDone,SEQ};
 })();
 if(typeof module==='object')module.exports=GasLessons;

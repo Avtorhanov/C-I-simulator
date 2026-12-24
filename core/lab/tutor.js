@@ -343,7 +343,8 @@ function recUI(){
  if(el('opAdd')){el('opAdd').hidden=on||naming;el('opShare').hidden=!my;el('tStep').hidden=!(my&&L.byHand&&!done&&i<L.steps.length)}
  if(!my){el('recDel').textContent='Удалить';delArmed=0}
 }
-function render(){
+function render(){draw();api.onrender?.()}
+function draw(){
  const box=el('tutor');if(!box)return;
  recUI();
  if(rec){
@@ -356,8 +357,8 @@ function render(){
   return;
  }
  if(!L){
-  el('tTitle').textContent='Учебник';el('tProg').textContent='';
-  el('tGoal').textContent=job==='free'?'Выберите задание в списке над панелью. Учебник покажет шаги, проверку результата и запишет операцию в журнал.':'Для этого задания учебник не подготовлен.';
+  el('tTitle').textContent='Свои операции';el('tProg').textContent='';
+  el('tGoal').textContent=job==='free'?'Уроки — за значком книги вверху. Здесь можно записать свою операцию нажатиями на панели или добавить её текстом.':'Для этого задания учебник не подготовлен.';
   el('tSteps').replaceChildren();el('tCheck').hidden=true;el('tDone').hidden=true;hint();return;
  }
  el('tTitle').textContent=L.title;el('tProg').textContent=done?'✓ в журнале':Math.min(i,L.steps.length)+' / '+L.steps.length;

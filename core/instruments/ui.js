@@ -283,8 +283,8 @@ $('opt').onchange=e=>{s.opt=e.target.value;s.gain=U().gain?.(s.opt)||1;dirty=tru
 $('mf').onchange=e=>{const was=mode,flat=!three;turn.settle();Rose.fit(s,e.target.value,!!blocks.types[e.target.value]?.gas);s.task=0;s.focus='block';select(s.k);if(flat)display(false);else if(was!=='solid')setMode(was);highlight('block')};
 $('transfer').onchange=e=>s.root=e.target.value==='sqrt';
 $('hold').onclick=()=>s.paused=!s.paused;$('slow').onclick=()=>s.slow=!s.slow;
-$('practice').onclick=()=>{if(s.task)s.task=0;else{select(s.k,true);$('practice').parentElement.after($('task'));s.task=1}};
-$('zeroPractice').onclick=()=>{select(s.k,true);$('detail').prepend($('task'));s.drift=Math.min(1500,s.span*.08);s.task=11;dirty=true};
+$('practice').onclick=()=>{if(s.task)s.task=0;else{select(s.k,true);s.task=1}};
+$('zeroPractice').onclick=()=>{select(s.k,true);s.drift=Math.min(1500,s.span*.08);s.task=11;dirty=true};
 $('reset').onclick=()=>select(s.k,true);
 $('three').onclick=()=>display(true);$('two').onclick=()=>display(false);
 $('labels').onclick=()=>{labels=!labels;display(three)};

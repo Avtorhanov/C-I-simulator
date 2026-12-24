@@ -60,8 +60,7 @@
   new MutationObserver(faultState).observe(fault,{childList:true,subtree:true});
  }
  if(el('book')){
-  const book=fold(el('book'),'book','Учебник');
-  el('mission').addEventListener('change',()=>{book.open=el('mission').value!=='free'});
+  fold(el('book'),'book','Свои операции');
  }else if(el('amps')){
   if(el('channels'))el('minimal').after(el('channels'));
   if(el('detail'))aside.prepend(el('detail'));
@@ -75,7 +74,6 @@
   if(el('actual'))readings.append(el('actual'));
   (el('channels')||el('minimal')).after(readings);
  }
- if(el('lessons'))fold(el('lessons'),'book','Учебник');
  const chart=document.querySelector('.trend');
  if(chart)fold(chart,'chart','График');
  if(el('journal'))fold(el('journal'),'journal','Журнал');

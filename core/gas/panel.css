@@ -1,19 +1,31 @@
 /* Вкладка «Панель»: лицевая панель прибора, подсказка урока, подача газа, ПК */
-#gasPanel{display:grid;gap:8px;padding:2px 0 6px;min-width:0}
+#gasPanel{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:2px 0 6px;min-width:0}
 #gasPanel button{min-height:44px}
-#guide{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--fluid);border-radius:10px;padding:8px 10px;display:grid;gap:6px;min-width:0}
-#guide .line b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-#guide .line small{white-space:nowrap}
-#guide p{margin:0;color:var(--ink);font-size:14px;line-height:1.4;min-height:2.8em}
-#guide .tools{justify-content:stretch}
-#guidePrev{flex:0 0 46px;font-size:22px}
-.learning #guideNext{background:var(--fluid);border-color:transparent;color:var(--bg)}
-#guideAfter,#guideTip{line-height:1.35}
-/* Идёт урок: шаг крупно, прибор чуть меньше, чтобы оба были на экране */
-.learning #guide p{font-size:19px;font-weight:600;min-height:0}
-.learning #guideTip{font-size:15px;color:var(--fluid)}
-.learning #guideAfter:not([hidden]){font-size:14px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-body:not(.big) .learning #face{width:min(100%,310px,44dvh)}
+#guide{position:static;margin:0;display:flex;flex-direction:column;gap:4px;min-height:172px}
+#guide small{line-height:1.35;color:var(--muted);font-size:13px}
+#guide .coachHead{gap:5px}
+#guidePrev{font-size:20px!important}
+#guide .coachText{margin:0;font-size:18px;line-height:1.3}
+#guide .coachWhy{margin:0;font-size:14px}
+#guide.ok{min-height:0}
+#guideNext{background:var(--fluid)!important;border-color:transparent!important;color:var(--bg)!important}
+#guideTip:empty{display:none}#guide #guideTip{color:var(--fluid);font-weight:600;font-size:15px}
+#guideAfter:not([hidden]){margin-top:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#guideAsk{margin-top:auto}#guideAsk button{min-height:44px}
+/* Сигнал лампы рядом с шагом: что должен показать прибор */
+#guideSig{display:flex;flex-wrap:wrap;gap:4px 8px}
+#guideSig>span{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
+#guideSig .lamp{width:34px;height:34px}
+#guideSig>span+span:before{content:'→';color:var(--muted)}
+.lamp{width:44px;height:44px;flex:none}.lamp .rim{fill:#17191c;stroke:#6b7478;stroke-width:1}
+#guideSeq{display:flex;gap:6px}
+#guideSeq span{width:38px;height:34px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--chip);font-size:17px}
+#guideSeq .ok{background:var(--fluid);color:var(--bg);border-color:transparent}
+#now{text-align:center;font:600 14px/1.35 var(--f-ui);color:var(--ink)}
+#faultRow button{flex:1;min-width:0;padding:4px;font-size:13px}
+/* Идёт урок: только прибор, шаг и нужные шагу кнопки */
+.lesson.showPanel:not(.big) :is(#quick,#strip,#desc,aside,#channels,#scene .measure,#scene>.tools:first-child),.lesson.showPanel:not(.big):not(.needInput) #minimal{display:none!important}
+body.lesson:not(.big) #gasPanel #face{width:min(100%,360px,46dvh)}
 #face{position:relative;width:min(100%,400px,56dvh);aspect-ratio:1;margin:auto;border-radius:50%;box-shadow:0 0 0 7px var(--shell,#ffbd00),0 0 0 9px #0006;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;margin-block:9px}
 #face canvas{width:100%;height:100%;display:block}
 #face[data-id=atom]{--shell:#0072ce}
@@ -48,12 +60,15 @@ body:not(.big) .learning #face{width:min(100%,310px,44dvh)}
 #pcValue{font:700 26px var(--f-mono);text-align:center;color:var(--fluid)}
 #pcMsg{margin:0;text-align:center;color:var(--ink);padding:6px;background:var(--chip);border-radius:8px}
 #pc svg{width:100%;height:62px;display:block;border:1px solid var(--line);border-radius:8px}
-#lessons{padding:8px}
-#lessons h2{font-size:15px;margin:4px 2px 8px}
-#lessons>p{margin:2px 2px 8px;font-size:13px}
+#lessons{display:grid;gap:8px}
 #lessonList{display:grid;gap:6px}
+#lessonList h4{margin:8px 0 0;font:700 13px/1.3 var(--f-ui);color:var(--fluid)}
 #lessons>button{width:100%;min-height:46px;color:var(--fluid);border-color:var(--fluid)}
-#opAdd{margin-bottom:8px}#opBack{margin-top:8px}
+#signals{border:1px solid var(--edge);border-radius:11px}
+#signals summary{padding:12px;font-weight:650;display:flex;justify-content:space-between}#signals summary:after{content:'▾'}#signals[open] summary:after{content:'▴'}
+#signalList{display:grid;gap:5px;padding:0 6px 6px}
+#signalList button{display:flex;gap:10px;justify-content:flex-start;text-align:left;padding:7px 9px;width:100%}
+#signalList span{display:grid;gap:2px;min-width:0}#signalList b{font-size:15px}#signalList small{font-size:13px;font-weight:400;line-height:1.35;color:var(--muted)}#signalList .mA{color:var(--fluid)}
 .lessonRow{display:grid;grid-template-columns:minmax(0,1fr) 46px;gap:5px}
 #lessonList .more{display:block;padding:0;text-align:center;font-size:20px}
 #lessonList .own>:first-child{border-left:3px solid var(--fluid)}

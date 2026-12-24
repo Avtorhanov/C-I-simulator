@@ -17,6 +17,13 @@ PART = [int(x) for x in os.getenv('E2E_PART','1/1').split('/')]
 TODO = ITEMS[PART[0]-1::PART[1]]
 UNITS = ['komoto-lv','komoto-xzv','esd-ball-rp']
 
+QUIT='#lessonBar [aria-label="Закончить урок"]'
+def lesson(page,job):
+    """Урок открывается значком книги в шапке."""
+    page.click('#bookBtn')
+    page.click(f'[data-job="{job}"]')
+    page.wait_for_selector('.courseList[open]',state='detached')
+
 class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -89,17 +96,18 @@ def komoto(page, unit):
         page.click('#pilot')
         page.wait_for_function("document.querySelector('#esdData').textContent.includes('закрыт')",timeout=45000)
         page.click('[data-part=""]')
-        page.select_option('#seqSel','1')
+        page.click('#bookBtn')
+        page.click('[data-job="seq1"]')
         assert page.is_visible('#cap')
         for _ in range(3):
             page.click('#capNext')
-        page.click('#capStop')
+        page.click(QUIT)
         assert page.is_hidden('#cap')
     page.click('#full')
     assert page.is_visible('#minimal')
     page.click('#full')
     page.click('#quick [data-q="two"]')
-    page.click('#practice')
+    lesson(page,'practice')
     def send(v):
         if tag=='esd':
             page.click('#increase' if v else '#decrease')
@@ -148,7 +156,8 @@ def komoto(page, unit):
         page.click('#csv')
     rows=data.value.path().read_text(encoding='utf-8-sig').splitlines()
     assert len(rows)>10 and all(len(row.split(';'))==6 for row in rows)
-    page.click('#reset')
+    page.click(QUIT)
+    page.wait_for_selector('#lessonBar',state='hidden')
     assert page.is_hidden('#task')
 
 def instrument(page,unit):
@@ -207,7 +216,7 @@ def instrument(page,unit):
     page.click('#v1')
     page.click('#quick [data-q="two"]')
     page.click('#settingsDrawer summary')
-    page.click('#practice')
+    lesson(page,'practice')
     def task(n):
         page.wait_for_function("n=>document.querySelector('#task').innerText.includes(n)",arg=n,timeout=45000)
     share=lambda p: feed(page,100+.4*p if unit=='3051CD' else .03*p if unit=='3051L' else p)
@@ -222,11 +231,13 @@ def instrument(page,unit):
     task('пройдена')
     if unit!='3051L':
         # Подстройка нуля под давлением: трёхвентильный блок.
-        page.click('#zeroPractice')
+        lesson(page,'zero')
         for step,button in [('1 / 5','#b1'),('2 / 5','#eq'),('3 / 5','#zero'),('4 / 5','#eq'),('5 / 5','#b1')]:
             task(step)
             page.click(button)
         task('Ноль подстроен')
+    page.click(QUIT)
+    page.wait_for_selector('#lessonBar',state='hidden')
     page.select_option('#fault','open')
     page.wait_for_function("document.querySelector('#amps').innerText==='0,00'")
     page.click('#chartDrawer summary')
@@ -324,7 +335,8 @@ def gas(page,item):
         page.click('[data-channel="1"]')
         assert page.input_value('#drive')=='60'
     page.click('#settingsDrawer summary')
-    page.click('#practice')
+    page.click('#bookBtn')
+    page.click('#practiceRow')
     feed(page,15)
     page.wait_for_function("document.querySelector('#task').innerText.includes('50 %')")
     feed(page,50)
@@ -334,7 +346,8 @@ def gas(page,item):
     page.select_option('#fault','loop')
     page.wait_for_function("document.querySelector('#task').innerText.includes('пройдена')")
     assert page.inner_text('#amps')=='0,00'
-    page.click('#reset')
+    page.click(QUIT)
+    page.wait_for_selector('#lessonBar',state='hidden')
     assert page.inner_text('#amps')=='4,00'
     gas_panel(page,item)
 
@@ -353,8 +366,17 @@ def gas_panel(page,item):
         page.wait_for_function("document.querySelector('#faceInk').ariaLabel.length>0")
         page.click('[data-key="E"]',delay=5600)
         page.wait_for_function("document.querySelector('#faceInk').ariaLabel.includes(':')&&document.querySelector('#faceInk').ariaLabel.toUpperCase().startsWith('МЕНЮ')")
-    # Первый урок проходится кнопкой «Показать действие».
-    page.click('#guideNext')
+    # Уроки — за значком книги, на экране остаются прибор и шаг.
+    page.click('#bookBtn')
+    if item['id']=='dgs':
+        page.click('#signals summary')
+        assert page.locator('#signalList button').count()==16
+        page.click('[data-signal="lost"]')
+        page.wait_for_function("document.querySelector('#now').textContent.includes('нет связи')")
+        lamp_lessons(page)
+        page.click('#bookBtn')
+    page.click('[data-lesson="start"]')
+    assert page.is_hidden('#quick') and page.is_hidden('aside') and page.is_visible('#face')
     for _ in range(80):
         if 'Урок пройден' in page.inner_text('#guideText'):
             break
@@ -364,10 +386,45 @@ def gas_panel(page,item):
     page.click('#guideStop')
     gas_ops(page,item)
 
+def lamp_lessons(page):
+    """ДГС ЭРИС-210: проверка по лампе и нуль ключом руками, без «Показать»."""
+    fits="[...document.querySelectorAll('#guide,#face,#supply,#minimal')].filter(e=>e.offsetWidth).every(e=>e.getBoundingClientRect().bottom<=innerHeight)&&document.documentElement.scrollWidth<=innerWidth"
+    page.click('#bookBtn')
+    page.click('[data-lesson="quiz"]')
+    page.locator('#guideAsk [data-answer="no"]').first.click()
+    assert page.inner_text('#guideWhy').startswith('Нет.')
+    for _ in range(9):
+        page.click('#guideAsk [data-answer="yes"]')
+    page.wait_for_function("document.querySelector('#guideText').textContent==='Урок пройден.'")
+    page.click('#bookBtn')
+    page.click('[data-lesson="gas"]')
+    page.wait_for_function('scrollY===0')
+    for w,h in [(360,780),(412,915),(430,932),(390,844)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        assert page.evaluate(fits),('лампа',w)
+    page.click('#bookBtn')
+    page.click('[data-lesson="mzero"]')
+    step=lambda n:page.wait_for_function("n=>document.querySelector('#guideCount').textContent.startsWith(n+' ')",arg=n)
+    page.wait_for_function('scrollY===0')
+    assert page.evaluate(fits)
+    page.click('[data-key="D"]',delay=2300)
+    step(2)
+    page.click('[data-act="png"]')
+    step(3)
+    for _ in range(3):
+        page.click('[data-act="skip"]')
+    step(4)
+    page.click('[data-key="D"]')
+    step(5)
+    page.click('[data-act="png"]')
+    step(6)
+    page.wait_for_function("document.querySelector('#now').textContent.includes('калибровка нуля')")
+    page.click('[data-key="E"]')
+    page.wait_for_function("document.querySelector('#guideText').textContent==='Урок пройден.'")
+
 def gas_ops(page,item):
     """Учебник: вставка текста, файл с названием от автора, ручные шаги, правка, удаление, возврат урока."""
-    if not page.is_visible('#opAdd'):
-        page.click('#bookDrawer summary')
+    page.click('#bookBtn')
     rows=page.locator('.lessonRow')
     total=rows.count()
     page.click('#opAdd')
@@ -397,6 +454,7 @@ def gas_ops(page,item):
     page.click('#guideNext');page.click('#guideNext')
     page.wait_for_function("document.querySelector('#guideText').textContent==='Урок пройден.'")
     page.click('#guideStop')
+    page.click('#bookBtn')
     def act(title,text):
         page.locator('.lessonRow',has=page.get_by_text(title,exact=True)).locator('.more').click()
         page.locator('.ciMenu[open] button',has_text=text).click()
@@ -406,7 +464,7 @@ def gas_ops(page,item):
     page.fill('#opName','Проверка 2')
     page.click('#opSave')
     page.wait_for_selector('.ciOps',state='detached')
-    for title in ['Проверка 2','Нуль по новому','Включение и индикация']:
+    for title in ['Проверка 2','Нуль по новому','Включение' if item['id']=='dgs' else 'Включение и индикация']:
         act(title,'Удалить')
         page.click('.ciForm[open] .bad')
         page.wait_for_selector('.ciForm',state='detached')
@@ -414,7 +472,7 @@ def gas_ops(page,item):
     assert rows.count()==total-1
     page.click('#opBack')
     assert rows.count()==total and page.is_hidden('#opBack')
-    page.click('#bookDrawer summary')
+    page.click('.courseList[open] [aria-label="Закрыть"]')
 
 def folder(item):
     return '[data-dir="'+{'Позиционеры':'positioners','Клапаны':'valves','Приводы':'drives','Приборы':'instruments','Уровнемеры':'level','Газоанализаторы':'gas','Коммуникаторы':'communicators'}[item['category']]+'"]'
@@ -472,9 +530,8 @@ def positioner(page,unit):
     if unit!='asd':
         assert page.locator('.quickHide').count()==0
     page.click('#full')
-    if not page.is_visible('#safe'):
-        page.click('#settingsDrawer summary')
-    page.select_option('#mission',job)
+    lesson(page,job)
+    assert page.is_hidden('aside') and page.is_visible('#safe')
     assert page.locator('#hmi [data-key]').count()==keys and page.is_visible('#tutor')
     assert page.locator('#tSteps li').count()>2 and page.inner_text('#tProg').startswith('0 /')
     for w,h in [(360,780),(430,932),(390,844)]:
@@ -495,7 +552,7 @@ def positioner(page,unit):
         assert page.locator('#ops li:not(.empty)').count()==before+1
         page.click('#journalDrawer summary')
         assert 'Инверсия Maxonic' in page.inner_text('#ops')
-        page.select_option('#mission','cal')
+        lesson(page,'cal')
         page.click('#safe')
         for key,hold in [('M',3300),('U',0),('M',0),('U',0),('M',0)]:
             page.click(f'#hmi [data-key="{key}"]',delay=hold)
@@ -503,6 +560,8 @@ def positioner(page,unit):
         page.wait_for_function("document.querySelector('#tProg').textContent.startsWith('7 / 7')",timeout=30000)
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         own_operation(page)
+    if page.is_visible(QUIT):
+        page.click(QUIT)
     if not page.is_visible('#jKeys'):
         page.click('#journalDrawer summary')
     page.click('#jKeys')
@@ -519,8 +578,9 @@ def positioner(page,unit):
 MX=[('M',3300),('M',0),('U',0),('M',0),('U',0),('M',0),('M',3300)]
 def own_operation(page):
     """Своя операция: запись нажатий, название, пункт в списке заданий, прохождение, журнал, удаление."""
-    page.select_option('#mission','free')
+    page.click(QUIT)
     page.click('#bookDrawer summary')
+    page.click('#settingsDrawer summary')
     page.click('#recBtn')
     assert page.get_attribute('#recBtn','aria-pressed')=='true' and page.is_visible('#recAbort')
     page.click('#safe')

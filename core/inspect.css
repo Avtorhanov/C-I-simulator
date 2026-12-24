@@ -38,3 +38,5 @@ body.big .partView :is(header,nav){visibility:visible}
 .nested header :is(a.back,#_){display:flex;align-items:center;width:auto;padding:0 11px 0 32px;border:1px solid var(--line);border-radius:10px;background:var(--chip);font:600 14px/1 var(--f-ui)!important}
 .nested header :is(a.back,#_)::before{inset:0 auto 0 8px;width:19px;height:auto}
 .nested header:has(.modelPicker){grid-template-columns:auto minmax(0,1fr) 42px;gap:4px}
+.nested header:has(.modelPicker):has(#bookBtn:not([hidden])){grid-template-columns:auto minmax(0,1fr) 38px 38px!important;gap:2px}
+.nested header :is(#bookBtn,#info){min-width:38px}
