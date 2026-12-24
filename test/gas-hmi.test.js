@@ -6,6 +6,7 @@ const key=(s,k,hold=0)=>{H.down(s,k);run(s,hold?hold+.1:.1);H.up(s);run(s,.1)};
 const mA=(s,i=0)=>+G.observe(s).results[i].current.toFixed(2);
 function act(s,a){
  if(a.k)return key(s,a.k,a.hold);
+ if(a.ack){L.mark(s,1);return run(s,.1)}
  if('power' in a)H.power(s,a.power);
  if('fault' in a)G.fault(s.channels[0],a.fault);
  if('input' in a)G.feed(s,'air',a.input);
@@ -66,4 +67,34 @@ test('гистерезис и задержка порога',()=>{
 test('автоотключение дисплея',()=>{
  const s=make('atom');s.set.sleep='ВКЛ';run(s,61);assert.equal(H.screen(s).k,'off');
  key(s,'D');assert.equal(H.screen(s).k,'main');run(s,61);G.feed(s,'air',30);run(s,20);assert.equal(H.screen(s).k,'main');
+});
+// ДГС ЭРИС-210 без экрана: режим читают по лампе.
+const S=require('../core/gas/signals');
+test('ЭРИС-210 · каждый сигнал распознаётся и отличается от остальных',()=>{
+ const seen=new Map();
+ for(const x of S.list){
+  const s=make('dgs');S.pose(s,x.id);assert.equal(S.of(s).id,x.id);
+  for(let i=0;i<4000;i++){G.step(s,.05);H.step(s,.05);S.pose(s,x.id)}
+  assert.equal(S.of(s).id,x.id,'держится 200 с: '+x.id);
+  const want=x.mA.replace(',','.');if(/^[\d.]+$/.test(want))assert.equal(mA(s),+want,x.id);
+  const o=G.observe(s).relays,on=[['fault','Авария'],['p1','Порог 1'],['p2','Порог 2']].filter(([k])=>o[k]).map(a=>a[1]).join(', ');
+  assert.equal(on,x.relay||'',x.id);
+  const look=Array.from({length:100},(_,i)=>{const r=S.look(x.id,i/100);return r.light+r.leds}).join();
+  assert(!seen.has(look),x.id+' = '+seen.get(look));seen.set(look,x.id);
+  S.pose(s,null);assert.equal(S.of(s).id,'ok');assert.equal(mA(s),4);
+ }
+});
+test('ЭРИС-210 · запуск, инициализация, прогрев, норма идут по порядку',()=>{
+ const s=make('dgs');H.power(s,false);H.power(s,true);const got=[];
+ for(let i=0;i<500;i++){run(s,.05);const id=S.of(s).id;if(got.at(-1)!==id)got.push(id)}
+ assert.deepEqual(got,['start','init','warm','ok']);
+});
+test('ЭРИС-210 · в проверке неверный ответ не засчитан, верный есть среди вариантов',()=>{
+ const l=L.of('dgs').find(x=>x.id==='quiz');for(const st of l.steps)assert(st.ask.includes(st.pose)&&new Set(st.ask).size===3);
+ const s=make('dgs');L.begin(s,'quiz');run(s,30);assert.equal(s.lesson.i,0);
+ L.mark(s,1);run(s,.1);assert.equal(s.lesson.i,1);
+});
+test('ЭРИС-210 · сбитая последовательность ключа начинается заново',()=>{
+ const s=make('dgs');for(const k of 'UEUU')key(s,k);assert.equal(L.seqDone(s),1);
+ for(const k of 'EUDE')key(s,k);run(s,4);assert.equal(S.of(s).id,'span');
 });

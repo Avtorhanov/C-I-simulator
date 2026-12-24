@@ -142,7 +142,7 @@ function gasFace(canvas,s,r){
   for(const [x,y,d] of [[C,196,0],[263,667,1],[761,667,-1]]){circle(x,y,37,'#f3f4f4');d?dart(x,y,d,21,'#c62430'):tick(x,y,1,'#c62430')}
   text(C,366,s.channels[0].gas+' · IR',68,'#e9eef1');
   g.strokeStyle='#80888d';g.lineWidth=4;g.beginPath();g.roundRect(404,452,216,82,8);g.stroke();
-  if(lit)glow(452,493,r.light,true,21);else circle(452,493,21,'#4b5356');text(540,505,'Статус',34,'#d5dbdf',{w:600});
+  if(lit)glow(450,493,r.light,true,27);else circle(450,493,27,'#4b5356');text(540,505,'Статус',34,'#d5dbdf',{w:600});
   g.fillStyle='#1d64a6';g.beginPath();g.moveTo(253,757);g.lineTo(334,680);g.lineTo(690,680);g.lineTo(771,757);g.arc(C,C,364,Math.atan2(245,259),Math.atan2(245,-259));g.closePath();g.fill();
   g.lineWidth=4;g.strokeStyle='#d3dad9';g.stroke();
   text(C,785,'ДГС ЭРИС-210',60,'#fff',{sx:.92});

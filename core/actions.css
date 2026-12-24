@@ -70,7 +70,7 @@ dialog.ciSheet[open]{translate:0 0}
 .ciOps :is(input:not([type=file]),textarea){min-height:46px;display:block;width:100%;margin-top:5px;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:500 16px/1.4 var(--f-ui);resize:vertical}
 .ciOps .ciMsg{min-height:1.4em;font-size:14px;color:var(--ok);overflow-wrap:anywhere}.ciOps .ciMsg.bad{color:var(--wire)}
 .ciUI .ciFoot{margin-top:12px;font-size:12px;color:var(--muted)}
-.ciToast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));z-index:60;width:max-content;max-width:calc(100vw - 24px);padding:11px 15px;border:1px solid var(--fluid);border-radius:13px;background:var(--panel);box-shadow:0 8px 26px #0008;font:600 14px/1.35 var(--f-ui);pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,16px);transition:opacity .24s var(--ease),transform .24s var(--ease),visibility .24s}
+.ciToast{position:fixed;inset:auto;margin:0;color:var(--ink);left:50%;bottom:max(18px,env(safe-area-inset-bottom));z-index:60;width:max-content;max-width:calc(100vw - 24px);padding:11px 15px;border:1px solid var(--fluid);border-radius:13px;background:var(--panel);box-shadow:0 8px 26px #0008;font:600 14px/1.35 var(--f-ui);pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,16px);transition:opacity .24s var(--ease),transform .24s var(--ease),visibility .24s}
 .ciToast.on{opacity:1;visibility:visible;transform:translate(-50%,0)}.ciToast.bad{border-color:var(--wire)}
 [data-tag]:before{content:attr(data-tag);color:var(--fluid)}
 

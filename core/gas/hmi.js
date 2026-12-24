@@ -53,9 +53,9 @@ const GasHmi=(()=>{
   [act('КАЛИБРОВКА НУЛЯ',()=>startZero(s,[0]),'',1),act('КАЛИБРОВКА ДИАПАЗОНА',()=>startSpan(s,[0]),'',1)]});
  const amps=(s,k)=>s.dual?(k==='zero'?2.6:3.4):s.led?(k==='zero'?2.6:3.4):s.set.iServ;
  function service(s,k,ch){
-  const lamp={zero:[PINK,'single'],span:[PINK,'double'],i4:[CYAN,'single'],i20:[CYAN,'double'],enter:[GREEN,'fast'],exit:[PINK,'fast'],save:[BLUE,'on']}[k];
+  const lamp={zero:[PINK,'single'],span:[PINK,'double'],i4:[CYAN,'single'],i20:[CYAN,'double'],enter:[GREEN,'fast'],exit:[PINK,'fast'],save:[BLUE,s.led?'single':'on']}[k];
   s.lamp=lamp?{color:lamp[0],mode:lamp[1]}:null;
-  s.channels.forEach((c,i)=>{c.force=ch.includes(i)?(k==='i4'?4:k==='i20'?20:k==='save'?1:k==='enter'?s.set.iServ:k==='exit'?c.force:amps(s,k)):null});
+  s.channels.forEach((c,i)=>{c.force=ch.includes(i)?(k==='i4'?4:k==='i20'?20:k==='save'?1:k==='enter'?s.set.iServ:k==='exit'?(s.led?3.4:c.force):amps(s,k)):null});
  }
  function release(s){s.lamp=null;for(const c of s.channels)c.force=null}
  function startZero(s,ch){
@@ -442,6 +442,6 @@ const GasHmi=(()=>{
   const v=h.svc&&{enter:'ВХОД В КАЛИБРОВКУ',zero:'КАЛИБРОВКА НУЛЯ',span:'КАЛИБРОВКА ДИАПАЗОНА',save:h.svc.ok?'СОХРАНЕНИЕ':'ОШИБКА КАЛИБРОВКИ',exit:'ВЫХОД'}[h.svc.k];
   return {k:'main',rows,service:v||'',info:s.set.info==='ВКЛ'?'Iout '+r.results[0].current.toFixed(2)+' мА':'',...top};
  }
- return {init,down,up,step,screen,power,pc,items,drop,PC_ADDR};
+ return {init,down,up,step,screen,power,pc,items,drop,phase,PC_ADDR};
 })();
 if(typeof module==='object')module.exports=GasHmi;

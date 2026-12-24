@@ -21,6 +21,6 @@
 | atom, advant, dgs | `units/gas/` | `core/gas/` | `docs/gazoanalizatory.md` |
 | trex, sg004a, rzu420, h375 | `units/communicators/` | `core/communicators/` | `docs/kommunikatory.md` |
 
-- Общее в `core/`: `shell` (оформление), `actions` (меню и названия), `ops` (свои операции), `course` (уроки), `inspect` (детали), `quick` (миниатюры), `sim-core.js` (расчёт клапана). Подробно: `docs/interfeis.md`.
+- Общее в `core/`: `shell` (оформление), `actions` (меню и названия), `ops` (свои операции), `course` (уроки), `book` (значок уроков в шапке), `inspect` (детали), `quick` (миниатюры), `sim-core.js` (расчёт клапана). Подробно: `docs/interfeis.md`.
 - `units/komoto-*`, `units/esd-ball-rp` — перенаправления со старых ссылок, их проверяет e2e.
 - Историю версий в README и docs не писать: она в `git log`. В docs держать только то, что верно сейчас.

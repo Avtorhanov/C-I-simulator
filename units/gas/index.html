@@ -40,8 +40,10 @@
 <link rel="stylesheet" href="../../core/inspect.css">
 <link rel="stylesheet" href="../../core/gas/panel.css">
 <link rel="stylesheet" href="../../core/actions.css">
+<link rel="stylesheet" href="../../core/course.css">
 <script src="../../core/shell.js"></script>
 <script src="../../core/actions.js"></script>
+<script src="../../core/book.js"></script>
 <script src="../../core/ops.js"></script>
 </head>
 <body>
@@ -58,10 +60,12 @@
 <div class="zoom"><button id="plus" aria-label="Приблизить">+</button><button id="minus" aria-label="Отдалить">−</button></div>
 </div>
 <div id="gasPanel" hidden>
-<div id="guide" aria-live="polite"><div class="line"><b id="guideTitle"></b><small id="guideCount"></small></div><p id="guideText"></p><small id="guideTip"></small><small id="guideAfter" hidden></small>
-<div class="tools"><button id="guidePrev" aria-label="Предыдущий шаг" hidden>‹</button><button id="guideNext"></button><button id="guideStop">Закончить урок</button></div></div>
+<section id="guide" class="coach" aria-label="Урок" hidden><div class="coachHead"><b id="guideTitle"></b><small id="guideCount"></small><button id="guidePrev" aria-label="Предыдущий шаг" hidden>‹</button><button id="guideNext"></button><button id="guideStop" aria-label="Закончить урок">✕</button></div>
+<p id="guideText" class="coachText" aria-live="polite"></p><p id="guideWhy" class="coachWhy"></p><div id="guideSeq" hidden></div><div id="guideSig" hidden></div><div id="guideAsk" class="coachActs" hidden></div><small id="guideTip"></small><small id="guideAfter" hidden></small></section>
 <div id="face"><canvas id="faceInk" width="1024" height="1024" role="img"></canvas><button data-key="E" aria-label="Ввод: коснитесь или удерживайте">✓</button><button data-key="D" aria-label="Вниз: коснитесь или удерживайте">▼</button><button data-key="U" aria-label="Вверх: коснитесь или удерживайте">▲</button></div>
+<div id="now" role="status"></div>
 <div id="pc" hidden></div>
+<div id="faultRow" class="tools" hidden></div>
 <div id="supply" class="tools"><button data-act="power">Питание</button><button data-act="png">ПНГ</button><button data-act="pgs">ПГС 50</button><button data-act="skip">+1 мин</button><button data-act="pc">ПК</button></div>
 <div id="relays"></div>
 </div>
@@ -87,7 +91,7 @@
 <section class="panel trend"><div class="line"><b>Отклик за 30 с</b><small id="clock"></small></div>
 <svg id="plot" viewBox="0 0 320 91"><path d="M1 8H319M1 45H319M1 82H319" stroke="var(--line)"/><path id="goal" stroke="var(--wire)" stroke-width="1.7" fill="none" stroke-dasharray="4 3"/><path id="trace" fill="none" stroke="var(--fluid)" stroke-width="2.5"/></svg>
 <div class="line"><small style="color:var(--wire)">Газ у сенсора</small><small style="color:var(--fluid)">Показание</small></div></section>
-<section id="lessons" class="panel"><p>Уроки идут на вкладке «Панель». Шаг засчитывается по состоянию прибора. В своих операциях шаги отмечаете вы.</p><button id="opAdd">+ Добавить операцию</button><div id="lessonList"></div><button id="opBack" hidden></button><ol id="steps" hidden></ol></section>
+<section id="lessons"><details id="signals" hidden><summary>Таблица сигналов</summary><div id="signalList"></div></details><ol id="steps" hidden></ol><div id="lessonList"></div><button id="opAdd">+ Добавить операцию</button><button id="opBack" hidden></button></section>
 </aside>
 </div>
 <dialog id="methods"><form method="dialog"><button aria-label="Закрыть">✕</button></form>
@@ -112,6 +116,7 @@
 <script src="../../core/fullscreen.js"></script>
 <script src="../../core/gas/model.js"></script>
 <script src="../../core/gas/hmi.js"></script>
+<script src="../../core/gas/signals.js"></script>
 <script src="../../core/gas/lessons.js"></script>
 <script src="../../core/lab/castings.js"></script>
 <script src="../../core/gas/view.js"></script>

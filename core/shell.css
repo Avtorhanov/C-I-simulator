@@ -102,7 +102,6 @@ body:not(.big) #quick .quickHide,:is(body:not(.big),body:not(.quickOff)) #quick 
 .quickRail :is(#scene,#studio)>.tools:first-child button,#wide{background:color-mix(in srgb,var(--chip) 84%,transparent)!important;border:1px solid var(--line)!important;width:38px;min-width:38px!important;height:38px;min-height:38px;padding:0}
 /* С подписями кнопки стоят отдельной строкой, чтобы не закрывать выноски */
 .quickRail:not(.quickOnly):not(.big):has(#labels[aria-pressed=true]) :is(#scene,#studio)>.tools:first-child{position:static;justify-content:flex-end;margin-bottom:4px}
-.quickRail:not(.big) #gasPanel #guide>.line{padding-right:40px}
 #wide{position:absolute;right:9px;top:9px;z-index:6;border-radius:var(--r-btn);color:var(--ink)}
 #left>.modeRail{flex:none;margin:6px 0;max-width:680px}
 body.wide{overflow:hidden}
