@@ -484,8 +484,7 @@ const Level5300 = (() => {
       color = '',
       filled = '',
       cutaway = false,
-      state = null,
-      hush = 0;
+      state = null;
     const calls = [
       ['Индикатор', 30, Y(215), 44, oFront],
       ['Крышка клемм', 0, Y(238), -58, oRear],
@@ -599,14 +598,6 @@ const Level5300 = (() => {
           }
         return null;
       };
-    // Плашка выбранной детали всплывает под пальцем: второе касание должно дойти до сцены
-    canvas.addEventListener('pointerup', () => {
-      const plate = canvas.parentElement.querySelector('.partPick');
-      if (!plate || !group.visible) return;
-      plate.style.pointerEvents = 'none';
-      clearTimeout(hush);
-      hush = setTimeout(() => (plate.style.pointerEvents = ''), 400);
-    });
     MachineKit.twice(canvas, (e) => {
       if (!group.visible || state?.mount !== 'chamber') return;
       const k = wheelAt(e);

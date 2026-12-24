@@ -160,7 +160,7 @@
   const host=canvas.parentElement,button=el('button','partsBtn','⧉ Детали'),pick=el('div','partPick'),name=el('b'),open=el('button','','Отдельно ⤢'),off=el('button','','✕');
   button.type='button';button.title='Рассмотреть плату или деталь отдельно';off.ariaLabel='Снять выделение';pick.hidden=true;pick.setAttribute('role','status');pick.append(name,open,off);canvas.after(button,pick);
   const glow=new T.Group();glow.matrixWorldAutoUpdate=false;glow.name='Выделение';scene.add(glow);
-  const paints=new Map(),ray=new T.Raycaster(),v=new T.Vector3();let chosen=null,tap=null;
+  const paints=new Map(),ray=new T.Raycaster(),v=new T.Vector3();let chosen=null,tap=null,hold=0;
   const items=()=>list().filter(i=>i.objs.length);
   const src={root,mat,redraw,items};
   const paint=planes=>{if(!paints.has(planes)){const m=new T.MeshBasicMaterial({color:0x2fb4ff,transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,toneMapped:false});if(planes){m.clippingPlanes=planes;m.clipIntersection=true}paints.set(planes,m)}return paints.get(planes)};
@@ -168,6 +168,8 @@
   function clear(){glow.clear();chosen=null;pick.hidden=true;button.hidden=false;redraw()}
   function choose(item){
    glow.clear();chosen=item;name.textContent=item.name;pick.hidden=false;button.hidden=true;
+   // Второе касание двойного нажатия должно попасть в прибор, а не в появившуюся плашку.
+   pick.style.pointerEvents='none';clearTimeout(hold);hold=setTimeout(()=>pick.style.pointerEvents='',400);
    for(const obj of item.objs)(function walk(o){
     if(o!==obj&&!item.whole&&o.userData.part)return;
     if(!skip(o)){const m=new T.Mesh(o.geometry,paint([].concat(o.material)[0].clippingPlanes||null));m.frustumCulled=false;m.renderOrder=5;m.raycast=()=>{};
