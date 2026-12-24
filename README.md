@@ -1,12 +1,13 @@
-# C&I Simulator · 0.30.0
+# C&I Simulator · 0.31.0
 
-Учебные стенды КИПиА и АСУ ТП для телефона: 25 стендов, работают без интернета. Не заменяют РЭ производителя.
+Учебные стенды КИПиА и АСУ ТП для телефона: 27 стендов, работают без интернета. Не заменяют РЭ производителя.
 
 [Открыть тренажёр](https://avtorhanov.github.io/C-I-simulator/) · [Скачать APK для Android](https://avtorhanov.github.io/C-I-simulator/ci-simulator.apk)
 
 | Раздел | Описание, источники, границы модели |
 |---|---|
 | Клапаны, приводы, позиционеры | [docs/klapany.md](docs/klapany.md) |
+| Блоки концевых выключателей | [docs/koncevye.md](docs/koncevye.md) |
 | Приборы Rosemount 3051 | [docs/pribory.md](docs/pribory.md) |
 | Газоанализаторы | [docs/gazoanalizatory.md](docs/gazoanalizatory.md) |
 | Коммуникаторы и уровнемеры | [docs/kommunikatory.md](docs/kommunikatory.md) |

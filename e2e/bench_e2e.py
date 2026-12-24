@@ -319,6 +319,53 @@ def details(page,part=None):
 def feed(page,v):
     page.evaluate("v=>{const d=document.querySelector('#drive');d.value=v;d.dispatchEvent(new Event('input'))}",v)
 
+def switchbox(page,item):
+    """БКВ: сигналы на ходе, блокировка крышки, поиск и ремонт каждой неисправности."""
+    unit=item['id']
+    assert page.inner_text('#title')==item['title']
+    assert page.is_disabled('#three')==FALLBACK
+    if not FALLBACK:
+        for mode in ('cut','xray','explode','solid'):
+            page.click(f'#quick [data-q="{mode}"]')
+        details(page,'Клеммник')
+    page.click('#quick [data-q="two"]')
+    assert page.is_visible('#scheme') and page.locator('#scheme text').count()>8
+    feed(page,90)
+    page.wait_for_function("document.querySelector('#state').textContent==='Сигнал: Открыто'")
+    feed(page,0)
+    page.wait_for_function("document.querySelector('#state').textContent==='Сигнал: Закрыто'")
+    page.click('#cover')
+    assert 'питании' in page.inner_text('#msg')
+    if not page.is_visible('#fault'):
+        page.click('#settingsDrawer summary')
+    keys=page.locator('#fault option').evaluate_all("x=>x.map(o=>o.value).filter(v=>v!='ok'&&v!='hidden')")
+    assert len(keys)==6
+    for k in keys:
+        page.click('#reset')
+        page.select_option('#fault',k)
+        page.click('#power')
+        page.click('#cover')
+        if k in ('camC','camO','gap'):
+            page.evaluate("([k,v])=>{const d=document.getElementById(k);d.value=v;d.dispatchEvent(new Event('input'));d.dispatchEvent(new Event('change'))}",[k,{'camC':5,'camO':85,'gap':2}[k]])
+        else:
+            page.click(f'[data-fix="{k}"]')
+        assert page.input_value('#fault')=='ok',(unit,k)
+        page.click('#cover')
+        page.click('#power')
+    # Поиск: причина скрыта, итог появляется сразу после ремонта.
+    page.click('#practice')
+    assert page.is_visible('#task') and page.is_disabled('#fault') and page.input_value('#fault')=='hidden'
+    page.click('#power')
+    page.click('#cover')
+    for k in keys:
+        if page.locator(f'[data-fix="{k}"]').count():
+            page.click(f'[data-fix="{k}"]')
+        else:
+            page.evaluate("([k,v])=>{const d=document.getElementById(k);d.value=v;d.dispatchEvent(new Event('input'));d.dispatchEvent(new Event('change'))}",[k,{'camC':5,'camO':85,'gap':2}[k]])
+    assert page.inner_text('#task')=='Неисправность устранена'
+    widths(page,unit)
+    print('✓ БКВ',unit,flush=True)
+
 def gas(page,item):
     assert page.inner_text('#title') == item['title']
     assert page.is_disabled('#three') == FALLBACK
@@ -1030,6 +1077,11 @@ def run(browser, url):
             page.click('.back')
             page.wait_for_url(url+'index.html')
             continue
+        if item['kind']=='switchbox':
+            switchbox(page,item)
+            page.click('.back')
+            page.wait_for_url(url+'index.html')
+            continue
         if unit not in UNITS:
             instrument(page,unit)
             page.click('.back')
@@ -1049,7 +1101,7 @@ def run(browser, url):
     if PART[0]==1:
         catalog(page,url)
         names(page,url)
-    for unit in UNITS+['instruments','gas','communicators','level']:
+    for unit in UNITS+['instruments','gas','communicators','level','switchbox']:
         page.goto(url+'units/'+unit+'/?offline')
         target='#view' if unit in ('communicators','level') else '#stage'
         page.wait_for_selector(target)
@@ -1068,7 +1120,7 @@ def run(browser, url):
             level(lab,item)
         else:
             lab.locator('#stage').wait_for(state='attached')
-        if item['kind']=='gas':
+        if item['kind'] in ('gas','switchbox'):
             assert item['title']==lab.locator('#title').inner_text()
         if item['kind']=='dp':
             assert item['title']==lab.locator('#title').inner_text()

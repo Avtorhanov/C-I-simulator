@@ -41,6 +41,7 @@ function unit(){
  if(doc.body?.hasAttribute('data-initial')){if(h)return h;try{return parent.location.hash.slice(1)||'catalog'}catch{return 'catalog'}}
  if(p.includes('/units/lab/'))return h||'fr';
  if(p.includes('/units/gas/'))return h||'atom';
+ if(p.includes('/units/switchbox/'))return h||'lsb3060';
  const c=p.match(/\/units\/communicators\/([\w-]*)/);if(c)return !c[1]||c[1]==='index'?'trex':c[1];
  return p.match(/\/units\/drives\/([\w-]+)/)?.[1]||'catalog';
 }
