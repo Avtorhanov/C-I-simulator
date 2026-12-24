@@ -699,9 +699,9 @@ window.makeKomoto3D = function(canvas) {
   // P·1 и R·3 сверху, A·2 снизу. Условно: шаг портов 17 вместо 12 мм, диаметры, ход золотника, плата клемм.
   function unitSOV(p,ext,solo=false){
     const g=group(p,solo?-38:0,0,0);if(!solo)g.rotation.z=pi/2;
-    const G0=()=>group(g),cover=G0(),ret=G0(),spool=G0(),orifice=G0(),core=G0(),box=G0(),tube=G0(),vent=G0(),coil=G0(),jacket=G0(),plug=G0(),nut=G0(),
-      head=group(g,84,0,0),topCap=group(g,84,0,0),wires=G0(),front=solo?1:-1,end=solo?62:43,part=inox;
-    if(solo)tag(g,'Корпус золотника',cover,'Крышка золотника',[spool,ret],'Золотник с пружиной',orifice,'Корпус дросселя',core,'Сердечник с пружиной',tube,'Трубка сердечника',vent,'Выпускной канал',coil,'Катушка',jacket,'Кожух катушки',box,'Коробка катушки',[plug,nut],'Крышка катушки',head,'Клеммная коробка',topCap,'Крышка клеммной коробки',wires,'Выводы катушки');
+    const G0=()=>group(g),cover=G0(),ret=G0(),spool=G0(),orifice=G0(),core=G0(),box=G0(),tube=G0(),vent=G0(),coil=G0(),jacket=G0(),plug=G0(),nut=G0(),lead=group(coil),
+      head=group(g,84,0,0),topCap=group(g,84,0,0),front=solo?1:-1,end=solo?62:43,part=inox;
+    if(solo)tag(g,'Корпус золотника',cover,'Крышка золотника',[spool,ret],'Золотник с пружиной',orifice,'Корпус дросселя',core,'Сердечник с пружинами',tube,'Седло и трубка сердечника',vent,'Выпускной канал',coil,'Катушка',jacket,'Кожух катушки',box,'Коробка катушки',[plug,nut],'Крышка катушки',head,'Клеммная коробка',topCap,'Крышка клеммной коробки',lead,'Розетка с выводами катушки');
     if(!solo)head.rotation.y=pi;
     // 1 · Корпус золотника, 2 · крышка
     casting(g,'esv',part);
@@ -709,7 +709,7 @@ window.makeKomoto3D = function(canvas) {
     nip(-17,1,end);nip(0,-1,end);
     // Глушитель выхлопа из пористой бронзы
     hex(g,bronze,8.6,6,17,24,0,'y',true);const muf=solo?46:41;
-    mesh(g,G.lathe([[3,18],[6,18],[6,27],[6.8,27],[6.8,muf-3],[4,muf],[3,muf]],28),sinter,17,0,0,'y',true);
+    mesh(g,G.lathe([[3,18],[6,18],[6,27],[6.8,27],[6.8,muf-3],[4,muf],[3,muf],[3,18]],28),sinter,17,0,0,'y',true);
     for(const [s,x,y] of [['1',-17,13],['3',17,13],['2',0,-14]])sign(g,s,8,x-10,y,front*24.2,'#dfe7ec').rotation.y=solo?0:pi;
     label(g,['ЭЛЕКТРОМАГНИТНЫЙ КЛАПАН','ESV-31 · 3/2 НЗ','24 В DC · 1,5…10 бар'],44,14,-4,-1,front*24.3,{head:'#30424f'}).rotation.y=solo?0:pi;
     block(cover,part,8,42,48,-46.2,0,0,2.4,true);cylinder(cover,nbr,10,1.4,-42.4,0,0,'x',8);
@@ -723,25 +723,35 @@ window.makeKomoto3D = function(canvas) {
     bake(sp);
     // 3 · Корпус дросселя, 9 · сопло, 13 · ручной дублёр
     casting(orifice,'esvPilot',part);
-    mesh(orifice,G.lathe([[1.2,55],[3.4,55],[3.4,59],[2,60.2],[1.2,60.2]],20),bronze,0,0,1.6,'x',true);
+    mesh(orifice,G.lathe([[1.2,55],[3.4,55],[3.4,59],[2,60.2],[1.2,60.2],[1.2,55]],20),bronze,0,0,1.6,'x',true);
     const am=group(orifice,45,17,front*24);cylinder(am,bronze,4,4,0,0,0,'z',0,true);block(am,bakelite,6,1.1,.5,0,0,front*2,.1,true);const turnAm=MachineKit.follow({tau:.08,cap:9});
     sign(orifice,'0  1',5,45,9.4,front*24.2,'#dfe7ec').rotation.y=solo?0:pi;
     for(const y of [-17,17])for(const z of [-19,19]){cylinder(orifice,metal,3.4,4,57.6,y,z,'x',0,true)}
     // 10 · Сердечник с пружиной, 17–19 · седло и трубка, 20 · выпускной канал
-    const arm=live(group(core));
-    mesh(arm,G.lathe([[0,60.3],[6,60.3],[6,88],[3.4,88],[3.4,75],[0,75]],32),metal,0,0,0,'x',true);cylinder(arm,seal,4,1.4,60.9,0,0,'x');
-    const cs=mesh(core,G.spring(2.6,.6,7,15,120),bronze,75.4,0,0,'x');
-    mesh(tube,G.lathe([[7.4,60.5],[17,60.5],[17,64.5],[8.6,64.5],[8.6,96],[7.4,96]],36),stamped,0,0,0,'x',true);
-    mesh(vent,G.lathe([[2,91],[3,91],[4,92.4],[7.3,92.4],[7.3,117],[2,117]],28),bright,0,0,1.4,'x',true);
+    // Как в разрезе РЭ, с. 5: сердечник сквозной. Внутри одна пружина разжимает два уплотнения: левое закрывает сопло, правое (штифт 11) —
+    // седло выпуска. Снаружи бурт сердечника поджат к соплу второй пружиной, она опирается на седло 18.
+    const arm=live(group(core)),low=live(group(core)),pin=live(group(core));
+    mesh(arm,G.lathe([[3,61],[8.6,61],[8.6,62.8],[5.8,62.8],[5.8,88.3],[2.6,88.3],[2.6,86.2],[3.7,86.2],[3.7,62.6],[3,62.6],[3,61]],36),metal,0,0,0,'x',true);
+    mesh(low,G.lathe([[0,60.3],[2.8,60.3],[2.8,62.7],[3.5,62.7],[3.5,67],[0,67]],28),seal,0,0,0,'x');
+    mesh(pin,G.lathe([[0,79],[1.7,81.5],[3.5,81.5],[3.5,86.1],[2.4,86.1],[2.4,89],[0,89]],28),brass,0,0,0,'x');
+    const cs=mesh(core,G.spring(2.7,.5,8,1,160),bronze,67,0,0,'x'),rs=mesh(core,G.spring(7.8,.5,3.5,1,120),bronze,62.8,0,0,'x');
+    // Пружины строятся единичной длины, проволоку от сплющивания спасает пересчёт по длине.
+    const wind=(m,R,w,n,L)=>{if(m.userData.L===L)return;m.userData.L=L;m.geometry.dispose();m.geometry=G.spring(R,w,n,L,Math.round(n*20))};
+    mesh(tube,G.lathe([[9.5,62.2],[18.6,62.2],[18.6,71.6],[8.6,71.6],[8.6,97],[7.2,97],[7.2,70.4],[9.5,70.4],[9.5,62.2]],40),stamped,0,0,0,'x',true);
+    mesh(vent,G.lathe([[.9,91],[7.1,91],[7.1,99],[6,100],[6,117],[2.4,117],[2.4,95],[.9,93],[.9,91]],32),bright,0,0,1.6,'x',true);
+    // Пилотный воздух у поршня: единственная связь сердечника с золотником.
+    const mist=()=>unseen(clipped(new T.MeshBasicMaterial({color:SIG,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,toneMapped:false})));
+    const cloud=mist(),room=new T.Mesh(new T.CylinderGeometry(13.2,13.2,1,40),cloud),hall=new T.Mesh(G.lathe([[4.2,56.2],[9.3,56.2],[9.3,70],[6,70],[6,62]],36),cloud);
+    for(const m of [room,hall]){m.rotation.z=-pi/2;orifice.add(m)}
     // 21 · Каркас, 22 · обмотка, 23 · кожух, 4 · коробка катушки, 5 · крышка, 27 · выпуск
-    mesh(coil,G.lathe([[8.8,66],[19,66],[19,68],[10.2,68],[10.2,102],[19,102],[19,104],[8.8,104]],40),ptfe,0,0,0,'x',true);
-    const turns=group(coil);turns.rotation.z=-pi/2;coilPack(turns,10.3,17.6,68,102,26);
-    for(const k of [-1,1])wireFace(coil,85,k*14,33.6,7.2);
-    mesh(jacket,G.tube(20.6,19.4,38,48),stamped,85,0,0,'x',true);
+    mesh(coil,G.lathe([[8.8,72],[19,72],[19,74],[10.2,74],[10.2,102],[19,102],[19,104],[8.8,104],[8.8,72]],40),ptfe,0,0,0,'x',true);
+    const turns=group(coil);turns.rotation.z=-pi/2;coilPack(turns,10.3,17.6,74,102,22);
+    for(const k of [-1,1])wireFace(coil,88,k*14,27.6,7.2);
+    mesh(jacket,G.tube(20.6,19.4,28.4,48),stamped,90,0,0,'x',true);
     casting(box,'esvBox',part);
-    mesh(plug,G.lathe([[7.6,108],[14,108],[14,104.4],[21.8,104.4],[21.8,109],[25.5,109],[25.5,115],[22,118],[7.6,118]],44),part,0,0,0,'x',true);
+    mesh(plug,G.lathe([[7.6,108],[14,108],[14,104.4],[21.8,104.4],[21.8,109],[25.5,109],[25.5,115],[22,118],[7.6,118],[7.6,108]],44),part,0,0,0,'x',true);
     mesh(plug,G.lathe([[22,108.4],[23.4,107.4],[24.4,108.4],[23.4,109.4]],36),nbr,0,0,0,'x',true);
-    mesh(nut,G.lathe([[2,117.5],[11,117.5],[11,126],[8,129],[2,129]],6),bright,0,0,1.4,'x',true);
+    mesh(nut,G.lathe([[2,117.5],[11,117.5],[11,126],[8,129],[2,129],[2,117.5]],6),bright,0,0,1.4,'x',true);
     // 7 · Клеммная коробка, 6 · резьбовая крышка, плата клемм
     const box7=group(head,-84,0,0);casting(box7,'esvTerm',part);
     for(const x of [-17.5,17.5])for(const z of [-17.5,17.5]){cylinder(head,metal,3.6,4,x,49,z,'y',0,true);cylinder(head,bakelite,1.8,.4,x,51,z,'y',0,true)}
@@ -749,34 +759,53 @@ window.makeKomoto3D = function(canvas) {
     tb.terminal(0,-3,3,{pitch:6,depth:8,z:9,color:0x2a7f4c}).cyl(-7,8,3.2,3.4,0x2f66b8).box(3,8,5,3.4,2.2,0x1b1e21,{label:'TVS'}).box(9.6,5.5,3,2,1.4,0x1b1e21)
       .text(-6,3.6,'+',2.6).text(0,3.6,'−',2.6).text(6,3.6,'PE',2.2).post(-9,-9.5,{r:1.6,h:4}).post(9,-9.5,{r:1.6,h:4});
     const tray=group(head),board=tb.build();board.rotation.x=-pi/2;board.position.y=48;tray.add(board);
-    mesh(head,G.lathe([[12,-1],[13,-1],[13,1],[12,1]],30),nbr,0,43,0);
-    hex(head,metal,13.5,9,43,57,0,'x',true);mesh(head,G.lathe([[4,46],[10,46],[8,53],[4,53]],24),black,0,57,0,'x',true);
+    mesh(head,G.lathe([[12,-1],[13,-1],[13,1],[12,1],[12,-1]],30),nbr,0,43,0);
+    hex(head,metal,13.5,9,43,57,0,'x',true);mesh(head,G.lathe([[4,46],[10,46],[8,53],[4,53],[4,46]],24),black,0,57,0,'x',true);
     if(solo)hose(head,seal,4.2,[[36,57,0],[52,57,0],[58,56,0],[63,53,0]]);
     [red,ink,green].forEach((m,i)=>hose(tray,m,.9,[[34,57+i-1,i*2-2],[24,57,6],[14-i*4,54.5,14.5],[6*(1-i),52,12.5],[6*(1-i),52,8]]));
     mesh(topCap,G.lathe([[0,79],[14.5,79],[14.5,68],[15.4,64],[17.7,64],[17.7,73.5],[24,74.5],[24.5,76],[24.5,81],[22,82.5],[17,82.5],[15.5,81],[0,81]],44),part,0,0,0,'y',true);
     for(let i=0;i<8;i++){const a=i*pi/4+.39,b=block(topCap,part,5,9,9,Math.sin(a)*21.6,81.5,Math.cos(a)*21.6,1.4,true);b.rotation.y=a}
     decal(topCap,26,26,0,81.4,0,(c,w)=>{c.fillStyle='#9fb0bb';c.font='700 '+w*.15+'px Arial,sans-serif';c.fillText('НЕ ОТКРЫВАТЬ',w/2,w*.42,w);c.fillText('ПОД НАПРЯЖ.',w/2,w*.6,w)},{px:256}).rotation.x=-pi/2;
     bake(topCap);bake(head);
-    // Выводы обмотки к плате
-    for(const [m,x] of [[red,-3],[ink,3]])hose(wires,m,.9,[[72,17.6,x],[73,22,x],[77,33,x],[84+x*(solo?1:-1),46.5,x*.6]]);
+    // Разъём катушки: вилка висит на проводах платы, розетка остаётся на выводах обмотки. В РЭ он отдельно не обозначен, форма условная.
+    const male=group(tray),cord=group(male,0,46.5,0);male.userData.part='Штекер платы';
+    block(male,ptfe,12,6,7,0,33.2,0,.8);block(male,ptfe,4,4,1.2,0,32,4,.4);
+    for(const x of [-3,3])cylinder(male,brass,.8,4.6,x,28.2,0);
+    for(const [m,x] of [[red,-3],[ink,3]])hose(cord,m,.9,[[x*1.4,0,0],[x*1.7,-4,1],[x,-10.6,0]]);
+    block(lead,black,13.4,6.4,8.4,84,26.8,0,.8);block(lead,black,6,2,1.4,84,29,4.7,.3);
+    for(const x of [-3,3])mesh(lead,G.disc(1.2,.3,.05,20),metal,84+x,30.1,0);
+    for(const [m,z] of [[red,-2],[ink,2]])hose(lead,m,.9,[[80,24.4,z],[76.8,23,z],[74.9,20.6,z],[74.9,17,z]]);
     const feed=trail(g,IN,13,1.2,3.4),out=trail(g,OUT,14,1.2,3.4),ex=trail(g,EX,12,1.1,3.2),pil=trail(g,SIG,22,.85,2.6),bleed=trail(g,EX,14,.7,2.4);
     let pos=null;
+    // Разборка на узлы: h — клеммная коробка вверх, m — электромагнитный узел вправо, c — катушка из коробки, u — штекер.
+    const goes={},gap={h:0,m:0,c:0,u:0},homeAt=new Map([head,topCap,box,tube,vent,core,coil,jacket,plug,nut,cover,spool,ret,orifice].map(o=>[o,o.position.clone()]));
+    const rest=o=>homeAt.get(o).clone().sub(o.position).toArray();
     const below=[[0,8,-3],[0,6.5,-7.6],[0,0,-10.2],[0,-6.5,-7.6],[0,-10.5,0],[0,-end,0]];
-    return {handle:am,update(st,e=0,dt=0){
+    const units=[{name:'Клеммная коробка · узел',objs:[head,topCap]},{name:'Электромагнитный узел',objs:[box,tube,vent,core,coil,jacket,plug,nut]},{name:'Золотниковый узел',objs:[cover,spool,ret,orifice]}].map(u=>({...u,rest,whole:true,assembly:true}));
+    return {handle:am,units,gap,update(st,e=0,dt=0){
+      const a=st.apart||{};
+      for(const [k,on] of [['h',a.head],['m',a.unit],['c',a.coil],['u',a.plug]]){const go=goes[k]??=MachineKit.follow({tau:.13,cap:3});gap[k]=go(on?1:0)*(1-e);if(go.active)dirty=true}
+      const {h,m,c,u}=gap,M=64*m,C=54*c;
       am.rotation.z=.9-turnAm((st.manual||0)*pi/2);if(turnAm.active)dirty=true;
       const goal=st.on?1:0;
       if(pos===null)pos=goal;else{const w=pos;pos=goal+(pos-goal)*Math.exp(-dt/.045);if(Math.abs(pos-goal)<.004)pos=goal;else if(dt)dirty=true}
-      sp.position.x=-10*pos;arm.position.x=2.7*pos;cs.scale.y=(15.6-2.7*pos)/15;cs.position.x=75.4+2.7*pos;back.scale.y=(18-10*pos)/18;
+      // Сердечник срабатывает раньше золотника; ручной дублёр его не двигает.
+      const pull=st.pull??st.on,arms=pull?Math.min(1,pos*2.5):Math.max(0,(pos-.6)*2.5)*(st.on?0:1),k=2.7*arms,kl=Math.max(0,k-.1),kr=Math.min(2,k);
+      sp.position.x=-10*pos;arm.position.x=k;low.position.x=kl-9*e;pin.position.x=kr+9*e;back.scale.y=(18-10*pos)/18;
+      wind(cs,2.7,.5,8,+(14.5-kl+kr).toFixed(1));cs.position.x=67+kl;wind(rs,7.8,.5,3.5,+(7.6-k).toFixed(1));rs.position.x=62.8+k;
+      const air=st.on&&e<.02&&M+C<.5;room.visible=hall.visible=air;hall.visible&&=pull;cloud.opacity=.34*pos;room.scale.y=2+10*pos;room.position.x=50-(2+10*pos)/2;
       at(cover,e,-46,0);ret.position.x=-20*e;at(spool,e,74,0);at(orifice,e,94,0);at(core,e,104,0);at(box,e,140,0);
       at(tube,e,196,0);at(vent,e,206,0);at(coil,e,262,0);at(jacket,e,304,0);at(plug,e,304,0);at(nut,e,316,0);
-      head.position.set(84+140*e,34*e,0);topCap.position.set(84+140*e,100*e,0);tray.position.y=34*e;
-      wires.visible=e<.02;if(solo)g.position.x=-38-138*e;
+      for(const o of [core,box,tube,vent])o.position.x+=M;coil.position.x+=M+C;jacket.position.x+=M+C*1.62;plug.position.x+=M+C*1.85;nut.position.x+=M+C*2.05;
+      head.position.set(84+140*e+M,34*e+50*h,0);topCap.position.set(84+140*e+M,100*e+50*h,0);tray.position.y=34*e;
+      const lift=5.4*u*(1-h);male.position.y=lift;cord.scale.y=1-lift/10.6;cord.position.y=46.5-lift;
+      if(solo)g.position.x=-38-138*e;
       const q=st.q,go=st.on&&q>.012,off=!st.on&&q<-.012;
       feed(dt,go?q:0,[[-17,end],[-17,10.6],[-14,9.6],[-11.5,6.2],[-2.5,6.2],[0,8,-3]]);
       out(dt,go||off?q:0,below);
       ex(dt,off?-q:0,[[0,8,-3],[2.5,6.2],[11.5,6.2],[14,9.6],[17,10.6],[17,muf+8]]);
-      pil(dt,go?q:0,[[-17,-8,-8.5],[6,-17,-8.5],[10,-17],[52.7,-17],[52.7,0],[61.2,0],[61.6,3],[59.6,7],[49.8,7]]);
-      bleed(dt,off?-q:0,[[49.8,7],[58,7],[61,6.7],[88,6.7],[89.6,2.5],[91,0,1.4],[133,0,1.4]]);
+      pil(dt,go?q:0,pull?[[-17,-8,-8.5],[6,-17,-8.5],[10,-17],[52.7,-17],[52.7,0],[61.2,0],[61.8,3],[59.6,7],[49.8,7]]:[[-17,-8,-8.5],[6,-17,-8.5],[10,-17],[46,-17]]);
+      bleed(dt,off?-q:0,[[49.8,7],[57.5,7],[59.6,9.1],[63.6,9.1],[69,6.9],[88.6,6.5],[90,2],[91.4,0,1.4],[133,0,1.4]]);
     }};
   }
   function separate(id){
@@ -795,18 +824,20 @@ window.makeKomoto3D = function(canvas) {
      mounts=(s,o,e)=>[[.02,.1+e*.104,0],[.044,.092+e*.136,0],[.036,.052+e*.096,0],[-.055,.0445+e*.034,0],[-.078,-.008,0],[.075,-.008,0]];
     }else{
      frame={center:.016,r:.2,width:.222,az:-.21,el:.16,shift:.03,exp:1.5,apart:[-.4,.26,1]};
-     marks=[[2,5,'P · 1'],[27,5,'R · 3'],[60,5,'Клеммы'],[72,90,'Катушка'],[46,90,'Сердечник'],[2,90,'Золотник'],[2,72,'A · 2']];
-     mounts=(s,o,e)=>{const v=(x,y,k=0)=>[(x-38-138*e+k*e)/1000,y/1000,0];
-      return [v(-17,46),v(17,38),[(84-38+2*e)/1000,(54+68*e)/1000,0],v(92,-14,262),v(68,-3,104),v(-7,-7,74),v(0,-44)]};
+     marks=[[2,5,'P · 1'],[27,5,'R · 3'],[47,5,'Штекер'],[60,5,'Клеммы'],[72,90,'Катушка'],[46,90,'Сердечник'],[2,90,'Золотник'],[2,72,'A · 2']];
+     mounts=(s,o,e)=>{const v=(x,y,k=0)=>[(x-38-138*e+k*e)/1000,y/1000,0],{h,m,c,u:p}=u.gap,M=64*m;
+      return [v(-17,46),v(17,38),[(84-38+M+2*e)/1000,(33+68*e+50*h+5.4*p*(1-h))/1000,.004],[(84-38+M+2*e)/1000,(54+68*e+50*h)/1000,0],v(92+M+54*c,-14,262),v(65+M,-5,104),v(-7,-7,74),v(0,-44)]};
     }
     root.traverse(m=>{if(m.isMesh&&m.material.clippingPlanes&&!m.isInstancedMesh&&!m.material.transparent)covers.push([m,m.material])});
-    return {root,extern,covers,groups:{},frame,marks,mounts,turns:{[fr?'fr':avb?'bypass':'manual']:u.handle},live:()=>true,move(s,o,e,dt){
+    // Разобранный соленоид занимает больше места: кадр расширяется вслед за узлами.
+    const fit=u.gap&&(()=>{const {h,m,c}=u.gap,w=Math.max(0,64*m+112*c-8*(m||c));return {x:w/2000,y:.021*h,r:.05*h,w:w/1000}});
+    return {root,extern,covers,units:u.units,fit,groups:{},frame,marks,mounts,turns:{[fr?'fr':avb?'bypass':'manual']:u.handle},live:()=>true,move(s,o,e,dt){
       const r=o.o;
       if(fr){u.update({set:s.sim.cfg.supply.p,flow:r.frFlow,p:r.pSup,load:s.viewID?s.load*.18*CISim.orifice(s.p,0):Math.max(0,r.qB)+Math.max(0,r.qRelay)},e,dt);extern.position.z=e*70}
       else if(avb)u.update({q:r.qB,by:r.qBy??s.qBy,pilot:s.viewID?s.qBy:r.q2-r.ex2,screw:s.bypass??s.sim.cfg.booster?.bypass},e,dt);
       else{
        const a=s.sovSide==='R';
-       u.update({on:(a?r.sovR:r.sovP).pass,q:a?r.q1-r.ex1:r.q2-r.ex2,manual:s.manual},e,dt);
+       u.update({on:(a?r.sovR:r.sovP).pass,q:a?r.q1-r.ex1:r.q2-r.ex2,manual:s.manual,pull:s.pull,apart:s.apart},e,dt);
       }
     }};
   }
@@ -1318,7 +1349,7 @@ window.makeKomoto3D = function(canvas) {
       const g=new Map();(function walk(o,inside){if(o.userData.chips&&!inside)o.userData.part??=o.name;const n=!inside&&o.userData.part;if(n)g.set(n,[...(g.get(n)||[]),o]);for(const c of o.children)walk(c,inside||o.userData.whole)})(a.root,false);
       const has=o=>{let k=0;(function walk(x){if(x!==o&&x.userData.part)return;if(x.isMesh&&!x.isInstancedMesh&&!x.material.userData?.skip)k=1;else x.children.forEach(walk)})(o);return k};
       const rank=o=>o.userData.chips?0:/^(Корпус|Прочее|Кабели|Панель)/.test(o.userData.part)?2:1;
-      return [...g].map(([name,objs])=>({name,objs:objs.filter(has),whole:!!objs[0].userData.whole})).filter(i=>i.objs.length).sort((a,b)=>rank(a.objs[0])-rank(b.objs[0]))}});
+      return [...g].map(([name,objs])=>({name,objs:objs.filter(has),whole:!!objs[0].userData.whole})).filter(i=>i.objs.length).sort((a,b)=>rank(a.objs[0])-rank(b.objs[0])).concat(a.units||[])}});
   function home(id=active){swing.stop();hand.stop();const f=(assets[id]||{}).frame||{az:-.5,el:.22};az=f.az;el=f.el;zoom=1;pan=panX=panZ=0;dirty=true}
   function scale(v){hand.nudge(v)}
   // Сдвиг идёт за пальцами вдоль экрана: reach — высота кадра в метрах на расстоянии прибора.
@@ -1430,7 +1461,7 @@ window.makeKomoto3D = function(canvas) {
        ['booster','sov','asd'].includes(s.viewID)?Math.max(Math.abs(s.q),Math.abs(s.qBy))>.01:
        s.rel>.0001||Math.abs(s.x-(a.lastX??s.x))>.00001):a.live(s,o));
     a.lastX=s.x;
-    const k=[w,h,mode,labels,s.paused,s.fault,o.open,o.shut,s.x.toFixed(5),s.p.toFixed(3),o.supply,s.focus||'',s.sovSide,s.cmd,s.frType,s.manual,s.bypass,s.sim?.cfg.supply.p,s.sim?.cfg.booster?.bypass,s.own?.air,live,live?s.t:0,
+    const k=[w,h,mode,labels,s.paused,s.fault,o.open,o.shut,s.x.toFixed(5),s.p.toFixed(3),o.supply,s.focus||'',s.sovSide,s.cmd,s.frType,s.manual,s.bypass,s.pull,s.sim?.cfg.supply.p,s.sim?.cfg.booster?.bypass,s.own?.air,live,live?s.t:0,
       s.kind==='esd'?[s.o.pSig.toFixed(2),s.o.pPos.toFixed(2),s.o.sensors.map(x=>x.i).join(),s.angle.x.toFixed(4),s.angle.p.toFixed(2)].join():''].join();
     if(!dirty && k===last && !force)return;
     last=k;dirty=false;
@@ -1450,13 +1481,13 @@ window.makeKomoto3D = function(canvas) {
       a.root.traverse(m=>{if(m.userData.steel)m.material=m.userData.steel});
     }
     for(const g of a.root.userData.ghosts||[])g.visible=see&&(!g.isInstancedMesh||g.userData.on&&!s.paused);
-    const f=a.frame,center=f.center+pan+(f.shift??(.095*f.r/1.2))*e;
+    const f=a.frame,grow=a.fit?.()||{x:0,y:0,r:0,w:0},center=f.center+pan+grow.y+(f.shift??(.095*f.r/1.2))*e,px=panX+grow.x;
     camera.aspect=w/h;
-    const r=Math.max(f.r,(f.width||f.r)/camera.aspect)*(1+(f.exp??.25)*e)/zoom;
+    const r=Math.max(f.r+grow.r,((f.width||f.r)+grow.w)/camera.aspect)*(1+(f.exp??.25)*e)/zoom;
     reach=r;const dist=r/(2*Math.tan(29*pi/360));
     camera.near=Math.max(.005,dist*.02);camera.far=dist*12;
-    camera.position.set(panX+dist*Math.cos(el)*Math.sin(az),center+dist*Math.sin(el),panZ+dist*Math.cos(el)*Math.cos(az));
-    camera.lookAt(panX,center,panZ);camera.updateProjectionMatrix();renderer.render(scene,camera);
+    camera.position.set(px+dist*Math.cos(el)*Math.sin(az),center+dist*Math.sin(el),panZ+dist*Math.cos(el)*Math.cos(az));
+    camera.lookAt(px,center,panZ);camera.updateProjectionMatrix();renderer.render(scene,camera);
     const nodes=syncMarks(a,s,o,mode);
     if(labels){
       // Каждая выноска заново проецируется после движения камеры и механизма.

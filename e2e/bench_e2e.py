@@ -477,6 +477,35 @@ def gas_ops(page,item):
 def folder(item):
     return '[data-dir="'+{'Позиционеры':'positioners','Клапаны':'valves','Приводы':'drives','Приборы':'instruments','Уровнемеры':'level','Газоанализаторы':'gas','Коммуникаторы':'communicators'}[item['category']]+'"]'
 
+def sov_parts(page):
+    """Соленоид по узлам: штекер рвёт цепь катушки, коробка и катушка снимаются с вынутым штекером."""
+    page.click('#quick [data-q="cut"]')
+    page.fill('#drive','24')
+    page.wait_for_function("document.querySelector('#phase').textContent.includes('P → A')")
+    page.click('[data-node="head"]')
+    assert page.inner_text('#splitText')
+    page.click('[data-apart="plug"]')
+    page.wait_for_function("document.querySelector('#explainNow').textContent.includes('Штекер')")
+    page.click('[data-node="mag"]')
+    page.click('[data-apart="coil"]')
+    page.click('[data-apart="unit"]')
+    page.wait_for_function("document.querySelector('#phase').textContent==='Разобран'")
+    for w in (320,360,390,412,430):
+        page.set_viewport_size(dict(width=w,height=844))
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),w
+    page.set_viewport_size(dict(width=390,height=844))
+    for node,name in (('head','Клеммная коробка · узел'),('mag','Электромагнитный узел'),('body','Золотниковый узел')):
+        page.click(f'[data-node="{node}"]')
+        page.click('#splitOpen')
+        assert page.inner_text('.partView strong')==name
+        page.click('.partView [data-a="close"]')
+    page.click('#splitAll')
+    page.wait_for_function("document.querySelector('#phase').textContent.includes('P → A')")
+    assert page.inner_text('#splitAll')=='Разобрать'
+    page.click('#quick [data-q="two"]')
+    assert page.is_hidden('#split')
+    page.click('#reset')
+
 def mechanism(page,item):
     unit=item['id']
     page.wait_for_selector('#minimal')
@@ -503,6 +532,8 @@ def mechanism(page,item):
     page.select_option('#fault','fail')
     page.wait_for_function("document.querySelector('#faultMsg').textContent.length>0")
     page.click('#reset')
+    if unit=='sov' and not FALLBACK:
+        sov_parts(page)
     if unit in POS:
         positioner(page,unit)
     print('✓ Механизм',unit,flush=True)

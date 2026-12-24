@@ -25,10 +25,17 @@ let id=codes[firstDevice]||'fr',valve=['plug','disc','ball'].includes(id),m=meta
 const dev=id==='asd'?firstDevice:id,engine=()=>dev!=='asd'&&globalThis.Positioners?.active||null;
 if(id==='asd'&&dev!=='asd'){m=[...m];m[1]=({ts800:'TS800',samson:'SAMSON 3730-3',maxonic:'Maxonic'})[dev]}
 function initial(){
- return {viewID:id,t:0,cmd:m[7],p:0,x:valve?m[7]/m[5]:0,q:0,rel:0,frType:21,sup:id==='fr'?8:id==='asd'?5:6,load:0,bypass:.35,manual:0,slow:false,paused:false,fault:'ok',sim:{cfg:{supply:{p:m[7]}}},hist:[],o:{},target:0,err:0,qBy:0};
+ return {viewID:id,t:0,cmd:m[7],p:0,x:valve?m[7]/m[5]:0,q:0,rel:0,frType:21,sup:id==='fr'?8:id==='asd'?5:6,load:0,bypass:.35,manual:0,pull:false,apart:{plug:false,head:false,coil:false,unit:false},slow:false,paused:false,fault:'ok',sim:{cfg:{supply:{p:m[7]}}},hist:[],o:{},target:0,err:0,qBy:0};
 }
+// Соленоид по частям. Коробка и катушка держатся на одном разъёме: снять их можно только с вынутым штекером, вставить его — только в собранный узел.
+function takeApart(s,key,on){
+ const a=s.apart;a[key]=on;
+ if(on&&(key==='head'||key==='coil'))a.plug=true;
+ if(!on&&key==='plug')a.head=a.coil=false;
+}
+const opened=s=>s.apart.head||s.apart.coil||s.apart.unit;
 function solve(s,dt){
- const k=s.cmd,p=s.p,x=s.x,F=CISim.orifice,atm=CISim.PATM,fail=s.fault==='fail',sup=fail&&id==='asd'?0:s.sup;
+ const k=s.cmd,p=s.p,x=s.x,F=CISim.orifice,atm=CISim.PATM,fail=s.fault==='fail',sup=fail&&id==='asd'||id==='sov'&&opened(s)?0:s.sup;
  let q=0,b=0,v=1,dv=0,net=0,delta=0,pass=false;
  if(valve){
   if(!fail)s.x=k/m[5]+(x-k/m[5])*Math.exp(-dt/.29);
@@ -44,7 +51,7 @@ function solve(s,dt){
   q=delta>.05?2.2*cl((delta-.05)/.15)*F(sup,p):delta<-.05&&!fail?-2.6*cl((-delta-.05)/.15)*F(p,0):0;
   b=.6*s.bypass*F(k,p);net=q+b;v=3;
  }else if(id==='sov'){
-  pass=k===24&&!fail||s.manual>.5;
+  s.pull=k===24&&!fail&&!s.apart.plug&&!opened(s);pass=!opened(s)&&(s.pull||s.manual>.5);
   q=(pass?.42*F(sup,p):-.55*F(p,0));net=q;v=.65;
  }else{
   const P=engine();

@@ -80,7 +80,7 @@ function drawPneumatic(el,id,s,labels=true){
   text(220,363,'Δp  '+f(s.cmd-p,2)+' бар',I,16);
  }else if(id==='sov'){
   // ESV-31: сердечник открывает сопло, пилотный воздух двигает поршень с золотником. Состав — по РЭ, пропорции условные.
-  const X=v=>22+(v+52)*2.18,Y=v=>196-v*2.3,on=s.pass,d=on?-10:0,k=on?3:0,hot=s.cmd&&s.fault==='ok';
+  const X=v=>22+(v+52)*2.18,Y=v=>196-v*2.3,on=s.pass,d=on?-10:0,pull=s.pull??on,k=pull?3:0,hot=s.pull??(s.cmd&&s.fault==='ok'),out=!!s.apart?.plug;
   const slot=(x1,x2,y1,y2,c,rad=0)=>rect(X(x1),Y(y2),(x2-x1)*2.18,(y2-y1)*2.3,c,rad);
   slot(-51,-42,-21,21,S,3);slot(-42,42,-22,22,H,3);slot(42,58,-22,22,H,3);slot(58,110,-22,22,H,5);slot(107,116,-24,24,S,3);
   // Каналы: P и R сверху, A снизу
@@ -91,9 +91,11 @@ function drawPneumatic(el,id,s,labels=true){
   tint(on?-14:-4,on?4:14,-8,8,C,p);tint(-3.5,3.5,8,12,C,p);
   pipe('M'+X(-17)+' 82V'+Y(24),A,fill,14);pipe('M'+X(17)+' 104V'+Y(24),R,vent,14);pipe('M'+X(0)+' '+Y(-24)+'V318H418',C,flow,14,vent?-1:1);
   // Пилотная линия от P к соплу и к поршню
-  const pl='M'+X(-17)+' '+Y(-11)+'V'+Y(-17)+'H'+X(54)+'V'+Y(0)+'H'+X(60);
-  path(pl,'var(--hole)',7);path(pl,A,4,'none','opacity=".45"');if(on)streak(pl,A,2.6);
-  if(on){tint(37,52,-13,13,A,s.supply);streak('M'+X(60)+' '+Y(0)+'V'+Y(8)+'H'+X(50),A,2.6)}
+  const pl='M'+X(-17)+' '+Y(-11)+'V'+Y(-17)+'H'+X(54)+'V'+Y(0)+'H'+X(60),man=on&&!pull;
+  path(pl,'var(--hole)',7);path(pl,A,4,'none','opacity=".45"');if(pull)streak(pl,A,2.6);
+  // Ручной дублёр ведёт воздух к поршню мимо сопла
+  if(man){const w='M'+X(-17)+' '+Y(-11)+'V'+Y(-17)+'H'+X(49)+'V'+Y(-11);path('M'+X(49)+' '+Y(-17)+'V'+Y(-11),'var(--hole)',7);streak(w,A,2.6)}
+  if(on){tint(37,52,-13,13,A,s.supply);if(pull)streak('M'+X(60)+' '+Y(0)+'V'+Y(8)+'H'+X(50),A,2.6)}
   // Золотник с поршнем, возвратная пружина
   a+='<g transform="translate('+(X(-49)+1)+' '+Y(0)+') rotate(-90)">';spring(0,0,X(-28+d)-X(-49)-1,12,on?4:5);a+='</g>';
   slot(-28+d,42+d,-3.6,3.6,S,1);for(const [x1,x2] of [[-28,-22.4],[-9.6,-4.4],[14.4,19.6]])slot(x1+d,x2+d,-7.8,7.8,S,2);
@@ -103,11 +105,16 @@ function drawPneumatic(el,id,s,labels=true){
   // Катушка, сопло и сердечник
   slot(59.5,104,-7.4,7.4,B);
   for(const u of [-1,1]){slot(66,104,u>0?8.6:-19,u>0?19:-8.6,'#e9edf0',2);for(let i=0;i<9;i++)for(let j=0;j<3;j++)cir(X(69.6+i*3.8),Y(u*(11+j*2.9)),2.9,s.cmd&&s.fault==='fail'?R:hot?'#ffb35c':G)}
-  slot(55,60,-2.6,2.6,G,1);slot(60.4+k,86+k,-6,6,S,2);slot(60.4+k,62+k,-3.6,3.6,'#11161a',1);slot(92,112,-7,7,S,2);
-  a+='<g transform="translate('+X(86+k)+' '+Y(0)+') rotate(-90)">';spring(0,0,X(92)-X(86+k),6,3);a+='</g>';
+  slot(55,60,-2.6,2.6,G,1);slot(92,112,-7,7,S,2);slot(91,112,-1.2,1.2,B);
+  // Сердечник сквозной: пружина внутри разжимает два уплотнения, наружная прижимает бурт к соплу
+  for(const u of [-1,1]){slot(61+k,88+k,u>0?3.4:-6,u>0?6:-3.4,S,1);slot(61+k,63+k,u>0?5:-8.4,u>0?8.4:-5,S,1);slot(69.6,71.4,u>0?6.6:-8.6,u>0?8.6:-6.6,S)}
+  slot(60.2+k,67+k,-3,3,'#11161a',1);slot(81+Math.min(2,k),89+Math.min(2,k),-2.7,2.7,'#c9a24a',1);
+  for(const u of [-1,1]){a+='<g transform="translate('+X(63+k)+' '+Y(u*7.4)+') rotate(-90)">';spring(0,0,X(69.6)-X(63+k),2.6,3);a+='</g>'}
+  a+='<g transform="translate('+X(67+k)+' '+Y(0)+') rotate(-90)">';spring(0,0,X(81+Math.min(2,k))-X(67+k),5,5);a+='</g>';
   // Клеммная коробка и выводы катушки
   slot(74,96,22,46,H,4);slot(77,93,25,43,B,2);slot(78,92,28,35,'#2a7f4c',2);
-  for(const [x,c] of [[82,'#d3382c'],[88,'#262b33']]){path('M'+X(x)+' '+Y(28)+'V'+Y(18),c,2.6);cir(X(x),Y(31.5),3.4,S)}
+  for(const [x,c] of [[82,'#d3382c'],[88,'#262b33']]){path('M'+X(x)+' '+Y(28)+'V'+(out?Y(24.6):Y(18)),c,2.6);if(out)path('M'+X(x)+' '+Y(20.6)+'V'+Y(18),c,2.6);cir(X(x),Y(31.5),3.4,S)}
+  slot(80,90,out?23.6:21.4,out?25.6:23.4,'#e9edf0',1);slot(79.4,90.6,19.4,21.4,'#11161a',1);
   text(X(-17),70,'P · 1',A);text(X(17),92,'R · 3',on?M:R);text(330,350,'A · 2 · '+b(p),C,16);
   text(X(85),80,s.cmd+' В DC',s.cmd?YY:M,17);text(58,350,on?'P → A':'A → R',on?C:R,24);
   if(vent)arrow(X(17),108,-90,R);if(flow)arrow(fill?412:X(0)+60,318,fill?0:180,C);

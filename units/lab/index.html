@@ -39,6 +39,9 @@
 <div id="meter" hidden><div class="line"><small id="crumb"></small><b id="score"></b></div>
 <div id="stroke"><div><small>Ход штока</small><b id="stemValue"></b><span id="stemBar"><i></i></span></div><div><small>Давление</small><b id="airValue"></b><small id="travel"></small></div></div></div>
 <div id="options" class="tools"><button id="labels">Подписи</button><button data-v="xray">Рентген</button><button data-v="explode">Разнести</button><button id="focus" aria-label="Увеличить рабочий узел">Узел</button><button id="home" aria-label="Исходный ракурс">⟲</button></div>
+<div id="split" hidden><div class="line"><small>Три узла</small><button id="splitAll">Разобрать</button></div>
+<div class="splitNodes" role="group" aria-label="Узлы соленоида"><button data-node="head">Клеммы</button><button data-node="mag">Катушка</button><button data-node="body">Золотник</button></div>
+<div id="splitInfo" hidden><b id="splitName"></b><p id="splitText"></p><div id="splitActs"></div><button id="splitOpen">Отдельно ⤢</button></div></div>
 <div class="line" id="feedback"><b id="phase"></b><b id="pvmini"></b></div>
 <p id="explainNow"></p>
 </section>
