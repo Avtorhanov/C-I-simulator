@@ -3,6 +3,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import threading
@@ -19,6 +20,44 @@ UNITS = ['komoto-lv','komoto-xzv','esd-ball-rp']
 class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+def nested(page):
+    # Полный стенд узла поверх сборки: сборка стоит, возврат в ту же точку, одна запись истории на все узлы.
+    lab=page.frame_locator('#nest iframe')
+    def ready(name):
+        page.wait_for_selector('#nest iframe.ready')
+        lab.locator('.modelPicker summary').wait_for()
+        page.wait_for_function("t=>document.querySelector('#nest iframe').contentDocument.querySelector('#device').textContent===t",arg=name)
+        assert page.evaluate("document.querySelector('#nest iframe').contentDocument.documentElement.scrollWidth<=innerWidth"),name
+    address,before=page.url,page.inner_text('#actual')
+    for part,name in (('fr','Фильтр-редуктор'),('booster','Усилитель расхода'),('asd','Позиционер'),('sov','Соленоид 3/2 НЗ')):
+        page.click(f'[data-part="{part}"]')
+        ready(name)
+        if part=='asd':
+            assert lab.locator('#model').text_content()=='ASD-5000'
+        if part=='fr':
+            assert lab.locator('#out').inner_text()=='4,5 бар'
+            assert lab.locator('#gl').is_visible() != FALLBACK
+            clock=page.evaluate("document.querySelector('#clock').textContent")
+            page.wait_for_timeout(500)
+            assert clock==page.evaluate("document.querySelector('#clock').textContent")
+            lab.locator('.modelPicker summary').click()
+            lab.locator('#tabs button',has_text='AVB').click()
+            ready('Усилитель расхода')
+            page.go_back()
+        else:
+            lab.locator('.back').click()
+        page.wait_for_selector('#nest',state='detached')
+        assert page.url==address and page.inner_text('#actual')==before
+        page.wait_for_function('!history.state')
+    page.click('#quick [data-q="two"]')
+    for node,name in (('booster','Усилитель расхода'),('act','Шаровой кран')):
+        x,y=page.evaluate("n=>{const r=document.querySelector('#scheme [data-stand='+n+']').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}",node)
+        page.touchscreen.tap(x,y)
+        ready(name)
+        lab.locator('.back').click()
+        page.wait_for_selector('#nest',state='detached')
+    page.click('#quick [data-q="solid"]')
 
 def komoto(page, unit):
     tag={'komoto-lv':'lv','komoto-xzv':'xzv','esd-ball-rp':'esd'}[unit]
@@ -42,8 +81,11 @@ def komoto(page, unit):
         details(page,{'lv':'Шток с плунжером','xzv':'Диск с валом','esd':'Шар со штоком'}[tag])
     page.click('#hold')
     if tag=='esd' and not FALLBACK:
-        for part in ('fr','booster','asd','sov','lsb','angle'):
-            page.click(f'[data-part="{part}"]')
+        nested(page)
+        for part in ('fr','booster','asd','sov','lsb'):
+            page.select_option('#inChain',part)
+            assert page.is_hidden('#nest')
+        page.click('[data-part="angle"]')
         page.click('#pilot')
         page.wait_for_function("document.querySelector('#esdData').textContent.includes('закрыт')",timeout=45000)
         page.click('[data-part=""]')
@@ -941,7 +983,9 @@ def run(browser, url):
         print('✓ Офлайн и упражнение', unit,flush=True)
         page.click('.back')
         page.wait_for_url(url+'index.html')
-    assert f'{len(TODO)} из {len(ITEMS)}' in page.inner_text('#progress')
+    # Открытые из сборки стенды узлов тоже считаются просмотренными, поэтому в части списка их может быть больше.
+    seen,total=re.search(r'(\d+) из (\d+)',page.inner_text('#progress')).groups()
+    assert int(total)==len(ITEMS) and len(TODO)<=int(seen)<=len(ITEMS)
     if PART[0]==1:
         catalog(page,url)
         names(page,url)
@@ -975,6 +1019,15 @@ def run(browser, url):
                 assert lab.locator('[data-k="L"]').count()==0
                 lab.locator('[data-k="CFA"]').click()
                 assert lab.locator('#title').inner_text()=='Rosemount 3051CFA'
+        if item['id']=='esd-ball-rp':
+            lab.locator('[data-part="fr"]').click()
+            inner=lab.frame_locator('#nest iframe')
+            inner.locator('#device',has_text='Фильтр-редуктор').wait_for(state='attached')
+            inner.locator('.modelPicker summary').click()
+            inner.locator('#tabs button',has_text='Samson').click()
+            inner.locator('#model',has_text='SAMSON 3730-3').wait_for(state='attached')
+            inner.locator('.back').click()
+            lab.locator('#nest').wait_for(state='detached')
         lab.locator('.back').click()
         page.wait_for_selector('iframe',state='detached')
     assert not errors, errors

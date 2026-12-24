@@ -73,6 +73,7 @@ function changeView(use3d){
     const grip=(name,get,shut,work)=>lab.turn[name]={get,set:v=>{B.turn(s,name,v);render()},shut,work};
     grip('air',()=>s.own.air,0,1);
     grip('fr',()=>s.sim.cfg.supply.p,0,B.BASE.supply.p);
+    lab.stands.open=name=>s.kind==='esd'&&STAND[name]&&CINest.ready?()=>openStand(name):null;
     grip('bypass',()=>s.sim.cfg.booster.bypass,0,B.BASE.booster.bypass);
   }
   three=use3d && !failed;
@@ -201,6 +202,8 @@ function advance(dt){
   if(task!==goal && s.task===goal)try{localStorage.setItem('cis.passed.'+passKey[tagOf(s)],'1')}catch{}
 }
 function frame(t){
+  // Сборка под открытым стендом узла стоит: вернулись — продолжили с той же точки.
+  if(window.CINest?.active){prev=null;requestAnimationFrame(frame);return}
   if(prev!=null && !document.hidden)advance(Math.min(.25,(t-prev)/1000)*(s.slow?.25:1));
   prev=t;
   if(three || !s.paused)render();
@@ -243,7 +246,27 @@ $('gl').onkeydown=e=>{
 };
 $('gl').addEventListener('cis:glgone',()=>fallback('Контекст WebGL потерян'));
 for(const b of $('modes').children)b.onclick=()=>{mode=b.dataset.mode;render(true)};
-for(const b of $('parts').children)if(b.dataset.part!=null)b.onclick=()=>{s.part=b.dataset.part;s.kin=false;if(seq)stopSeq();render(true);if(lab)lab.home()};
+// ---------- узлы: полный стенд поверх сборки или узел в цепи ----------
+// Имена узлов 3D-сцены и схемы → стенд в units/lab. БКВ и углового клапана отдельно нет, их смотрят здесь.
+const STAND={fr:'fr',booster:'booster',pos:'asd',sovR:'sov',sovP:'sov',valve:'ball',shaft:'ball',act:'ball'};
+function openStand(name){
+  const r=s.o,sv=name==='sovR'?r.sovR:r.sovP;
+  const cmd={fr:s.sim.cfg.supply.p,booster:r.pSig,pos:r.i,sovR:sv.pass?24:0,sovP:sv.pass?24:0}[name]??(r.deg);
+  CINest.open(STAND[name],{cmd,bypass:s.sim.cfg.booster.bypass,view:!three?'diagram':mode==='cut'||mode==='xray'?mode:'solid'});
+}
+const nodeOf=part=>({asd:'pos',sov:s?.sovSide==='R'?'sovR':'sovP'})[part]||part;
+function pickPart(part){s.part=part;s.kin=false;if(seq)stopSeq();render(true);if(lab)lab.home()}
+for(const b of $('parts').children)if(b.dataset.part!=null){
+  const full=!!STAND[nodeOf(b.dataset.part)]&&CINest.ready;
+  b.classList.toggle('toStand',full);if(full)b.title='Открыть полный стенд';
+  b.onclick=()=>full?openStand(nodeOf(b.dataset.part)):pickPart(b.dataset.part);
+}
+$('inChain').onchange=e=>pickPart(e.target.value);
+// Схема перерисовывается каждый кадр, поэтому узел ищем под точкой касания.
+$('scheme').addEventListener('click',e=>{
+  const name=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('#scheme [data-stand]')?.dataset.stand;
+  if(name&&CINest.ready)openStand(name);
+});
 $('paz').onclick=()=>{B.command(s,'paz',!s.paz);render()};
 $('pst').onclick=()=>{B.command(s,'pst');render()};
 $('pilot').onclick=()=>{s.angle.pilot=!s.angle.pilot;render()};
@@ -258,12 +281,13 @@ function chainState(s){
 $('chain').innerHTML='<button id="trip">ПАЗ</button><button id="test10">PST 10 %</button><button id="side">ESV · ПАЗ</button><button id="openNode">К узлу ↗</button>';
 $('trip').onclick=()=>$('paz').click();$('test10').onclick=()=>$('pst').click();
 $('side').onclick=()=>{s.sovSide=s.sovSide==='R'?'P':'R';render(true)};
-$('openNode').onclick=()=>{const id=s.part||'ball';if(window!==parent&&document.body.hasAttribute('data-initial'))parent.location.hash=id;else location.href='../../lab/index.html#'+id};
+$('openNode').onclick=()=>openStand(nodeOf(s.part||'valve'));
 function chainSync(s,three){
  const r=s.o,sv=s.sovSide==='R'?r.sovR:r.sovP;
  $('parts').hidden=false;
  $('side').hidden=s.part!=='sov';put('side',s.sovSide==='R'?'ESV · РСУ':'ESV · ПАЗ');
- $('openNode').hidden=['angle','lsb'].includes(s.part);put('openNode',s.part?'Отдельно ↗':'Кран ↗');
+ $('openNode').hidden=['angle','lsb'].includes(s.part)||!CINest.ready;put('openNode',s.part?'Стенд ↗':'Кран ↗');
+ if($('inChain').value!==s.part)$('inChain').value=s.part;
  put('trip',s.paz?'Снять ПАЗ':'ПАЗ');pressed($('trip'),s.paz);
  put('routeInfo',({fr:'ФР → тройник → SUP позиционера и усилителя. После ФР '+fmt(r.pSup,2)+' бар.',booster:'SIG '+fmt(r.pSig,2)+' → OUT '+fmt(r.pAct,2)+' бар · '+(r.qB>.02?'подача':r.qB<-.02?'выхлоп':'основные сёдла закрыты'),sov:(s.sovSide==='R'?'РСУ':'ПАЗ')+' · '+sv.u+' В · '+(sv.pass?'P → A':'A → R')+' · после клапана '+fmt(s.sovSide==='R'?r.pMid:r.pSig,2)+' бар',asd:fmt(r.i)+' мА → OUT '+fmt(r.pPos,2)+' бар · ход '+fmt(r.a*100)+' %',lsb:'ЗАКР / ОТКР / №3 · '+r.sensors.map(x=>fmt(x.i)).join(' / ')+' мА',angle:'Дополнительный стенд DN25. Связь с обвязкой не подтверждена.'})[s.part]||('ФР '+fmt(r.pSup)+' → ASD '+fmt(r.pPos)+' → РСУ '+fmt(r.pMid)+' → ПАЗ '+fmt(r.pSig)+' → привод '+fmt(r.pAct)+' бар'));
 }

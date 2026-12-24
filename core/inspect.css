@@ -27,3 +27,14 @@ dialog.partView[open]{display:flex;flex-direction:column}
 body.big .partView :is(header,nav){visibility:visible}
 /* На весь экран сцена без кнопок поверх: деталь выбирают касанием. */
 .big .partsBtn{display:none}
+/* Стенд узла поверх сборки (core/nest.js) */
+.nesting,.nesting body{overflow:hidden}
+#nest{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:var(--bg);color:var(--muted);font:500 15px var(--f-ui);animation:ciFade .18s var(--ease)}
+#nest iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .18s var(--ease)}
+#nest iframe.ready{opacity:1}
+#parts .toStand:after{content:'↗';margin-left:3px;opacity:.6;font-size:.86em}
+#scheme [data-stand]{cursor:pointer}
+.partView .openStand{position:absolute;left:10px;top:10px;z-index:2;background:var(--act);border-color:var(--act);color:#fff}
+.nested header :is(a.back,#_){display:flex;align-items:center;width:auto;padding:0 11px 0 32px;border:1px solid var(--line);border-radius:10px;background:var(--chip);font:600 14px/1 var(--f-ui)!important}
+.nested header :is(a.back,#_)::before{inset:0 auto 0 8px;width:19px;height:auto}
+.nested header:has(.modelPicker){grid-template-columns:auto minmax(0,1fr) 42px;gap:4px}

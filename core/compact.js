@@ -34,7 +34,7 @@
   document.addEventListener('click',e=>{if(!picker.contains(e.target))picker.open=false});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&picker.open){picker.open=false;label.focus()}});
   const back=document.querySelector('.back');
-  if(back){back.textContent='←';back.setAttribute('aria-label','Каталог')}
+  if(back&&!document.body.classList.contains('nested')){back.textContent='←';back.setAttribute('aria-label','Каталог')}
   el('info').textContent='ⓘ';el('info').setAttribute('aria-label','О модели');
  }
  if(el('studio')){

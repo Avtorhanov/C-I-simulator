@@ -1306,8 +1306,14 @@ window.makeKomoto3D = function(canvas) {
   const viewOf=s=>s.viewID|| (s.kind==='esd'?(s.part||'esd'):s.rot?'xzv':'lv');
   let az,el,zoom,pan,panX=0,panZ=0,reach=1,dirty=true,last='',active,marksFor;
   const spread=MachineKit.tween(),swing=MachineKit.glide();
+  const stands={open:null};
   const inspector=partInspector({canvas,scene,camera,redraw(){dirty=true},root:()=>assets[active].root,
     mat:m=>assets[active].original.get(m),
+    // Узел сборки, в который входит деталь. Стенд задаёт open(узел) и получает касание «Стенд ↗».
+    stand(item){
+      if(!stands.open||!assets[active])return null;
+      for(const [name,g] of Object.entries(assets[active].groups))for(let o=item.objs[0];o;o=o.parent)if(o===g)return stands.open(name);
+      return null},
     list(){const a=assets[active];if(!a)return [];
       const g=new Map();(function walk(o,inside){if(o.userData.chips&&!inside)o.userData.part??=o.name;const n=!inside&&o.userData.part;if(n)g.set(n,[...(g.get(n)||[]),o]);for(const c of o.children)walk(c,inside||o.userData.whole)})(a.root,false);
       const has=o=>{let k=0;(function walk(x){if(x!==o&&x.userData.part)return;if(x.isMesh&&!x.isInstancedMesh&&!x.material.userData?.skip)k=1;else x.children.forEach(walk)})(o);return k};
@@ -1474,5 +1480,5 @@ window.makeKomoto3D = function(canvas) {
   MachineKit.guard(canvas,{renderer,scene,light:'night',redraw(){dirty=true}});
   function view(a,b,z,p=0,x=0,y=0){swing.stop();hand.stop();az=a;el=b;zoom=z;pan=p;panX=x;panZ=y;dirty=true}
   function orbit(k){view(az+(k==='ArrowLeft'?-.13:k==='ArrowRight'?.13:0),Math.max(-1.48,Math.min(1.48,el+(k==='ArrowDown'?-.1:k==='ArrowUp'?.1:0))),zoom,pan,panX,panZ)}
-  return {inspector,turn,twist,gripAt,render,home:()=>home(),scale,view,orbit,get active(){return active},invalidate(){marksFor=null;dirty=true}};
+  return {inspector,stands,turn,twist,gripAt,render,home:()=>home(),scale,view,orbit,get active(){return active},invalidate(){marksFor=null;dirty=true}};
 };

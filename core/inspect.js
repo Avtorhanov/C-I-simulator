@@ -4,6 +4,7 @@
  *   root()  — корень стенда, в его осях показывается деталь
  *   list()  — детали: {name, objs, mat?(mesh), rest?(obj), whole?, assembly?}; objs — узлы сцены, rest — смещение в собранное положение,
  *             whole — вместе с вложенными деталями, assembly — сборка из других деталей, касанием не выбирается
+ *   stand(item) — если у детали есть свой полный стенд, вернуть функцию, которая его открывает
  *   redraw() — попросить стенд перерисовать кадр после смены подсветки
  * Касание детали на стенде подсвечивает её, «Отдельно» открывает на весь экран: вращение, щипок, сдвиг двумя пальцами.
  * Геометрия и материалы общие со стендом, второй контекст WebGL создаётся при первом открытии.
@@ -55,7 +56,7 @@
   if(box)return box;
   const dlg=el('dialog','partView');dlg.setAttribute('aria-label','Деталь отдельно');
   dlg.innerHTML='<header><strong></strong><button data-a="cut" aria-pressed="false">Разрез</button><button data-a="home" aria-label="Исходный ракурс">⟲</button><button data-a="close" aria-label="Закрыть">✕</button></header>'+
-   '<div class="view"><canvas aria-label="Деталь: вращение пальцем, масштаб щипком, сдвиг двумя пальцами"></canvas><p role="status"></p></div><nav class="chips" aria-label="Узлы платы"></nav><nav class="parts" aria-label="Детали стенда"></nav><small>Модель учебная, состав плат условный. Не заменяет РЭ производителя.</small>';
+   '<div class="view"><canvas aria-label="Деталь: вращение пальцем, масштаб щипком, сдвиг двумя пальцами"></canvas><p role="status"></p><button class="openStand" hidden>Открыть стенд ↗</button></div><nav class="chips" aria-label="Узлы платы"></nav><nav class="parts" aria-label="Детали стенда"></nav><small>Модель учебная, состав плат условный. Не заменяет РЭ производителя.</small>';
   document.body.append(dlg);
   const q=s=>dlg.querySelector(s),canvas=q('canvas'),note=q('p'),btn=a=>q('[data-a='+a+']');
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
@@ -116,6 +117,7 @@
    // Плату показываем лицом к зрителю.
    start={az:.5,el:.25};
    if(chips.length&&/^(Плата|Основная плата|Модуль коммутации|Датчик MPS)/.test(item.name))start=facing(chips[0]);
+   const go=source.stand?.(item);q('.openStand').hidden=!go;q('.openStand').onclick=()=>{dlg.close();go()};
    cut&&=capped;btn('cut').hidden=!capped;btn('cut').setAttribute('aria-pressed',String(cut));
    q('strong').textContent=item.name;
    for(const b of q('.parts').children){const on=b.item===item;b.setAttribute('aria-pressed',String(on));if(on)b.scrollIntoView({block:'nearest',inline:'center'})}
@@ -156,18 +158,20 @@
  }
 
  // ---------- Выбор детали на стенде
- window.partInspector=({canvas,scene,camera,root,list,mat,redraw})=>{
-  const host=canvas.parentElement,button=el('button','partsBtn','⧉ Детали'),pick=el('div','partPick'),name=el('b'),open=el('button','','Отдельно ⤢'),off=el('button','','✕');
+ window.partInspector=({canvas,scene,camera,root,list,mat,stand,redraw})=>{
+  const host=canvas.parentElement,button=el('button','partsBtn','⧉ Детали'),pick=el('div','partPick'),name=el('b'),open=el('button','','Отдельно ⤢'),full=el('button','','Стенд ↗'),off=el('button','','✕');
   button.type='button';button.title='Рассмотреть плату или деталь отдельно';off.ariaLabel='Снять выделение';pick.hidden=true;pick.setAttribute('role','status');pick.append(name,open,off);canvas.after(button,pick);
   const glow=new T.Group();glow.matrixWorldAutoUpdate=false;glow.name='Выделение';scene.add(glow);
   const paints=new Map(),ray=new T.Raycaster(),v=new T.Vector3();let chosen=null,tap=null,hold=0;
   const items=()=>list().filter(i=>i.objs.length);
-  const src={root,mat,redraw,items};
+  const src={root,mat,stand,redraw,items};
   const paint=planes=>{if(!paints.has(planes)){const m=new T.MeshBasicMaterial({color:0x2fb4ff,transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,toneMapped:false});if(planes){m.clippingPlanes=planes;m.clipIntersection=true}paints.set(planes,m)}return paints.get(planes)};
   const seen=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
   function clear(){glow.clear();chosen=null;pick.hidden=true;button.hidden=false;redraw()}
   function choose(item){
    glow.clear();chosen=item;name.textContent=item.name;pick.hidden=false;button.hidden=true;
+   const go=stand?.(item);if(go){full.onclick=go;open.before(full)}else full.remove();
+   open.textContent=go?'⤢':'Отдельно ⤢';open.ariaLabel=go?'Отдельно':null;
    // Второе касание двойного нажатия должно попасть в прибор, а не в появившуюся плашку.
    pick.style.pointerEvents='none';clearTimeout(hold);hold=setTimeout(()=>pick.style.pointerEvents='',400);
    for(const obj of item.objs)(function walk(o){

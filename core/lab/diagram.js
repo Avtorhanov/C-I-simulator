@@ -20,7 +20,7 @@ function drawPneumatic(el,id,s,labels=true){
  }
  function spring(x,y,z,w=24,k=6){let d='M'+x+' '+y;for(let i=0;i<k*2;i++)d+='L'+(x+(i%2?1:-1)*w)+' '+(y+(z-y)*(i+.5)/(2*k));d+='L'+x+' '+z;path(d,B,8);path(d,G,5)}
  function arrow(x,y,ang,c){if(s.paused)return;path('M-7 -6L1 0L-7 6',c,3,'none','transform="translate('+x+' '+y+') rotate('+ang+')"')}
- function node(x,y,w,t,v,c){rect(x,y,w,59,P,10,c);text(x+w/2,y+22,t,M,15);text(x+w/2,y+46,v,c,16)}
+ function node(x,y,w,t,v,c,to){a+='<g data-stand="'+to+'">';rect(x,y,w,59,P,10,c);text(x+w/2,y+22,t,M,15);text(x+w/2,y+46,v,c,16);a+='</g>'}
  function pressure(x,y,w,h,v,c){rect(x,y,w,h,B);a+='<g opacity="'+(.1+.45*Math.min(1,v/6))+'">';rect(x,y,w,h,c);a+='</g>'}
  if(id==='fr'){
   const d=fill?6+8*n:vent?-10*n:0,h=39+s.cmd*3;
@@ -140,9 +140,9 @@ function drawPneumatic(el,id,s,labels=true){
   pipe('M371 148V181',C,Math.abs(r.q2-r.ex1)>.01,8,r.q2-r.ex1<0?-1:1);
   pipe('M316 211H218V245',Y,Math.abs(r.q2-r.ex2)>.01,8,r.q2-r.ex2<0?-1:1);
   pipe('M65 78V273H155',A,r.qB>.02,9);pipe('M271 273H369V315',C,Math.abs(r.qB+r.qBy)>.01,10,r.qB<0?-1:1);
-  node(9,18,110,'ФР',b(r.pSup),A);node(160,18,112,'ASD',b(r.pPos),C);
-  node(312,90,119,'ESV · РСУ',sv(r.sovR),r.sovR.pass?C:R);node(312,181,119,'ESV · ПАЗ',sv(r.sovP),r.sovP.pass?C:R);
-  node(151,245,129,'AVB · OUT',b(r.pAct),C);node(310,313,121,'Привод',f(r.deg)+'°',C);
+  node(9,18,110,'ФР',b(r.pSup),A,'fr');node(160,18,112,'PG · ASD',b(r.pPos),C,'pos');
+  node(312,90,119,'ESV · РСУ',sv(r.sovR),r.sovR.pass?C:R,'sovR');node(312,181,119,'ESV · ПАЗ',sv(r.sovP),r.sovP.pass?C:R,'sovP');
+  node(151,245,129,'AVB · OUT',b(r.pAct),C,'booster');node(310,313,121,'Привод',f(r.deg)+'°',C,'act');
   text(207,121,'После РСУ',M,15);text(207,143,b(r.pMid));text(213,190,'SIG '+b(r.pSig),Y);
   if(r.qB<-.01)pipe('M212 308V354H170',R,true,8);
   text(72,344,r.diOpen?'ОТКР':r.diClosed?'ЗАКР':'ХОД',C);

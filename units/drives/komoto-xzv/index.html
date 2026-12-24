@@ -57,6 +57,7 @@
  </div>
  <div id="contacts" hidden><span id="closed"></span><span id="third" hidden></span><span id="opened"></span></div>
  <label class="fault">Неисправность<select id="fault"></select></label>
+ <label class="fault" id="inChainBox" hidden>Узел в цепи<select id="inChain"><option value="">Вся сборка</option><option value="fr">ФР</option><option value="booster">Бустер</option><option value="asd">ASD</option><option value="sov">ESV</option><option value="lsb">БКВ</option><option value="angle">Угловой</option></select></label>
  <div class="actions"><button id="hold">Пауза</button><button id="slow">×0,25</button><button id="reset">Сброс</button></div>
  <button id="practice">Начать практику →</button>
  <div id="task" role="status" hidden></div>
@@ -98,6 +99,7 @@
 <script src="../../../core/komoto/view3d.js"></script>
 <script src="../../../core/komoto/diagram.js"></script>
 <script src="../../../core/fullscreen.js"></script>
+<script src="../../../core/nest.js"></script>
 <script src="../../../core/komoto/ui.js"></script>
 <script src="../../../core/quick.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../../sw.js').catch(()=>{});</script>

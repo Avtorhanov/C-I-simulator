@@ -89,7 +89,10 @@ function refresh(force=false){
   for(const [j,key] of [[1,'ref'],[2,'trace']])$(key).setAttribute('d',s.hist.map((p,i)=>(i?'L':'M')+((p[0]-s.t+22)*15).toFixed(1)+' '+(80-70*(j===1?(p[1]-m[4])/(m[5]-m[4]):p[2]/end)).toFixed(1)).join(' '))
  }
 }
+// Стенд открыт поверх сборки (core/nest.js): возврат и смена узла идут через неё.
+const nest=(()=>{try{return frameElement?.ciNest||null}catch{return null}})();
 function navigate(next){
+ if(nest){next==='esd-ball-rp'?nest.close():next!==firstDevice&&nest.go(next);return}
  if(window!==parent&&document.body.hasAttribute('data-initial')){parent.location.hash=next;return}
  if(next==='esd-ball-rp'){location.href='../drives/esd-ball-rp/index.html';return}
  location.hash=next;
@@ -151,8 +154,20 @@ function init(){
   else{const E=Positioners.mount(dev),ps=[...$('math').querySelectorAll('p')];$('math').innerHTML=E.about+ps.at(-1).outerHTML}
  }
  for(const b of document.querySelectorAll('[data-v]'))b.onclick=()=>toView(b.dataset.v);
+ if(nest)fromNest();
  if(panelOnly){mode='hmi';$('views').hidden=true}
  solve(s,0);toView(mode)
+}
+// Начинаем с рабочей точки узла в сборке, установившийся режим.
+function fromNest(){
+ document.body.classList.add('nested');put('complex','← Сборка');
+ const b=document.querySelector('.back');b.textContent='Сборка';b.setAttribute('aria-label','Вернуться в сборку');b.onclick=e=>{e.preventDefault();nest.close()};
+ const v=nest.seed;if(!v)return;
+ if(v.view)mode=v.view;
+ if(id==='booster'&&v.bypass!=null){s.bypass=v.bypass;$('other').value=100*v.bypass}
+ s.cmd=+cl(v.cmd,m[4],m[5]).toFixed(2);$('drive').value=s.cmd;
+ const part=(s.cmd-m[4])/(m[5]-m[4]);
+ if(valve)s.x=part;else if(id==='asd'){s.x=part;s.p=1+3*part}else s.p=id==='sov'?(part?s.sup:0):s.cmd;
 }
 function tick(t){let dt=oldTime?Math.min(.2,(t-oldTime)/1000):0;oldTime=t;
  if(!document.hidden){if(!s.paused){step(dt*(s.slow?.25:1));if(id==='asd'){(engine()?.tick||tickPanel)();globalThis.Tutor?.update()}}

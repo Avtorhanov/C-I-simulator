@@ -36,7 +36,7 @@
   <div id="zoom"><button id="plus" aria-label="Приблизить">+</button><button id="minus" aria-label="Отдалить">−</button></div>
  </div>
  <div id="modes"><button data-mode="solid">Сборка</button><button data-mode="cut">Разрез</button><button data-mode="xray">Рентген</button><button data-mode="explode">Разнести</button></div>
- <div id="chain"></div><button id="kin" hidden>Показать механику</button><div id="parts" hidden aria-label="Узел"><button data-part="">Всё</button><button data-part="fr">ФР</button><button data-part="booster">Бустер</button><button data-part="asd">ASD</button><button data-part="sov">ESV</button><button data-part="lsb">БКВ</button><button data-part="angle">Угловой</button></div>
+ <div id="chain"></div><button id="kin" hidden>Показать механику</button><div id="parts" hidden aria-label="Узел"><button data-part="">Всё</button><button data-part="fr">ФР</button><button data-part="booster">Бустер</button><button data-part="asd">PG</button><button data-part="sov">ESV</button><button data-part="lsb">БКВ</button><button data-part="angle">Угловой</button></div>
  <button id="pilot" hidden>Пилот · подать</button>
  <div id="routeInfo"></div><div id="legend" hidden>Синий · воздух　 Зелёный · среда</div>
 </section>
@@ -58,6 +58,7 @@
  </div>
  <div id="contacts" hidden><span id="closed"></span><span id="third" hidden></span><span id="opened"></span></div>
  <label class="fault">Неисправность<select id="fault"></select></label>
+ <label class="fault" id="inChainBox">Узел в цепи<select id="inChain"><option value="">Вся сборка</option><option value="fr">ФР</option><option value="booster">Бустер</option><option value="asd">Позиционер PG</option><option value="sov">ESV</option><option value="lsb">БКВ</option><option value="angle">Угловой</option></select></label>
  <div class="actions"><button id="hold">Пауза</button><button id="slow">×0,25</button><button id="reset">Сброс</button></div>
  <button id="practice">Начать практику →</button>
  <div id="task" role="status" hidden></div>
@@ -79,6 +80,7 @@
 <dialog id="help"><form method="dialog"><button aria-label="Закрыть">×</button></form>
 <h2>Как устроена модель</h2>
 <p>Поверните сборку пальцем. Для увеличения сведите или разведите два пальца. Двойное касание вентиля воздуха, маховика ФР или винта байпаса бустера прокручивает их до упора и обратно, модель следует за рукояткой. Двойное касание в другом месте возвращает исходный ракурс. В разрезе часть обвязки скрыта. Бирюзовые штрихи показывают среду в трубе, голубые — воздух в трубках, облачка — сброс в атмосферу. Скорость частиц условная. Вид 2D показывает механизм условно.</p>
+<p>Кнопки ФР, Бустер, PG (позиционер Power-Genex ASD-5000), ESV и Кран открывают полный стенд узла: все режимы, настройки и отказы. То же делает «Стенд ↗» после касания детали в 3D и касание блока на схеме. Уставка узла берётся из сборки. Сборка в это время стоит, кнопка «Сборка» или «Назад» возвращает в ту же точку. Изменения на стенде узла в сборку не переносятся. «Узел в цепи» в настройках стенда показывает узел с давлениями самой сборки.</p>
 <p>Учебная цепь из версии 0.9.0. Количество соленоидов, разводка, тип возврата и назначение третьего датчика требуют проверки по схеме конкретного узла.</p><div id="math"></div>
 <p>Питание, интервалы давлений, постоянные времени и закрытие пружиной заданы для упражнения. Размеры и внутренняя конструкция показаны приближённо. Исполнения, установленные на объекте, требуют проверки по паспортам. Тренажёр не предназначен для настройки оборудования и не заменяет РЭ производителя.</p>
 <h3>Фото и документация</h3><div id="refs"></div>
@@ -99,6 +101,7 @@
 <script src="../../../core/komoto/view3d.js"></script>
 <script src="../../../core/komoto/diagram.js"></script>
 <script src="../../../core/fullscreen.js"></script>
+<script src="../../../core/nest.js"></script>
 <script src="../../../core/komoto/ui.js"></script>
 <script src="../../../core/compact.js"></script>
 <script src="../../../core/quick.js"></script>
