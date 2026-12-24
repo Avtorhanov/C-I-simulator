@@ -9,7 +9,7 @@ const files = [
   ...['style.css','three.r170.js','kit.js','pcb.js','flow.js','esd-model.js','esd.js','model.js','diagram.js','view3d.js','ui.js'].map(x=>'core/komoto/'+x),
   ...['komoto-lv','komoto-xzv','esd-ball-rp'].map(id=>'units/drives/'+id+'/index.html'),
   'units/instruments/index.html', 'units/level/index.html', 'units/level/3051l.html',
-  ...['model.js','echo.js','parts5300.js','parts.js','tek-menu.js','lessons.js','ui.js','style.css'].map(x=>'core/level/'+x), 'core/course.js', 'core/course.css',
+  ...['model.js','echo.js','tank.js','parts5300.js','parts.js','tek-menu.js','lessons.js','ui.js','style.css'].map(x=>'core/level/'+x), 'core/course.js', 'core/course.css',
   ...['style.css','model.js','cell.js','shell.js','view.js','ui.js','bodies/common.js','bodies/manifold.js','units/manifold.js',...['CD','CFA','CFC','CFP'].flatMap(k=>['bodies/'+k+'.js','units/'+k+'.js'])].map(x=>'core/instruments/'+x),
   'units/lab/index.html','core/dock.css','core/compact.css','core/compact.js',
   ...['castings.js','routes.js','model.js','diagram.js','hmi.js','panels.js','tutor.js','main.js','lab.css'].map(x=>'core/lab/'+x),

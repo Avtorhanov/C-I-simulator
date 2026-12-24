@@ -21,7 +21,8 @@
 <div class="rail" id="mounts" role="group" aria-label="Исполнение прибора"><button data-a="mount:rod">Стержень</button><button data-a="mount:chamber">Камера</button><button data-a="mount:rope">Трос</button><button data-a="mount:coax">Коаксиал</button></div>
 <div id="scene"><div id="view"></div><div class="tag" id="tag"></div><div id="readout"></div><button id="wide" aria-label="На весь экран">⛶</button></div>
 <div class="modeRail" id="tools" role="group" aria-label="Режимы просмотра"></div>
-<div id="panel"><div class="measure"><span>Уровень продукта</span><b id="val"></b></div><div class="ctrl"><button id="sub" aria-label="Уменьшить">−</button><input id="slider" type="range" min="0" max="2.95" step="0.05" aria-label="Уровень продукта"><button id="add" aria-label="Увеличить">+</button></div></div><p class="hint" id="mountNote"></p></section>
+<div id="panel"><div class="measure"><span>Уровень продукта</span><b id="val"></b></div><div class="ctrl"><button id="sub" aria-label="Уменьшить">−</button><input id="slider" type="range" min="0" max="2.95" step="0.05" aria-label="Уровень продукта"><button id="add" aria-label="Увеличить">+</button></div></div>
+<div id="valves" role="group" aria-label="Отсечные вентили камеры" hidden><button data-a="valve:low"></button><button data-a="valve:up"></button><p id="valveNote" role="status"></p></div><p class="hint" id="mountNote"></p></section>
 <div id="side">
 <section><div class="reads"><div>Уровень<b id="vLevel"></b></div><div>Дальность<b id="vDist"></b></div><div>Эхо<b id="vSig"></b></div><div>Ток<b id="vAmp"></b></div></div><p id="state" role="status"></p></section>
 <section id="device"></section>
@@ -37,6 +38,7 @@
 <script src="../../core/level/model.js"></script>
 <script src="../../core/level/tek-menu.js"></script>
 <script src="../../core/level/echo.js"></script>
+<script src="../../core/level/tank.js"></script>
 <script src="../../core/level/parts5300.js"></script>
 <script src="../../core/level/parts.js"></script>
 <script src="../../core/communicators/view.js"></script>

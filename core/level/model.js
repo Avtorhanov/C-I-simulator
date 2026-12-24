@@ -41,8 +41,31 @@ const LevelModel = (() => {
   // В камере 4 и 20 мА стоят на вводах: 0,3 и 2,5 м
   function setMount(a, k) {
     a.mount = k;
+    a.cl = a.level;
+    a.valves = { low: { open: true, u: 1 }, up: { open: true, u: 1 } };
     Object.assign(a, k === 'chamber' ? { l: 0.3, h: 2.5, hold: 0.35 } : { l: 0.2, h: 2.6, hold: 0 });
     a.r = analyse(a);
+  }
+  /*
+  Отсечные вентили камеры. Уровень в камере a.cl следует за ёмкостью, только когда открыты оба: продукт идёт через нижний,
+  газ через верхний. Закрыт любой — уровень заперт: сжатие газа над продуктом не считаем. Ход 1,2 с и время выравнивания 0,5 с учебные.
+  */
+  const STROKE = 1.2,
+    EQUAL = 0.5;
+  function setValve(a, k, open, instant = false) {
+    const v = a.valves[k];
+    v.open = open;
+    if (instant) v.u = open ? 1 : 0;
+  }
+  const locked = (a) => a.mount === 'chamber' && !(a.valves.low.open && a.valves.up.open);
+  // Уровень на зонде: в камере или в ёмкости
+  const seen = (a) => (a.mount === 'chamber' ? a.cl : a.level);
+  function stepValves(a, dt) {
+    if (a.mount !== 'chamber') return;
+    for (const v of Object.values(a.valves)) v.u = v.open ? Math.min(1, v.u + dt / STROKE) : Math.max(0, v.u - dt / STROKE);
+    const gap = a.level - a.cl,
+      pass = Math.min(a.valves.low.u, a.valves.up.u);
+    if (gap && pass) a.cl = Math.abs(gap) < 1e-4 ? a.level : a.cl + gap * (1 - Math.exp((-dt * pass) / EQUAL));
   }
   function init(kind = '5300') {
     const tek = kind === 'tekflex';
@@ -58,6 +81,8 @@ const LevelModel = (() => {
       t: 0,
       // Стенд
       level: 1.4,
+      cl: 1.4,
+      valves: { low: { open: true, u: 1 }, up: { open: true, u: 1 } },
       mount: 'rod',
       product: 'water',
       fault: 'ok',
@@ -100,15 +125,15 @@ const LevelModel = (() => {
       off = a.shift + a.cd;
     const masked = (d) => a.filter.mask.some((x) => Math.abs(x - d) < 0.06);
     // Коаксиальный зонд не видит предметы снаружи трубы (РЭ, табл. выбора зонда, §2.5)
-    if (a.obstacle && a.mount !== 'coax' && a.obstacle.d < H - a.level)
+    if (a.obstacle && a.mount !== 'coax' && a.obstacle.d < H - seen(a))
       list.push({ k: 'false', d: a.obstacle.d + off, mv: masked(a.obstacle.d + off) ? 60 : a.obstacle.mv });
-    const d = H - a.level;
+    const d = H - seen(a);
     if (d < L) list.push({ k: 'surface', d: d + off, mv: amp(products[a.product].eps, d) * (masked(d + off) ? 0.1 : 1) });
     // Конец стержня виден под слабым отражателем и в пустом резервуаре
-    const seen = d < L ? 1 - refl(products[a.product].eps) ** 2 : 1,
+    const share = d < L ? 1 - refl(products[a.product].eps) ** 2 : 1,
       slow = d < L ? Math.sqrt(products[a.product].eps) : 1,
       end = d < L ? d + (L - d) * slow : L;
-    if (end < 4.4) list.push({ k: 'end', d: end + off, mv: -3000 * seen * Math.exp(-0.1 * end) });
+    if (end < 4.4) list.push({ k: 'end', d: end + off, mv: -3000 * share * Math.exp(-0.1 * end) });
     return list;
   }
   // Порог на дальности d: общий и, после обучения, поднятый над помехами
@@ -119,8 +144,8 @@ const LevelModel = (() => {
     if (a.noProbe) return { status: 'probe', list };
     const hit = list.find((p) => p.mv > 0 && p.d >= a.hold && p.mv > threshold(a, p.d));
     if (hit) return { status: 'ok', hit, d: hit.d, list };
-    if (H - a.level >= L) return { status: 'empty', d: L + a.shift + a.cd, list };
-    if (H - a.level + a.shift + a.cd < a.hold) return { status: 'full', d: a.hold, list };
+    if (H - seen(a) >= L) return { status: 'empty', d: L + a.shift + a.cd, list };
+    if (H - seen(a) + a.shift + a.cd < a.hold) return { status: 'full', d: a.hold, list };
     return { status: 'lost', list };
   }
   const levelOf = (a, d) => (a.kind === 'tekflex' ? a.L - (d + a.base) : a.H - d);
@@ -136,6 +161,7 @@ const LevelModel = (() => {
     return clamp(4 + 16 * pct(a), m.lo, m.hi);
   }
   function step(a, dt) {
+    stepValves(a, dt);
     a.r = analyse(a);
     a.t += dt;
     if (!valid(a.r)) return;
@@ -193,6 +219,6 @@ const LevelModel = (() => {
   }
   const codes = { ok: 0, empty: 0, full: 0, probe: 3, lost: 22 };
   const code = (a) => codes[(a.r || analyse(a)).status];
-  return { H, L, init, advance, analyse, peaks, threshold, amp, refl, pct, output, limits, products, ranges, faults, mounts, setMount, setFault, learn, teach, setRange, curve, code, levelOf, log, clamp };
+  return { H, L, init, advance, analyse, peaks, threshold, amp, refl, pct, output, limits, products, ranges, faults, mounts, setMount, setValve, locked, seen, setFault, learn, teach, setRange, curve, code, levelOf, log, clamp };
 })();
 if (typeof module !== 'undefined') module.exports = LevelModel;

@@ -805,7 +805,7 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
   }
   builders.forEach((build, n) => {
     lab = labs[(base ? 2 : 0) + n];
-    lab.info = build({ T, M, G, mm, V, add, disc, box, lathe, bolts, tube, mount, kit, textPlate, whole, ownCut, parts: ((own) => () => own.parts)(lab), group: lab.machine, last: () => lab.parts.at(-1) });
+    lab.info = build({ T, M, G, mm, V, add, disc, box, lathe, bolts, tube, mount, kit, textPlate, whole, ownCut, cam, canvas, parts: ((own) => () => own.parts)(lab), group: lab.machine, last: () => lab.parts.at(-1) });
   });
   let which = -1,
     dirty = true,

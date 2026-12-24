@@ -4,6 +4,52 @@ const LevelParts = (() => {
   const BOT = -200,
     SCALE = 100, // мм сцены на метр
     TOP = BOT + 300; // привалочная плоскость фланца
+  // Меши продукта: боковая поверхность и зеркало. Форму считает LevelTank.fill
+  function product({ T, add, mm }, liquidM, topM) {
+    const geo = ({ pos, idx }) => {
+        const g = new T.BufferGeometry();
+        g.setAttribute('position', new T.Float32BufferAttribute(pos.map(mm), 3));
+        g.setIndex(idx);
+        g.computeVertexNormals();
+        return g;
+      },
+      // Участки склеены в один меш, нормали каждого посчитаны отдельно
+      join = (list) => {
+        const pos = [], nor = [], idx = [];
+        for (const q of list) {
+          const g = geo(q), n = pos.length / 3;
+          for (const v of g.attributes.position.array) pos.push(v);
+          for (const v of g.attributes.normal.array) nor.push(v);
+          for (const i of q.idx) idx.push(i + n);
+        }
+        const g = new T.BufferGeometry();
+        g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+        g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+        g.setIndex(idx);
+        return g;
+      },
+      // Объект геометрии прежний: подсветка выбранной детали держит ссылку на него
+      swap = (o, g) => {
+        o.geometry.dispose();
+        o.geometry.copy(g);
+        o.geometry.computeBoundingSphere();
+      },
+      at = [0, BOT, 0],
+      body = add('Продукт', new T.BufferGeometry(), liquidM, at),
+      top = add('Поверхность продукта', new T.BufferGeometry(), topM, at);
+    body.renderOrder = 1;
+    top.renderOrder = 2;
+    return {
+      set(f) {
+        swap(body, join(f.body));
+        swap(top, geo(f.top));
+      },
+      put(o, q) {
+        o.userData.y = mm(BOT);
+        swap(o, geo(q));
+      },
+    };
+  }
   function build(kind) {
     const tek = kind === 'tekflex';
     if (!tek && typeof Level5300 !== 'undefined') return Level5300.build;
@@ -19,12 +65,12 @@ const LevelParts = (() => {
         gold = M.brass();
       shellM.side = T.DoubleSide;
       // Резервуар с вырезом к камере
-      const from = 0.37 + 1.16,
-        len = Math.PI * 2 - 2.32,
-        wall = [
-          [0, BOT - 34], [60, BOT - 28], [96, BOT - 8], [104, BOT + 16], [104, TOP - 62], [96, TOP - 42], [60, TOP - 30], [24, TOP - 27],
-          [24, TOP - 31], [59, TOP - 34], [93, TOP - 45], [100, TOP - 63], [100, BOT + 17], [93, BOT - 5], [59, BOT - 24], [0, BOT - 30],
-        ];
+      const { FACE, OPEN, tank, fill } = LevelTank,
+        form = tank(20, 24),
+        AZ = 0.42, // середина выреза: четверть разреза целиком попадает в него
+        from = AZ + OPEN,
+        len = Math.PI * 2 - 2 * OPEN,
+        wall = form.wall.map(([r, y]) => [r, BOT + y]);
       add('Резервуар', G.lathe(wall.map(([x, y]) => [mm(x), mm(y)]), 72, { phi0: from, phiLen: len }), shellM, [0, 0, 0], 'y', [0, 0, 0], true);
       const face = new T.Shape(wall.map(([x, y]) => new T.Vector2(mm(x), mm(y)))),
         cutM = new T.MeshStandardMaterial({ color: 0xc75440, roughness: 0.55, side: T.DoubleSide });
@@ -34,14 +80,13 @@ const LevelParts = (() => {
         disc('Опора резервуара', dark, [x, BOT - 32, z], 6, 40, 'y');
         disc('Пята опоры', dark, [x, BOT - 53, z], 12, 4, 'y');
       }
-      // Продукт: единичный цилиндр растягивается по уровню
+      // Продукт
       const liquidM = new T.MeshStandardMaterial({ color: 0x2f8fe0, transparent: true, opacity: 0.6, roughness: 0.12, metalness: 0, depthWrite: false }),
-        liquid = add('Продукт', new T.CylinderGeometry(mm(99), mm(99), 1, 64), liquidM, [0, 0, 0]),
         topM = new T.MeshStandardMaterial({ color: 0x9bd4ff, transparent: true, opacity: 0.75, roughness: 0.08, side: T.DoubleSide }),
-        surface = add('Поверхность продукта', new T.CircleGeometry(mm(99), 64), topM, [0, 0, 0], 'z');
-      surface.rotation.set(-Math.PI / 2, 0, 0);
+        body = product(c, liquidM, topM);
       // Патрубок и фланцы
-      disc('Патрубок', steel, [0, TOP - 22, 0], 24, 24, 'y', [0, 0, 0], false, 20);
+      const pipe = FACE - 11 - form.lip;
+      disc('Патрубок', steel, [0, TOP - 11 - pipe / 2, 0], 24, pipe, 'y', [0, 0, 0], false, 20);
       disc('Фланец резервуара', steel, [0, TOP - 6, 0], 46, 11, 'y', [0, 0, 0], false, 20);
       const up = [0, 46, 0];
       disc('Прокладка', black, [0, TOP - 0.2, 0], 33, 1.4, 'y', [0, 14, 0], false, 12);
@@ -104,7 +149,9 @@ const LevelParts = (() => {
       disc('Рамка индикатора', M.plastic({ color: 0x14181b }), [0, HY, 33], 31, 9, 'z', lcdAt, true);
       const lcd = textPlate([0, HY + (tek ? 7 : 0), 38], 42, tek ? 20 : 25, lcdAt, true);
       if (tek) for (let j = 0; j < 4; j++) disc('Кнопка индикатора', dark, [-16.5 + j * 11, HY - 13, 38.6], 4, 2, 'z', lcdAt);
-      let color = '';
+      let color = '',
+        filled = '',
+        cutaway = false;
       return {
         height: 0.6, center: -0.018, spread: 1.26, rise: 0.055, side: -1,
         azimuth: (st) => (st.explode ? 0.62 : 0.37),
@@ -114,12 +161,14 @@ const LevelParts = (() => {
           ['Зонд', 0, TOP - 90, 0, rod],
           ['Конец зонда', 0, BOT + 12, 0, rod],
         ],
+        modes: (st) => (cutaway = st.cut),
         key: (s) => [s.level.toFixed(3), s.product, !!s.obstacle, s.noProbe, s.view, s.r?.status, s.pulse ? performance.now() : 0].join(),
         update(s) {
-          const top = Math.max(0.02, s.level) * SCALE;
-          liquid.scale.y = mm(top + 14);
-          liquid.userData.y = mm(BOT - 14 + (top + 14) / 2);
-          surface.userData.y = mm(BOT + top);
+          const size = s.level.toFixed(3) + cutaway;
+          if (size !== filled) {
+            filled = size;
+            body.set(fill(form, s.level * SCALE, { az: AZ, side: -1, cut: cutaway }));
+          }
           if (color !== s.product) {
             color = s.product;
             liquidM.color.set({ water: 0x2f8fe0, acid: 0x53c9b2, oil: 0xb9791c }[color]);
@@ -144,5 +193,5 @@ const LevelParts = (() => {
       };
     };
   }
-  return { build };
+  return { build, product };
 })();
