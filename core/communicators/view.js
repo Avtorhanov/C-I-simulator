@@ -36,7 +36,7 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
   scene.add(new T.HemisphereLight(0xd2e7ff, 0xa8bdd8, 0.6));
   const mm = (x) => x * 0.001,
     V = (p) => p.map(mm),
-    rot = { y: [0, 0, 0], x: [0, 0, -Math.PI / 2], z: [Math.PI / 2, 0, 0] };
+    rot = { r: [0, Math.PI / 2, 0], l: [0, -Math.PI / 2, 0], nz: [-Math.PI / 2, 0, 0], y: [0, 0, 0], x: [0, 0, -Math.PI / 2], z: [Math.PI / 2, 0, 0] };
   const green = M.paint({ color: 0x168958 }),
     dark = M.steelDark(),
     metal = M.steel(),
@@ -316,8 +316,11 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     }
   }
   disc('Бобышка', metal, [0, 36, 0], 19, 21, 'y', undefined, true, 5);
-  disc('Штуцер', silver, [0, 56, 0], 13, 22, 'y', [0, 4, 0], false, 4);
-  disc('Шестигранник', metal, [0, 73, 0], 22, 19, 'y', [0, 5, 0], true, 4, 6);
+  const bare = [disc('Штуцер', silver, [0, 56, 0], 13, 22, 'y', [0, 4, 0], false, 4)];
+  const upper = lab.parts.length;
+  bare.push(disc('Шестигранник', metal, [0, 73, 0], 22, 19, 'y', [0, 5, 0], true, 4, 6));
+  // С блоком штуцер датчика показан с гнездом под резьбу блока.
+  const socket = disc('Шестигранник', metal, [0, 73, 0], 22, 19, 'y', [0, 5, 0], true, 10.5, 6);
   lathe(
     'Модуль сенсора',
     silver,
@@ -424,24 +427,54 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
   const lcd = textPlate([0, HY, 48.2], 51, 27, display, true);
   lab.parts.at(-1).obj.material.clippingPlanes = headCut.planes;
   const call = ['ЖКИ', 0, 203, 48, display];
+  // Вентильный блок Rosemount 306 между трубой и датчиком. Размеры и места вентилей: 00813-0100-4733 NB, с. 3, 24, 25.
+  const raised = new Set(lab.parts.slice(upper)),
+    block = Manifold306({ T, M, G, mm, V, lab, add, disc, cut: headCut, socket });
+  let mf = 0;
+  const seat306 = (n) => {
+    mf = n;
+    bare.forEach((o) => (o.visible = !(o.userData.hidden = !!n)));
+    const H = block.show(n);
+    const info = lab0.info;
+    info.height = 0.322 + H * 0.001;
+    info.center = 0.096 + H * 0.0005;
+    info.calls = [
+      [call[0], 0, 203 + H, 48, display],
+      ['Клеммы', -30, 158 + H, -30, [0, U, -46], true],
+      ['Сенсор', 0, 97 + H, 14, [0, 50, 0]],
+      ...(n ? block.calls(n) : [['Штуцер', 0, 60, 8, [0, 4, 0]]]),
+    ];
+    info.poses.forEach((q) => (q.y = 0.181 + H * 0.001));
+    info.lift = H * 0.001;
+  };
+  const lab0 = lab;
   lab.info = {
     height: 0.322, center: 0.096, spread: 1.36, rise: 0.05, side: -1,
     azimuth: (st) => (st.explode ? 0.8 : st.cut ? 0.9 : 0.37),
-    calls: [call, ['Клеммы', -30, 158, -30, [0, U, -46], true], ['Сенсор', 0, 97, 14, [0, 50, 0]], ['Штуцер', 0, 60, 8, [0, 4, 0]]],
+    calls: [],
+    lift: 0,
     callName: (name, st) => (st.cut && name === 'ЖКИ' ? 'Плата' : name),
     modes(st) {
       headCut.set(st.cut ? [[-1, 0, 0, 1e-4]] : null);
-      call[3] = st.cut ? 16 : 48;
+      lab0.info.calls[0][3] = st.cut ? 16 : 48;
     },
     off: () => headCut.set(null),
-    miss: (p) => p.y < 120,
+    miss: (p) => p.y < 120 + lab0.info.lift * 1000,
+    fit(s) {
+      if (s.mf === mf) return false;
+      seat306(s.mf);
+      return true;
+    },
+    shift: (p) => (raised.has(p) ? lab0.info.lift : 0),
     poses: [{ x: 0, y: 0.181, z: 0, az: 0.8, ph: 1.4, rad: 0.33 }, { x: 0, y: 0.181, z: 0, az: 2.35, ph: 1.4, rad: 0.33 }],
-    key: (s) => s.pv.toFixed(0) + s.u,
+    key: (s) => s.pv.toFixed(0) + s.u + (s.mf ? [s.mf, s.iso, s.bleed, s.pc.toFixed(0), s.p] : ''),
     update(s) {
       const u = { bar: 1e5, kPa: 1000, MPa: 1e6 }[s.u];
-      return lcd((s.pv / u).toFixed(s.u === 'MPa' ? 3 : 2), s.u);
+      if (s.mf) block.update(s);
+      return lcd((s.pv / u).toFixed(s.u === 'MPa' ? 3 : 2), s.u) || !!s.mf;
     },
   };
+  seat306(0);
   // Generic single-acting valve. Seat datum 0 mm, stem, plate and plug coupled.
   lab = labs[1];
   for (let n of [-1, 1]) {
@@ -975,6 +1008,7 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     // Сцена сама сообщает о смене исполнения: кадр ставится заново
     if (labs[which].info.fit?.(s)) {
       inspector.clear();
+      modes();
       camera();
       last = '';
     }

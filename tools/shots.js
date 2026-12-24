@@ -1,5 +1,5 @@
 // Снимки стенда «Приборы» для проверки глазами:
-//   node tools/shots.js CFA out.png solid cut:main cut:valves cell xray explode two [--open=b1,eq] [--q=50] [--az=.3 --el=.2 --zoom=2 --dy=0] [--size=430x560] [--opt=skew]
+//   node tools/shots.js CFA out.png solid cut:main cut:valves cell xray explode two [--open=b1,eq] [--q=50] [--az=.3 --el=.2 --zoom=2 --dy=0] [--size=430x560] [--opt=skew] [--mf=t3|w3|h4|w5|g5]
 // Кадры склеиваются в одну картинку. Ошибки консоли печатаются.
 const {chromium}=require('playwright'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const root=path.join(__dirname,'..'),args=process.argv.slice(2),flags=Object.fromEntries(args.filter(a=>a.startsWith('--')).map(a=>a.slice(2).split('='))),[k,out,...views]=args.filter(a=>!a.startsWith('--'));
@@ -15,6 +15,7 @@ server.listen(0,'127.0.0.1',async()=>{
  await page.addStyleTag({content:`#stage{position:fixed!important;left:0;top:0;width:${w}px!important;height:${h}px!important;z-index:99;background:#24415f}body>*:not(main),header,#bar,.topbar{visibility:hidden}#stage,#stage *{visibility:visible}#stage [hidden]{display:none!important}.zoom{display:none!important}`});
  if(flags.q)await page.evaluate(v=>{const d=document.querySelector('#drive');d.value=v;d.dispatchEvent(new Event('input'))},flags.q);
  if(flags.opt)await page.evaluate(v=>{const d=document.querySelector('#opt');d.value=v;d.dispatchEvent(new Event('change'))},flags.opt);
+ if(flags.mf)await page.evaluate(v=>{const d=document.querySelector('#mf');d.value=v;d.dispatchEvent(new Event('change'))},flags.mf);
  if(flags.fault)await page.selectOption('#fault',flags.fault,{force:true}).catch(e=>console.log(e.message));
  for(const v of (flags.open||'').split(',').filter(Boolean))await page.evaluate(id=>document.getElementById(id).click(),v);
  const files=[];

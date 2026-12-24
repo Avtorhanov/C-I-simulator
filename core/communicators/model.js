@@ -56,6 +56,11 @@ const HartModel = (() => {
         : {
             // span — погрешность наклона сенсора; sg и bias — подстройка; low — нижняя точка подстройки
             p: 5e5,
+            // Блок Rosemount 306: mf — число вентилей, 0 — датчик стоит прямо на трубе; pc — давление в камере датчика
+            mf: 0,
+            iso: true,
+            bleed: false,
+            pc: 5e5,
             pv: 5e5,
             bias: 0,
             span: 1,
@@ -76,7 +81,21 @@ const HartModel = (() => {
     a.events.unshift(t);
     a.events.length = Math.min(25, a.events.length);
   };
-  const sensor = (a) => (a.p + (a.fault ? 25000 : 0)) * a.span,
+  // Что видит сенсор: давление трубы или камеры за входным вентилем
+  const felt = (a) => (a.mf ? a.pc : a.p);
+  function fit(a, n) {
+    Object.assign(a, { mf: n, iso: true, bleed: false, pc: a.p });
+  }
+  // Обмен камеры с трубой и атмосферой. Дренажный винт на одновентильном блоке сбрасывает медленнее.
+  function chamber(a, dt) {
+    const k = a.iso ? 60 : 0,
+      b = a.bleed ? (a.mf === 1 ? 4 : 12) : 0;
+    if (!(k + b)) return;
+    a.pc = approach(a.pc, (k * a.p) / (k + b), 1 / (k + b), dt);
+    if (!k && a.pc < 1) a.pc = 0;
+    if (!b && Math.abs(a.pc - a.p) < 1) a.pc = a.p;
+  }
+  const sensor = (a) => (felt(a) + (a.fault ? 25000 : 0)) * a.span,
     raw = (a) => sensor(a) * a.sg + a.bias,
     pct = (a) => (a.pv - a.l) / (a.h - a.l),
     output = (a) => a.fix ?? clamp(4 + 16 * pct(a), 3.9, 20.8),
@@ -117,6 +136,7 @@ const HartModel = (() => {
   }
   function step(a, dt) {
     if (!a.i) {
+      if (a.mf) chamber(a, dt);
       a.pv = approach(a.pv, raw(a), a.d, dt);
       return;
     }
@@ -176,6 +196,6 @@ const HartModel = (() => {
       seconds -= dt;
     }
   }
-  return { init, advance, sensor, lowerTrim, upperTrim, amps, analogTrim, raw, pct, output, pos, clamp, log, L, eq, ps };
+  return { init, fit, felt, advance, sensor, lowerTrim, upperTrim, amps, analogTrim, raw, pct, output, pos, clamp, log, L, eq, ps };
 })();
 if (typeof module !== 'undefined') module.exports = HartModel;

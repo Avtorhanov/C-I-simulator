@@ -460,7 +460,7 @@ function makeRose(canvas,onPick){
    vessel(off);
  }
  // ---------- Набор для узлов core/instruments/units/*.js. Описание: docs/pribory-uzel.md
- const opened=(s,type,i)=>type==='equal'?s.eq:type==='vent'?s.vent[i]:!s.block[i];
+ const opened=(s,type,i)=>type==='equal'?s.eq:type==='equal0'?s.e[0]:type==='equal1'?s.e[1]:type==='mid'?s.mv:type==='vent'?s.vent[i]:!s.block[i];
  function body(key,set){
   const [n,len,blob]=RoseBodies[set||k][key],raw=Uint8Array.from(atob(blob),v=>v.charCodeAt(0)).buffer;
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(Float32Array.from(new Int16Array(raw,0,n*3),v=>v/50),3));
@@ -489,7 +489,7 @@ function makeRose(canvas,onPick){
  /* Запорный вентиль целиком: корпус с сальником, накидная гайка, кольцо, шпиндель с конусом, рукоятка.
   * at — центр седла, dir — ось наружу, face — от седла до грани корпуса, long — вылет рукоятки от грани. */
  function needleValve({at,dir,face,type,i=0,ring='blue',long=62,grip=62,name,off=[0,0,0],spin=0}){
-  const Y=new T.Vector3(...dir).normalize(),far=Y.clone().multiplyScalar(face).add(new T.Vector3(...at)).toArray(),note=type;
+  const Y=new T.Vector3(...dir).normalize(),far=Y.clone().multiplyScalar(face).add(new T.Vector3(...at)).toArray(),note=type.startsWith('equal')?'equal':type==='mid'?'vent':type;
   const title=name||(type==='equal'?'Уравнительный вентиль':'Запорный вентиль'),add=(n,g,m,p,shell)=>{const q=placed(n,g,m,p,dir,off,shell,spin);q.userData.note=note;return q};
   add(title,body('bonnet','common'),metal,far,true);
   add('Гайка сальника',body('gland','common'),glandMat,far,true);
@@ -531,10 +531,10 @@ function makeRose(canvas,onPick){
  const inspector=partInspector({canvas,scene,camera,root:()=>root,redraw(){dirty=true},mat:m=>parts.find(p=>p.obj===m)?.mat,list(){
   return MachineKit.partList(parts.map(p=>p.obj).filter(obj=>obj.name&&!HIDE.test(obj.name)&&!obj.userData.fault&&!obj.userData.gas&&!(obj.userData.stroke&&!U)));
  }});
- function build(key){
+ function build(key,unit){
   inspector.clear();
   root.traverse(o=>{if(!o.geometry)return;o.geometry.dispose();if(o.parent?.isGroup&&!parts.some(p=>p.obj===o))for(const m of [].concat(o.material)){if(m.map){m.map.dispose();m.dispose()}}});pulses?.mesh.dispose();for(const t of ticks)t.dispose?.();for(const n of Object.values(nodes))n.dispose();root.clear();
-  k=key;U=globalThis.RoseUnits?.[k]||null;cut=null;ticks=[];nodes={};parts=[];points=[];pulses=null;water=null;last=null;explode=0;spread.set(0);pivot.set(0);home=root;
+  k=key;U=unit||globalThis.RoseUnits?.[k]||null;cut=null;ticks=[];nodes={};parts=[];points=[];pulses=null;water=null;last=null;explode=0;spread.set(0);pivot.set(0);home=root;
   ({top,bottom,width,center=0}=U?U.frame:{top:255,bottom:-120,width:465,center:-120});
   arrows=[];flex=[];lastBow=undefined;lastStamp='';
   head();lower();flex.forEach(f=>f(0));lastBow=0;

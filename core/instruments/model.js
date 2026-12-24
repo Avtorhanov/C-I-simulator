@@ -51,14 +51,23 @@ const Rose = (()=>{
  function valve(s,type,i){
   if(type==='equal'){
    if(!manifold(s.k))return;
-   s.pressure=ports(s);s.eq=!s.eq;s.dynamic=[true,true];
+   s.pressure=ports(s);
+   if(s.gas){if(![0,1].includes(i??=0))return;s.e[i]=!s.e[i];s.eq=s.e[0]&&s.e[1]}else s.eq=!s.eq;
+   s.dynamic=[true,true];
    return;
   }
+  // Дренаж полости между двумя уравнительными, только у газового блока.
+  if(type==='mid'){if(!s.gas)return;s.pressure=ports(s);s.mv=!s.mv;s.dynamic=[true,true];return}
   if(![0,1].includes(i)||!['vent','block'].includes(type))return;
   if((type==='block'&&!manifold(s.k))||(s.k==='L'&&i===0))return;
   s.pressure=ports(s);
   s[type][i]=!s[type][i];
   s.dynamic[i]=true;
+ }
+ // Выбор вентильного блока. gas: два уравнительных с дренажом между ними. Вентили встают в рабочее положение.
+ function fit(s,id,gas=false){
+  if(!manifold(s.k))return s;
+  return Object.assign(s,{mf:id||'',gas,e:[false,false],mv:false,mid:receiver,eq:false,vent:[false,false],block:[false,false],dynamic:[false,false],pressure:source(s)});
  }
  function fault(s,f){
   s.pressure=ports(s);
@@ -77,7 +86,17 @@ const Rose = (()=>{
    const next=s.pressure[i]+(target-s.pressure[i])*-Math.expm1(-.001*sum/(equal?2:1));
    s.pressure[i]=Math.abs(next-target)<.01?target:next;
    if(equal)s.pressure[1]=s.pressure[0];
-   else if(!v&&!s.eq&&s.pressure[i]===target)s.dynamic[i]=false;
+   else if(!v&&!s.eq&&!(s.gas&&(s.e[i]||s.mv))&&s.pressure[i]===target)s.dynamic[i]=false;
+  }
+  if(s.gas){
+   // Полость между уравнительными: каждый открытый вентиль выравнивает её со своей камерой, дренаж сбрасывает.
+   for(const i of [0,1])if(s.e[i]){
+    const mean=(s.pressure[i]+s.mid)/2,half=(s.pressure[i]-s.mid)/2*Math.exp(-.001*2*40);
+    s.pressure[i]=mean+half;s.mid=mean-half;
+   }
+   if(s.mv){s.mid+=(receiver-s.mid)*-Math.expm1(-.001*24);if(Math.abs(s.mid-receiver)<.01)s.mid=receiver}
+   if(s.eq&&!s.mv&&Math.abs(s.pressure[0]-s.pressure[1])<.005)s.pressure[0]=s.pressure[1]=s.mid;
+   return s.pressure[0]-s.pressure[1];
   }
   if(s.eq){
    const mean=(s.pressure[0]+s.pressure[1])/2,half=(s.pressure[0]-s.pressure[1])/2*Math.exp(-.001*2*40);
@@ -95,7 +114,7 @@ const Rose = (()=>{
   const span=specs[k][2],input=k==='CD'?120:k==='L'?1.5:50;
   const s={k,span,input,base:100,root:flow(k),fault:'ok',clock:0,tick:0,carry:0,trace:[],queue:[]};
   const d=process(s).dp;
-  return Object.assign(s,{pressure:source(s),vent:[false,false],block:[false,false],eq:false,drift:0,trim:0,dynamic:[false,false],pv:d,cell:d,delayed:d,signal:d});
+  return Object.assign(s,{pressure:source(s),vent:[false,false],block:[false,false],eq:false,mf:'',gas:false,e:[false,false],mv:false,mid:receiver,drift:0,trim:0,dynamic:[false,false],pv:d,cell:d,delayed:d,signal:d});
  }
  function read(s){
   const [h,l]=ports(s), {hp,lp,dp}=process(s);
@@ -124,6 +143,6 @@ const Rose = (()=>{
   }
   return read(s);
  }
- return {specs,flow,manifold,init,valve,trimZero,receiver,blocked,profile,bow,source,process,ports,fault,step,read,current,transfer};
+ return {specs,flow,manifold,init,fit,valve,trimZero,receiver,blocked,profile,bow,source,process,ports,fault,step,read,current,transfer};
 })();
 if(typeof module!=='undefined')module.exports=Rose;

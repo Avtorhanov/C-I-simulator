@@ -75,3 +75,6 @@ nav{gap:3px}#marks b{font-size:10px}
 #cuts{margin-bottom:8px;flex-wrap:wrap}#cuts button{flex:1 1 auto;white-space:nowrap}
 #facts{display:block;margin:-6px 0 12px;color:var(--ink);line-height:1.45}
 #optRow{margin-top:8px}
+#mfRow{margin-top:8px}#mfRow select{flex:1;min-width:0;max-width:none;min-height:40px}#mfRow label{flex:none;font-size:14px}
+.big #mfRow{display:none}
+#scheme{overflow:visible}

@@ -727,9 +727,34 @@
     { icon: 'fv', kind: 'Позиционер', name: 'Входной ток', min: 4, max: 20, step: 0.1, on: 'Снять клин', off: 'Заклинить', value: () => s.dcs },
     { icon: 'lt', kind: 'Уровень', name: 'Уровень продукта', min: 0, max: 2.95, step: 0.05, value: () => s.level },
   ];
+  // Вентильный блок Rosemount 306 под датчиком давления
+  function valves() {
+    $('blockRow').hidden = i !== 0;
+    if (i) return;
+    $('mf').value = s.mf;
+    for (const [id, name, on] of [['iso', 'Входной', s.iso], ['bleed', 'Дренаж', s.bleed]]) {
+      $(id).hidden = !s.mf;
+      $(id).innerHTML = name + '<small>' + (on ? 'открыт' : 'закрыт') + '</small>';
+      $(id).setAttribute('aria-pressed', on);
+    }
+  }
+  $('mf').onchange = (e) => {
+    HartModel.fit(s, +e.target.value);
+    log(s, s.mf ? 'Блок 306 · ' + s.mf + (s.mf > 1 ? ' вентиля' : ' вентиль') : 'Без вентильного блока');
+    valves();
+    paint();
+  };
+  for (const id of ['iso', 'bleed'])
+    $(id).onclick = () => {
+      s[id] = !s[id];
+      valves();
+      if (s.iso && s.bleed) toast('Входной и дренаж открыты: среда уходит из трубы в сброс');
+      else if (!s.iso && s.bleed) toast('Камера датчика сбрасывается');
+    };
   function choose(j) {
     i = j;
     s = S[i];
+    valves();
     const g = rig[i];
     $('models').innerHTML = short.map((n, l) => btn('pick' + l, icon(rig[l].icon, 22) + n, i === l ? 'on' : '')).join('');
     $('tag').innerHTML = s.tag + '<small>' + g.kind + '</small>';
@@ -773,6 +798,7 @@
       `<p>Вкладки сверху меняют прибор. Вращайте модель пальцем, масштабируйте двумя. Кнопки под моделью включают разрез, рентген, разнесение, подписи и исходный ракурс. В меню Trex можно замедлить расчёт или поставить его на паузу.</p>
 <p>Удерживайте строку меню для русской подсказки. Оба стенда работают в пределах открытой страницы. Сверните коммуникатор стрелкой или потяните его шапку вниз. При выходе через Exit можно подключить виртуальные щупы заново.</p>
 <h3>Rosemount 3051T</h3><p>При 5 bar нажмите на правую шкалу → Set Range Points → 20 → Send. Ток изменится с 12 до 8 мА. Для фиксации тока откройте Service Tools → Simulate → Loop Test. Для коррекции сдвига подайте 0 bar и выберите Configure → Guided Setup → Zero Trim.</p>
+<p>Под датчик можно поставить вентильный блок Rosemount 306. Закройте входной и откройте дренаж: камера сбросится до 0 bar при рабочем давлении в трубе, и можно делать Zero Trim. Перед возвратом закройте дренаж, затем откройте входной. Наружная форма блока по каталогу изготовителя, ход каналов внутри условный.</p>
 <h3>Fisher DVC6200</h3><p>Откройте Menu → Задание «Клин на 32 %» или нажмите «Заклинить» в произвольном положении и измените ток. Проверьте Alerts и Pressure Variables. Для автокалибровки снимите клин. В Configure → Manual Setup → Mode and Protection выберите Out of Service. Затем Configure → Calibration → Travel Calibration → Auto Calibration. Верните In Service вручную.</p>
 <h3>Rosemount 5300</h3><p>Стержневой зонд в резервуаре высотой 3 м. Ползунок меняет настоящий уровень. Echo Curve показывает отражения, порог и мёртвую зону. В «Отказах» есть потеря эха, помеха от патрубка, отключённый зонд, сдвиг дальности, неверная высота и погрешность тока. Амплитуды эха и время отклика учебные.</p>
 <h3>Токовая петля</h3><p>Menu → Диагностика токовой петли. Источник РСУ 24 В, 250 Ом, два участка кабеля по 20 Ом. Питание с клемм HART + pwr: 22,9 В без нагрузки, 16,4 В при 22,5 мА. Коммуникатор отказывает в питании, если на клеммах уже 8 В.</p>
@@ -1023,7 +1049,7 @@
         t = tag;
       }
       if (a === 'trim') {
-        if (s.p !== 0 || s.fix !== null) return fail('Завершите Loop Test и подайте 0 bar');
+        if (HartModel.felt(s) !== 0 || s.fix !== null) return fail(s.mf ? 'Завершите Loop Test и сбросьте камеру: закройте входной, откройте дренаж' : 'Завершите Loop Test и подайте 0 bar');
         s.bias -= raw(s);
         t = 'Zero Trim · 0 bar';
       }
@@ -1041,7 +1067,7 @@
       if (a === 'lowTrim' || a === 'upTrim') {
         const ref = number('ref') * U[s.u];
         if (!(ref >= 0 && ref <= 2e6)) return fail('Введите давление эталона, 0–20 bar');
-        if (Math.abs(ref - s.p) > 2e4) return fail('Число не совпадает с поданным давлением');
+        if (Math.abs(ref - HartModel.felt(s)) > 2e4) return fail('Число не совпадает с поданным давлением');
         if (s.fix !== null) return fail('Завершите Loop Test');
         if (a === 'lowTrim') HartModel.lowerTrim(s, ref);
         else if (!HartModel.upperTrim(s, ref)) return fail('Верхняя точка должна быть выше нижней, поправка наклона до 10 %');
@@ -1236,7 +1262,7 @@
       },
       update(i, s) {
         let v = vals(),
-          key = i === 2 ? [s.level, s.r?.status, loop.i.toFixed(2)].join('|') : i ? [v.mm, v.pa, v.sp].join('|') : v.p + v.out;
+          key = i === 2 ? [s.level, s.r?.status, loop.i.toFixed(2)].join('|') : i ? [v.mm, v.pa, v.sp].join('|') : v.p + v.out + s.mf + s.iso + s.bleed;
         if (key === prev) return;
         prev = key;
         if (i === 2) {
@@ -1248,11 +1274,11 @@
           '<svg width="100%" height="100%" viewBox="0 0 360 200" xmlns="http://www.w3.org/2000/svg"><g stroke-width="2" stroke="var(--steel)" fill="var(--steel2)">' +
           (i
             ? `<path d="M92 159H268v28H92z"/><path d="M145 158l70 30v-30l-70 30z" fill="#80b8de"/><path d="M149 151V91h62v60M124 90v-8a56 69 0 0 1 112 0v8Z" fill="#134d44" stroke="#4ccf99"/><path d="M126 ${75 - d}H234L234 89H126Z" fill="#249cd3" stroke="none"/><path d="M180 18v4l-20 ${(51 - d) / 6} 40 ${(51 - d) / 6} -40 ${(51 - d) / 6} 40 ${(51 - d) / 6} -40 ${(51 - d) / 6} 20 ${(51 - d) / 6}" fill="none"/><path d="M180 ${75 - d}V${158 - d}m-11 0h22" stroke="#ffac46" stroke-width="6"/><path d="M127 ${75 - d}h106" stroke="#bce4ff" stroke-width="4"/><path d="M208 109h56v38h-56zM234 128h-54" fill="var(--panel)"/><path d="M248 109V81h-13" stroke="#58cbff"/>`
-            : `<path d="M90 161H270v26H90zM171 161v-31h18v31Z"/><rect x="162" y="106" width="36" height="27" rx="6"/><circle cx="180" cy="63" r="52" stroke="#399bed" stroke-width="7"/><rect x="138" y="42" width="84" height="42" rx="6" fill="#c6d9cd"/><path d="M235 64h21v52h-21" stroke="#4ccf99" fill="none"/>`) +
+            : `<path d="M90 161H270v26H90zM171 161v-31h18v31Z"/>${s.mf ? `<path d="M162 136h36v21h-36zM162 147h-20M198 147h20"/><path d="M142 139v16" stroke="${s.iso ? '#2f8fe0' : '#8b979e'}" stroke-width="5"/><path d="M218 139v16" stroke="${s.bleed ? '#d8382e' : '#8b979e'}" stroke-width="5"/>` : ''}<rect x="162" y="106" width="36" height="27" rx="6"/><circle cx="180" cy="63" r="52" stroke="#399bed" stroke-width="7"/><rect x="138" y="42" width="84" height="42" rx="6" fill="#c6d9cd"/><path d="M235 64h21v52h-21" stroke="#4ccf99" fill="none"/>`) +
           '</g><g font-family="Arial" font-size="13" fill="var(--ink)" text-anchor="middle">' +
           (i
             ? `<text x="284" y="68">${v.pa}</text><text x="237" y="124">DVC</text><text x="237" y="141">${v.mm}</text>`
-            : `<text x="180" y="68" fill="#132137" font-weight="bold">${v.p}</text><text x="281" y="133">${v.out}</text>`) +
+            : `${s.mf ? `<text x="90" y="144">Входной</text><text x="90" y="157" font-size="11">${s.iso ? 'открыт' : 'закрыт'}</text><text x="262" y="152">Дренаж ${s.bleed ? 'открыт' : 'закрыт'}</text>` : ''}<text x="180" y="68" fill="#132137" font-weight="bold">${v.p}</text><text x="281" y="133">${v.out}</text>`) +
           '<text x="308" y="23">Схема 2D</text></g></svg>';
       },
     };

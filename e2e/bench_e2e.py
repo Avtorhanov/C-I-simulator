@@ -192,9 +192,58 @@ def instrument(page,unit):
         page.click('#csv')
     rows=download.value.path().read_text(encoding='utf-8-sig').splitlines()
     assert len(rows)>20 and all(len(r.split(';'))==7 for r in rows)
+    page.select_option('#fault','ok')
+    if unit!='3051L':
+        manifolds(page,unit)
     page.click('#reset')
     assert page.is_hidden('#task')
     print('✓ Прибор',unit,flush=True)
+
+def manifolds(page,unit):
+    # Выбор вентильного блока: штатный первый, у каждого исполнения свои вентили на схеме и в 3D.
+    ids=page.evaluate("[...document.querySelectorAll('#mf option')].map(o=>o.value)")
+    assert ids==['','t3','w3','h4','w5','g5'],ids
+    for id in ids[1:]:
+        page.select_option('#mf',id)
+        valves=['b0','b1','eq','v0','v1']+(['eq2','vm'] if id=='g5' else [])
+        for v in valves:
+            for _ in range(2):
+                before=page.locator('#'+v).get_attribute('aria-pressed')
+                page.locator(f'#scheme [data-valve="{v}"]').click()
+                assert page.locator('#'+v).get_attribute('aria-pressed')!=before,(unit,id,v)
+        assert page.is_visible('#gasRow')==(id=='g5')
+        for w,h in [(360,780),(412,915),(430,932),(390,844)]:
+            page.set_viewport_size(dict(width=w,height=h))
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(unit,id,w)
+        if not FALLBACK:
+            for mode in ('solid','xray','explode','cut'):
+                page.click(f'#quick [data-q="{mode}"]')
+            cuts=page.locator('#cuts button')
+            for i in range(cuts.count()):
+                cuts.nth(i).click()
+                assert cuts.nth(i).get_attribute('aria-pressed')=='true'
+            page.click('#quick [data-q="two"]')
+    page.click('#reset')
+    assert page.input_value('#mf')=='g5'
+    page.select_option('#mf','')
+    assert page.is_hidden('#gasRow')
+
+def block306(page):
+    # Rosemount 306 под датчиком: сброс камеры при давлении в трубе.
+    ma=lambda: page.inner_text('#readout b')
+    work=ma()
+    for n in ('1','2'):
+        page.select_option('#mf',n)
+        page.click('#iso')
+        page.click('#bleed')
+        page.wait_for_function("parseFloat(document.querySelector('#readout b').innerText)===4",timeout=30000)
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.click('#bleed')
+        page.click('#iso')
+        page.wait_for_function("v=>document.querySelector('#readout b').innerText===v",arg=work,timeout=30000)
+    page.select_option('#mf','0')
+    assert page.is_hidden('#iso')
+    print('✓ Блок 306',flush=True)
 
 def details(page,part=None):
     # Экран «Детали»: список, выбор детали, узел платы, возврат на стенд.
@@ -838,6 +887,8 @@ def run(browser, url):
                     page.set_viewport_size({'width':w,'height':h})
                     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), (unit,w)
             if item['id']=='trex':
+                page.click('#models [data-a="pick0"]')
+                block306(page)
                 details(page,'Плата электроники')
                 widths(page,unit)
                 loop_app(page)

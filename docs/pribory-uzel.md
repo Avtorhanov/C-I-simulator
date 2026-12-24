@@ -39,5 +39,7 @@
 
 **Состояние.** `s.input` расход 0–110 % (у CD — HP, кПа), `s.vent[i]`, `s.block[i]` (true — закрыт), `s.eq`, `s.fault` ('ok','hp','lp','equal','swap','open'), `s.opt`, `s.span` Па. `r.hp r.lp` — давления процесса, `r.h r.l` — в камерах, `r.dp`, Па.
 
+**Выносные блоки.** `units/manifold.js` отдаёт такие же узлы через `RoseManifolds.unit(k,код)`. `s.mf` — код блока, пустая строка — штатный. У газового `s.gas=true`: `s.e[i]` — уравнительные, `s.mv` — дренаж между ними, `s.mid` — давление в полости. Вентили переключает `Rose.valve(s,'equal',i)` и `Rose.valve(s,'mid')`.
+
 ## Проверка
-`node tools/shots.js CFA /путь/a.png solid cut:main cut:valves two --open=b1,eq`. Тела: `python3 tools/bodies/CFA.py` (нужен `pip install cadquery==2.7`).
+`node tools/shots.js CFA /путь/a.png solid cut:main cut:valves two --open=b1,eq`, с выносным блоком добавьте `--mf=t3`. Тела: `python3 tools/bodies/CFA.py` (нужен `pip install cadquery==2.7`).
