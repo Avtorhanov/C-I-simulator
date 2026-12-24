@@ -3,10 +3,8 @@
  * поверхность результата собирается отсечением по плоскостям. Мм, оси как в docs/pribory-uzel.md,
  * верх блока y = 0. Размеры корпусов, места вентилей и портов:
  *  t3, g5  — Rosemount 304 традиционный, 3 вентиля и газовый 5: 00813-0100-4733 Rev NB, с. 17–18
- *  w3, w5  — Rosemount 304 бесфланцевый: там же, с. 19
  *  m1, m2  — Rosemount 306 на 1 и 2 вентиля для датчика избыточного давления: там же, с. 24–25;
  *            отдельный файл core/communicators/manifold306.js, ось блока x = z = 0, низ y = 0
- *  h4      — HAM-LET M-40H: каталог манифольдов UCT, июнь 2023, с. 16
  * Ход сверлений между портами и вентилями условный: проложен по схеме соединений производителя.
  */
 const fs=require('node:fs'),path=require('node:path');
@@ -69,27 +67,8 @@ function trad(id,g){
  const mid=e=>[...pipe(1.9-e,[-18,yt,-1-e],[-18,yt,-6],[18,yt,-6],[18,yt,-1-e]),...pipe(1.9-e,[0,yt,-6],[0,-80,-6],[0,-80,-1-e])];
  block(id,solids,{proc,cham,mid,vents:{ventM:e=>[room([0,-80,-1],[0,0,1],16,e),rod(1.9-e,[0,-80,3],[0,-89,3]),rod(5-e,[0,-88,3],[0,e?-94.8:-96,3])]},valves:[...valves,...SIDE.map(([,d])=>[[d*18,yt,-1],[0,0,1],16]),[[0,-80,-1],[0,0,1],16]],extra});
 }
-// ---- 304 бесфланцевый лежит под фланцем: датчик сверху, порты процесса снизу, рукоятки к зрителю.
-const TILT=[0,-Math.sin(Math.PI/12),Math.cos(Math.PI/12)];
-function wafer(id,five){
- const W=five?72.5:51.5,zf=five?32:29,sx=five?42:34,q=(at,k)=>add(at,TILT,k),eq=[0,-14.5,10],ef=(zf-10)/TILT[2];
- const solids=[boxed(-W,W,-32,0,-32,zf)],vat=d=>[d*58,-14.5,11],vf=(zf-11)/TILT[2];
- const proc=(d,e)=>[rod(9.3-e,[d*19,e?-23.5:-33,0],[d*19,-15-e,0]),rod(2.2-e,[d*19,-16,0],[d*(sx-e),-16,0])];
- const cham=(d,e)=>[room([d*sx,-16,0],[d,0,0],W-sx,e),rod(2.2-e,[d*(sx+4),-14,0],[d*30,-4,0]),top(d,e),...(d<0?pipe(1.9-e,[-26,-4,0],q(eq,-6),q(eq,-e)):[room(eq,TILT,ef,e),rod(1.9-e,q(eq,4),[26,-4,1])]),...(five?pipe(1.9-e,[d*30,-4,1],q(vat(d),-5),q(vat(d),-e)):[])];
- const vents={};if(five)for(const[n,d]of SIDE)vents['vent'+n]=e=>[room(vat(d),TILT,vf,e),rod(1.9-e,q(vat(d),5),[d*48,-24,12]),rod(5-e,[d*48,-22-e,12],[d*48,e?-31.8:-33,12])];
- block(id,solids,{proc,cham,vents,valves:[...SIDE.map(([,d])=>[[d*sx,-16,0],[d,0,0],W-sx]),[eq,TILT,ef],...(five?SIDE.map(([,d])=>[vat(d),TILT,vf]):[])],
-  extra:[...SIDE.map(([,d])=>ring(d)),...bolts(-33),...[-42.5,42.5].map(x=>rod(4,[x,-16,-33],[x,-16,-18]))]});
-}
-// ---- HAM-LET M-40H: уравнительный и дренаж в верхнем фланце, отсечки в шейке, порт дренажа снизу.
-function hform(id){
- const z=8,yu=-12.6,yi=-60,cx=y=>40+(y-yi)*(28-40)/(-4-yi),solids=[boxed(-55,55,-24,0,-30,30),boxed(-55,55,-70,-24,-15,15),boxed(-55,55,-95,-70,-30,30)],c0=cx(yu);
- const proc=(d,e)=>[rod(6.4-e,[d*27,e?-88:-96,0],[d*27,-83-e,0]),...pipe(2.2-e,[d*27,-84+e,0],[d*27,yi,0],[d*(36-e),yi,0])];
- const cham=(d,e)=>[room([d*36,yi,0],[d,0,0],19,e),rod(2.3-e,[d*40,yi,0],[d*28,-4,0]),top(d,e),...(d<0?[...pipe(1.9-e,[-c0,yu,0],[-34,yu,z],[-38+e,yu,z]),...pipe(1.9-e,[-c0,yu,0],[20,yu,z],[34-e,yu,z])]:[room([34,yu,z],[1,0,0],21,e),rod(1.9-e,[c0,yu,0],[37.5,yu,6.5])])];
- block(id,solids,{proc,cham,vents:{ventH:e=>[room([-38,yu,z],[-1,0,0],17,e),rod(1.9-e,[-42,yu-1,z+1],[0,-85,10]),rod(6-e,[0,-84-e,10],[0,e?-94.8:-96,10])]},valves:[...SIDE.map(([,d])=>[[d*36,yi,0],[d,0,0],19]),[[34,yu,z],[1,0,0],21],[[-38,yu,z],[-1,0,0],17]],
-  extra:[...SIDE.map(([,d])=>ring(d)),...bolts(-25),...[-27,27].flatMap(x=>[-20.65,20.65].map(k=>rod(3.4,[x,-96,k],[x,-82,k])))]});
-}
 for(const[n,d]of SIDE)out['flange'+n]=build([rod(2.2-E,[d*27,-1.75,0],[d*27,14.3,0]),rod(1.5-E,[d*27,10,0],[d*42.4,10,0])]); // среда в копланарном фланце
-trad('t3');wafer('w3');hform('h4');wafer('w5',1);trad('g5',1);
+trad('t3');trad('g5',1);
 // ---- Rosemount 306: на оси, резьба к датчику сверху. Конус перехода и наружная резьба упрощены до цилиндра.
 const cone=(r1,r2,y1,y2,n=28)=>{const o=(r,y)=>[...Array(n)].map((_,i)=>[r*Math.cos(2*Math.PI*i/n),y,r*Math.sin(2*Math.PI*i/n)]),A=o(r1,y1),B=o(r2,y2);return hull([A,B,...A.map((_,i)=>{const j=(i+1)%n;return[A[i],B[i],B[j],A[j]]})])};
 const m306={};

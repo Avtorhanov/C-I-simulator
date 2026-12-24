@@ -202,7 +202,7 @@ def instrument(page,unit):
 def manifolds(page,unit):
     # Выбор вентильного блока: штатный первый, у каждого исполнения свои вентили на схеме и в 3D.
     ids=page.evaluate("[...document.querySelectorAll('#mf option')].map(o=>o.value)")
-    assert ids==['','t3','w3','h4','w5','g5'],ids
+    assert ids==(['','t3','g5'] if unit=='3051CD' else ['','t3']),ids
     for id in ids[1:]:
         page.select_option('#mf',id)
         valves=['b0','b1','eq','v0','v1']+(['eq2','vm'] if id=='g5' else [])
@@ -224,7 +224,7 @@ def manifolds(page,unit):
                 assert cuts.nth(i).get_attribute('aria-pressed')=='true'
             page.click('#quick [data-q="two"]')
     page.click('#reset')
-    assert page.input_value('#mf')=='g5'
+    assert page.input_value('#mf')==ids[-1]
     page.select_option('#mf','')
     assert page.is_hidden('#gasRow')
 

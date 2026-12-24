@@ -1,5 +1,5 @@
 // Снимки стенда «Приборы» для проверки глазами:
-//   node tools/shots.js CFA out.png solid cut:main cut:valves cell xray explode two [--open=b1,eq] [--q=50] [--az=.3 --el=.2 --zoom=2 --dy=0] [--size=430x560] [--opt=skew] [--mf=t3|w3|h4|w5|g5]
+//   node tools/shots.js CFA out.png solid cut:main cut:valves cell xray explode two [--open=b1,eq] [--q=50] [--az=.3 --el=.2 --zoom=2 --dy=0] [--size=430x560] [--opt=skew] [--mf=t3|g5]
 // Кадры склеиваются в одну картинку. Ошибки консоли печатаются.
 const {chromium}=require('playwright'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const root=path.join(__dirname,'..'),args=process.argv.slice(2),flags=Object.fromEntries(args.filter(a=>a.startsWith('--')).map(a=>a.slice(2).split('='))),[k,out,...views]=args.filter(a=>!a.startsWith('--'));
