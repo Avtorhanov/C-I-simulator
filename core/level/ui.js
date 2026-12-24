@@ -266,7 +266,7 @@
   if (gl)
     try {
       scene = HartView(canvas, gl, $('view'), $('tools'), () => paint(), { base: false, builders: kinds.map(LevelParts.build) });
-      canvas.addEventListener('webglcontextlost', () => (scene = diagram()));
+      canvas.addEventListener('cis:glgone', () => (scene = diagram()));
     } catch (e) {
       console.warn(e);
     }

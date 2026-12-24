@@ -5,6 +5,7 @@
  *   MachineKit.glide()   — плавный доворот камеры за то же время
  *   MachineKit.hand()    — жесты: поворот, щипок, сдвиг с одинаковым сглаживанием и инерцией
  *   MachineKit.twice()   — двойное касание: крутит вентиль или рукоятку под пальцем
+ *   MachineKit.guard()   — возврат 3D после того, как система отобрала графический контекст
  *   MachineKit.sharp()   — чёткость кадра: на слабом телефоне ниже во время движения, в покое полная
  *   MachineKit.board(o)  — плата с дорожками, шёлкографией и корпусами SOIC, QFP, DIP, разъёмами и клеммами
  * Маркировка на деталях типовая (назначение узла), без торговых марок.
@@ -75,6 +76,21 @@
     if(px||py)pan(px*k,py*k);
     ax*=1-k;ay*=1-k;z*=1-k;px*=1-k;py*=1-k;return true;
    }};
+ }
+ // Телефон отбирает 3D-контекст у свёрнутой страницы. Ждём его возврата, заново строим отражения и перерисовываем кадр.
+ // Если за 5 с на открытой странице контекст не вернулся, холст получает событие 'cis:glgone': стенд переходит на схему, на ней кнопка «Вернуть 3D» (страница откроется заново).
+ function guard(canvas,{renderer,scene,light,redraw}){
+  let timer=0,lost=false;
+  const host=canvas.closest('#stage,#scene,#studio'),wait=()=>{clearTimeout(timer);if(lost&&!document.hidden)timer=setTimeout(gone,5000)};
+  function gone(){
+   if(!lost||document.hidden)return;
+   canvas.dispatchEvent(new Event('cis:glgone'));
+   if(!host||host.querySelector('.glBack'))return;
+   const b=Object.assign(document.createElement('button'),{type:'button',className:'glBack',textContent:'↻ Вернуть 3D',onclick:()=>location.reload()});host.append(b);
+  }
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;wait()});
+  canvas.addEventListener('webglcontextrestored',()=>{lost=false;clearTimeout(timer);scene.environment=MachineKit.studioEnvironment(renderer,light);redraw()});
+  document.addEventListener('visibilitychange',wait);
  }
  // Двойное касание одним пальцем в одну точку: fn(e) получает событие второго отпускания.
  function twice(canvas,fn){
@@ -273,5 +289,5 @@
   };
   return b;
  }
- Object.assign(MachineKit,{tween,glide,hand,twice,sharp,board});
+ Object.assign(MachineKit,{tween,glide,hand,guard,twice,sharp,board});
 })();

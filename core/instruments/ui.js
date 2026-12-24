@@ -8,7 +8,7 @@ let view,s,three=true,mode='solid',labels=false,dirty=true,lastScheme='';
 const press=(node,on)=>{if(node.getAttribute('aria-pressed')!==String(on))node.setAttribute('aria-pressed',String(on))};
 const explanation='Закрытый сосуд с сухой линией LP. HP = Pгаза + ρgh, LP = Pгаза. Вода 998 кг/м³, g = 9,80665 м/с². Уровень от 0 до 3 м отсчитывается от оси разделителя. Принята компенсация постоянного смещения нуля. Сосуд в 3D показан в сокращённом масштабе.';
 try{if(!$('gl').getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'}))throw Error('WebGL 2');view=makeRose($('gl'),key=>{if(!['cut','cell'].includes(mode))setMode('cut');highlight(key)})}catch(err){console.warn('2D',err);three=false;$('three').disabled=true}
-$('gl').addEventListener('webglcontextlost',e=>{
+$('gl').addEventListener('cis:glgone',e=>{
  e.preventDefault();view=null;$('three').disabled=true;display(false);
 });
 const installation='https://www.emerson.com/is/content/emerson/en/measurement-instrumentation/technical/products/pressure/documents/doc-rosemount-3051-00809-0100-4001.pdf#page=';

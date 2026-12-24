@@ -387,6 +387,7 @@ function gasView(canvas){
   turn(a,b){az+=a;el=Math.max(-1.45,Math.min(1.45,el+b))}
  });
  new ResizeObserver(()=>dirty=true).observe(canvas);
+ MachineKit.guard(canvas,{renderer,scene,light:'night',redraw(){dirty=true}});
  function draw(s,r,m,labels,dt,key){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||MachineKit.inspecting)return;
   models[s.id]??=build(s.id);

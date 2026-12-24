@@ -847,7 +847,10 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
       },
     });
   let down = 0;
-  canvas.addEventListener('pointerdown', (e) => (tap = down++ ? null : e));
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.isPrimary) down = 0;
+    tap = down++ ? null : e;
+  });
   canvas.addEventListener('pointermove', (e) => {
     if (tap && Math.hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) > 6) tap = null;
   });
@@ -875,6 +878,15 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     swing.start(before, { ...to, rad: to.rad * wide });
     near = next;
     dirty = true;
+  });
+  MachineKit.guard(canvas, {
+    renderer: r,
+    scene,
+    light: 'hart',
+    redraw() {
+      dirty = true;
+      last = '';
+    },
   });
   const spread = MachineKit.tween(),
     swing = MachineKit.glide();

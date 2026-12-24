@@ -132,7 +132,7 @@
   hand=MachineKit.hand(canvas,{wake:draw,pan,
    turn(a,b){az+=a;el0=Math.max(-1.5,Math.min(1.5,el0+b))},
    zoom(k){zoom=Math.max(.6,Math.min(14,zoom*k))}});
-  canvas.onpointerdown=e=>{tap=down++?null:e};
+  canvas.onpointerdown=e=>{if(e.isPrimary)down=0;tap=down++?null:e};
   canvas.onpointermove=e=>{if(tap&&Math.hypot(e.x-tap.x,e.y-tap.y)>7)tap=null};
   canvas.onpointercancel=()=>{down=Math.max(0,down-1);tap=null};
   canvas.onpointerup=e=>{down=Math.max(0,down-1);if(!tap||!chips.length)return;tap=null;
@@ -143,7 +143,7 @@
     if(u<c.q.w*.72+.4&&v<c.q.h*.95+.4&&Math.abs(p.z-c.q.z)<12&&d<near){near=d;best=c}}
    mark(best)};
   dlg.onkeydown=e=>{const k={ArrowLeft:[-.13,0],ArrowRight:[.13,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]}[e.key];if(e.key==='+'||e.key==='=')scale(1.2);else if(e.key==='-')scale(1/1.2);else if(k&&document.activeElement===canvas){az+=k[0];el0=Math.max(-1.5,Math.min(1.5,el0+k[1]));draw()}else{e.stopPropagation();return}e.preventDefault();e.stopPropagation()};
-  canvas.tabIndex=0;
+  canvas.tabIndex=0;MachineKit.guard(canvas,{renderer,scene,light:'night',redraw:draw});
   btn('home').onclick=()=>{mark(null);home()};btn('close').onclick=()=>dlg.close();
   btn('cut').onclick=()=>{cut=!cut;btn('cut').setAttribute('aria-pressed',String(cut));draw()};
   dlg.onclose=()=>{MachineKit.inspecting=false;holder.clear();hand.stop();down=0;document.documentElement.classList.remove('inspecting');source.redraw();back?.focus?.({preventScroll:true})};
@@ -195,7 +195,7 @@
    for(let o=hit.o;o;o=o.parent){const i=all.find(i=>!i.assembly&&i.objs.includes(o));if(i)return i}
    return null;
   }
-  canvas.addEventListener('pointerdown',e=>{tap=tap||e.button||!e.isPrimary?null:{x:e.clientX,y:e.clientY,t:e.timeStamp}});
+  canvas.addEventListener('pointerdown',e=>{tap=e.button||!e.isPrimary?null:{x:e.clientX,y:e.clientY,t:e.timeStamp}});
   canvas.addEventListener('pointermove',e=>{if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>7)tap=null});
   canvas.addEventListener('pointercancel',()=>tap=null);
   canvas.addEventListener('pointerup',e=>{const t=tap;tap=null;if(!t||e.timeStamp-t.t>600)return;const i=find(e);i?choose(i):chosen&&clear()});

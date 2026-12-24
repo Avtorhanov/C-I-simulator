@@ -8,7 +8,7 @@ const states={},tasks=['','Канал CH₄. Задайте 15 % НКПР и д�
 let s,view,panel,stand=false,three=true,labels=false,mode='solid',lastTime=0,stamp='',traceTime=-1;
 function fallback(e){console.warn('2D',e);view=null;three=false;$('three').disabled=true;$('three').title='WebGL 2 недоступен'}
 try{view=gasView($('gl'))}catch(e){fallback(e)}
-$('gl').addEventListener('webglcontextlost',()=>{fallback('WebGL');display(false)});
+$('gl').addEventListener('cis:glgone',()=>{fallback('WebGL');display(false)});
 // Вид: true — 3D, false — схема 2D, 'panel' — лицевая панель с меню и уроками.
 function display(on){
  stand=on==='panel';if(stand)on=three;

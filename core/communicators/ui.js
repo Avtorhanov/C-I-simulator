@@ -1294,7 +1294,7 @@
       paint();
       $('view')
         .querySelector('canvas')
-        .addEventListener('webglcontextlost', () => {
+        .addEventListener('cis:glgone', () => {
           scene = diagram();
           paint();
         });

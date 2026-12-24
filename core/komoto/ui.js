@@ -234,7 +234,7 @@ $('gl').onkeydown=e=>{
   if(['+','=','-'].includes(e.key))lab.scale(e.key==='-'?.85:1.18);
   if(e.key.startsWith('Arrow')){e.preventDefault();lab.orbit(e.key)}
 };
-$('gl').addEventListener('webglcontextlost',()=>fallback('Контекст WebGL потерян'));
+$('gl').addEventListener('cis:glgone',()=>fallback('Контекст WebGL потерян'));
 for(const b of $('modes').children)b.onclick=()=>{mode=b.dataset.mode;render(true)};
 for(const b of $('parts').children)if(b.dataset.part!=null)b.onclick=()=>{s.part=b.dataset.part;s.kin=false;if(seq)stopSeq();render(true);if(lab)lab.home()};
 $('paz').onclick=()=>{B.command(s,'paz',!s.paz);render()};

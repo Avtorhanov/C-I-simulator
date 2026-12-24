@@ -699,7 +699,7 @@ function makeRose(canvas,onPick){
  const lim=v=>Math.min(300,Math.max(-300,v));
  function scale(f){hand.nudge(f)}
  let down=0;
- canvas.addEventListener('pointerdown',e=>{tap=down++?null:e});
+ canvas.addEventListener('pointerdown',e=>{if(e.isPrimary)down=0;tap=down++?null:e});
  canvas.addEventListener('pointermove',e=>{if(tap&&Math.hypot(e.x-tap.x,e.y-tap.y)>6)tap=null});
  for(const n of ['pointerup','pointercancel'])canvas.addEventListener(n,()=>down=Math.max(0,down-1));
  const sharp=MachineKit.sharp(1.75),hand=MachineKit.hand(canvas,{
@@ -709,5 +709,6 @@ function makeRose(canvas,onPick){
   pan(x,y){const step=(seen?.span||top-bottom)/(H||1)/zoom,go=x*step;dy=lim(dy+y*step);px=lim(px-go*Math.cos(az));pz=lim(pz+go*Math.sin(az))}
  });
  new ResizeObserver(()=>dirty=true).observe(canvas);
+ MachineKit.guard(canvas,{renderer,scene,light:'night',redraw(){dirty=true;last=lastStamp=null}});
  return {build,draw,reset,inspector,setMode,setCut,cuts:()=>U?.cuts||[],cut:()=>cut?.id,scale,pose(a,e,z=1,y=0,x){swing.stop();hand.stop();az=a;el=e;zoom=z;dy=y;px=pz=0;if(x!==undefined){explode=x;spread.set(x)}dirty=true},stats:()=>[parts.length,renderer.info.render.triangles]};
 }

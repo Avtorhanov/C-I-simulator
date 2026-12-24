@@ -17,7 +17,7 @@
   ['home','Ракурс','#home'],
   ['parts','Детали','.partsBtn']
  ];
- const rail=document.createElement('div'),row=document.createElement('div'),hide=document.createElement('button');
+ const rail=document.createElement('div'),row=document.createElement('div'),hide=document.createElement('button'),back=document.createElement('button');
  rail.id='quick';row.className='row modeRail';row.setAttribute('role','group');row.setAttribute('aria-label','Режимы просмотра');hide.className='quickHide';
  const only=q('#views')?.hidden,made=[];
  const flat=()=>[q('[data-v=diagram]'),q('#two')].some(b=>b?.ariaPressed==='true');
@@ -35,7 +35,9 @@
  document.body.classList.add('quickRail');
  // Панель без других видов: миниатюр нет, прятать нечего.
  if(only)return document.body.classList.add('quickOnly');
- rail.append(row,hide);bar.before(rail);
+ // Строка скрыта — возврат к исходному ракурсу остаётся под рукой.
+ back.className='quickBack';back.ariaLabel='Исходный ракурс';back.innerHTML=CIIcons.svg('home');back.onclick=()=>q('#home')?.click();
+ rail.append(row,back,hide);bar.before(rail);
  let shut=false;try{shut=localStorage.getItem('cis.quick')==='0'}catch{}
  const set=(b,k,v)=>{if(b.getAttribute(k)!==String(v))b.setAttribute(k,v)};
  function sync(){
@@ -46,6 +48,7 @@
    if(on!==null)set(b,'aria-pressed',on);
    const off=key==='labels'?p||src.disabled:key==='focus'?f||p||src.hidden||src.disabled:key==='home'||key==='parts'?f||p||!src||src.disabled:src.disabled||!!mode&&q('#three').disabled;
    if(b.disabled!==off)b.disabled=off;
+   if(key==='home'&&back.hidden!==off)back.hidden=off;
   }
  }
  function fold(){

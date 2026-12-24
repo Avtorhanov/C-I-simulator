@@ -132,7 +132,7 @@ function init(){
   else return;
   e.preventDefault();refresh(true)
  };
- $('gl').addEventListener('webglcontextlost',e=>{e.preventDefault();if(!failed)fallback('Потеря контекста WebGL')});
+ $('gl').addEventListener('cis:glgone',e=>{e.preventDefault();if(!failed)fallback('Потеря контекста WebGL')});
 
  if(id==='asd'){
   document.querySelector('[data-v="hmi"]').hidden=false;
