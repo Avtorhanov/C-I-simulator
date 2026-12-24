@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru" data-skin="navy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Концевые выключатели · C&amp;I Simulator</title>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="stylesheet" href="../../core/theme.css">
+<link rel="stylesheet" href="../../core/instruments/style.css">
+<link rel="stylesheet" href="../../core/dock.css">
+<link rel="stylesheet" href="../../core/compact.css">
+<link rel="stylesheet" href="../../core/shell.css">
+<link rel="stylesheet" href="../../core/inspect.css">
+<link rel="stylesheet" href="../../core/switchbox/style.css">
+<link rel="stylesheet" href="../../core/actions.css">
+<script src="../../core/shell.js"></script>
+<script src="../../core/actions.js"></script>
+</head>
+<body>
+<main>
+<header><a class="back" href="../../index.html">← Каталог</a><strong>Блок концевых выключателей</strong><button id="info">О модели</button></header>
+<nav><button data-id="lsb3060">LSB-3060</button><button data-id="by2m11">Ямал BY-2M11</button></nav>
+<div class="layout">
+<section id="scene">
+<div class="tools"><button id="three">3D</button><button id="two">2D</button><span></span><button id="labels">Подписи</button><button id="home" aria-label="Исходный ракурс">⟲</button><button id="full" aria-label="На весь экран">⛶</button></div>
+<div id="stage">
+<canvas id="gl" aria-label="Вращение пальцем и масштабирование щипком"></canvas>
+<svg id="scheme" viewBox="0 0 400 316" role="img" aria-label="Кулачки, датчики и клеммы" hidden></svg>
+<div id="marks"></div>
+<div class="zoom"><button id="plus" aria-label="Приблизить">+</button><button id="minus" aria-label="Отдалить">−</button></div>
+</div>
+<div id="modes" class="tools"><button data-mode="solid">Сборка</button><button data-mode="cut">Разрез</button><button data-mode="xray">Рентген</button><button data-mode="explode">Разнести</button></div>
+<div id="reads" aria-live="off"></div>
+<div id="strip"><span id="state"></span><span id="flag"></span></div>
+<p id="task" role="status" hidden></p>
+</section>
+<aside>
+<section id="work">
+<h1 id="title"></h1>
+<div class="tools"><button id="power"></button><button id="cover"></button></div>
+<button id="practice">Найти неисправность</button>
+<div id="fix">
+<div id="tune">
+<div class="line"><label for="camC">Кулачок «Закрыто»</label><output id="camCOut"></output></div><input id="camC" type="range" min="1" max="45" step="1">
+<div class="line"><label for="camO">Кулачок «Открыто»</label><output id="camOOut"></output></div><input id="camO" type="range" min="45" max="89" step="1">
+<div id="gapRow"><div class="line"><label for="gap">Зазор датчика 2</label><output id="gapOut"></output></div><input id="gap" type="range" min="1" max="7" step="0.5"></div>
+</div>
+<div id="repairs"></div>
+</div>
+<p id="msg" role="status"></p>
+</section>
+<section class="panel">
+<div class="line"><label for="drive" id="driveName">Угол привода</label></div>
+<input type="range" min="0" max="90" step="1" id="drive">
+<div class="line"><label for="fault">Отказ</label><select id="fault"></select></div>
+<p id="note"></p>
+<div class="tools"><button id="hold">Пауза</button><button id="reset">Сброс</button><button id="csv">CSV ↓</button></div>
+</section>
+<section class="panel trend"><div class="line"><b>Последние 30 с</b><small id="clock"></small></div>
+<svg id="plot" viewBox="0 0 320 91"><path d="M1 8H319M1 45H319M1 82H319" stroke="var(--line)"/><path id="tr0" fill="none" stroke="var(--alarm)" stroke-width="2"/><path id="tr1" fill="none" stroke="var(--ok)" stroke-width="2"/><path id="trA" fill="none" stroke="var(--air)" stroke-width="1.6" stroke-dasharray="4 3"/></svg>
+<div class="line"><small style="color:var(--air)">Угол 0–90°</small><small style="color:var(--alarm)">Закрыто</small><small style="color:var(--ok)">Открыто</small></div></section>
+</aside>
+</div>
+<dialog id="methods"><form method="dialog"><button aria-label="Закрыть">✕</button></form>
+<h2>Как устроен стенд</h2>
+<p>Привод поворачивает вал блока. На валу стоят кулачки, у каждого свой датчик. Крайние положения приняты 0° и 90°, полный ход 3 с.</p>
+<p><b>LSB-3060-I7AE3NN.</b> Три индуктивных датчика NJ4-12GK-SN, NAMUR, 8,2 В. Без металла ток не меньше 3 мА, с металлом ближе 3,24 мм не больше 1 мА. Точки между ними и вид кривой условные. Пороги 1,2 и 2,1 мА типовые для NAMUR, у вашего барьера сверьте паспорт.</p>
+<p><b>Число датчиков.</b> На шильдике их три. В коде заказа изготовителя цифра 6 означает два. Схемы на три датчика в открытых документах нет, а в мануале и каталоге 2026 года номера клемм разные. Поэтому клеммы LSB на схеме без номеров: смотрите схему под крышкой своего блока. Назначение датчика 3 на стенде вероятное (отход от «Открыто», PST), его тоже нужно сверить.</p>
+<p><b>Ямал BY-2M11.</b> Два микровыключателя SPDT, сухой контакт. Клеммы 1–6 и цвета проводов взяты со схемы BY-2M12 из руководства: отдельной схемы BY-2M11 в нём нет. На шильдике Ii 200 мА, в руководстве 100 мА.</p>
+<p><b>Крышка.</b> По руководству «Ямал» оболочку вскрывают не раньше чем через 35 минут после отключения. На стенде это ожидание пропущено. LSB-3060 во взрывоопасной среде не открывают.</p>
+<p><b>Неисправности.</b> Для «Ямал» взяты из таблицы руководства. Для LSB-3060 следуют из паспортных данных датчика. Настройка исправного кулачка на 5° и 85° условная.</p>
+<p>Габариты взяты с чертежей изготовителей. Внутренние размеры, форма кулачков, места датчиков, провода, кронштейн и муфта условные. Стенд не заменяет РЭ производителя.</p>
+<p><a href="https://catalog.arhimed.tech/product/by-2m11-iamal-blok-kontsevykh-vykliuchatelei-2" target="_blank" rel="noopener">BY-2M11: паспорт, руководство, сертификаты</a><br><a href="https://powergenex.com/files/manuals/LSB-3000-instruction-manual-English.pdf" target="_blank" rel="noopener">LSB-3000: мануал</a><br><a href="https://powergenex.com/files/PG_Catalog_2026_LSB.pdf" target="_blank" rel="noopener">LSB: каталог 2026</a><br><a href="https://www.pepperl-fuchs.com/en/products-gp25581/103717" target="_blank" rel="noopener">NJ4-12GK-SN: данные датчика</a></p>
+<small>Three.js r170 · Machine Skill / Airsup · адаптировано для C&amp;I Simulator</small>
+</dialog>
+</main>
+<script src="../../core/komoto/three.r170.js"></script>
+<script src="../../core/komoto/kit.js"></script>
+<script src="../../core/komoto/pcb.js"></script>
+<script src="../../core/inspect.js"></script>
+<script src="../../core/fullscreen.js"></script>
+<script src="../../core/switchbox/model.js"></script>
+<script src="../../core/switchbox/view.js"></script>
+<script src="../../core/switchbox/diagram.js"></script>
+<script src="../../core/switchbox/ui.js"></script>
+<script src="../../core/compact.js"></script>
+<script src="../../core/quick.js"></script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(()=>{})</script>
+</body>
+</html>

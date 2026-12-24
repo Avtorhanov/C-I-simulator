@@ -1,11 +1,11 @@
 {
   "name": "c-i-simulator",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "private": true,
   "description": "C&I Simulator — учебные стенды КИПиА и АСУ ТП",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "build": "node tools/build-artifact.js komoto-lv && node tools/build-artifact.js komoto-xzv && node tools/build-artifact.js esd-ball-rp && node tools/build-artifact.js instruments && node tools/build-artifact.js gas && node tools/build-artifact.js level && node tools/build-artifact.js communicators && node tools/standalone.js",
+    "build": "node tools/build-artifact.js komoto-lv && node tools/build-artifact.js komoto-xzv && node tools/build-artifact.js esd-ball-rp && node tools/build-artifact.js instruments && node tools/build-artifact.js gas && node tools/build-artifact.js level && node tools/build-artifact.js communicators && node tools/build-artifact.js switchbox && node tools/standalone.js",
     "e2e": "python3 e2e/bench_e2e.py",
     "serve": "python3 -m http.server 8080"
   }
