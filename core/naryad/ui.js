@@ -104,7 +104,7 @@ function start(){
  const s=new URLSearchParams(location.search).get('seed');
  job=NaryadModel.create(task.id,{seed:s!=null?+s:Math.floor(Math.random()*1e6)});
  // Панель хранит адрес и настройки прибора: новой заявке — новая.
- panel=null;node=part=point=null;busy=false;wasFixed=wasReady=handed=false;wasLink='';sent={address:job.address,needTune:false};trail=[];sheetKey='';cardOpen=told=false;stages=new Set();
+ panel=null;node=part=point=null;busy=false;wasFixed=wasReady=handed=false;wasLink='';sent={address:job.address,needTune:false};trail=[];sheetKey='';cardOpen=told=false;stages=new Set();waitFuse='';
  V=job.view;wasFixed=!!V.fixed;wasLink=V.arm.link;
 }
 function show(which){
@@ -192,7 +192,7 @@ function frame(now){
  panel.sync(job.panelInput());
  V=job.view;
  if(sc&&!noGL){sc.lcd?.(panel.screen);sc.render(V)}
- watch(V);sheet(V);bar(V);record(V);
+ fuse(V);watch(V);sheet(V);bar(V);record(V);
  if(meter&&point)read();
  if(has('arm')>=0)arm(V);
 }
@@ -234,18 +234,42 @@ function openPanel(){
 
 // ── Мультиметр ──
 // Для тока щупы встают в разрыв цепи, поэтому сцена знает режим прибора.
-const aim=mode=>{if(point&&sc&&!noGL&&!/^off$/i.test(mode||'off'))sc.probe(point.id,{mode})};
+let turned=0;
+const aim=mode=>{turned=performance.now();if(point&&sc&&!noGL&&!/^off$/i.test(mode||'off'))sc.probe(point.id,{mode})};
 async function openMeter(p){
  if(busy)return;
- const add=!point;point=p;
- if(add)push({name:'meter',open(){},close(){point=null;meter.hide();sheetKey='';sc?.probe(null)}});
+ const add=!point,loose=q=>/\.(old|new)$/.test(q.id);
+ // От снятой катушки к цепи — с выключенным прибором: режим выбирают заново.
+ if(!add&&loose(point)&&!loose(p))meter.mode='off';
+ point=p;
+ if(add)push({name:'meter',open(){},close(){point=null;meter.mode='off';meter.hide();sheetKey='';sc?.probe(null)}});
  sheetKey='';sheet(V);
  lock(true);try{if(sc&&!noGL)await sc.probe(p.id,{mode:/^off$/i.test(meter.mode||'off')?undefined:meter.mode})}catch(e){console.warn('Щупы:',e)}lock(false);
 }
 function read(){
  if(busy||!meter||/^off$/i.test(meter.mode||'off')){meter?.set(null);return}
+ // Переключатель проходит Ω по пути к мА: замер начинается, когда ручка остановилась.
+ if(meter.mode==='ohm'&&performance.now()-turned<600){meter.set(null);return}
  meter.set(job.measure(point.id,meter.mode));
 }
+
+// ── Предохранитель в шкафу АСУ ТП ──
+// Окно стоит, пока обучаемый не сообщит. Про катушку оно не говорит: это видно по замерам и по клапану.
+const fuseNames=(v,state)=>Object.keys(v.fuse).filter(c=>v.fuse[c]===state).map(c=>NaryadModel.FUSE[c]).join(', ');
+let waitFuse='';
+function fuse(v){
+ const box=$('n-fuse'),blown=fuseNames(v,'blown'),wait=fuseNames(v,'wait');
+ if(!!blown===box.hidden){
+  box.hidden=!blown;for(const id of ['n-bar','n-sheet','n-stage'])$(id).inert=!!blown;
+  if(blown){put($('n-fuseText'),'Цепь: '+blown+'. Питания нет, нужна замена предохранителя.');if(has('meter')>=0)drop('meter');$('n-fuseGo').focus()}
+ }
+ if(waitFuse&&!wait&&!blown)news('Предохранитель заменён','Цепь: '+waitFuse+'. Питание подано.','ok',5200);
+ if(wait||!blown)waitFuse=wait;
+}
+$('n-fuseGo').onclick=()=>{
+ const r=job.do('fuse.report');if(!r.ok)return;
+ V=job.view;fuse(V);toast('АСУ ТП: принято, меняем предохранитель');
+};
 
 // ── Нижний лист ──
 function sheet(v){
@@ -315,7 +339,7 @@ function cover(name,box){
   close(){box.classList.remove('on');$('n-shade').classList.remove('on');setTimeout(()=>{if(has(name)<0){box.hidden=true;if(!['arm','nodes'].includes(top()))$('n-shade').hidden=true}},still.matches?0:280)}});
 }
 $('n-shade').onclick=()=>popTo(stack.length-1);
-addEventListener('keydown',e=>{if(e.key==='Escape'&&stack.length&&!document.fullscreenElement){e.preventDefault();popTo(stack.length-1)}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('n-fuse').hidden&&stack.length&&!document.fullscreenElement){e.preventDefault();popTo(stack.length-1)}});
 
 // ── Ход проверки ──
 const STEPS=[0,25,50,75,100];

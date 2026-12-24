@@ -25,6 +25,10 @@
     steps: [0, 25, 50, 75, 100], tol: 1, hold: 1.5, tStep: 20,   // %, %, с, с
     pause: 3                                      // с, перед автоматическим запуском и перед PST
   };
+  // Омметр в цепи под напряжением: сгорает предохранитель этой цепи в шкафу АСУ ТП, на соленоиде ещё и катушка (задал user).
+  // Предохранитель один на цепь, у трёх датчиков БКВ общий — условно. Замена через 5 с после сообщения.
+  const FUSE_T = 5;
+  const FUSE = { sovR: 'SOV РСУ', sovP: 'SOV ПАЗ', pos: 'позиционер', bkv: 'БКВ' };
   const AIR_T = 0.8;                              // с, четверть оборота вентиля
   const SOV = ['sovR', 'sovP'];
   const NAME = { sovR: 'SOV РСУ', sovP: 'SOV ПАЗ' };
@@ -54,6 +58,7 @@
     const s = {
       t: 0, n: 0, acc: 0, closed: false,
       address: id === 'hart' ? wrong : 0,
+      fuse: {},                                   // цепь → {state: 'ok'|'blown'|'wait', at}
       sov: {}, open: { sovR: false, sovP: false, bkv: false, cover: false },
       screws: [false, false, false, false],
       air: 1, airOpen: true,
@@ -62,6 +67,7 @@
       notes: new Map(), steps: [], meas: [], lastMeas: ''
     };
     for (const k of SOV) s.sov[k] = { stage: 'in', ok: !(id === 'coil' && k === failed), oldOk: null, work: false, measOld: false, measNew: false };
+    for (const c in FUSE) s.fuse[c] = { state: 'ok', at: 0 };
     const arm = {
       link: 'none', polling: false, pv: null, next: 0, manual: false, misses: 0,
       program: null, auto: true, tAuto: null, tPst: null, sig: null, steps: null, pst: null,
@@ -78,21 +84,43 @@
     };
 
     // ---------- железо ----------
+    const intact = (c) => s.fuse[c].state === 'ok';
     function apply() {
       const swap = SOV.some((k) => s.pending.has(k + '.swap'));
       esd.cfg.fr.blocked = s.air < 0.15 || swap;
       for (const k of SOV) {
         const q = s.sov[k];
         esd.cfg[k].coilBurnt = q.stage === 'out' || !q.ok;   // снята — цепь разомкнута, сердечник отпущен, золотник в сбросе
-        esd.cfg[k].noPower = q.stage === 'out' || q.work;
+        esd.cfg[k].noPower = q.stage === 'out' || q.work || !intact(k);
       }
+      esd.cfg.loop.broken = !intact('pos');
+      esd.cfg.bkv.broken = [0, 1, 2].map(() => !intact('bkv'));
     }
     const fitted = (k) => s.sov[k].stage !== 'out' && !s.sov[k].work && s.sov[k].ok;
     // Разборка отменяет прежнюю проверку: ход и пороги подтверждаются заново.
     function invalidate() { s.opened = false; arm.steps = arm.pst = null; arm.sig = null; arm.auto = true; arm.tAuto = arm.tPst = null; }
     const verified = () => arm.steps === 'ok' && arm.pst === 'ok' && arm.sig === signature();
-    const fixed = () => arm.link === 'ok' && s.opened && SOV.every(fitted);
+    const fixed = () => arm.link === 'ok' && s.opened && SOV.every(fitted) && Object.keys(FUSE).every(intact);
     const ready = () => fixed() && !arm.program && verified();
+
+    function blow(c, name) {
+      const q = s.sov[c], good = q && q.ok;
+      s.fuse[c].state = 'blown';
+      if (q) q.ok = false;
+      note('fuse.' + c + (good ? '.coil' : ''), 'Сопротивление измеряли в цепи под напряжением: ' + name + '. Сгорел предохранитель в шкафу АСУ ТП' + (good ? ' и исправная катушка.' : '.'));
+      log('Сгорел предохранитель в шкафу АСУ ТП, цепь: ' + FUSE[c]);
+      abort('пропало питание цепи'); invalidate();
+      apply(); esd.run(0.001);                    // снимок сразу видит обесточенную цепь
+    }
+    function fuses() {
+      for (const c in FUSE) {
+        const f = s.fuse[c];
+        if (f.state !== 'wait' || s.t < f.at) continue;
+        f.state = 'ok';
+        log('АСУ ТП: предохранитель заменён, цепь: ' + FUSE[c]);
+        event('Предохранитель заменён, цепь: ' + FUSE[c], 'ok');
+      }
+    }
 
     // ---------- АРМ ----------
     function abort(why) {
@@ -179,6 +207,7 @@
       const a = [];
       if (o.pazTrip) a.push('ПАЗ сработала');
       if (arm.mis > ARM.tMis) a.push(o.desired ? 'Клапан не открылся за ' + ARM.tMis + ' с' : 'Клапан не закрылся за ' + ARM.tMis + ' с');
+      if (o.sensors.every((x) => x.fault)) a.push('БКВ: нет сигнала датчиков');
       if (arm.link === 'none') a.push('HART: нет ответа');
       if (arm.dev > ARM.tDev) a.push('Отклонение задание/факт');
       if (arm.steps === 'fail') a.push('Пороги не пройдены');
@@ -214,10 +243,10 @@
     function tick(dt) {
       const goal = s.airOpen ? 1 : 0;
       s.air = goal > s.air ? Math.min(goal, s.air + dt / AIR_T) : Math.max(goal, s.air - dt / AIR_T);
-      apply();
+      fuses(); apply();
       const o = esd.run(dt);
       s.t = ++s.n * (TICK * 1000) / 1000;
-      if (o.diOpen && SOV.every(fitted)) s.opened = true;
+      if (o.diOpen && SOV.every(fitted) && Object.keys(FUSE).every(intact)) s.opened = true;
       poll(o); watch(o, dt); program(o, dt); auto(o);
     }
     function step(dt) {
@@ -245,6 +274,7 @@
         if (!arm.polling) a.push(act('arm.poll'));
         return a;
       }
+      if (node === 'fuse') return Object.values(s.fuse).some((f) => f.state === 'blown') ? [act('fuse.report', 'Сообщить в АСУ ТП')] : [];
       if (node === 'air') return busy('air') ? [] : [act('air.toggle', s.airOpen ? 'Закрыть вентиль' : 'Открыть вентиль')];
       if (s.sov[node]) {
         if (busy(node)) return [];
@@ -272,7 +302,7 @@
     // Место касания, которому принадлежит действие.
     function place(id) {
       const a = id.split('.');
-      if (a[0] === 'arm' || a[0] === 'air' || a[0] === 'bkv') return [a[0], 'body'];
+      if (a[0] === 'arm' || a[0] === 'fuse' || a[0] === 'air' || a[0] === 'bkv') return [a[0], 'body'];
       if (a[0] === 'pos') return ['pos', a[1] === 'screw' ? 'screw' + a[2] : a[1] === 'panel' ? 'lcd' : 'cover'];
       return [a[0], a[1] === 'coil' ? 'coil' : a[1] === 'swap' ? 'body' : 'head'];
     }
@@ -343,6 +373,12 @@
         apply(); esd.run(0.001);        // снимок сразу видит новую команду
         return { ok, anim: null, node: 'arm', msg: ok ? '' : 'Прибор не готов к PST' };
       }
+      if (id === 'fuse.report') {
+        const c = Object.keys(FUSE).filter((k) => s.fuse[k].state === 'blown');
+        for (const k of c) s.fuse[k] = { state: 'wait', at: s.t + FUSE_T };
+        log('Сообщено в АСУ ТП: сгорел предохранитель, цепь: ' + c.map((k) => FUSE[k]).join(', '));
+        return { ok: true, anim: null, node: 'fuse', msg: '' };
+      }
       if (id === 'pos.panel') { log('Открыто меню позиционера'); return { ok: true, anim: null, node: 'pos', msg: '' }; }
       const w = work[id], anim = typeof w[1] === 'function' ? w[1]() : w[1];
       w[2](); s.pending.add(id); apply();
@@ -395,20 +431,20 @@
           }
         }
       } else if (node === 'pos') {
-        name = 'вход позиционера'; live = o.i > 0;
+        name = 'вход позиционера'; live = intact('pos') && o.i > 0;
         if (mode === 'V') v = o.i > 0 ? LOOP.base + LOOP.r * o.i : 0;
         else if (mode === 'mA') v = o.i; else ol = true;
       } else {
         const j = +what - 1, x = o.sensors[j];
-        name = pt.label.replace('Датчик', 'датчик БКВ'); live = true;
-        if (mode === 'V') v = NAMUR.u - NAMUR.r * x.i;
+        name = pt.label.replace('Датчик', 'датчик БКВ'); live = intact('bkv');
+        if (mode === 'V') v = live ? NAMUR.u - NAMUR.r * x.i : 0;
         else if (mode === 'mA') v = x.i; else ol = true;
       }
       if (v == null && !ol) return none;
-      if (mode === 'ohm' && live) note('ohm.live', 'Сопротивление измеряли в цепи под напряжением: ' + name + '.');
       const text = ol ? 'OL' : num(v, mode === 'mA' ? 2 : 1) + ' ' + UNIT[mode];
       if (s.lastMeas !== point + mode) { s.lastMeas = point + mode; s.meas.push({ t: s.t, point, mode, text: '' }); }
       s.meas[s.meas.length - 1].text = name[0].toUpperCase() + name.slice(1) + ': ' + text;   // тот же замер продолжается
+      if (mode === 'ohm' && live) blow(node, name);
       return { value: v, ol, unit: UNIT[mode], text };
     }
 
@@ -457,6 +493,7 @@
       for (const k of SOV) coil[k] = { stage: s.sov[k].stage };
       return {
         t: s.t, id, o, cfg: esd.cfg,
+        fuse: Object.fromEntries(Object.keys(FUSE).map((c) => [c, s.fuse[c].state])),
         open: { ...s.open }, screws: s.screws.slice(), coil, air: s.air, pending: [...s.pending],
         arm: {
           link: arm.link, polling: arm.polling, pv: arm.pv, mA: o.i, cmdOpen: o.cmdOpen, paz: o.pazTrip,
@@ -488,5 +525,5 @@
     return api;
   }
 
-  return { create, COIL_OHM, ARM, LOOP, NAMUR };
+  return { create, FUSE, FUSE_T, COIL_OHM, ARM, LOOP, NAMUR };
 });

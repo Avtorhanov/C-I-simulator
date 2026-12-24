@@ -1093,7 +1093,8 @@ def naryad(page,url):
     print('✓ Наряд: связь HART',flush=True)
     # 2. Катушка: на одной стороне меняем катушку, на другой — весь соленоид.
     for seed,whole in ((1,False),(7,True)):
-        job.start('coil',seed)
+        # Размер окна в полном экране не сменить, поэтому окно предохранителя меряем без него.
+        job.start('coil',seed,whole)
         side=page.evaluate("['sovR','sovP'].find(k=>NaryadUI.job.view.cfg[k].coilBurnt)")
         if whole:
             job.part(side,'body')
@@ -1110,6 +1111,29 @@ def naryad(page,url):
             job.measure(side+'.old','ohm','OL')
             job.measure(side+'.new','ohm','169')
             job.unprobe()
+            job.act(side+'.coil.fit')
+            # Омметр в цепи под напряжением: предохранитель, окно, 5 с, катушка сгорела.
+            page.wait_for_selector('#n-news.on')
+            page.wait_for_function("NaryadUI.layers.join()==='scene'")
+            job.part(side,'head')
+            page.click(f'[data-point="{side}.term"]:not([disabled])')
+            job.idle()
+            page.click('.nmZones [data-mode="ohm"]')
+            page.wait_for_selector('#n-fuse:not([hidden])')
+            page.wait_for_function("!NaryadUI.layers.includes('meter')")
+            for w,h in [(360,780),(412,915),(430,932),(844,390),(390,844)]:
+                page.set_viewport_size(dict(width=w,height=h))
+                assert page.evaluate("(()=>{const f=document.querySelector('#n-fuse'),b=document.querySelector('#n-fuseGo').getBoundingClientRect();return document.documentElement.scrollWidth<=innerWidth&&f.scrollWidth<=f.clientWidth&&b.bottom<=innerHeight})()"),w
+            page.click('#n-fuseGo')
+            page.wait_for_selector('#n-fuse',state='hidden')
+            page.wait_for_function("document.querySelector('#n-news.on')?.textContent.includes('Предохранитель заменён')")
+            job.idle()
+            job.measure(side+'.term','V','24')
+            job.unprobe()
+            assert page.evaluate("NaryadUI.job.view.cfg."+side+".coilBurnt")
+            job.part(side,'coil')
+            job.act(side+'.coil.replace')
+            assert page.evaluate("NaryadUI.job.view.coil."+side+".stage")=='out'
             job.act(side+'.coil.fit')
         page.wait_for_selector('#n-news.on')
         page.wait_for_function("NaryadUI.layers.join()==='scene'")

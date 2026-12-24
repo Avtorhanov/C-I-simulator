@@ -306,7 +306,7 @@ function create(canvas,{onPick,onReady}={}){
    queue.shift();
    if(!goals.length){q.done();continue}
    if(q.anim==='coil.replace'){const A=sov[q.node],tr=tracks[q.node+'.coil'];// Повторная замена: снимается та катушка, что стоит сейчас.
-    if(tr.u>=2){drop(A.coils.old);A.coils.old=A.coils.fresh;A.coils.fresh=null;tr.u=0}else if(tr.u<=0&&!A.coils.old.burnt&&A.burnt)A.make('old',true)}
+    if(tr.u>=2){drop(A.coils.old);A.coils.old=A.coils.fresh;A.coils.fresh=null;tr.u=0;if(view.cfg?.[q.node]?.coilBurnt&&!A.coils.old.burnt)A.make('old',true)}else if(tr.u<=0&&!A.coils.old.burnt&&A.burnt)A.make('old',true)}
    if(q.anim==='swap'){const A=sov[q.node];tracks[q.node+'.box'].u=0;tracks[q.node+'.coil'].u=0;A.burnt=false;A.reset=true}
    const job={...q,names,goals};busy.push(job);probe(null);
    for(const [n,to] of goals){const tr=tracks[n];if(tr.u===to){tr.on=false;continue}

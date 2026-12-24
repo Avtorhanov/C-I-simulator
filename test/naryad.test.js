@@ -22,6 +22,16 @@ function changeCoil(j, k) {
   go(j, k + '.coil.fit', 2);
 }
 
+// Сгоревший предохранитель: сообщить, 5 с, питание вернулось.
+function refuse5(j, c) {
+  assert.equal(j.view.fuse[c], 'blown');
+  assert.deepEqual(ids(j.actions('fuse')), ['fuse.report']);
+  run(j, 8); assert.equal(j.view.fuse[c], 'blown', 'сам не меняется');
+  go(j, 'fuse.report', 0); assert.equal(j.view.fuse[c], 'wait'); assert.deepEqual(j.actions('fuse'), []);
+  run(j, 4.9); assert.equal(j.view.fuse[c], 'wait');
+  run(j, 0.2); assert.equal(j.view.fuse[c], 'ok');
+}
+
 test('тексты заявок: две заявки, симптом есть, причина не названа', () => {
   assert.deepEqual(J.list.map((x) => x.id), ['hart', 'coil']);
   for (const x of J.list) {
@@ -138,6 +148,7 @@ for (const k of ['sovR', 'sovP']) {
     const N = k === 'sovR' ? 'SOV РСУ' : 'SOV ПАЗ';
     go(j, k + '.box.open'); assert.equal(j.measure(k + '.term', 'V').text, '24,0 В');
     const live = j.measure(k + '.term', 'ohm'); assert.ok(live.ol && live.value === null);
+    refuse5(j, k);
     go(j, k + '.box.close');
     changeCoil(j, k);
     assert.equal(j.view.coil[k].stage, 'new');
@@ -247,6 +258,44 @@ test('точки замера — только при открытых крыш�
   assert.equal(j.measure('sovR.term', 'mA').text, '—'); assert.equal(j.measure('sovR.term', undefined).text, '—');
   assert.ok(Math.abs(M.COIL_OHM - 24 * 24 / 3.4) < 1e-9);
   closeCover(j); assert.deepEqual(j.points('pos'), []);
+});
+
+for (const id of ['hart', 'coil']) for (const k of ['sovR', 'sovP']) {
+  test(`омметр под напряжением, ${id}, ${k}: предохранитель и катушка, после замены 24 В есть, клапан стоит`, () => {
+    const seed = id === 'coil' ? seedFor(other(k)) : 2, j = M.create(id, { seed }); run(j, 2);
+    go(j, k + '.box.open'); j.measure(k + '.term', 'V'); assert.equal(j.view.fuse[k], 'ok');
+    j.measure(k + '.term', 'ohm');
+    assert.equal(j.measure(k + '.term', 'V').value, 0); assert.ok(j.view.cfg[k].coilBurnt);
+    let v = run(j, 10); assert.ok(v.arm.di.closed && !v.fixed);
+    refuse5(j, k);
+    v = run(j, 15); assert.equal(j.measure(k + '.term', 'V').text, '24,0 В'); assert.ok(!v.o[k].energized && v.arm.di.closed && !v.fixed);
+    changeCoil(j, k);
+    if (id === 'coil') changeCoil(j, other(k)); else j.setPanel({ address: 0 });
+    v = until(j, (x) => x.done); assert.ok(v.arm.di.open);
+    const r = j.finish(); assert.ok(r.ok); assert.ok(r.remarks.some((x) => /предохранитель.* и исправная катушка/.test(x)));
+  });
+}
+
+test('омметр во входе позиционера: ток и связь пропали, после замены всё возвращается', () => {
+  const j = M.create('hart', { seed: 2 }); j.setPanel({ address: 0 }); until(j, (v) => v.done);
+  openCover(j); j.measure('pos.loop', 'ohm');
+  assert.equal(j.measure('pos.loop', 'mA').value, 0); assert.equal(j.measure('pos.loop', 'V').value, 0); assert.equal(j.panelInput().mA, 0);
+  let v = run(j, 10); assert.ok(!v.ready && v.arm.link === 'none' && v.arm.di.closed); assert.equal(j.finish().ok, false);
+  refuse5(j, 'pos'); assert.equal(j.measure('pos.loop', 'mA').value, 20);
+  until(j, (x) => x.done); const r = j.finish(); assert.ok(r.ok && r.remarks.some((x) => /Сгорел предохранитель/.test(x) && !/катушка/.test(x)));
+});
+
+test('омметр в цепи БКВ: клапан открыт, АРМ не видит концевиков до замены', () => {
+  const j = M.create('hart', { seed: 2 }); j.setPanel({ address: 0 }); until(j, (v) => v.done);
+  go(j, 'bkv.open'); j.measure('bkv.2', 'ohm');
+  assert.equal(j.measure('bkv.1', 'V').value, 0);
+  const v = run(j, 5); assert.ok(v.o.a > 0.99 && !v.arm.di.open && !v.arm.di.closed && !v.ready && v.arm.alarms.includes('БКВ: нет сигнала датчиков'));
+  refuse5(j, 'bkv'); until(j, (x) => x.done); assert.ok(j.finish().ok);
+});
+
+test('омметр без напряжения предохранитель не трогает', () => {
+  const j = M.create('hart', { seed: 2 }); go(j, 'arm.close', 0); go(j, 'arm.trip', 0); run(j, 5);
+  for (const k of ['sovR', 'sovP']) { go(j, k + '.box.open'); assert.equal(j.measure(k + '.term', 'ohm').text, '169,4 Ом'); assert.equal(j.view.fuse[k], 'ok'); }
 });
 
 test('действия по месту касания: у катушки и у корпуса ровно по одной кнопке', () => {
