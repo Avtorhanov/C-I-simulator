@@ -36,7 +36,7 @@
  // Панель без других видов: миниатюр нет, прятать нечего.
  if(only)return document.body.classList.add('quickOnly');
  // Строка скрыта — возврат к исходному ракурсу остаётся под рукой.
- back.className='quickBack';back.ariaLabel='Исходный ракурс';back.innerHTML=CIIcons.svg('home');back.onclick=()=>q('#home')?.click();
+ back.className='quickBack';back.ariaLabel='Вернуть ракурс';back.innerHTML=CIIcons.svg('home');back.onclick=()=>q('#home')?.click();
  rail.append(row,back,hide);bar.before(rail);
  let shut=false;try{shut=localStorage.getItem('cis.quick')==='0'}catch{}
  const set=(b,k,v)=>{if(b.getAttribute(k)!==String(v))b.setAttribute(k,v)};
