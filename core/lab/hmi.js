@@ -94,7 +94,7 @@ function enter(){
  if(k==='COLD'){reboot();return}
  if(k==='RESET'){
   if(H.job!=='free')return err('RESET сбрасывает все параметры. Для задания этот пункт не подходит.');
-  if(!allow())return;config=defaults();H.reset=true;H.message='Параметры сброшены. Требуется автокалибровка.';run();return
+  if(!allow())return;const adr=config.HARTADD;config=defaults();if(H.keepAddress)config.HARTADD=adr;H.reset=true;H.message='Параметры сброшены. Требуется автокалибровка.';run();return
  }
  if(k==='ST TEST')return edit('CMD');
  if(k==='INSTALL'){if(allow()){H.mode='install';H.idx=0;H.at=s.t}return}

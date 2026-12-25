@@ -104,7 +104,7 @@ function start(){
  const s=new URLSearchParams(location.search).get('seed');
  job=NaryadModel.create(task.id,{seed:s!=null?+s:Math.floor(Math.random()*1e6)});
  // Панель хранит адрес и настройки прибора: новой заявке — новая.
- panel=null;node=part=point=null;busy=false;wasFixed=wasReady=handed=false;wasLink='';sent={address:job.address,needTune:false};trail=[];sheetKey='';cardOpen=told=false;stages=new Set();waitFuse='';asked.clear();hideAsk();
+ panel=null;node=part=point=null;busy=false;wasFixed=wasReady=handed=false;wasLink='';sent={address:job.address,needTune:false};trail=[];sheetKey='';cardOpen=told=false;stages=new Set();waitFuse=[];lastTest=null;asked.clear();hideAsk();
  V=job.view;wasFixed=!!V.fixed;wasLink=V.arm.link;
 }
 function show(which){
@@ -253,36 +253,46 @@ function read(){
  meter.set(job.measure(point.id,meter.mode));
 }
 
-// ── Замер под напряжением: катушка и предохранитель ──
-// Сначала предлагается проверить катушку, предохранитель — когда её обрыв подтверждён. Что показать, решает view.fuse.
+// ── Окна: проверка командой, катушка и предохранитель ──
+// Собрали соленоид → просим команду с АРМ → клапан не отвечает → просим АСУ ТП проверить предохранитель. После замера
+// под напряжением сначала предлагается проверить катушку. Что показать, решают view.test и view.fuse.
 const circuits=(v,state)=>Object.keys(v.fuse).filter(c=>v.fuse[c]===state),fuseNames=l=>l.map(c=>NaryadModel.FUSE[c]).join(', ');
-let waitFuse='',asked=new Set(),askAt=0,ask='';
+let waitFuse=[],asked=new Set(),askAt=0,ask='',lastTest=null;
 function fuse(v){
- const blown=circuits(v,'blown'),burnt=circuits(v,'coil'),wait=fuseNames(circuits(v,'wait'));
- for(const c of asked)if(!burnt.includes(c))asked.delete(c);
- const coil=burnt.find(c=>!asked.has(c)),want=blown.length?'fuse:'+blown:coil?'coil:'+coil:'';
+ const blown=circuits(v,'blown'),burnt=circuits(v,'coil'),wait=circuits(v,'wait');
+ for(const c of asked)if(c==='test'?v.test!=='ask':!burnt.includes(c))asked.delete(c);
+ const coil=burnt.find(c=>!asked.has(c)),test=v.test==='ask'&&!asked.has('test')&&job.actions('test').length>0;
+ const want=blown.length?'fuse:'+blown:coil?'coil:'+coil:test?'test':'';
  if(want!==ask){
   if(!want)hideAsk();
   // Показание на приборе успевают увидеть, начатая анимация и открытый АРМ не перекрываются.
   else if(!askAt)askAt=performance.now()+1500;
-  else if(performance.now()>=askAt&&!busy&&!['arm','panel','nodes'].includes(top())){showAsk(want,blown,coil)}
+  else if(performance.now()>=askAt&&!busy&&!['arm','panel','nodes'].includes(top()))showAsk(want,blown,coil);
  }
- if(waitFuse&&!wait&&!blown.length)news('Предохранитель заменён','Цепь: '+waitFuse+'. Старый был неисправен.','ok',5200);
- if(wait||!blown.length)waitFuse=wait;
+ if(v.test!==lastTest){lastTest=v.test;if(v.test==='fail')toast('Клапан не отвечает на команду',true)}
+ if(waitFuse.length&&!wait.length&&!blown.length)news('АСУ ТП: предохранитель был сгоревший, заменён','Цепь: '+fuseNames(waitFuse)+'. '+(waitFuse.some(c=>/^sov/.test(c))&&v.arm.cmdOpen?'Даём ход клапану.':'Питание восстановлено.'),'ok',5200);
+ if(wait.length||!blown.length)waitFuse=wait;
 }
 function hideAsk(){ask='';askAt=0;$('n-fuse').hidden=true;for(const id of ['n-bar','n-sheet','n-stage'])$(id).inert=false}
 function showAsk(want,blown,coil){
- ask=want;askAt=0;const box=$('n-fuse'),isFuse=blown.length>0;
- put($('n-fuseName'),isFuse?'Возможно, сгорел предохранитель в шкафу АСУ ТП':'Возможно, катушка сгорела');
- put($('n-fuseText'),isFuse?'Цепь: '+fuseNames(blown)+'. Сообщить, чтобы предохранитель проверили и при неисправности заменили на новый.':NODES[coil]+'. Снять крышку с кабелем, освободить катушку и замерить её сопротивление?');
- put($('n-fuseGo'),isFuse?'Сообщить в АСУ ТП':'Проверить');$('n-fuseNo').hidden=isFuse;
- $('n-fuseGo').onclick=()=>isFuse?report():check(coil);$('n-fuseNo').onclick=()=>{asked.add(coil);hideAsk()};
- box.dataset.kind=isFuse?'fuse':'coil';box.hidden=false;for(const id of ['n-bar','n-sheet','n-stage'])$(id).inert=true;
+ ask=want;askAt=0;const box=$('n-fuse'),kind=want.split(':')[0],mute=V.test==='fail';
+ const [name,text,go,fn]={
+  fuse:[mute?'Клапан не отвечает':'Возможно, сгорел предохранитель в шкафу АСУ ТП',(mute?'Команда «Открыть» подана, хода нет. ':'')+'Цепь: '+fuseNames(blown)+'. Попросить АСУ ТП проверить предохранитель в шкафу?','Попросить проверить',report],
+  coil:['Возможно, катушка сгорела',NODES[coil]+'. Снять крышку с кабелем, освободить катушку и замерить её сопротивление?','Проверить',()=>check(coil)],
+  test:['Соленоид собран','Попросить оператора АРМ дать команду «Открыть» для проверки?','Попросить',test]}[kind];
+ put($('n-fuseName'),name);put($('n-fuseText'),text);put($('n-fuseGo'),go);$('n-fuseNo').hidden=kind==='fuse';
+ $('n-fuseGo').onclick=fn;$('n-fuseNo').onclick=()=>{asked.add(coil||'test');hideAsk()};
+ box.dataset.kind=kind;box.hidden=false;for(const id of ['n-bar','n-sheet','n-stage'])$(id).inert=true;
  if(has('meter')>=0)drop('meter');$('n-fuseGo').focus();
 }
 function report(){
  if(!job.do('fuse.report').ok)return;
  V=job.view;fuse(V);toast('АСУ ТП: принято, проверяем предохранитель');
+}
+// Команду подаёт оператор, обучаемый отходит и смотрит на весь клапан.
+function test(){
+ if(busy||!job.do('test.ask').ok)return;
+ V=job.view;fuse(V);sheetKey='';toast('АРМ: команда «Открыть» подана');if(stack.length>1)popTo(1);
 }
 function check(c){
  asked.add(c);hideAsk();
@@ -293,13 +303,13 @@ function check(c){
 function sheet(v){
  const box=$('n-sheet');
  const acts=node&&!point?job.actions(node,part):[],pts=node?job.points(node):[];
- const key=[node,part,point?.id,v.ready,v.fixed,!!v.arm.program,noGL,acts.map(a=>a.id+a.label),pts.map(p=>p.id)].join('|');
+ const key=[node,part,point?.id,v.ready,v.fixed,!!v.arm.program,noGL,v.test,node?'':job.actions('test').length,acts.map(a=>a.id+a.label),pts.map(p=>p.id)].join('|');
  if(key!==sheetKey){sheetKey=key;build(box,v,acts,pts);if(busy)for(const b of box.querySelectorAll('button'))b.disabled=true;inset()}
  if(!node&&(v.fixed||v.arm.program))progress(v);
 }
 const title=(a,b)=>{const d=el('div','nName');d.append(el('h2','',a));if(b)d.append(el('span','',b));return d};
 function build(box,v,acts,pts){
- box.dataset.mode=point?'meter':node?'node':v.ready?'done':v.fixed||v.arm.program?'run':'idle';
+ box.dataset.mode=point?'meter':node?'node':v.ready?'done':v.fixed||v.arm.program||v.test?'run':'idle';
  const kids=[];
  if(point){
   const h=el('div','nSheetHead');h.append(title(NODES[node],point.label));
@@ -328,7 +338,8 @@ function build(box,v,acts,pts){
   const t=el('div');t.append(el('b','','Неисправность устранена'),el('span','','Пороги и PST 15 % пройдены, клапан в работе.'));d.append(t);
   const b=withIcon(btn('Сдать наряд',hand,'nMain'),'arrow');b.id='n-hand';kids.push(d,b);
  }else if(v.fixed||v.arm.program)kids.push(runBox());
- else kids.push(el('p','nIdle','Коснитесь узла, чтобы подойти к нему.'));
+ else kids.push(el('p','nIdle',v.test==='run'?'Команда «Открыть» подана. Ждём ход клапана.':'Коснитесь узла, чтобы подойти к нему.'));
+ for(const a of job.actions('test')){const b=btn(a.label,test,'nAct');b.dataset.act=a.id;kids.push(b)}
  kids.push(tools);box.replaceChildren(...kids);
 }
 // Пока узел тот же, место под лист не сжимается: кадр не скачет от каждого выбора детали.
