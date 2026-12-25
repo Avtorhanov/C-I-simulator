@@ -1082,6 +1082,31 @@ def naryad(page,url):
     job=Order(page)
     page.wait_for_selector('.nTicket')
     assert page.locator('.nTicket').count()==2 and page.is_visible('.nEmpty')
+    def window(text):
+        page.wait_for_selector('#n-fuse:not([hidden])')
+        page.wait_for_function("!NaryadUI.layers.includes('meter')")
+        assert text in page.inner_text('#n-fuse')
+        if page.evaluate('!document.fullscreenElement'):
+            for w,h in [(360,780),(412,915),(430,932),(844,390),(390,844)]:
+                page.set_viewport_size(dict(width=w,height=h))
+                assert page.evaluate("(()=>{const f=document.querySelector('#n-fuse'),b=document.querySelector('#n-fuseGo').getBoundingClientRect();return document.documentElement.scrollWidth<=innerWidth&&f.scrollWidth<=f.clientWidth&&b.bottom<=innerHeight})()"),w
+    def command(side,later=False):
+        """Собрали: просим команду, клапан не отвечает, АСУ ТП находит сгоревший предохранитель и даёт ход."""
+        window('Соленоид собран')
+        if later:
+            page.click('#n-fuseNo')
+            page.click('.nBack')
+            page.wait_for_selector('#n-sheet [data-act="test.ask"]')
+            job.widths()
+            job.act('test.ask')
+        else:
+            page.click('#n-fuseGo')
+        page.wait_for_function("NaryadUI.layers.join()==='scene'")
+        window('Клапан не отвечает')
+        assert page.is_hidden('#n-fuseNo') and page.evaluate(f"NaryadUI.job.view.o.deg===0&&NaryadUI.job.view.fuse.{side}==='blown'")
+        page.click('#n-fuseGo')
+        page.wait_for_selector('#n-fuse',state='hidden')
+        page.wait_for_function("document.querySelector('#n-news.on')?.textContent.includes('предохранитель был сгоревший')")
     # 1. Нет обратной связи: адрес HART в позиционере.
     job.start('hart',3,False)
     viewer_tools(page,'job')
@@ -1104,6 +1129,21 @@ def naryad(page,url):
     page.click('#n-aYes')
     page.wait_for_function("document.querySelector('#n-aNow').textContent==='ОТКРЫТ'")
     job.off()
+    # Замер на клеммах под напряжением сжигает целую катушку и предохранитель. Их меняют, а связи всё равно нет.
+    assert page.evaluate("Object.values(NaryadUI.job.view.fuse).every(x=>x==='ok')")
+    job.part('sovR','head')
+    job.act('sovR.box.open')
+    job.measure('sovR.term','ohm','OL')
+    window('катушка сгорела')
+    page.click('#n-fuseGo')
+    page.wait_for_function("NaryadUI.job.view.coil.sovR.stage==='out'")
+    job.idle()
+    job.measure('sovR.old','ohm','OL')
+    job.unprobe()
+    job.act('sovR.coil.fit')
+    command('sovR')
+    page.wait_for_function('NaryadUI.job.view.arm.di.open')
+    assert page.evaluate("NaryadUI.job.view.arm.link==='none'&&!NaryadUI.job.view.fixed")
     for i in range(4):
         job.screw(i,True)
     job.part('pos','cover')
@@ -1133,7 +1173,7 @@ def naryad(page,url):
     for i in range(4):
         job.screw(i,False)
     page.click('.nBack')
-    job.finish(False)
+    job.finish(True)
     print('✓ Наряд: связь HART',flush=True)
     # 2. Катушка: на одной стороне меняем катушку, на другой — весь соленоид.
     for seed,whole in ((1,False),(7,True)):
@@ -1144,6 +1184,7 @@ def naryad(page,url):
             job.part(side,'body')
             assert page.locator('#n-sheet [data-act]').count()==1
             job.act(side+'.swap')
+            command(side)
         else:
             job.part(side,'head')
             job.act(side+'.box.open')
@@ -1156,6 +1197,7 @@ def naryad(page,url):
             job.measure(side+'.new','ohm','169')
             job.unprobe()
             job.act(side+'.coil.fit')
+            command(side)
             # Омметр под напряжением: сгорает катушка, 24 В остаётся; катушку проверяют, потом предохранитель.
             page.wait_for_selector('#n-news.on')
             page.wait_for_function("NaryadUI.layers.join()==='scene'")
@@ -1163,13 +1205,6 @@ def naryad(page,url):
             page.click(f'[data-point="{side}.term"]:not([disabled])')
             job.idle()
             page.click('.nmZones [data-mode="ohm"]')
-            def window(text):
-                page.wait_for_selector('#n-fuse:not([hidden])')
-                page.wait_for_function("!NaryadUI.layers.includes('meter')")
-                assert text in page.inner_text('#n-fuse')
-                for w,h in [(360,780),(412,915),(430,932),(844,390),(390,844)]:
-                    page.set_viewport_size(dict(width=w,height=h))
-                    assert page.evaluate("(()=>{const f=document.querySelector('#n-fuse'),b=document.querySelector('#n-fuseGo').getBoundingClientRect();return document.documentElement.scrollWidth<=innerWidth&&f.scrollWidth<=f.clientWidth&&b.bottom<=innerHeight})()"),w
             window('катушка сгорела')
             page.click('#n-fuseNo')
             job.idle()
@@ -1179,12 +1214,11 @@ def naryad(page,url):
             job.part(side,'coil')
             job.act(side+'.coil.replace')
             job.measure(side+'.old','ohm','OL')
-            window('сгорел предохранитель')
-            page.click('#n-fuseGo')
-            page.wait_for_selector('#n-fuse',state='hidden')
-            page.wait_for_function("document.querySelector('#n-news.on')?.textContent.includes('Предохранитель заменён')")
-            job.idle()
+            job.unprobe()
             job.act(side+'.coil.fit')
+            command(side)
+            page.wait_for_function('NaryadUI.job.view.fixed')
+            page.wait_for_function("document.querySelector('#n-news.on')?.textContent.includes('Клапан открылся')")
             # То же по кнопке «Проверить»: крышка с кабелем снята, катушка свободна.
             page.wait_for_function("NaryadUI.layers.join()==='scene'")
             job.part(side,'head')
@@ -1196,11 +1230,9 @@ def naryad(page,url):
             page.wait_for_function(f"NaryadUI.job.view.coil.{side}.stage==='out'")
             job.idle()
             job.measure(side+'.old','ohm','OL')
-            window('сгорел предохранитель')
-            page.click('#n-fuseGo')
-            page.wait_for_selector('#n-fuse',state='hidden')
-            job.idle()
+            job.unprobe()
             job.act(side+'.coil.fit')
+            command(side,True)
         page.wait_for_selector('#n-news.on')
         page.wait_for_function("NaryadUI.layers.join()==='scene'")
         # Замечание: коробка осталась открытой либо соленоид заменён целиком без нужды.

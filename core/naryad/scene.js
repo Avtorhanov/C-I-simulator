@@ -5,7 +5,7 @@
  *
  * Порядок разборки соленоида — взрыв-схема РЭ ESV-31/32, с. 7: клеммная коробка (7) на четырёх болтах (25), выпускной штуцер (27),
  * крышка коробки катушки (5), кожух (23), катушка (21, 22) поверх трубки сердечника. Клеммы — РЭ с. 6, позиционера — MASD-5000, с. 25.
- * Условно: разъём катушки, число оборотов и шаг резьбы, отвод жилы при замере тока, гибкость кабеля, магнитный лоток, вид перегретой обмотки,
+ * Условно: разъём катушки, число оборотов и шаг резьбы, отвод жилы при замере тока, гибкость кабеля, магнитный лоток,
  * невыпадающие винты крышек, разрыв петли 4–20 мА на жиле «1 +».
  */
 window.NaryadScene=(()=>{
@@ -47,19 +47,16 @@ function create(canvas,{onPick,onReady}={}){
 
  // ---------- соленоиды ----------
  const FLOOR=-108;// дно лотка от центра соленоида
- // Катушка с каркасом и выводами, ось по y. burnt — следы перегрева.
- function coil(parent,burnt){
-  const g=K.live(K.group(parent)),frame=burnt?scorch('#a88a5c','#1a120b',.62):C.ptfe,wire=burnt?scorch('#3b2214','#080605',.75):C.winding;
+ // Катушка с каркасом и выводами, ось по y. Сгоревшая с виду не отличается от новой: обрыв показывает только замер.
+ function coil(parent){
+  const g=K.live(K.group(parent)),frame=C.ptfe;
   K.mesh(g,G.lathe([[8.8,-16],[17,-16],[17,-14],[10.2,-14],[10.2,14],[17,14],[17,16],[8.8,16]],48),frame);
-  K.coilPack(g,10.3,16,-14,14,20).material=wire;
-  K.decal(g,27,15,0,0,0,(c,w,h)=>{c.fillStyle=burnt?'#8d7146':'#f0ead8';c.fillRect(0,0,w,h);c.fillStyle='#20262b';c.font='700 '+h*.27+'px Arial,sans-serif';c.fillText('24 В DC',w/2,h*.36);c.font='600 '+h*.2+'px Arial,sans-serif';c.fillText('ESV-31',w/2,h*.7);
-   if(burnt){const q=c.createRadialGradient(w*.72,h*.8,2,w*.72,h*.8,w*.62);q.addColorStop(0,'rgba(8,5,3,.97)');q.addColorStop(.5,'rgba(24,14,8,.82)');q.addColorStop(1,'rgba(40,24,12,.12)');c.fillStyle=q;c.fillRect(0,0,w,h)}},{arc:16.35,at:.55,clip:false});
-  if(burnt){// Потёки компаунда у нижней щёчки
-   const tar=frame;for(const [a,y,r] of [[.9,-12.4,2.4],[1.35,-13,3],[1.75,-11.6,2],[-.2,-13.2,1.8]]){const m=K.mesh(g,new T.SphereGeometry(r,14,10),tar,Math.sin(a)*15.2,y,Math.cos(a)*15.2);m.scale.set(1,.8,1)}}
+  K.coilPack(g,10.3,16,-14,14,20).material=C.winding;
+  K.decal(g,27,15,0,0,0,(c,w,h)=>{c.fillStyle='#f0ead8';c.fillRect(0,0,w,h);c.fillStyle='#20262b';c.font='700 '+h*.27+'px Arial,sans-serif';c.fillText('24 В DC',w/2,h*.36);c.font='600 '+h*.2+'px Arial,sans-serif';c.fillText('ESV-31',w/2,h*.7);},{arc:16.35,at:.55,clip:false});
   K.bake(g);
   // Разъём: плоский, чтобы при съёме лечь в зазор между катушкой и стенкой коробки.
   const plug=K.live(K.group(g)),wires=K.live(K.group(g)),skin=[C.red,C.ink];
-  K.block(plug,burnt?C.bakelite:C.black,9,3.6,8,0,0,0,.7);K.block(plug,C.bakelite,3,1.2,3,-1,2.2,0,.3);
+  K.block(plug,C.black,9,3.6,8,0,0,0,.7);K.block(plug,C.bakelite,3,1.2,3,-1,2.2,0,.3);
   const pins=[-2,2].map(z=>{K.mesh(plug,G.disc(1.25,1,.2,20),C.brass,4.7,0,z,'x');const p=new T.Object3D();p.position.set(5.2,0,z);plug.add(p);return p});K.bake(plug);
   let was=-1,row=-1;
   // q — разъём прижат к катушке, w — повёрнут контактами в ряд, чтобы к ним подошли щупы.
@@ -69,15 +66,7 @@ function create(canvas,{onPick,onReady}={}){
    skin.forEach((m,i)=>{const z=i?2:-2,e=V(-4.4,0,z).applyMatrix4(plug.matrix),d=V(-9,0,z).applyMatrix4(plug.matrix);
     K.hose(wires,m,.75,[[15,-13.2,z*1.4],[17.6,-13.4,z*1.3],d.toArray(),e.toArray()])})};
   tuck(0);
-  return {g,pins,tuck,burnt};
- }
- // Обугленная поверхность: основной тон, тёмные разводы и остатки цвета.
- function scorch(base,char,k){
-  const c=document.createElement('canvas');c.width=c.height=256;const q=c.getContext('2d');let s=77;const R=()=>(s=(s*1664525+1013904223)>>>0)/4294967296;
-  q.fillStyle=base;q.fillRect(0,0,256,256);
-  for(let i=0;i<70;i++){const x=R()*256,y=R()*256,r=14+R()*46,g=q.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,char);g.addColorStop(1,'rgba(0,0,0,0)');q.globalAlpha=k*(.35+.65*R());q.fillStyle=g;for(const d of [-256,0,256]){q.save();q.translate(d,0);q.fillRect(x-r,y-r,2*r,2*r);q.restore()}}
-  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;
-  const m=new T.MeshStandardMaterial({map,roughness:.92,metalness:.05});m.userData.own=1;return m;
+  return {g,pins,tuck};
  }
  // Путь детали: k 0…1 — отворачивание (h мм, n оборотов вдоль axis), 1…2 — по дуге на место rest.
  function piece(g,{axis=Y,h=0,n=0,lift=10,rest,turn=ONE,via=[]}){
@@ -133,8 +122,8 @@ function create(canvas,{onPick,onReady}={}){
   const route=(to,side)=>new T.CatmullRomCurve3([V(0,88,0),V(0,116,0),V(0,142,0),V(side*14,120,66),V(to[0]*.8,-8,92),V(to[0],to[1]+32,to[2]+14),V(...to)],false,'centripetal');
   const tray0=roll(.72),ways={old:route(spot.old,-1),fresh:route(spot.fresh,1)};// ось катушки вдоль x, разъём повёрнут к зрителю
   A.carry=(o,where,k)=>{ways[where].getPointAt(clamp(k),o.g.position);o.g.quaternion.copy(ONE).slerp(tray0,soft((k-.34)/.5));o.tuck(k<=0?0:Math.min(S(k,0,.05),1-S(k,.24,.42)),S(k,.45,.85))};
-  A.make=(where,burnt)=>{const was=A.coils[where];if(was)drop(was);return A.coils[where]=coil(rig,burnt)};
-  A.in=A.make('old',false);
+  A.make=where=>{const was=A.coils[where];if(was)drop(was);return A.coils[where]=coil(rig)};
+  A.in=A.make('old');
   // Коробка: 0 на месте, 1 отстыкована (вилка вышла), 2 отведена вправо и вперёд. Кабель изгибается следом.
   A.shift=k=>{const a=S(k,0,1),q=clamp(k-1);box.position.copy(A.box0).add(V(11*a+27*q,13*q,24*q));box.quaternion.copy(TURN(Y,-.34*q));A.at={c:A.box0,d:box.position.clone().sub(A.box0),q:box.quaternion.clone()}};
   A.shift(0);
@@ -229,8 +218,6 @@ function create(canvas,{onPick,onReady}={}){
  }
  // Если состояние сменилось без анимации (загрузка, пропуск), деталь сама приходит на место.
  function settle(first,dt){
-  // Сцена создана заново посреди ремонта: снятая катушка остаётся сгоревшей.
-  if(first)for(const id of SOV)if(view.coil?.[id]?.stage==='out'&&view.cfg?.[id]?.coilBurnt)sov[id].make('old',true);
   for(const n in tracks){const tr=tracks[n],want=tr.state(view);if(tr.on||busy.some(b=>b.names.includes(n)))continue;
    if(tr.held!==undefined&&want!==tr.held)tr.held=undefined;
    if(want===tr.u||tr.held!==undefined){tr.wait=0;continue}
@@ -306,8 +293,8 @@ function create(canvas,{onPick,onReady}={}){
    queue.shift();
    if(!goals.length){q.done();continue}
    if(q.anim==='coil.replace'){const A=sov[q.node],tr=tracks[q.node+'.coil'];// Повторная замена: снимается та катушка, что стоит сейчас.
-    if(tr.u>=2){drop(A.coils.old);A.coils.old=A.coils.fresh;A.coils.fresh=null;tr.u=0;if(view.cfg?.[q.node]?.coilBurnt&&!A.coils.old.burnt)A.make('old',true)}else if(tr.u<=0&&!A.coils.old.burnt&&A.burnt)A.make('old',true)}
-   if(q.anim==='swap'){const A=sov[q.node];tracks[q.node+'.box'].u=0;tracks[q.node+'.coil'].u=0;A.burnt=false;A.reset=true}
+    if(tr.u>=2){drop(A.coils.old);A.coils.old=A.coils.fresh;A.coils.fresh=null;tr.u=0}}
+   if(q.anim==='swap'){const A=sov[q.node];tracks[q.node+'.box'].u=0;tracks[q.node+'.coil'].u=0;A.reset=true}
    const job={...q,names,goals};busy.push(job);probe(null);
    for(const [n,to] of goals){const tr=tracks[n];if(tr.u===to){tr.on=false;continue}
     if(calm.matches){tr.u=to===1&&n.endsWith('.swap')?0:to;tr.on=false}
@@ -541,7 +528,6 @@ function create(canvas,{onPick,onReady}={}){
  function render(v){
   if(!v)return;view=v;
   const t=performance.now(),dt=clock?Math.min(.1,(t-clock)/1000):0;clock=t;
-  for(const id of SOV){const A=sov[id];if((v.coil?.[id]?.stage||'in')==='in'&&!tracks[id+'.coil'].on&&!busy.length)A.burnt=!!v.cfg?.[id]?.coilBurnt}
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
   const sized=w!==W||h!==H;if(sized){const first=!W;W=w;H=h;if(first||!touched)frame(true);dirty=true}
   for(const k of ['top','bottom'])if(drift[k]!==inset[k]){drift[k]=calm.matches||!ready?inset[k]:drift[k]+(inset[k]-drift[k])*(1-Math.exp(-dt/.12));if(Math.abs(drift[k]-inset[k])<.5)drift[k]=inset[k];dirty=true}

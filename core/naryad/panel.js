@@ -32,7 +32,8 @@ function create(host,{address=0,onExit}={}){
   initial:state,solve(){},s:state()});
  wirePanel();
  // Допуск к работе уже оформлен, обмена с АРМ на чужом адресе нет: условия стенда выполнены сразу.
- Object.assign(H,{safe:true,offline:true,tips:false,beat:false,stageTime:STAGE});config.HARTADD=address;
+ // Связь возвращает только запись HARTADD: RESET адрес не трогает (условно).
+ Object.assign(H,{keepAddress:true,safe:true,offline:true,tips:false,beat:false,stageTime:STAGE});config.HARTADD=address;
  const box=find('hmi'),glass=find('lcd');let power=true,drawn=-1,shown=true;
  const target=mA=>mA<LOOP_MIN?0:controllerTarget(mA),online=()=>power&&H.mode!=='boot';
  const draw=()=>{glass.classList.toggle('off',!power);if(shown)drawPanel();drawn=s.t};

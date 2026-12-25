@@ -67,9 +67,9 @@ test('Автонастройка без хода клапана останавл
  const r=rig();r.press('MEEDEUEEDEDEE');assert.equal(r.p.mode,'cal');for(let j=0;j<400;j++){r.io.t+=.02;r.p.sync(r.io)}
  assert.equal(r.p.mode,'error');assert.equal(r.lcd(),'STOP');r.press('M');assert.equal(r.p.mode,'run');
 });
-test('RESET возвращает заводские значения и просит автонастройку только признаком needTune',()=>{
+test('RESET возвращает заводские значения, кроме адреса HART, и просит автонастройку только признаком needTune',()=>{
  const r=rig();r.press('MEEDEEEDEM');assert.equal(r.p.params.INPUT,'20-4mA');r.press('UEUE');
- assert.equal(r.p.params.INPUT,'4-20mA');assert.equal(r.p.address,0);assert.equal(r.p.needTune,true);
+ assert.equal(r.p.params.INPUT,'4-20mA');assert.notEqual(r.p.address,0);assert.equal(r.p.needTune,true);
 });
 // Строки журнала hmi.js создаёт, но в страницу они не попадают: считаем только то, что вставлено в панель.
 test('На странице нет подсказок, заданий и счёта ошибок',()=>{
