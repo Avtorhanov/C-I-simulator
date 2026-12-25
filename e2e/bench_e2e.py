@@ -1480,7 +1480,11 @@ def dock(page):
            const rect=b.getBoundingClientRect();
            return rect.top>=stage.bottom-1 && rect.left>=0 && rect.right<=innerWidth+1 && rect.bottom<=innerHeight+1;
           })
-        }"""),(w,h)
+        }"""),((w,h),page.evaluate("""() => {
+          // Что видно в момент отказа: сцена и кнопки, стороны в пикселях.
+          const box=b=>{const r=b.getBoundingClientRect();return [b.id||b.dataset.q||b.className,...[r.left,r.top,r.right,r.bottom].map(Math.round)]};
+          return [innerWidth,innerHeight,box(document.querySelector('#stage')),...[...document.querySelectorAll('.full button,#quick button')].filter(b=>b.offsetWidth).map(box)];
+        }"""))
     quick(page)
     pause='#pause' if page.locator('#pause').count() else '#miniPause'
     page.click(pause)
