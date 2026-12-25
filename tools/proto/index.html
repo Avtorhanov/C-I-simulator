@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Единый экран прибора: 3 варианта</title>
+<meta name="claude:search" content="Рабочий прототип единого экрана для учебных 3D-стендов КИПиА. Три варианта раскладки А, Б и В переключаются на трёх приборах: датчик перепада давления, уровнемер и соленоидный клапан. Тёмный мобильный интерфейс, прибор в 3D на большей части экрана.">
+<style>
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:#081321;color:#eef4fa;font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+.pick{flex:none;display:flex;gap:8px;padding:6px 8px;background:#eef4fa;color:#0b1a2b;justify-content:center}
+.seg{display:flex;gap:2px;flex:1 1 0;max-width:270px;min-width:0;background:#d3deea;border-radius:11px;padding:2px}
+.seg button{flex:1 1 0;min-width:0;height:40px;padding:0;border:0;border-radius:9px;background:none;color:#33485e;font:650 14px system-ui,-apple-system,sans-serif}
+.seg button[aria-pressed=true]{background:#0b1a2b;color:#fff}
+.seg button:focus-visible{outline:3px solid #1b7fd6}
+#ui{flex:0 1 132px}
+iframe{flex:1;width:100%;min-height:0;border:0;display:block;background:#081321}
+</style></head><body>
+<div class="pick"><div class="seg" id="ui" role="group" aria-label="Вариант"><button data-v="a">А</button><button data-v="b">Б</button><button data-v="c">В</button></div>
+<div class="seg" id="unit" role="group" aria-label="Прибор"><button data-v="3051">3051CD</button><button data-v="5300">5300</button><button data-v="sov">Соленоид</button></div></div>
+<iframe id="f" title="Стенд прибора"></iframe>
+<script>
+{
+ const $=id=>document.getElementById(id),st={ui:'a',unit:'3051'};
+ const hash=location.hash.slice(1).split('-');if(/^[abc]$/.test(hash[0]))st.ui=hash[0];if(/^(3051|5300|sov)$/.test(hash[1]))st.unit=hash[1];
+ const mark=()=>{for(const k in st)for(const b of $(k).children)b.setAttribute('aria-pressed',b.dataset.v===st[k]);try{history.replaceState(null,'','#'+st.ui+'-'+st.unit)}catch{}};
+ // Новый iframe на каждый прибор: 3D-контекст прежнего освобождается сразу.
+ function load(){const o=$('f'),f=o.cloneNode();f.name=st.ui;f.src=st.unit+'.html';f.onload=()=>f.contentWindow.postMessage({ui:st.ui},'*');o.replaceWith(f)}
+ $('ui').onclick=e=>{const v=e.target.dataset.v;if(!v)return;st.ui=v;mark();$('f').contentWindow.postMessage({ui:v},'*')};
+ $('unit').onclick=e=>{const v=e.target.dataset.v;if(!v||v===st.unit)return;st.unit=v;mark();load()};
+ mark();load();
+}
+</script></body></html>
