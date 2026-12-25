@@ -909,7 +909,7 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
       h *= info.spread;
       ctr += info.rise;
     }
-    let dist = (h / 2 / Math.tan((13 * Math.PI) / 180)) * Math.max(1, 0.95 / cam.aspect);
+    let dist = (h / 2 / Math.tan((13 * Math.PI) / 180)) * Math.max(1, (document.body.classList.contains('fr') ? 0.64 : 0.95) / cam.aspect);
     center.set(0, ctr, 0);
     rest = { x: 0, y: ctr, z: 0, rad: dist };
     orbit = { az: info.azimuth(states), el: 0.137, ro: 0, rad: dist };

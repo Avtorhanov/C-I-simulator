@@ -11,7 +11,7 @@ const files = [
   'units/instruments/index.html', 'units/level/index.html', 'units/level/3051l.html',
   ...['model.js','echo.js','tank.js','parts5300.js','parts.js','tek-menu.js','lessons.js','ui.js','style.css'].map(x=>'core/level/'+x), 'core/course.js', 'core/course.css',
   ...['style.css','model.js','cell.js','shell.js','view.js','ui.js','bodies/common.js','bodies/manifold.js','units/manifold.js',...['CD','CFA','CFC','CFP'].flatMap(k=>['bodies/'+k+'.js','units/'+k+'.js'])].map(x=>'core/instruments/'+x),
-  'units/lab/index.html','core/dock.css','core/compact.css','core/compact.js',
+  'units/lab/index.html','core/frame.css','core/frame.js','core/dock.css','core/compact.css','core/compact.js',
   ...['castings.js','routes.js','model.js','diagram.js','hmi.js','panels.js','tutor.js','main.js','lab.css'].map(x=>'core/lab/'+x),
   'units/communicators/index.html', 'units/communicators/sg004a.html', 'units/communicators/rzu420.html', 'units/communicators/h375.html',
   ...['style.css','model.js','manifold306.js','block306.js','view.js','loop.js','loop-app.js','pages5300.js','lessons.js','ui.js','lab.css','trainer.js','rzu420.js','rzu420-view.js','h375.js','h375-view.js'].map(x=>'core/communicators/'+x),

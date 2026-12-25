@@ -48,6 +48,26 @@ def lesson(page,job):
     page.click(f'[data-job="{job}"]')
     page.wait_for_selector('.courseList[open]',state='detached')
 
+def tabs(page):
+    """Единый экран (core/frame.js): click, select_option и fill сами открывают раздел, где лежит элемент, как это сделал бы человек.
+    Кнопки разделов настоящими касаниями проверяет screen()."""
+    def wrap(name):
+        raw=getattr(page,name)
+        def act(selector,*a,**k):
+            e=page.query_selector(selector) if page.evaluate('!!document.body?.classList.contains("fr")') else None
+            if e:
+                e.evaluate('e=>e.offsetWidth>0||CIFrame.reveal(e)')
+            return raw(selector,*a,**k)
+        setattr(page,name,act)
+    for name in ('click','select_option','fill'):
+        wrap(name)
+
+def openin(lab,selector):
+    """То же внутри автономной страницы (frame_locator)."""
+    e=lab.locator(selector).first
+    e.evaluate('e=>window.CIFrame&&(e.offsetWidth>0||CIFrame.reveal(e))')
+    return e
+
 class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -81,22 +101,21 @@ def nested(page):
         page.wait_for_selector('#nest',state='detached')
         assert page.url==address and page.inner_text('#actual')==before
         page.wait_for_function('!history.state')
-    page.click('#quick [data-q="two"]')
+    page.click('[data-q="two"]')
     for node,name in (('booster','Усилитель расхода'),('act','Шаровой кран')):
         x,y=page.evaluate("n=>{const r=document.querySelector('#scheme [data-stand='+n+']').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}",node)
         page.touchscreen.tap(x,y)
         ready(name)
         lab.locator('.back').click()
         page.wait_for_selector('#nest',state='detached')
-    page.click('#quick [data-q="solid"]')
+    page.click('[data-q="solid"]')
 
 def komoto(page, unit):
     tag={'komoto-lv':'lv','komoto-xzv':'xzv','esd-ball-rp':'esd'}[unit]
     assert page.is_disabled('#three') == FALLBACK
-    page.click('#settingsDrawer summary')
     page.click('#hold')
     before=page.inner_text('#actual')
-    page.click('#quick [data-q="two"]')
+    page.click('[data-q="two"]')
     if tag=='esd':
         assert page.is_visible('#scheme')
         page.click('#kin')
@@ -105,10 +124,10 @@ def komoto(page, unit):
     else:
         assert page.is_visible('#scheme') and page.is_visible({'lv':'#rod','xzv':'#disc'}[tag])
     if not FALLBACK:
-        page.click('#quick [data-q="solid"]')
+        page.click('[data-q="solid"]')
         assert page.is_visible('#gl') and before==page.inner_text('#actual')
         for mode in ('cut','xray','explode','solid'):
-            page.click(f'#quick [data-q="{mode}"]')
+            page.click(f'[data-q="{mode}"]')
         details(page,{'lv':'Шток с плунжером','xzv':'Диск с валом','esd':'Шар со штоком'}[tag])
         if tag=='esd':
             for part in ('Муфта с прорезью','Индикатор БКВ','Позиционер'):
@@ -134,7 +153,7 @@ def komoto(page, unit):
     page.click('#full')
     assert page.is_visible('#minimal')
     page.click('#full')
-    page.click('#quick [data-q="two"]')
+    page.click('[data-q="two"]')
     lesson(page,'practice')
     def send(v):
         if tag=='esd':
@@ -181,7 +200,6 @@ def komoto(page, unit):
     t=page.inner_text('#clock')
     page.wait_for_timeout(300)
     assert t==page.inner_text('#clock')
-    page.click('#chartDrawer summary')
     with page.expect_download() as data:
         page.click('#csv')
     rows=data.value.path().read_text(encoding='utf-8-sig').splitlines()
@@ -200,9 +218,9 @@ def instrument(page,unit):
         page.set_viewport_size(dict(width=w,height=h))
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(unit,w)
     if not FALLBACK:
-        page.click('#quick [data-q="labels"]')
+        page.click('[data-q="labels"]')
         for mode in ('cut','xray','explode','solid'):
-            page.click(f'#quick [data-q="{mode}"]')
+            page.click(f'[data-q="{mode}"]')
             if mode=='cut' and unit!='3051L':
                 # Свои плоскости разреза у каждого прибора.
                 cuts=page.locator('#cuts button')
@@ -214,7 +232,7 @@ def instrument(page,unit):
     page.click('#full')
     assert page.is_visible('#increase') and page.is_visible('#drive')
     page.click('#full')
-    page.click('#quick [data-q="two"]')
+    page.click('[data-q="two"]')
     assert page.is_visible('#scheme') and page.is_visible('#diagram')
     assert page.is_visible('#v0') == (unit!='3051L')
     assert page.is_visible('#b0') == (unit!='3051L')
@@ -241,12 +259,11 @@ def instrument(page,unit):
     page.click('#v1')
     page.wait_for_function("document.querySelector('#lp').innerText.startsWith('LP 93,33')")
     if not FALLBACK:
-        page.click('#quick [data-q="solid"]')
-        page.click('#quick [data-q="cell"]')
+        page.click('[data-q="solid"]')
+        page.click('[data-q="cell"]')
         assert page.locator('#v1').get_attribute('aria-pressed')=='true'
     page.click('#v1')
-    page.click('#quick [data-q="two"]')
-    page.click('#settingsDrawer summary')
+    page.click('[data-q="two"]')
     lesson(page,'practice')
     def task(n):
         page.wait_for_function("n=>document.querySelector('#task').innerText.includes(n)",arg=n,timeout=45000)
@@ -271,7 +288,6 @@ def instrument(page,unit):
     page.wait_for_selector('#lessonBar',state='hidden')
     page.select_option('#fault','open')
     page.wait_for_function("document.querySelector('#amps').innerText==='0,00'")
-    page.click('#chartDrawer summary')
     with page.expect_download() as download:
         page.click('#csv')
     rows=download.value.path().read_text(encoding='utf-8-sig').splitlines()
@@ -301,12 +317,12 @@ def manifolds(page,unit):
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(unit,id,w)
         if not FALLBACK:
             for mode in ('solid','xray','explode','cut'):
-                page.click(f'#quick [data-q="{mode}"]')
+                page.click(f'[data-q="{mode}"]')
             cuts=page.locator('#cuts button')
             for i in range(cuts.count()):
                 cuts.nth(i).click()
                 assert cuts.nth(i).get_attribute('aria-pressed')=='true'
-            page.click('#quick [data-q="two"]')
+            page.click('[data-q="two"]')
     page.click('#reset')
     assert page.input_value('#mf')==ids[-1]
     page.select_option('#mf','')
@@ -333,7 +349,7 @@ def details(page,part=None):
     # Экран «Детали»: список, выбор детали, узел платы, возврат на стенд.
     if FALLBACK:
         return
-    button='#quick [data-q="parts"], #tools #details'
+    button='[data-q="parts"], #tools #details'
     page.click(button)
     page.wait_for_selector('.partView[open]')
     assert page.locator('.partView .parts button').count()>5
@@ -351,7 +367,7 @@ def dismantle(page):
     # «Разобрать»: три шага снять, закрытый шаг снимается по порядку, всё вернуть; панель помещается, прибор в исходном виде.
     if FALLBACK:
         return
-    button='#quick [data-q="dismantle"], #tools #dismantle'
+    button='[data-q="dismantle"], #tools #dismantle'
     page.click(button)
     page.wait_for_selector('.dmPanel:not([hidden])')
     total=page.evaluate('__dismantle.steps.length')
@@ -373,11 +389,11 @@ def dismantle(page):
     # Последний шаг тянет за собой всё, что мешает; вход в «Разнести» собирает прибор.
     page.evaluate('__dismantle.take(__dismantle.steps.at(-1).id)')
     page.wait_for_function("!__dismantle.active&&__dismantle.off(__dismantle.steps.at(-1).id)",timeout=60000)
-    split=page.locator('#quick [data-q="explode"], #tools #explode')
+    split=page.locator('[data-q="explode"], #tools #explode')
     if split.count():
         split.click()
         assert page.evaluate('__dismantle.taken.length')==0
-        page.click('#quick [data-q="solid"], #tools #solid')
+        page.click('[data-q="solid"], #tools #solid')
     else:
         page.evaluate('__dismantle.reset()')
     page.click('.dmPanel [data-d="close"]')
@@ -393,9 +409,9 @@ def switchbox(page,item):
     assert page.is_disabled('#three')==FALLBACK
     if not FALLBACK:
         for mode in ('cut','xray','explode','solid'):
-            page.click(f'#quick [data-q="{mode}"]')
+            page.click(f'[data-q="{mode}"]')
         details(page,'Клеммник')
-    page.click('#quick [data-q="two"]')
+    page.click('[data-q="two"]')
     assert page.is_visible('#scheme') and page.locator('#scheme text').count()>8
     feed(page,90)
     page.wait_for_function("document.querySelector('#state').textContent==='Сигнал: Открыто'")
@@ -404,8 +420,7 @@ def switchbox(page,item):
     page.click('#cover')
     assert 'питании' in page.inner_text('#msg')
     if not page.is_visible('#fault'):
-        page.click('#settingsDrawer summary')
-    keys=page.locator('#fault option').evaluate_all("x=>x.map(o=>o.value).filter(v=>v!='ok'&&v!='hidden')")
+        keys=page.locator('#fault option').evaluate_all("x=>x.map(o=>o.value).filter(v=>v!='ok'&&v!='hidden')")
     assert len(keys)==6
     good={'camC':24,'camO':66,'gap':2} if unit=='lsb3060' else {'camC':5,'camO':85,'gap':2}
     for k in keys:
@@ -439,10 +454,10 @@ def gas(page,item):
     assert page.is_disabled('#three') == FALLBACK
     if not FALLBACK:
         for mode in ('cut','xray','explode','solid'):
-            page.click(f'#quick [data-q="{mode}"]')
+            page.click(f'[data-q="{mode}"]')
     details(page,'Основная плата')
     dismantle(page)
-    page.click('#quick [data-q="two"]')
+    page.click('[data-q="two"]')
     assert page.is_visible('#diagram2d')
     if item['id']=='advant':
         page.click('[data-channel="1"]')
@@ -450,7 +465,6 @@ def gas(page,item):
         page.click('[data-channel="0"]')
         page.click('[data-channel="1"]')
         assert page.input_value('#drive')=='60'
-    page.click('#settingsDrawer summary')
     page.click('#bookBtn')
     page.click('#practiceRow')
     feed(page,15)
@@ -468,7 +482,7 @@ def gas(page,item):
     gas_panel(page,item)
 
 def gas_panel(page,item):
-    page.click('#quick [data-q="panel"]')
+    page.click('[data-q="panel"]')
     for w,h in [(360,780),(412,915),(430,932),(844,390),(1280,800),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
         assert page.is_visible('#face')
@@ -595,7 +609,7 @@ def folder(item):
 
 def sov_parts(page):
     """Соленоид по узлам: кнопки ведут ту же разборку, штекер рвёт цепь катушки, снятая катушка — уже разобранный клапан."""
-    page.click('#quick [data-q="cut"]')
+    page.click('[data-q="cut"]')
     page.fill('#drive','24')
     page.wait_for_function("document.querySelector('#phase').textContent.includes('P → A')")
     page.click('[data-node="head"]')
@@ -619,34 +633,33 @@ def sov_parts(page):
     page.click('#splitAll')
     page.wait_for_function("document.querySelector('#splitAll').textContent==='Разобрать'",timeout=60000)
     page.wait_for_function("document.querySelector('#phase').textContent.includes('P → A')")
-    page.click('#quick [data-q="two"]')
+    page.click('[data-q="two"]')
     assert page.is_hidden('#split')
     page.click('#reset')
 
 def mechanism(page,item):
     unit=item['id']
-    page.wait_for_selector('#minimal')
+    page.wait_for_selector('#minimal',state='attached')
     for w,h in [(320,568),(390,844),(844,390),(1280,800),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(unit,w)
     if not FALLBACK:
         page.click('#pause')
         for mode in ('solid','cut','xray','explode'):
-            page.click(f'#quick [data-q="{mode}"]')
+            page.click(f'[data-q="{mode}"]')
             assert page.is_visible('#gl')
-        page.click('#quick [data-q="cut"]')
+        page.click('[data-q="cut"]')
         details(page)
         dismantle(page)
-        page.click('#quick [data-q="focus"]')
+        page.click('[data-q="focus"]')
         page.click('.viewBar [data-view="home"]')
         page.click('#pause')
-    page.click('#quick [data-q="two"]')
+    page.click('[data-q="two"]')
     page.fill('#drive',page.get_attribute('#drive','max'))
     page.wait_for_timeout(320)
     page.click('#pause')
     assert page.locator('#scheme [data-tracer]').count()==0
     page.click('#pause')
-    page.click('#settingsDrawer summary')
     page.select_option('#fault','fail')
     page.wait_for_function("document.querySelector('#faultMsg').textContent.length>0")
     page.click('#reset')
@@ -663,7 +676,7 @@ def positioner(page,unit):
     """Панель, учебник и журнал позиционера. Для Maxonic — урок целиком через кнопки."""
     job,keys=POS[unit]
     if unit=='asd':
-        page.click('#quick [data-q="panel"]')
+        page.click('[data-q="panel"]')
     else:
         assert page.is_hidden('#views') and page.is_hidden('#stage') and page.is_visible('#hmi')
     assert page.is_hidden('#tutor')
@@ -723,14 +736,13 @@ def positioner(page,unit):
     page.keyboard.press('Escape')
     assert not page.evaluate("document.getElementById('journal').classList.contains('open')")
     if unit=='asd':
-        page.click('#quick [data-q="two"]')
+        page.click('[data-q="two"]')
 
 MX=[('M',3300),('M',0),('U',0),('M',0),('U',0),('M',0),('M',3300)]
 def own_operation(page):
     """Своя операция: запись нажатий, название, пункт в списке заданий, прохождение, журнал, удаление."""
     page.click(QUIT)
     page.click('#bookDrawer summary')
-    page.click('#settingsDrawer summary')
     page.click('#recBtn')
     assert page.get_attribute('#recBtn','aria-pressed')=='true' and page.is_visible('#recAbort')
     page.click('#safe')
@@ -1305,9 +1317,8 @@ def catalog(page,url):
     page.reload()
     page.click(f'[data-dir="{new}"]')
     page.click('a[data-id="ts800"]')
-    page.wait_for_selector('#minimal')
+    page.wait_for_selector('#minimal',state='attached')
     assert page.inner_text('.modelPicker summary').startswith('FV-217B')
-    page.click('#settingsDrawer summary')
     assert page.inner_text('#model').startswith('FV-217B') and page.inner_text('#device')=='Позиционер FV-217B'
     page.click('.back')
     page.wait_for_url(url+'index.html')
@@ -1417,22 +1428,110 @@ def names(page,url):
     assert page.evaluate("JSON.stringify(Cat.state())")=='{"dirs":[],"names":{},"items":{}}'
     print('✓ Удержание: названия, теги, типы, подписи',flush=True)
 
-def quick(page):
-    # Миниатюры режимов на весь экран: переключают вид, открывают «Детали», скрываются и возвращаются.
-    on='#quick [aria-pressed="true"]:not([data-q="labels"])'
-    first=page.get_attribute(on,'data-q')
-    if not FALLBACK:
-        for key in ('cut','xray','explode','solid','two','cut'):
-            page.click(f'#quick [data-q="{key}"]')
-            assert page.locator(on).evaluate_all('x=>x.map(b=>b.dataset.q)')==[key]
-        page.click('#quick [data-q="parts"]')
-        page.click('.partView [data-a="close"]')
-    page.click(f'#quick [data-q="{first}"]')
-    high=page.evaluate("document.querySelector('#stage').offsetHeight")
-    page.click('#quick .quickHide')
-    assert page.is_hidden('#quick .row') and page.evaluate("document.querySelector('#stage').offsetHeight")>high+30
-    page.click('#quick .quickHide')
-    assert page.is_visible('#quick .row')
+def pinch(page,out):
+    """Настоящий щипок двумя пальцами по середине сцены."""
+    b=page.locator('canvas:visible').first.bounding_box()
+    x,y=b['x']+b['width']/2,b['y']+b['height']/2
+    cdp=page.context.new_cdp_session(page)
+    way=[25,40,60,80] if out else [80,60,40,25]
+    at=lambda d:[{'x':x-d,'y':y,'id':0},{'x':x+d,'y':y,'id':1}]
+    cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':at(way[0])})
+    for d in way[1:]:
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':at(d)})
+        page.wait_for_timeout(60)
+    cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+    cdp.detach()
+
+def screen(page,panel=False):
+    """Единый экран: стенд открыт в 3D, прибор занимает больше половины экрана, разделы открываются и закрываются, ничего не вылезает."""
+    page.wait_for_selector('.fTabs')
+    if not FALLBACK and not panel:
+        page.wait_for_function("document.querySelector('.fRail [aria-pressed=true]')?.textContent.trim()==='3D'")
+    share=lambda: page.evaluate("document.querySelector('.fScene').offsetHeight/innerHeight")
+    assert share()>.6 or panel and share()>.5,share()
+    names=page.locator('.fTabs button').all_inner_texts()
+    assert names==(['Управление','Показания','Ещё'] if panel else ['Вид','Разбор','Управление','Показания','Ещё']),names
+    no_overlap(page,'.fTabs button')
+    # Одна строка кнопок вида.
+    assert panel or page.evaluate("new Set([...document.querySelectorAll('.fRail button')].filter(b=>b.offsetWidth).map(b=>b.offsetTop)).size")==1
+    for w,h in [(320,568),(360,780),(430,932),(844,390),(390,844)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        for key in (() if panel else ('view','take'))+('ctl','see','set','bad','plot'):
+            page.evaluate('k=>CIFrame.open(k)',key)
+            page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+            bad=page.evaluate("""()=>{
+              const s=document.querySelector('.fScene').getBoundingClientRect(),r=[];
+              if(document.documentElement.scrollWidth>innerWidth)r.push('прокрутка вбок');
+              if(s.height<innerHeight*(innerHeight<innerWidth?.45:.3))r.push('сцена '+Math.round(s.height));
+              const p=document.querySelector('.fSheet');if(!p.hidden&&p.scrollWidth>p.clientWidth+1)r.push('раздел шире экрана');
+              for(const b of document.querySelectorAll('.fTabs button,.fSub button')){const q=b.getBoundingClientRect();if(b.offsetWidth&&(q.left<0||q.right>innerWidth+1||q.bottom>innerHeight+1&&!b.closest('.fSub')))r.push('кнопка '+b.textContent)}
+              return r}""")
+            assert not bad,(w,h,key,bad)
+    # Настоящие нажатия: раздел открылся, повторное нажатие его закрывает и отдаёт место прибору.
+    for name in names:
+        tab=page.locator('.fTabs button',has_text=name)
+        tab.click()
+        if tab.get_attribute('aria-expanded')=='false':
+            tab.click()
+        assert tab.get_attribute('aria-expanded')=='true',name
+    page.locator('.fTabs button',has_text='Ещё').click()
+    assert page.is_hidden('.fSheet') and share()>.7
+    page.locator('.fTabs button',has_text='Управление').click()
+    more,less=('#add','#sub') if page.query_selector('#add') else ('#increase','#decrease')
+    if page.is_visible(more) and page.is_enabled(more):
+        page.click(more)
+        assert page.is_enabled(less)
+        page.click(less)
+    # На весь экран открытый раздел остаётся под рукой, закрытый отдаёт место прибору.
+    page.click('.fFull')
+    assert page.is_hidden('.fTabs') and page.is_visible('.fDrive')
+    page.keyboard.press('Escape')
+    page.locator('.fTabs button',has_text='Управление').click()
+    page.click('.fFull')
+    assert page.is_hidden('.fTabs') and share()>.95
+    page.keyboard.press('Escape')
+    assert page.is_visible('.fTabs')
+    if FALLBACK or panel:
+        return
+    page.locator('.fTabs button',has_text='Вид').click()
+    # Щипок убирает кнопки, «Выровнять» остаётся, одно касание возвращает.
+    pinch(page,True)
+    page.wait_for_function("document.body.classList.contains('fClean')")
+    assert page.is_hidden('.fTabs') and page.is_hidden('.fRail') and page.is_visible('.fLevel')
+    # Кадр подгоняется под новую сцену: меряем после этого.
+    page.wait_for_timeout(1200)
+    page.evaluate("(()=>{const h=MachineKit.viewer,p=h.rig.get();h.rig.set({...p,ro:.5})})()")
+    zoom=page.evaluate('MachineKit.viewer.grown')
+    page.click('.fLevel')
+    page.wait_for_function('!MachineKit.viewer.moving&&!MachineKit.viewer.held&&Math.abs(MachineKit.viewer.rig.get().ro)<.001')
+    assert abs(page.evaluate('MachineKit.viewer.grown')/zoom-1)<.02
+    b=page.locator('canvas:visible').first.bounding_box()
+    page.touchscreen.tap(b['x']+b['width']/2,b['y']+b['height']/2)
+    page.wait_for_function("!document.body.classList.contains('fClean')")
+    assert page.is_visible('.fTabs') and page.is_hidden('.partPick')
+    page.evaluate('MachineKit.viewer.home()')
+
+def faults(page,panel=False):
+    """Каждый отказ виден на самом приборе: метка с текстом в кадре, красная деталь; «исправно» всё снимает."""
+    if FALLBACK:
+        return
+    box='#fault' if page.query_selector('#fault') else '#failure'
+    keys=page.locator(box+' option').evaluate_all('x=>x.slice(1).filter(o=>!o.hidden).map(o=>o.value)')
+    ok=page.locator(box+' option').first.get_attribute('value')
+    assert keys
+    for k in keys:
+        page.select_option(box,ok)
+        page.wait_for_selector('.faultTag',state='hidden')
+        page.select_option(box,k)
+        if panel:
+            page.wait_for_selector('.fBad:not(:empty)')
+            continue
+        page.wait_for_function("""()=>{const t=document.querySelector('.faultTag:not([hidden])'),s=document.querySelector('.fScene').getBoundingClientRect();
+          if(!t||t.style.visibility==='hidden'||MachineKit.viewer.moving||MachineKit.viewer.held)return false;
+          const r=t.querySelector('span').getBoundingClientRect();return r.width>20&&r.left>=s.left-1&&r.right<=s.right+1&&r.top>=s.top-1&&r.bottom<=s.bottom+1}""",timeout=20000)
+    page.select_option(box,ok)
+    page.wait_for_selector('.faultTag',state='hidden')
+    print('✓ Отказы на приборе:',len(keys),flush=True)
 
 def no_overlap(page,selector):
     # Соседние вкладки не накладываются, текст не выходит за свою кнопку. Проверка и при крупном шрифте.
@@ -1449,9 +1548,8 @@ def viewer_tools(page,kind):
     # Камера на одном стенде каждого типа: свет, фиксация, «+», «Назад», «Общий вид».
     if FALLBACK or not os.getenv('E2E_CAMERA'):
         return
-    no_overlap(page,'.modeRail button')
-    rail=page.locator('#quick [data-q="solid"]')
-    was=page.get_attribute('#quick [aria-pressed="true"]:not([data-q="labels"])','data-q') if rail.count() else None
+    rail=page.locator('[data-q="solid"]')
+    was=page.get_attribute('.fRail [aria-pressed="true"]:not([data-q="labels"])','data-q') if rail.count() else None
     if rail.count():
         rail.click()
     tool=lambda k: page.click(f'.viewBar [data-view="{k}"]')
@@ -1490,48 +1588,17 @@ def viewer_tools(page,kind):
         tool('back');page.wait_for_function("!document.body.classList.contains('wide')")
     assert page.is_disabled('.viewBar [data-view="back"]')
     if was and was!='solid':
-        page.click(f'#quick [data-q="{was}"]')
+        page.click(f'[data-q="{was}"]')
     page.evaluate('MachineKit.viewer.clear()')
     print('✓ Камера',kind,flush=True)
-
-def dock(page):
-    page.click('#full')
-    for w,h in [(320,568),(844,390),(390,844)]:
-        page.set_viewport_size(dict(width=w,height=h))
-        # Подписи ряда ужимает ResizeObserver перед отрисовкой: меряем то, что увидит человек, а не раскладку до подгонки.
-        page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
-        assert page.evaluate("""() => {
-          const stage=document.querySelector('#stage').getBoundingClientRect();
-          const buttons=Array.from(document.querySelectorAll('button')).filter(b=>b.offsetWidth && b.closest('.full') && !b.closest('#quick,.viewBar'));
-          const mini=[...document.querySelectorAll('#quick button')].filter(b=>b.offsetWidth);
-          if(!mini.length||!mini.every(b=>{const r=b.getBoundingClientRect();return r.top>=stage.bottom-1&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight}))return false;
-          return stage.height>190 && buttons.length===4 && buttons.every(b=>{
-           const rect=b.getBoundingClientRect();
-           return rect.top>=stage.bottom-1 && rect.left>=0 && rect.right<=innerWidth+1 && rect.bottom<=innerHeight+1;
-          })
-        }"""),((w,h),page.evaluate("""() => {
-          // Что видно в момент отказа: сцена и кнопки, стороны в пикселях.
-          const box=b=>{const r=b.getBoundingClientRect();return [b.id||b.dataset.q||b.className,...[r.left,r.top,r.right,r.bottom].map(Math.round)]};
-          return [innerWidth,innerHeight,box(document.querySelector('#stage')),...[...document.querySelectorAll('.full button,#quick button')].filter(b=>b.offsetWidth).map(box)];
-        }"""))
-    quick(page)
-    pause='#pause' if page.locator('#pause').count() else '#miniPause'
-    page.click(pause)
-    assert page.inner_text(pause)=='▶'
-    if page.is_enabled('#increase'):
-        page.click('#increase')
-        assert page.is_enabled('#decrease')
-        page.click('#decrease')
-    page.click(pause)
-    page.keyboard.press('Escape')
-    assert page.is_visible('#minimal')
 
 def run(browser, url):
     ctx = browser.new_context(device_scale_factor=float(os.getenv('TEST_DPR','1')),viewport={'width':390,'height':844}, is_mobile=True, has_touch=True)
     if os.getenv('E2E_FRAMES')!='all' and not FALLBACK:
         ctx.add_init_script(SPARSE)
     page = ctx.new_page()
-    page.set_default_timeout(90000)
+    page.set_default_timeout(int(os.getenv('E2E_TIMEOUT','90000')))
+    tabs(page)
     page.on('console',lambda v: print('Script warning', v.text[:160],flush=True) if v.type=='error' and not FALLBACK else None)
     errors = []
     page.on('pageerror',lambda e:errors.append(e.stack or str(e)))
@@ -1576,7 +1643,9 @@ def run(browser, url):
             assert page.get_attribute(folder(item),'aria-pressed')=='true'
             continue
         if item['kind']=='level':
+            screen(page)
             level(page,item)
+            faults(page)
             details(page)
             dismantle(page)
             viewer_tools(page,item['kind'])
@@ -1587,7 +1656,9 @@ def run(browser, url):
             page.wait_for_url(url+'index.html')
             continue
         page.wait_for_selector('#stage',state='attached')
-        page.wait_for_selector('#minimal')
+        page.wait_for_selector('#minimal',state='attached')
+        screen(page,unit in POS_PANEL)
+        faults(page,unit in POS_PANEL)
         if unit in POS and unit!='asd':
             positioner(page,unit)
             print('✓ Панель',unit,flush=True)
@@ -1595,8 +1666,7 @@ def run(browser, url):
             page.wait_for_url(url+'index.html')
             continue
         if item['kind'] in ('valve','pneumatic'):
-            page.click('#quick [data-q="two"]')
-        dock(page)
+            page.click('[data-q="two"]')
         viewer_tools(page,item['kind'])
         print('✓ Экран',unit,flush=True)
         if item['kind'] in ('valve','pneumatic'):

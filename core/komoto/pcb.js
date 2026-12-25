@@ -141,9 +141,21 @@
    let d=least();for(const [x,y,z] of P)d=Math.max(d,z+Math.abs(x)*pad/t/(c.aspect||1),z+Math.abs(y)*pad*spare()/t);
    shift(p,off.dot(w[0]),off.dot(w[1]),off.dot(w[2]));p.zoom=rig.base()*spare()/d;return {p,d};
   }
+  // Выровнять прибор: сначала убираем наклон кадра, если его нет — ставим взгляд по горизонтали. Масштаб и точка в кадре остаются.
+  function level(){
+   if(!rig)return;const p=pose(),up=Math.cos(p.el)<0,tilted=Math.abs(wrap(p.ro||0))>.02||up;mark();
+   if(up){p.az+=pi;p.el=pi*Math.sign(wrap(p.el))-wrap(p.el);p.el=wrap(p.el)}
+   p.ro=0;if(!tilted)p.el=clip(0,rig.low??-9,rig.high??9);send(p);
+  }
+  // Сцена сейчас сменит размер: приближенная деталь остаётся на том же месте экрана и того же размера.
+  let held=null;
+  function hold(){
+   if(!rig||!drawn||grown()<1.15)return;const r=canvas.getBoundingClientRect();
+   held={h:canvas.clientHeight,d:far(rig.get()),y:r.top+r.height/2+drop1(),t:performance.now()};
+  }
   const boxOf=objs=>{const b=new T.Box3(),q=new T.Box3();for(const o of objs)(function walk(o){if(!o.visible||o.userData.flow||o.isInstancedMesh)return;
    if(o.isMesh){o.geometry.boundingBox??o.geometry.computeBoundingBox();b.union(q.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld))}o.children.forEach(walk)})(o);return b};
-  function focus(objs){const box=boxOf([].concat(objs));if(!rig||!drawn||box.isEmpty())return;mark();send(sight(box,1.2).p)}
+  function focus(objs,pad=1.2){const box=boxOf([].concat(objs));if(!rig||!drawn||box.isEmpty())return;const to=sight(box,pad).p;if(pad>1.2)to.zoom=Math.max(to.zoom,rig.base()*spare()/whole());mark();send(to)}
   function home(){
    if(!rig)return;commit();const a=pose();rig.home();const b=pose();
    if(wide){b.x=wide.p.x;b.y=wide.p.y;b.z=wide.p.z;b.zoom=wide.p.zoom}
@@ -193,7 +205,7 @@
   canvas.addEventListener('wheel',e=>{e.preventDefault();grab?.();air.stop();
    if(rig){const now=performance.now();if(now-rolled>250){begin('wheel');fingers.clear();const b=canvas.getBoundingClientRect();ox=e.clientX-b.left-b.width/2;oy=e.clientY-b.top-b.height/2;dive(depth(ox,oy))}rolled=now}
    z-=e.deltaY*(e.deltaMode?.03:.0015);stir()},{passive:false});
-  const api={stop,back,home,mark,enter,focus,steps,rig,
+  const api={stop,back,home,level,hold,boxOf,mark,enter,focus,steps,rig,
    // Другой прибор на стенде: прежние ракурсы к нему не относятся.
    clear(){before=wide=null;for(let i=steps.length;i--;)if(steps[i].kind!=='layer')steps.splice(i,1);tell()},
    get held(){return fingers.size>0},get moving(){return air.active},
@@ -205,7 +217,13 @@
    nudge(k){if(rig&&!z){grab?.();air.stop();begin('nudge');ox=0;oy=drop1();dive(depth(ox,oy))}z+=Math.log(k);stir()},
    // Поставить камеру: цель и расстояние в метрах, yaw — поворот самого стенда.
    aim(x,y,zz,d,yaw=0){
-    const c=rig.camera,p=rig.get(),b=basis(p.az+yaw,p.el,p.ro),w=canvas.clientWidth,h=canvas.clientHeight;d*=spare();drawn={p:{...p},to:[x,y,zz],yaw};
+    const c=rig.camera,p=rig.get(),b=basis(p.az+yaw,p.el,p.ro),w=canvas.clientWidth,h=canvas.clientHeight;
+    if(held&&(h!==held.h||performance.now()-held.t>400)){
+     const k=held,r=canvas.getBoundingClientRect();held=null;
+     if(h!==k.h){const total=k.d*h/k.h,f=total/(d*spare()),m=2*total*tan()/h,lift=(k.y-(r.top+r.height/2+drop1()))*m;
+      d*=f;p.zoom/=f;shift(p,0,lift);x+=b.u[0]*lift;y+=b.u[1]*lift;zz+=b.u[2]*lift;rig.set({...p})}
+    }
+    d*=spare();drawn={p:{...p},to:[x,y,zz],yaw};
     if(!rig.skew){if(strip())c.setViewOffset(w,h,0,-strip()/2,w,h);else if(c.view)c.clearViewOffset()}
     c.position.set(x+b.f[0]*d,y+b.f[1]*d,zz+b.f[2]*d);c.up.set(...b.u);c.near=Math.max(.0004,d*.03);c.far=d+6;c.lookAt(x,y,zz);
    },
@@ -246,6 +264,7 @@
    ['back','Назад на шаг',()=>{if(main&&window.__dismantle?.open)window.__dismantle.close();else if(!h.back())exit?.()}],
    ['home','Общий вид',()=>h.home()],
    ['light','Свет',()=>{lamp.set(lamp.level+1);say('Свет: '+lamp.names[lamp.level])}],
+   ['level','Выровнять',()=>h.level()],
    ['lock','Фиксация',()=>{h.locked=!h.locked;say(h.locked?'Ракурс закреплён: палец сдвигает кадр, щипок приближает':'Ракурс свободен: палец поворачивает')}],
    ['plus','Крупнее',()=>h.nudge(1.35)],['minus','Мельче',()=>h.nudge(1/1.35)]]){
    const x=b[k]=document.createElement('button');x.type='button';x.dataset.view=k;x.title=name;x.setAttribute('aria-label',name);x.innerHTML=CIIcons.svg(k==='home'?'house':k);x.onclick=run;bar.append(x);

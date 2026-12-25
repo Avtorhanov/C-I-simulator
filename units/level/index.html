@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="../../core/actions.css">
 <link rel="stylesheet" href="../../core/course.css">
 <link rel="stylesheet" href="../../core/level/style.css">
+<link rel="stylesheet" href="../../core/frame.css">
 <script src="../../core/shell.js"></script>
 <script src="../../core/actions.js"></script>
 </head>
@@ -48,6 +49,22 @@
 <script src="../../core/course.js"></script>
 <script src="../../core/level/lessons.js"></script>
 <script src="../../core/level/ui.js"></script>
+<script src="../../core/frame.js"></script>
+<script>
+{
+ // Шапка как у остальных стендов: выбор модели под названием, сброс — в «Настройке».
+ const $=id=>document.getElementById(id),t=id=>$(id).textContent.trim(),head=document.querySelector('.headTitle'),pick=document.createElement('details'),sum=document.createElement('summary'),kind=document.createElement('strong');
+ pick.className='modelPicker';sum.setAttribute('aria-label','Выбор модели');kind.textContent='Уровнемеры';head.before(pick);sum.append($('title'),kind);$('models').className='';pick.append(sum,$('models'));head.remove();
+ $('models').addEventListener('click',()=>pick.open=false);document.addEventListener('click',e=>{if(!pick.contains(e.target))pick.open=false});
+ $('reset').textContent='Сброс';$('reset').removeAttribute('aria-label');
+ CIFrame({
+  rail:'#tools',drive:'#panel',fault:'#failure',names:{plot:'Эхограмма'},
+  sections:{ctl:['#mounts','#mountNote','#valves'],see:[$('state').closest('section'),'.note0'],set:['#device',$('product').closest('label'),'#reset'],bad:[$('failure').closest('label')],plot:['#echo']},
+  read:()=>['Ток петли',t('vAmp'),t('vLevel')],
+  faults:{}
+ });
+}
+</script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(()=>{});</script>
 </body>
 </html>

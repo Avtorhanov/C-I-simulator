@@ -1,0 +1,162 @@
+/* Единый экран стенда: см. core/frame.js */
+body.fr{margin:0;padding:0;height:100dvh;max-width:none;overflow:hidden;background:var(--bg);display:block}
+.fr .fGone{display:none!important}
+.fr .fApp{height:100dvh;max-height:none;width:auto;max-width:560px;margin:auto;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);position:relative}
+.fr .fApp>*{flex:none;min-width:0}
+/* Шапка */
+.fr .fApp>header{width:auto;max-width:none;display:grid!important;grid-template-columns:88px minmax(0,1fr) 88px!important;align-items:center;margin:0;padding:0 6px;height:52px;position:relative;z-index:6;background:none;border:0}
+.fr header .back{grid-column:1;grid-row:1;justify-self:start;width:44px;height:44px;display:grid;place-items:center;font:500 24px var(--f-ui);color:var(--ink);text-decoration:none;border:0;background:none;padding:0}
+.fr header .modelPicker{grid-column:2;grid-row:1;text-align:center}
+.fr header .modelPicker :is(b,h1,#title){font:700 17px/1.2 var(--f-ui);margin:0;color:var(--ink);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fr header .modelPicker summary{display:grid;align-content:center;min-height:44px;cursor:pointer;list-style:none;line-height:1.25}
+.fr header .modelPicker summary strong:not(#title){font:500 12px var(--f-ui);color:var(--muted)}
+.fr header .modelPicker summary #title:after{content:none}
+.fr header .modelPicker summary strong:not(#title):after{content:"";display:inline-block;width:7px;height:7px;margin:0 2px 3px 9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.fr header .modelPicker>:is(nav,#models){position:absolute;top:50px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 12px 28px #0008;max-height:none}
+.fr header .modelPicker>:is(nav,#models) button{flex:1 1 28%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--chip);color:var(--ink);font:600 14px var(--f-ui)}
+.fr header .modelPicker>:is(nav,#models) button[aria-pressed=true]{background:var(--fluid);color:var(--bg)}
+.fr header :is(#info,#bookBtn,#lessons,#help){width:44px;height:44px;min-height:0;padding:0;border:0;background:none;color:var(--ink);display:grid;place-items:center;grid-row:1}
+.fr header>#info{grid-column:3;justify-self:end}.fr header>#bookBtn{grid-column:3;justify-self:start}
+.fr header .headTools{grid-column:3;grid-row:1;display:flex;gap:0;justify-content:flex-end}
+/* Сцена */
+.fr .fScene{flex:1 1 0!important;min-height:0!important;height:auto!important;position:relative!important;top:0!important;margin:0 8px!important;padding:0!important;border:1px solid var(--line);border-radius:16px!important;overflow:hidden;z-index:1;display:block;align-self:stretch!important;width:auto!important}
+.fr .fScene>:is(#stage,#view){position:absolute!important;inset:0;height:auto!important;width:auto!important}
+.fr .fScene>:not(#stage,#view,.camTools,.viewBar,.viewNote,.fRight,.fRead,.glBack,.fBad,.fLevel,.faultTag,.fFace){display:none!important}
+.fr .fScene>.camTools{position:absolute!important;inset:8px 8px auto;padding:0;margin:0;display:block;pointer-events:none;z-index:3;background:none;border:0}
+.fr .camTools>:not(.viewBar){display:none!important}
+.fr .fScene .viewBar{display:flex;gap:6px;width:auto;pointer-events:none;margin:0;padding:0;background:none;border:0}
+.fr .fScene>.viewBar{position:absolute;inset:8px 8px auto!important;z-index:3}
+.fr .fScene :is(.viewBar,.fRight) button{pointer-events:auto;flex:none;width:44px;height:44px;min-width:0;min-height:0;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--panel) 82%,transparent);color:var(--ink)}
+.fr .viewBar button:disabled{visibility:hidden}
+.fr .viewBar [data-view=back]{order:2}
+.fr .viewBar button:is([data-view=light],[data-view=lock],[data-view=plus],[data-view=minus]){display:none!important}
+.fr.fCamOn .viewBar button:is([data-view=light],[data-view=lock],[data-view=plus],[data-view=minus]){display:grid!important;position:absolute;right:0}
+.fr .viewBar button[data-view=light]{margin:0!important}
+.fr .viewBar [data-view=light]{top:50px}.fr .viewBar [data-view=lock]{top:100px}.fr .viewBar [data-view=plus]{top:150px}.fr .viewBar [data-view=minus]{top:200px}
+.fr .fScene .viewBar button[aria-pressed=true],.fr .fRight [aria-pressed=true]{border-color:var(--fluid);color:var(--fluid)}
+.fRight{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:4}
+.fr .fRight svg,.fTabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.fr .viewNote{position:absolute;left:12px;right:12px;bottom:10px;margin:0;z-index:3}
+.fRead{position:absolute;left:12px;top:62px;z-index:2;pointer-events:none;display:grid;text-shadow:0 1px 4px var(--bg)}
+.fRead small{font:500 12px var(--f-ui);color:var(--muted)}
+.fRead b{font:750 22px/1.15 var(--f-ui);color:var(--ink);letter-spacing:-.02em}
+.fRead i{font:600 12.5px/1.35 var(--f-ui);color:var(--fluid);font-style:normal;max-width:130px}
+/* Инструменты вида и разборки: одна строка, лишнее уходит в горизонтальную прокрутку */
+.fr .fStrip{padding:0 8px;margin:6px 0 0}
+.fr .fRail{display:flex!important;gap:6px;margin:0;padding:0;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;border:0;background:none;width:auto;height:auto;max-width:none;justify-content:flex-start;flex-wrap:nowrap;mask:none;-webkit-mask:none}
+.fr .fRail::-webkit-scrollbar{display:none}
+.fr .fRail[data-more~=r]{-webkit-mask:linear-gradient(90deg,#000 calc(100% - 34px),#0003)!important;mask:linear-gradient(90deg,#000 calc(100% - 34px),#0003)!important}
+.fr .fRail[data-more~=l]{-webkit-mask:linear-gradient(270deg,#000 calc(100% - 34px),#0003)!important;mask:linear-gradient(270deg,#000 calc(100% - 34px),#0003)!important}
+.fr .fRail[data-more="l r"]{-webkit-mask:linear-gradient(90deg,#0003,#000 34px calc(100% - 34px),#0003)!important;mask:linear-gradient(90deg,#0003,#000 34px calc(100% - 34px),#0003)!important}
+.fr .fApp .fRail button{flex:none;width:auto;min-width:0;max-width:none;height:40px;min-height:0;padding:0 12px 0 9px;margin:0;display:inline-flex;flex-direction:row;align-items:center;gap:6px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);box-shadow:none}
+.fr .fApp .fRail button svg{width:18px;height:18px;flex:none}
+.fr .fApp .fRail button span{font:600 13px/1 var(--f-ui);white-space:nowrap;letter-spacing:0;overflow:visible}
+.fr .fApp .fRail button[hidden]{display:none!important}
+.fr .fApp .fRail button[aria-pressed=true]{color:var(--fluid);border-color:var(--fluid);background:color-mix(in srgb,var(--fluid) 14%,var(--panel))}
+.fr .fRail[data-only=view] [data-g=take],.fr .fRail[data-only=take] [data-g=view]{display:none!important}
+/* Регулятор: − ползунок + в одну строку */
+.fr .fDrive{display:grid!important;grid-template-columns:44px minmax(0,1fr) 44px;grid-template-rows:20px 26px;align-content:center;gap:0 10px!important;align-items:center;margin:4px 0 0!important;padding:4px 0!important;border:0!important;background:none!important;width:auto;height:54px;max-width:none}
+.fr .fDrive:has(#pause,#miniPause){grid-template-columns:44px minmax(0,1fr) 44px 44px}
+.fr .fDrive button{width:44px!important;height:44px!important;min-width:0!important;min-height:0!important;padding:0!important;grid-row:1/3;border:1px solid var(--line);border-radius:12px;background:var(--chip);color:var(--ink);font:600 22px var(--f-ui)}
+.fr .fDrive :is(#decrease,#sub){grid-column:1;color:var(--fluid)}.fr .fDrive :is(#increase,#add){grid-column:3;color:var(--fluid)}.fr .fDrive :is(#pause,#miniPause){grid-column:4;font-size:16px}
+.fr .fDrive .ctrl{display:contents}
+.fr .fDrive :is(.measure,#miniValue){grid-column:2;grid-row:1;display:flex!important;justify-content:space-between;margin:0;font:600 13px/1.2 var(--f-ui)!important;color:var(--ink);padding:0;min-width:0}
+.fr .fDrive .measure b{font:700 13px/1.2 var(--f-ui);color:var(--fluid)}.fr .fDrive .measure span{color:var(--ink);font:600 13px/1.2 var(--f-ui)}
+.fr .fDrive #miniValue span{margin:0!important;color:var(--ink)!important}.fr .fDrive #miniValue span+span{display:none!important}
+.fr .fDrive>input{grid-column:2;grid-row:2;width:100%!important;height:26px;margin:0;display:block!important}
+.fr .fDrive .ctrl input{grid-column:2;grid-row:2;width:100%;height:26px;margin:0}
+.fr .fDrive .slider{grid-column:2;grid-row:1/3;min-width:0}.fr .fDrive .slider .line{margin:0!important;display:flex;justify-content:space-between}
+.fr .fDrive .slider :is(small,output){font:600 13px/1.2 var(--f-ui)!important;color:var(--ink)}.fr .fDrive .slider output{color:var(--fluid)}
+.fr .fDrive .slider input{width:100%;height:26px;margin:0}
+/* Разделы */
+.fr .fApp>.fTabs{background:none;border-radius:0;border-width:1px 0 0;box-shadow:none;width:auto}
+.fTabs{-webkit-text-size-adjust:100%;text-size-adjust:100%;display:flex;gap:2px;padding:4px 6px 6px;border-top:1px solid var(--line);margin:4px 0 0!important}
+.fr .fTabs button{flex:1 1 0;min-width:0;height:50px;min-height:0;padding:0;display:grid;justify-items:center;align-content:center;gap:4px;border:0;border-radius:12px;background:none;color:var(--muted);font:600 min(11.5px,3.05vw)/1 var(--f-ui);position:relative}
+.fr .fTabs button[aria-expanded=true]{background:var(--fluid);color:var(--bg)}
+.fr .fTabs .warn:after{content:"";position:absolute;top:6px;left:calc(50% + 11px);width:9px;height:9px;border-radius:50%;background:var(--warn)}
+.fr .fSheet{max-height:min(37dvh,320px);overflow-y:auto;overscroll-behavior:contain;margin:4px 8px 0;padding:0 12px 12px;border:1px solid var(--line);border-radius:16px;background:var(--panel);animation:fUp .18s ease-out}
+@keyframes fUp{from{transform:translateY(16px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.fr .fSheet{animation:none}}
+.fr .fGrip{display:block;position:sticky;top:0;z-index:2;width:calc(100% + 24px);margin:0 -12px;height:24px;min-height:0;padding:0;border:0;border-radius:0;background:var(--panel);touch-action:none}
+.fGrip:before{content:"";display:block;width:38px;height:4px;border-radius:4px;background:var(--muted);opacity:.6;margin:auto}
+.fr .fPane{display:grid;gap:10px;font-size:14px}
+.fr .fPane>*{margin:0!important;min-width:0}
+.fr .fPane :is(h1,h2){display:none}
+.fr .fPane section{border:0;padding:0;background:none}
+.fr .fPane .panel{border:0;padding:0;margin:0;background:none}
+.fr .fPane p{font-size:14px;line-height:1.45;margin:8px 0 0;color:var(--ink)}
+.fr .fPane small{font-size:12.5px}
+.fr .fPane .line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fr .fPane .tools,.fr .fPane .splitNodes,.fr .fPane .rail,.fr .fPane #valves{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:8px;border:0;padding:0;background:none;margin:0}
+.fr .fPane #valves p{grid-column:1/-1;margin:0}
+.fr .fPane button:not(.fDrive *){min-height:44px;height:auto;padding:6px 8px;border:1px solid var(--line);border-radius:11px;background:var(--chip);color:var(--ink);font:600 14px/1.2 var(--f-ui);width:auto}
+.fr .fPane button[aria-pressed=true]:not(.fDrive *){border-color:var(--fluid);color:var(--fluid);background:color-mix(in srgb,var(--fluid) 12%,var(--panel))}
+.fr .fPane :is(select,input:not([type=range])){min-height:44px;font:600 16px var(--f-ui);max-width:none;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--ink);padding:6px 10px;width:100%;min-width:0}
+.fr .fPane .line>#slow{flex:0 0 96px}
+.fr .fPane .line select{flex:1;width:auto}.fr .fPane .line label{flex:none}
+.fr .fPane>label{display:grid;gap:5px;font-size:13px;color:var(--muted)}
+.fr .fPane .fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fr .fPane .fields label{display:grid;gap:4px;font-size:12.5px;color:var(--muted)}
+.fr .fPane #detail{border:0;padding:0;display:grid;gap:8px}.fr .fPane #detail>*{margin:0}
+.fr .fPane .measure{padding:0}
+.fr .fPane .hero,.fr .fPane .hero *{font:700 22px/1.2 var(--f-ui);font-style:normal}.fr .fPane .hero i{font-size:14px;color:var(--muted)}
+.fr .fPane .hint{color:var(--muted);font-size:13px}
+.fr .fPane[data-p=set] .hint{display:none}
+.fr [hidden]{display:none!important}
+.fr .fSub{display:flex;gap:6px;margin-bottom:10px}
+.fr .fSub button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:11px;background:none;color:var(--muted);font:600 13.5px var(--f-ui);padding:0}
+.fr .fSub button[aria-pressed=true]{background:var(--chip);color:var(--ink);border-color:var(--fluid)}
+/* Разборка по шагам встаёт на место раздела */
+.fr .fApp>.dmPanel{width:auto;margin:4px 8px 0;max-height:34dvh;overflow:auto}
+.fr .dmPanel .act{background:none;padding:0;border:0}
+.fr .fApp:has(>.dmPanel:not([hidden])) .fDrive{display:none!important}
+/* На весь экран: остаются прибор, инструменты и регулятор */
+.fr.fFullOn .fApp>:is(header,.coach,.fTabs){display:none!important}
+.fr.fFullOn .fScene{margin:0!important;border:0;border-radius:0!important}
+/* Приближение щипком: кнопки уходят, возвращаются одним касанием. «Выровнять» остаётся. */
+.fr :is(.fApp>:not(.fScene),.fScene>:not(#stage,#view,.fLevel)){transition:opacity .16s}
+.fr.fPinch :is(.fApp>:not(.fScene),.fScene>:not(#stage,#view,.fLevel)){opacity:0;pointer-events:none}
+.fr.fClean .fApp>:not(.fScene),.fr.fClean .fScene>:not(#stage,#view,.fLevel){display:none!important}
+.fr.fClean .fScene{margin:0!important;border:0;border-radius:0!important}
+.fLevel{display:none}
+.fr .fScene .fLevel{position:absolute;right:8px;bottom:10px;z-index:4;width:44px;height:44px;min-height:0;padding:0;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--panel) 82%,transparent);color:var(--ink);place-items:center}
+.fr.fZoomed .fScene .fLevel{display:grid}
+.fLevel svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+/* «Выровнять» стоит на сцене, в строке камеры второй кнопки нет */
+.fr .fScene .viewBar [data-view=level]{display:none!important}
+/* Плашка детали не заходит под «Выровнять» */
+.fr.fZoomed .fScene .partPick{right:58px}
+/* Панель прибора занимает место сцены */
+.fr .fFace[hidden]{display:none!important}
+.fr .fFace{position:absolute!important;inset:0;overflow:auto;padding:8px 10px;margin:0!important}
+/* Отказ на панели и схеме */
+.fBad{position:absolute;left:10px;right:10px;bottom:8px;z-index:4;width:fit-content;margin:auto;padding:6px 11px;border-radius:10px;background:#b3231bf2;color:#fff;font:650 12.5px/1.25 var(--f-ui);pointer-events:none}
+.fBad:empty{display:none!important}
+.fr.fFaceOn .fRead,.fr.fFlat .fRead,.fr.fFaceOn .fCam,.fr.fFlat .fCam{display:none!important}
+/* Полоса урока */
+.fr .fApp>.coach{position:relative;top:0;margin:0 8px 6px;max-height:34dvh;overflow:auto}
+/* Широкий экран и телефон боком: раздел стоит справа от прибора */
+@media(min-width:781px),(orientation:landscape) and (max-height:560px){
+ .fr .fApp{max-width:none;display:grid;grid-template:auto auto minmax(0,1fr) auto auto auto/minmax(0,1fr);align-content:stretch}
+ .fr .fApp>header{grid-row:1;grid-column:1/-1}.fr .fApp>.coach{grid-row:2;grid-column:1/-1}
+ .fr .fApp>.fScene{grid-row:3;grid-column:1;height:auto!important}
+ .fr .fApp>.fStrip{grid-row:4;grid-column:1}.fr .fApp>.fTabs{grid-row:6;grid-column:1/-1}
+ .fr .fApp:has(>.fSheet:not([hidden]),>.dmPanel:not([hidden])){grid-template-columns:minmax(0,1fr) min(42vw,380px)}
+ .fr .fApp>:is(.fSheet,.dmPanel){grid-row:3/6;grid-column:2;max-height:none;margin:0 8px 0 0;align-self:stretch}
+ .fr .fTabs{justify-content:center}.fr .fTabs button{max-width:150px}
+}
+@media(orientation:landscape) and (max-height:560px){.fr .fApp>header{height:44px}.fr .fTabs button{height:40px;gap:2px}.fr .fTabs svg{width:18px;height:18px}}
+/* Окна поверх */
+.fr dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,560px);max-width:none;max-height:74dvh;padding:0 16px 20px;border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;background:var(--panel);color:var(--ink);overflow:auto;overscroll-behavior:contain}
+.fr dialog::backdrop{background:#02081499}
+.fr dialog h2{font:700 18px/1.25 var(--f-ui);margin:0;padding:18px 90px 12px 0}
+.fr dialog form,.fr dialog .dlgHead{position:sticky;top:0;z-index:2}
+.fr dialog form{float:right;margin:0}.fr dialog form button{margin-top:10px;min-height:44px}
+.fr dialog .dlgHead{background:var(--panel)}
+.fFold{border-top:1px solid var(--line);clear:both}
+.fFold summary{list-style:none;cursor:pointer;min-height:50px;display:flex;align-items:center;justify-content:space-between;font:650 15px var(--f-ui)}
+.fFold summary::-webkit-details-marker{display:none}
+.fFold summary:after{content:"";width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 6px 4px}
+.fFold[open] summary:after{transform:rotate(225deg);margin-bottom:-4px}
+.fFold p{font-size:15px;line-height:1.5;margin:0 0 12px}
+/* Низкий экран: главные кнопки разборки не уходят под край */
+.fr .dmPanel .act:not(.more){position:sticky;bottom:0;z-index:1;background:var(--panel);padding:4px 0}

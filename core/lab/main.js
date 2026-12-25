@@ -10,7 +10,7 @@ const explain={
  disc:'Диск пересекает поток. Относительная открытая площадь в проекции равна 1 − cos θ для тонкого диска без учёта вала.',
  ball:'При повороте шара проход совмещается с осью трубы. Для индикации использована условная доля просвета max(0, 1 − 128 sin((90° − θ)/2) / 76). Она не определяет расход.'
 };
-let mode=valve?'solid':'diagram',lab,labels=!valve,big=false,oldTime,lastSample=-1,failed=false;
+let mode='solid',lab,labels=false,big=false,oldTime,lastSample=-1,failed=false;
 s=initial();
 function change(v){s.cmd=+cl(v,m[4],m[5]).toFixed(2);$('drive').value=s.cmd;solve(s,0);refresh(true)}
 // Соленоид из трёх узлов: взрыв-схема РЭ, с. 7. Номера позиций — оттуда же. Кнопки снимают те же шаги, что «Разобрать» (core/dismantle.js).

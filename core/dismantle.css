@@ -33,9 +33,9 @@ body.wide #left>.dmPanel{flex:none;max-height:52dvh;overflow:auto;margin:0 auto}
  .big .full>.dmPanel,body.wide #left>.dmPanel{position:fixed;z-index:9;right:env(safe-area-inset-right);top:0;bottom:0;width:min(320px,42vw);max-height:none;margin:0;border-radius:0;border-width:0 0 0 1px}
 }
 /* Плашка касания: порядок снятия */
-.partPick.dm{flex-wrap:wrap;justify-content:flex-end}
-.partPick.dm b{order:-3;flex:1 1 calc(100% - 52px)}
-.partPick.dm [aria-label="Снять выделение"]{order:-2}
-.partPick .dmWhy{order:-1;flex-basis:100%;margin:-6px 0 2px;color:var(--muted);font:500 12px/1.3 var(--f-ui)}
+.partPick.dm{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;column-gap:5px}
+.partPick.dm b{grid-column:1;grid-row:1}
+.partPick.dm .dmWhy{grid-column:1;grid-row:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font:500 11.5px/1.2 var(--f-ui)}
+.partPick.dm:has(.dmWhy:not(:empty)) button{grid-row:1/3}
 .partPick .dmWhy:empty{display:none}
-.partPick.dm .grip{flex:1;background:var(--act);border-color:var(--act);color:#fff}
+.partPick.dm .grip{background:var(--act);border-color:var(--act);color:#fff}

@@ -176,8 +176,39 @@
   function offer(){
    if(!step||pick.hidden)return;
    const off=dm.off(step.id),locks=off?[]:dm.locks(step.id);
-   grip.textContent=off?'Вернуть':locks.length?'Снять по порядку':'Снять';
+   grip.textContent=off?'Вернуть':'Снять';grip.ariaLabel=grip.title=locks.length?'Снять по порядку':'';
    why.textContent=locks.length?'Сначала: '+locks.map(i=>dm.name(i)).join(', '):'';
+  }
+  // Отказ виден на самом приборе: деталь мигает красным сквозь корпус, рядом стоит метка, камера подлетает.
+  //   fault({part:'Название детали'|[...]|objs:[Object3D], text, pad}) — показать;  fault(null) — убрать
+  const alarm=new T.Group();alarm.name='Отказ';alarm.matrixWorldAutoUpdate=false;scene.add(alarm);
+  const tag=el('div','faultTag'),red=[];tag.hidden=true;tag.setAttribute('role','status');host.append(tag);
+  let bad=null,beat=0;const centre=new T.Vector3();
+  const redMat=(planes,through)=>{const m=new T.MeshBasicMaterial({color:0xff3b30,transparent:true,opacity:.5,depthWrite:false,depthTest:!through,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});if(planes){m.clippingPlanes=planes;m.clipIntersection=true}m.userData.through=through;red.push(m);return m};
+  function place(){
+   if(!bad)return;const box=canvas.ciHand?.boxOf(bad.objs);if(!box||box.isEmpty()){tag.style.visibility='hidden';return}
+   box.getCenter(centre).project(camera);const w=host.clientWidth,h=host.clientHeight,x=(centre.x+1)/2*w,y=(1-centre.y)/2*h,out=centre.z>1||x<0||x>w||y<0||y>h;
+   tag.style.visibility=out?'hidden':'';tag.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)';tag.classList.toggle('left',x>w*.55);
+  }
+  function pulse(){
+   if(!bad)return;const k=matchMedia('(prefers-reduced-motion:reduce)').matches?.7:.5+.5*Math.sin(performance.now()/260);
+   for(const m of red)m.opacity=m.userData.through?.1+.22*k:.25+.45*k;
+   place();redraw();beat=setTimeout(()=>requestAnimationFrame(pulse),60);
+  }
+  function fault(f){
+   clearTimeout(beat);alarm.clear();red.splice(0).forEach(m=>m.dispose());tag.hidden=true;const was=bad;bad=null;redraw();
+   if(!f)return !!was;
+   const want=[].concat(f.part||[]),all=items(),objs=f.objs||want.flatMap(n=>all.find(i=>i.name===n)?.objs||[]);
+   if(!objs.length){console.error('Отказ: нет детали '+want.join(', '));return false}
+   clear();bad={objs};const thin=redMat(null,true),mats=new Map();
+   const skin=planes=>{if(!mats.has(planes))mats.set(planes,redMat(planes,false));return mats.get(planes)};
+   for(const top of objs)(function walk(o){
+    if(!skip(o))for(const m of [skin([].concat(o.material)[0].clippingPlanes||null),thin]){
+     const c=new T.Mesh(o.geometry,m);c.frustumCulled=false;c.renderOrder=m===thin?7:6;c.raycast=()=>{};c.onBeforeRender=()=>seen(o)?c.matrixWorld.copy(o.matrixWorld):c.matrixWorld.makeScale(0,0,0);alarm.add(c)}
+    o.children.forEach(walk);
+   })(top);
+   tag.replaceChildren(el('i'),el('span','',f.text||want[0]));tag.hidden=false;
+   canvas.ciHand?.focus(objs,f.pad||3);pulse();return true;
   }
   const paint=planes=>{if(!paints.has(planes)){const m=new T.MeshBasicMaterial({color:0x2fb4ff,transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,toneMapped:false});if(planes){m.clippingPlanes=planes;m.clipIntersection=true}paints.set(planes,m)}return paints.get(planes)};
   const seen=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
@@ -222,6 +253,6 @@
   canvas.addEventListener('pointerup',e=>{const t=tap;tap=null;if(!t||e.timeStamp-t.t>600)return;const h=find(e);h?choose(h.i,h.o):chosen&&clear()});
   button.onclick=open.onclick=()=>screen().open(src,chosen);
   off.onclick=clear;
-  return {dismantle:dm,clear,choose:n=>{const i=items().find(i=>i.name===n);if(i)choose(i)},open:n=>screen().open(src,{name:n}),items};
+  return canvas.ciInspector={dismantle:dm,clear,fault,choose:n=>{const i=items().find(i=>i.name===n);if(i)choose(i)},open:n=>screen().open(src,{name:n}),items};
  };
 })();

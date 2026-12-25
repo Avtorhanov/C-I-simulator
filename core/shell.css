@@ -106,6 +106,8 @@ body:not(.big) #quick .quickHide{display:none!important}
 .viewBar{display:flex;gap:2px;flex:1;min-width:0;pointer-events:none}
 .viewBar button[data-view]{pointer-events:auto;flex:none!important;display:grid;place-items:center;width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--r-btn);background:color-mix(in srgb,var(--chip) 84%,transparent);color:var(--ink);touch-action:manipulation}
 .viewBar [data-view=light]{margin-left:auto!important}
+/* «Выровнять» — на приборах и в «Деталях»: в наряде кадр не наклоняется, на Trex мало места. */
+#n-stage>.viewBar [data-view=level],body:has(#trex) #scene>.viewBar [data-view=level]{display:none!important}
 .viewBar svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .viewBar button:disabled{opacity:.38}
 :is(#scene,#studio,#n-stage,.partView) .viewBar button[data-view][aria-pressed=true]{color:var(--accent);background:color-mix(in srgb,var(--accent) 26%,var(--chip))!important;border-color:var(--accent)!important}

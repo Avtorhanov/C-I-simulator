@@ -140,7 +140,8 @@ function Course({ id, lessons, ctx, title, onstart, onstop }) {
     } else if (s.ok) slot.append(button('Показать', act));
     else slot.append(button('Дальше', next, 'main'));
   }
-  const visible = (e) => e && e.offsetWidth > 0 && !e.disabled && e.getAttribute('aria-disabled') !== 'true';
+  // Кнопка может лежать в закрытом разделе экрана (core/frame.js): она тоже годится, раздел откроется сам.
+  const visible = (e) => e && (e.offsetWidth > 0 || e.closest('.fPane,.fRail')) && !e.hidden && !e.disabled && e.getAttribute('aria-disabled') !== 'true';
   // Куда смотреть сейчас: незаполненное поле важнее кнопки отправки
   function find() {
     const s = cur?.steps[n];
@@ -178,6 +179,7 @@ function Course({ id, lessons, ctx, title, onstart, onstop }) {
     if (mark !== e) {
       mark?.classList.remove('courseHint');
       mark = e;
+      if (e && !e.offsetWidth) window.CIFrame?.reveal(e);
     }
     if (e && !e.classList.contains('courseHint')) e.classList.add('courseHint');
     const key = e ? (e.dataset.a || e.id) + (h.value ?? '') : '';
