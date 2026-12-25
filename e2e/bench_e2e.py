@@ -1471,6 +1471,8 @@ def dock(page):
     page.click('#full')
     for w,h in [(320,568),(844,390),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
+        # Подписи ряда ужимает ResizeObserver перед отрисовкой: меряем то, что увидит человек, а не раскладку до подгонки.
+        page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
         assert page.evaluate("""() => {
           const stage=document.querySelector('#stage').getBoundingClientRect();
           const buttons=Array.from(document.querySelectorAll('button')).filter(b=>b.offsetWidth && b.closest('.full') && !b.closest('#quick,.viewBar'));
