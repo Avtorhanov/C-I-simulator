@@ -371,3 +371,14 @@ test('hart: чинит только адрес 00, ни замена катуш�
   const v = run(j, 40); assert.ok(v.arm.di.open && v.arm.link === 'none' && !v.fixed && v.test === null);
   j.setPanel({ address: 0 }); until(j, (x) => x.done);
 });
+
+test('hart: сначала всё цело; сожгли катушку и предохранитель замером, заменили — связи всё равно нет до адреса 00', () => {
+  for (const k of ['sovR', 'sovP']) {
+    const j = M.create('hart', { seed: 2 }); let v = run(j, 2);
+    assert.ok(Object.values(v.fuse).every((x) => x === 'ok') && !v.cfg.sovR.coilBurnt && !v.cfg.sovP.coilBurnt && v.arm.di.open);
+    go(j, k + '.box.open'); burnAndFix(j, k);
+    v = run(j, 40); assert.ok(v.arm.di.open && Object.values(v.fuse).every((x) => x === 'ok') && v.test === null);
+    assert.ok(v.arm.link === 'none' && !v.fixed && !v.done && !v.arm.program); assert.equal(j.finish().ok, false);
+    j.setPanel({ address: 0 }); until(j, (x) => x.done); assert.ok(j.finish().ok);
+  }
+});
