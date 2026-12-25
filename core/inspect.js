@@ -5,8 +5,9 @@
  *   list()  — детали: {name, objs, mat?(mesh), rest?(obj), whole?, assembly?}; objs — узлы сцены, rest — смещение в собранное положение,
  *             whole — вместе с вложенными деталями, assembly — сборка из других деталей, касанием не выбирается
  *   stand(item) — если у детали есть свой полный стенд, вернуть функцию, которая его открывает
+ *   dismantle() — план разборки текущего прибора или null, формат в core/dismantle.js: в плашке появляется «Снять», у стенда — «Разобрать»
  *   redraw() — попросить стенд перерисовать кадр после смены подсветки
- * Касание детали на стенде подсвечивает её, «Отдельно» открывает на весь экран: вращение, щипок, сдвиг двумя пальцами.
+ * Касание детали на стенде подсвечивает её, «Отдельно» открывает на весь экран: вращение, щипок, сдвиг двумя пальцами и кнопки камеры.
  * Геометрия и материалы общие со стендом, второй контекст WebGL создаётся при первом открытии.
  * Микросхемы и разъёмы плат берутся из MachineKit.board: userData.chips.
  */
@@ -55,7 +56,7 @@
  function screen(){
   if(box)return box;
   const dlg=el('dialog','partView');dlg.setAttribute('aria-label','Деталь отдельно');
-  dlg.innerHTML='<header><strong></strong><button data-a="cut" aria-pressed="false">Разрез</button><button data-a="home" aria-label="Исходный ракурс">⟲</button><button data-a="close" aria-label="Закрыть">✕</button></header>'+
+  dlg.innerHTML='<header><strong></strong><button data-a="cut" aria-pressed="false">Разрез</button><button data-a="close" aria-label="Закрыть">✕</button></header>'+
    '<div class="view"><canvas aria-label="Деталь: вращение пальцем, масштаб щипком, сдвиг двумя пальцами"></canvas><p role="status"></p><button class="openStand" hidden>Открыть стенд ↗</button></div><nav class="chips" aria-label="Узлы платы"></nav><nav class="parts" aria-label="Детали стенда"></nav><small>Модель учебная, состав плат условный. Не заменяет РЭ производителя.</small>';
   document.body.append(dlg);
   const q=s=>dlg.querySelector(s),canvas=q('canvas'),note=q('p'),btn=a=>q('[data-a='+a+']');
@@ -67,22 +68,21 @@
   scene.add(new T.HemisphereLight(0xe4f6ff,0x768cae,.6));
   const frame=new T.LineLoop(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xffd24d,depthTest:false,toneMapped:false}));frame.renderOrder=9;frame.visible=false;frame.matrixAutoUpdate=false;scene.add(frame);
   const R=.1,target=new T.Vector3(),flat=new T.Vector3();
-  let az=0,el0=0,zoom=1,cut=false,items=[],now=null,chips=[],queued=0,start={az:.5,el:.25},source=null,back=null,hand,W,H,D;const sharp=MachineKit.sharp();
+  let az=0,el0=0,ro=0,reach=1,zoom=1,cut=false,items=[],now=null,chips=[],queued=0,start={az:.5,el:.25},source=null,back=null,hand,W,H,D;const sharp=MachineKit.sharp();
   const draw=()=>{if(!queued)queued=requestAnimationFrame(paint)};
   function paint(){
    queued=0;if(!dlg.open)return;
    const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
-   const led=hand.step();sharp.step(led||hand.held);
+   const led=hand.step();sharp.step(led||hand.held||hand.moving);
    if(w!==W||h!==H||D!==sharp.ratio){W=w;H=h;D=sharp.ratio;renderer.setPixelRatio(D);renderer.setSize(w,h,false)}
-   camera.aspect=w/h;const d=R/Math.sin(camera.fov*pi/360)/Math.min(1,camera.aspect)*1.04/zoom;
-   camera.near=Math.max(.002,d-R*2.4);camera.far=d+R*4;camera.updateProjectionMatrix();
-   camera.position.setFromSphericalCoords(d,pi/2-el0,az).add(target);camera.lookAt(target);
+   camera.aspect=w/h;reach=R/Math.sin(camera.fov*pi/360)/Math.min(1,camera.aspect)*1.04;
+   hand.aim(target.x,target.y,target.z,reach/zoom);camera.updateProjectionMatrix();
    // Плоскости сечения общие со стендом: на время кадра ставим свои и возвращаем прежние.
    const restore=MachineKit.holdCuts(cut);
    try{renderer.render(scene,camera)}finally{restore()}
-   if(led||hand.held||sharp.coarse)draw();
+   if(led||hand.held||hand.moving||sharp.coarse)draw();
   }
-  function home(){hand.stop();({az,el:el0}=start);zoom=1;target.set(0,0,0);draw()}
+  function home(){hand.stop();({az,el:el0}=start);ro=0;zoom=1;target.set(0,0,0);draw()}
   // Ракурс лицом к плате: ось +z её системы.
   const facing=c=>{const n=new T.Vector3().setFromMatrixColumn(c.m,2).normalize(),up=Math.abs(n.y)>.95;return {az:(up?0:Math.atan2(n.x,n.z))-.3,el:Math.max(-1.35,Math.min(1.35,Math.asin(n.y)*.94+(up?0:.22)))}};
   function mark(c){
@@ -91,7 +91,9 @@
    if(c){const {w,h,x,y,z,rot}=c.q,a=rot*pi/180,p=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>{const l=u*w*.66,m=v*h*.8;return new T.Vector3(x+l*Math.cos(a)-m*Math.sin(a),y+l*Math.sin(a)+m*Math.cos(a),z+.1)});frame.geometry.setFromPoints(p);frame.matrix.copy(c.m);frame.matrixWorldNeedsUpdate=true}
    draw();
   }
-  function show(item){
+  // Снятую деталь показываем в собранном положении.
+  const show=item=>source.dm?source.dm.assembled(()=>lay(item)):lay(item);
+  function lay(item){
    now=item;holder.clear();chips=[];
    const base=source.root(),inv=base.updateWorldMatrix(true,true)||base.matrixWorld.clone().invert(),bounds=new T.Box3(),t=new T.Vector3(),inside=new T.Matrix4();
    let capped=false;
@@ -126,14 +128,14 @@
    q('.chips').replaceChildren(...[...groups].map(([n,list])=>{const b=el('button','',n+(list.length>1?' ×'+list.length:''));let i=-1;b.onclick=()=>{const c=list[i=(i+1)%list.length];b.chip=c;focus(c)};return b}));
    q('.chips').hidden=!groups.size;q('.chips').scrollLeft=0;mark(null);home();
   }
-  function focus(c){target.set(c.q.x,c.q.y,c.q.z).applyMatrix4(c.m);({az,el:el0}=facing(c));const s=new T.Vector3().setFromMatrixColumn(c.m,0).length();zoom=Math.max(1.6,Math.min(5,R/(Math.max(c.q.w,c.q.h)*s*2.6)));mark(c)}
+  // Камера подлетает к узлу платы лицом к маркировке.
+  function focus(c){const p=new T.Vector3(c.q.x,c.q.y,c.q.z).applyMatrix4(c.m),{az,el}=facing(c),s=new T.Vector3().setFromMatrixColumn(c.m,0).length();mark(c);
+   hand.go({x:p.x,y:p.y,z:p.z,az,el,ro:0,zoom:Math.max(1.6,Math.min(9,R/(Math.max(c.q.w,c.q.h)*s*2.6)))})}
   const ray=new T.Raycaster();let tap=null,down=0;
-  const scale=k=>hand.nudge(k);
-  function pan(dx,dy){const u=2*camera.position.distanceTo(target)*Math.tan(camera.fov*pi/360)/canvas.clientHeight;target.addScaledVector(t1.setFromMatrixColumn(camera.matrixWorld,0),-dx*u).addScaledVector(t1.setFromMatrixColumn(camera.matrixWorld,1),dy*u).clampLength(0,R*1.2);draw()}
-  const t1=new T.Vector3();
-  hand=MachineKit.hand(canvas,{wake:draw,pan,
-   turn(a,b){az+=a;el0=Math.max(-1.5,Math.min(1.5,el0+b))},
-   zoom(k){zoom=Math.max(.6,Math.min(14,zoom*k))}});
+  hand=MachineKit.hand(canvas,{wake:draw,
+   rig:{camera,unit:1,seen:.004,root:()=>holder,base:()=>reach,span:()=>R*1.2,home:()=>{mark(null);home()},
+    get:()=>({az,el:el0,ro,zoom,x:target.x,y:target.y,z:target.z}),set(p){({az,el:el0,ro,zoom}=p);target.set(p.x,p.y,p.z);draw()}}});
+  const bar=MachineKit.viewBar(hand,{main:false,exit:()=>dlg.close()});q('.view').append(bar,bar.note);
   canvas.onpointerdown=e=>{if(e.isPrimary)down=0;tap=down++?null:e};
   canvas.onpointermove=e=>{if(tap&&Math.hypot(e.x-tap.x,e.y-tap.y)>7)tap=null};
   canvas.onpointercancel=()=>{down=Math.max(0,down-1);tap=null};
@@ -144,34 +146,47 @@
    for(const c of chips){const p=hit.point.clone().applyMatrix4(c.m.clone().invert()),a=-c.q.rot*pi/180,x=p.x-c.q.x,y=p.y-c.q.y,u=Math.abs(x*Math.cos(a)-y*Math.sin(a)),v=Math.abs(x*Math.sin(a)+y*Math.cos(a)),d=Math.hypot(u,v);
     if(u<c.q.w*.72+.4&&v<c.q.h*.95+.4&&Math.abs(p.z-c.q.z)<12&&d<near){near=d;best=c}}
    mark(best)};
-  dlg.onkeydown=e=>{const k={ArrowLeft:[-.13,0],ArrowRight:[.13,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]}[e.key];if(e.key==='+'||e.key==='=')scale(1.2);else if(e.key==='-')scale(1/1.2);else if(k&&document.activeElement===canvas){az+=k[0];el0=Math.max(-1.5,Math.min(1.5,el0+k[1]));draw()}else{e.stopPropagation();return}e.preventDefault();e.stopPropagation()};
+  dlg.onkeydown=e=>{const k={ArrowLeft:[-.13,0],ArrowRight:[.13,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]}[e.key];if(e.key==='+'||e.key==='=')hand.nudge(1.2);else if(e.key==='-')hand.nudge(1/1.2);else if(k&&document.activeElement===canvas){az+=k[0];el0+=k[1];draw()}else{e.stopPropagation();return}e.preventDefault();e.stopPropagation()};
   canvas.tabIndex=0;MachineKit.guard(canvas,{renderer,scene,light:'night',redraw:draw});
-  btn('home').onclick=()=>{mark(null);home()};btn('close').onclick=()=>dlg.close();
+  btn('close').onclick=()=>dlg.close();
   btn('cut').onclick=()=>{cut=!cut;btn('cut').setAttribute('aria-pressed',String(cut));draw()};
-  dlg.onclose=()=>{MachineKit.inspecting=false;holder.clear();hand.stop();down=0;document.documentElement.classList.remove('inspecting');source.redraw();back?.focus?.({preventScroll:true})};
+  dlg.onclose=()=>{layer?.();layer=null;MachineKit.inspecting=false;holder.clear();hand.stop();down=0;document.documentElement.classList.remove('inspecting');source.redraw();back?.focus?.({preventScroll:true})};
   new ResizeObserver(draw).observe(canvas);
+  let layer=null;
   return box={open(src,item){
    source=src;items=src.items();cut=false;back=document.activeElement;
    item=items.find(i=>i.name===item?.name)||items.find(i=>i.objs.some(o=>{let c=false;o.traverse(m=>c||=!!m.userData.chips);return c}))||items[0];if(!item)return;
-   q('.parts').replaceChildren(...items.map(i=>{const b=el('button','',i.name);b.item=i;b.onclick=()=>show(i);return b}));
+   q('.parts').replaceChildren(...items.map(i=>{const b=el('button','',i.name);b.item=i;b.onclick=()=>{const was=now;if(was===i)return;hand.mark(()=>show(was));show(i)};return b}));
+   hand.clear();layer=CILayers.open(()=>dlg.close());
    dlg.showModal();MachineKit.inspecting=true;document.documentElement.classList.add('inspecting');show(item)}};
  }
 
  // ---------- Выбор детали на стенде
- window.partInspector=({canvas,scene,camera,root,list,mat,stand,redraw})=>{
-  const host=canvas.parentElement,button=el('button','partsBtn','⧉ Детали'),pick=el('div','partPick'),name=el('b'),open=el('button','','Отдельно ⤢'),full=el('button','','Стенд ↗'),off=el('button','','✕');
-  button.type='button';button.title='Рассмотреть плату или деталь отдельно';off.ariaLabel='Снять выделение';pick.hidden=true;pick.setAttribute('role','status');pick.append(name,open,off);canvas.after(button,pick);
+ window.partInspector=({canvas,scene,camera,root,list,mat,stand,dismantle,fit,redraw})=>{
+  const host=canvas.parentElement,button=el('button','partsBtn','⧉ Детали'),pick=el('div','partPick'),name=el('b'),open=el('button','','Отдельно ⤢'),full=el('button','','Стенд ↗'),off=el('button','','✕'),near=el('button','near');
+  button.type='button';button.title='Рассмотреть плату или деталь отдельно';off.ariaLabel='Снять выделение';pick.hidden=true;pick.setAttribute('role','status');pick.append(name,open,near,off);
+  near.innerHTML=CIIcons.svg('plus');near.ariaLabel=near.title='Приблизить деталь';near.onclick=()=>canvas.ciHand?.focus(chosen.objs);canvas.after(button,pick);
   const glow=new T.Group();glow.matrixWorldAutoUpdate=false;glow.name='Выделение';scene.add(glow);
   const paints=new Map(),ray=new T.Raycaster(),v=new T.Vector3();let chosen=null,tap=null,hold=0;
   const items=()=>list().filter(i=>i.objs.length);
-  const src={root,mat,stand,redraw,items};
+  const dm=dismantle&&window.Dismantle?Dismantle.create({canvas,root,plan:dismantle,redraw,fit,change:()=>offer(),quiet:()=>chosen&&clear(),show:s=>choose({name:s.name,objs:typeof s.objs==='function'?s.objs():s.objs},null,s)}):null;
+  const src={root,mat,stand,redraw,items,dm};
+  // «Снять» в плашке: закрытый шаг говорит, что снять раньше, и снимает всё по порядку.
+  let step=null;const grip=el('button','grip'),why=el('span','dmWhy');grip.onclick=()=>dm.off(step.id)?dm.put(step.id):dm.take(step.id);
+  function offer(){
+   if(!step||pick.hidden)return;
+   const off=dm.off(step.id),locks=off?[]:dm.locks(step.id);
+   grip.textContent=off?'Вернуть':locks.length?'Снять по порядку':'Снять';
+   why.textContent=locks.length?'Сначала: '+locks.map(i=>dm.name(i)).join(', '):'';
+  }
   const paint=planes=>{if(!paints.has(planes)){const m=new T.MeshBasicMaterial({color:0x2fb4ff,transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,toneMapped:false});if(planes){m.clippingPlanes=planes;m.clipIntersection=true}paints.set(planes,m)}return paints.get(planes)};
   const seen=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
-  function clear(){glow.clear();chosen=null;pick.hidden=true;button.hidden=false;redraw()}
-  function choose(item){
+  function clear(){dm?.refresh();step=null;glow.clear();chosen=null;pick.hidden=true;button.hidden=false;redraw()}
+  function choose(item,obj,known){
    glow.clear();chosen=item;name.textContent=item.name;pick.hidden=false;button.hidden=true;
    const go=stand?.(item);if(go){full.onclick=go;open.before(full)}else full.remove();
-   open.textContent=go?'⤢':'Отдельно ⤢';open.ariaLabel=go?'Отдельно':null;
+   step=known||dm?.stepFor(item,obj)||null;pick.classList.toggle('dm',!!step);if(step){name.after(grip);pick.append(why);offer()}else{grip.remove();why.remove()}
+   open.textContent=go||step?'⤢':'Отдельно ⤢';open.ariaLabel=go||step?'Отдельно':null;
    // Второе касание двойного нажатия должно попасть в прибор, а не в появившуюся плашку.
    pick.style.pointerEvents='none';clearTimeout(hold);hold=setTimeout(()=>pick.style.pointerEvents='',400);
    for(const obj of item.objs)(function walk(o){
@@ -198,15 +213,15 @@
    }
    hits.sort((a,b)=>a.d-b.d);const hit=hits.find(h=>!h.clear)||hits[0];if(!hit)return null;
    const all=items();
-   for(let o=hit.o;o;o=o.parent){const i=all.find(i=>!i.assembly&&i.objs.includes(o));if(i)return i}
+   for(let o=hit.o;o;o=o.parent){const i=all.find(i=>!i.assembly&&i.objs.includes(o));if(i)return {i,o:hit.o}}
    return null;
   }
   canvas.addEventListener('pointerdown',e=>{tap=e.button||!e.isPrimary?null:{x:e.clientX,y:e.clientY,t:e.timeStamp}});
   canvas.addEventListener('pointermove',e=>{if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>7)tap=null});
   canvas.addEventListener('pointercancel',()=>tap=null);
-  canvas.addEventListener('pointerup',e=>{const t=tap;tap=null;if(!t||e.timeStamp-t.t>600)return;const i=find(e);i?choose(i):chosen&&clear()});
+  canvas.addEventListener('pointerup',e=>{const t=tap;tap=null;if(!t||e.timeStamp-t.t>600)return;const h=find(e);h?choose(h.i,h.o):chosen&&clear()});
   button.onclick=open.onclick=()=>screen().open(src,chosen);
   off.onclick=clear;
-  return {clear,choose:n=>{const i=items().find(i=>i.name===n);if(i)choose(i)},open:n=>screen().open(src,{name:n}),items};
+  return {dismantle:dm,clear,choose:n=>{const i=items().find(i=>i.name===n);if(i)choose(i)},open:n=>screen().open(src,{name:n}),items};
  };
 })();

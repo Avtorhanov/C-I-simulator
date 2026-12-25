@@ -166,7 +166,7 @@ function unit(k,id){
   n.block=[t.title,t.text,[[order[k][1]+' · код '+order[k][0]],...t.src]];
   n.lines=['Импульсные трубки',cd?'Идут от отборов до и после фильтра к портам блока. Перепутанные трубки меняют знак Δp.':'При выносном монтаже датчик с блоком стоит отдельно, а давление от первичного элемента приходит по двум трубкам. Сам элемент ('+flowOf[k]+') виден в штатном исполнении.',[manual(39)]];
   delete n.mount;delete n.slots;return n};
- return cache[key]={frame,cuts,notes,build:kit=>build(kit,k,id,t),scheme:(c,s,r)=>scheme(c,s,r,k,id,t),facts:base.facts,
+ return cache[key]={mf:id,frame,cuts,notes,build:kit=>build(kit,k,id,t),scheme:(c,s,r)=>scheme(c,s,r,k,id,t),facts:base.facts,
   mount:cd?'Газопровод · выносной блок, '+t.name.split(' · ')[0]:'Выносной монтаж · '+t.name.split(' · ')[0],
   info:(cd?t.title+', код '+order[k][0]:'Выносной монтаж, код '+order[k][0]+'. Модель блока в каталоге не названа, форма показана по Rosemount 304')+'. '+t.text+' Кольца: синие — входные, '+(t.gas?'зелёные — уравнительные, красное — дренаж блока.':'зелёное — уравнительный.'),
   explain:base.explain+(cd?'':' Изготовитель указывает для этого исполнения число вентилей, но не модель блока: форма показана по Rosemount 304.')+' Выбран блок '+t.title+': '+t.text+' Наружная форма, места вентилей и портов взяты с чертежей изготовителя, ход каналов внутри и трубки показаны условно.'};

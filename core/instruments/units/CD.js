@@ -50,7 +50,7 @@ function build(kit){
   kit.needleValve({at:iso(d,DEEP),dir:[d*N[0],0,N[2]],face:DEEP,type:'block',i,ring:'blue',long:50,grip:56,name:'Отсечной вентиль',off:[d*26,-17,32]});
   kit.needleValve({at:[d*60,H,0],dir:[d,0,0],face:20,type:'vent',i,ring:'red',long:46,grip:44,name:'Дренажный вентиль',off:[d*46,-17,0]});
   tag(turned(kit.solid('Выход дренажа','spout',mats.metal,[0,-26,0]),d),'vent');
-  for(const z of [-24,24])tag(kit.part('Болт блока',kit.fuse([kit.cyl(7.2,-14,-7,6,0,.9),kit.cyl(4,-7,1,20)]),mats.zinc,d*39,0,z,[0,-42,0],true),'block');
+  for(const z of [-24,24])tag(kit.part('Болт блока',kit.fuse([kit.cyl(7.2,-14,-7,6,0,.9),kit.cyl(4,-7,50.5,20)]),mats.zinc,d*39,0,z,[0,-68,0],true),'block');
   tag(turned(kit.solid('Штуцер линии','fitting',mats.dark,tubeOff),d),'lines');
   const own=[tag(turned(kit.solid('Импульсная трубка','tube',mats.metal,tubeOff),d),'lines'),tag(turned(kit.solid('Газ в трубке '+side,'line',kit.process(i),tubeOff,false),d),'lines')];
   // Перепутанные: трубка от своего отбора приходит к чужому порту. Показана целиком и в разрезе: она лежит вне его плоскости.
@@ -161,7 +161,7 @@ const notes=s=>({
 });
 
 (window.RoseUnits??={}).CD={
- frame:{top:214,bottom:-236,width:400,az:.34,el:.165},
+ frame:{top:214,bottom:-236,width:400,az:.34,el:.165},bolted:true,
  cuts:[
   {id:'main',name:'Весь узел',hint:'От отборов на трубе до мембраны',note:'process',az:.16,el:.07},
   {id:'top',name:'Пять вентилей',hint:'Вид сверху · сёдла всех вентилей в одной плоскости',note:'block',n:[0,1,0],at:[0,H,0],bare:true,az:0,el:1.3,zoom:2,dy:21,pz:20},

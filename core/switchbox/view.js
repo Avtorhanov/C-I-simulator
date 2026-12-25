@@ -9,9 +9,10 @@ function switchboxView(canvas){
  scene.add(new T.HemisphereLight(0xe4f6ff,0x768cae,.7));
  const build=id=>switchboxBody(scene,id);
 
- const models={};let current,mode='solid',az=.5,el=.3,zoom=1,px=0,py=0,unit=.2,dirty=true,last='',fit={},exp=0,up=0,opened=false;
+ const models={};let current,mode='solid',az=.5,el=.3,zoom=1,ro=0,ox=0,oy=0,oz=0,reach=.5,dirty=true,last='',fit={},exp=0,up=0,opened=false;
  const spread=MachineKit.tween(),raise=MachineKit.tween(),swing=MachineKit.glide(),aim=MachineKit.glide();
- const home=()=>({az:mode==='explode'?.42:mode==='cut'?.34:.52,el:mode==='explode'?.3:mode==='cut'?.34:.36,zoom:1,px:0,py:0});
+ const home=()=>({az:mode==='explode'?.42:mode==='cut'?.34:.52,// У LSB-3060 клеммник спереди: механизм за ним видно сверху.
+  el:current==='lsb3060'&&mode==='cut'?.8:current==='lsb3060'&&mode==='solid'&&opened?.85:mode==='explode'?.3:mode==='cut'?.34:.36,zoom:1,ro:0,ox:0,oy:0,oz:0});
  // Сначала вверх, затем в сторону: детали не проходят сквозь корпус.
  const path=(move,e)=>{const s=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)},v=s(e/.55),h=s((e-.4)/.6);return Math.abs(move[1])>25&&move[0]?[move[0]*h,move[1]*v,move[2]*h]:move.map(x=>x*e)};
  const shiftOf=(p,e,u)=>path(p.move,p.lid?Math.max(e,u):e);
@@ -28,25 +29,25 @@ function switchboxView(canvas){
   const c=new T.Vector3();axes.forEach((a,k)=>c.addScaledVector(a,(lo[k]+hi[k])/2));
   return {cx:c.x,cy:c.y,cz:c.z,hw:(hi[0]-lo[0])/2,hh:(hi[1]-lo[1])/2,hd:(hi[2]-lo[2])/2};
  }
- function reset(){swing.stop();aim.stop();hand.stop();({az,el,zoom,px,py}=home());if(models[current])fit=frame();dirty=true}
+ function reset(){swing.stop();aim.stop();hand.stop();({az,el,zoom,ro,ox,oy,oz}=home());if(models[current])fit=frame();dirty=true}
  const sharp=MachineKit.sharp(),hand=MachineKit.hand(canvas,{
-  grab(){swing.stop();aim.stop()},
-  pan(x,y){px=Math.max(-200,Math.min(200,px-x*unit));py=Math.max(-200,Math.min(200,py+y*unit));dirty=true},
-  zoom(k){zoom=Math.max(.56,Math.min(6,zoom*k));dirty=true},
-  turn(a,b){az+=a;el=Math.max(-1.45,Math.min(1.45,el+b))}
+  grab(){swing.stop()},
+  // Сдвиг цели — мм в осях прибора от середины кадра fit.
+  rig:{camera,unit:.001,root:()=>models[current]?.body,base:()=>reach,home:reset,
+   get:()=>({az,el,ro,zoom,x:ox,y:oy,z:oz}),set(p){({az,el,ro,zoom,x:ox,y:oy,z:oz}=p);dirty=true}}
  });
  new ResizeObserver(()=>dirty=true).observe(canvas);
  MachineKit.guard(canvas,{renderer,scene,light:'night',redraw(){dirty=true}});
  function draw(s,m,labels){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||MachineKit.inspecting)return;
   models[s.id]??=build(s.id);
-  if(current!==s.id){current=s.id;inspector.clear();mode=m;opened=s.open;spread.set(+(m==='explode'));raise.set(+s.open);reset()}
-  else if(m!==mode||opened!==s.open){const old={az,el,zoom,px,py},turn=m!==mode;mode=m;opened=s.open;if(turn)swing.start(old,home());aim.start(fit,frame())}
-  const pose=swing.step();if(pose){({az,el,zoom,px,py}=pose);dirty=true}
+  if(current!==s.id){if(current)hand.clear();current=s.id;inspector.clear();mode=m;opened=s.open;spread.set(+(m==='explode'));raise.set(+s.open);reset()}
+  else if(m!==mode||opened!==s.open){const old={az,el,zoom,ro,ox,oy,oz},turn=m!==mode||!hand.locked;mode=m;opened=s.open;if(turn)swing.start(old,home());aim.start(fit,frame())}
+  const pose=swing.step();if(pose){({az,el,zoom,ro,ox,oy,oz}=pose);dirty=true}
   const sight=aim.step();if(sight){fit=sight;dirty=true}
   exp=spread.step(mode==='explode');up=raise.step(s.open);if(spread.active||raise.active)dirty=true;
   const led=hand.step();if(led)dirty=true;
-  if(sharp.step(led||!!pose||hand.held||spread.active||raise.active||s.angle!==s.target)){renderer.setPixelRatio(sharp.ratio);dirty=true}
+  if(sharp.step(led||!!pose||hand.moving||hand.held||spread.active||raise.active||s.angle!==s.target)){renderer.setPixelRatio(sharp.ratio);dirty=true}
   const key=[s.id,mode,labels,s.angle,s.shaft,s.disc,s.camC,s.camO,s.gap].join();
   if(!dirty&&last===key)return;
   dirty=false;last=key;
@@ -55,7 +56,8 @@ function switchboxView(canvas){
   section(cutting);
   for(const p of parts){
    const d=shiftOf(p,exp,up);p.obj.position.set(p.home[0]+d[0],p.home[1]+d[1],p.home[2]+d[2]);
-   if(p.sensor===1)p.obj.position.x+=s.gap-SwitchBox.GAP;
+   // Зазор меняют вместе с пластиной: пара отъезжает вдоль оси датчика.
+   if(p.sensor===1)for(let i=0;i<3;i+=2)p.obj.position.setComponent(i,p.obj.position.getComponent(i)+p.axis[i]*(s.gap-SwitchBox.GAP));
    if(p.spin)p.obj.rotation.y=(p.spin==='drive'?s.angle:p.spin==='disc'?s.disc:s.shaft)*rad-(p.cam===0?s.camC:p.cam===1?s.camO:p.cam===2?s.camP:0)*rad;
    p.obj.traverse(m=>{if(m.userData.solid)m.material=xray?model.ghost(m.userData.solid):m.userData.solid});
    if(p.name==='Шильд')p.obj.visible=!cutting||!model.lsb;
@@ -64,12 +66,9 @@ function switchboxView(canvas){
   camera.aspect=w/h;
   if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio()))renderer.setSize(w,h,false);
   body.updateMatrixWorld(true);
-  const tan=Math.tan(camera.fov*pi/360),radius=(Math.max(fit.hh*1.07,fit.hw*(labels?1.25:1.06)/camera.aspect)/tan+fit.hd*.6)*.001/zoom;
-  camera.updateProjectionMatrix();unit=2*radius*tan*1000/h;
-  // При увеличении кадр съезжает на кулачки.
-  const near=T.MathUtils.smoothstep(zoom,1,2.4),center=new T.Vector3(fit.cx,fit.cy,fit.cz);if(cutting||xray)center.lerp(new T.Vector3(16,36,0),near);
-  center.add(new T.Vector3(Math.cos(az)*px-Math.sin(az)*Math.sin(el)*py,Math.cos(el)*py,-Math.sin(az)*px-Math.cos(az)*Math.sin(el)*py)).multiplyScalar(.001);
-  camera.position.setFromSphericalCoords(radius,pi/2-el,az).add(center);camera.lookAt(center);
+  const tan=Math.tan(camera.fov*pi/360);
+  reach=(Math.max(fit.hh*1.07,fit.hw*(labels?1.25:1.06)/camera.aspect)/tan+fit.hd*.6)*.001;
+  hand.aim((fit.cx+ox)*.001,(fit.cy+oy)*.001,(fit.cz+oz)*.001,reach/zoom);camera.updateProjectionMatrix();
   renderer.render(scene,camera);
   const box=document.getElementById('marks');box.replaceChildren();if(!labels)return;
   const busy=[],list=[];
@@ -85,6 +84,6 @@ function switchboxView(canvas){
    i.style.cssText='position:absolute;height:1px;background:var(--muted);transform-origin:left;left:'+start+'px;top:'+mid+'px;width:'+Math.hypot(x-start,y-mid)+'px;transform:rotate('+Math.atan2(y-mid,x-start)+'rad)';box.append(i);
   }
  }
- const inspector=partInspector({canvas,scene,camera,root:()=>models[current].body,list:()=>models[current]?.items||[],mat:m=>m.userData.solid,redraw(){dirty=true}});
- return {draw,reset,scale:k=>hand.nudge(k),refresh(){dirty=true},pose(a,e,z=1,y=0){swing.stop();hand.stop();az=a;el=e;zoom=z;py=y;dirty=true}};
+ const inspector=partInspector({canvas,scene,camera,root:()=>models[current].body,list:()=>models[current]?.items||[],mat:m=>m.userData.solid,dismantle:()=>models[current]?.plan||null,redraw(){dirty=true}});
+ return {draw,reset,scale:k=>hand.nudge(k),refresh(){dirty=true},pose(a,e,z=1,y=0){swing.stop();hand.stop();az=a;el=e;zoom=z;ro=ox=oz=0;oy=y;dirty=true}};
 }

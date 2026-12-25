@@ -35,6 +35,8 @@
   drop();if(history.state?.ciNest){leaving=true;history.back()}
  }
  function open(id,seed){
+  // «Детали» или полный экран ещё возвращают свою запись истории: ждём.
+  if(!box&&window.CILayers?.busy)return CILayers.after(()=>open(id,seed));
   if(leaving){queued=[id,seed];return}
   if(!box)history.pushState({ciNest:id},'');
   show(id,seed);

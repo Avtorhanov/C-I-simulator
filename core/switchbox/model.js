@@ -1,12 +1,12 @@
 // Блоки концевых выключателей: вал, кулачки, датчики. Шаг 1 мс, без DOM.
 //   by2m11  — 2 × SPDT, сухой контакт. Клеммы: 1 НЗ, 2 общий, 3 НО — «Закрыто»; 4 НЗ, 5 общий, 6 НО — «Открыто» (РЭ I.BY.25.1, разд. 10).
-//   lsb3060 — 3 × NJ4-12GK-SN, NAMUR НЗ, 8,2 В: металла нет ≥ 3 мА, металл ближе 3,24 мм ≤ 1 мА (паспорт датчика).
+//   lsb3060 — 2 × NJ4-12GK-SN, NAMUR НЗ, 8,2 В: металла нет ≥ 3 мА, металл ближе 3,24 мм ≤ 1 мА (паспорт датчика).
 // Условно: форма кулачка, углы срабатывания 5° и 85°, время хода 3 с, вид кривой ток — зазор между паспортными точками.
 (root => {
   const STEP = 1, RATE = 90 / 3000; // 90° за 3 с
   const RAMP = 6, LOBE = 60;
-  // Радиусы кулачка, мм. У LSB выступ стальной: это мишень индуктивного датчика.
-  const CAM = { by2m11: { base: 11, lobe: 15 }, lsb3060: { base: 7, lobe: 12 } };
+  // Радиусы кулачка, мм. У LSB выступ — стальной флажок, мишень индуктивного датчика; вне флажка ближайший металл — вал, обод пластиковый.
+  const CAM = { by2m11: { base: 11, lobe: 15 }, lsb3060: { base: 4.75, lobe: 10.5 } };
   const GAP = 2, SAFE = 3.24, ON = 1.2, OFF = 2.1; // зазор исправного датчика; пороги NAMUR
   const PRESS = 13.4, FREE = 12.6;                 // срабатывание и отпускание рычага по радиусу кулачка
   const FAULTS = {
@@ -22,9 +22,10 @@
     return { id, time: 0, angle: 0, target: 0, shaft: 0, disc: 0, paused: false, power: true, open: false,
       camC: SET.camC, camO: SET.camO, camP: SET.camP, gap: GAP,
       bad: { wire: false, sw: false, short: false, disc: false, coupling: false },
-      hold: id === 'by2m11' ? [true, false] : [true, false, true], trace: [], hunt: false, solved: false };
+      hold: [true, false], trace: [], hunt: false, solved: false };
   }
   // Радиус кулачка напротив датчика при угле вала a. Середина ската — ровно на угле настройки.
+  // k = 2 — третий датчик, он есть только в исполнении комплекса 31-XZV-700: по этой функции body.js строит его флажок.
   function radius(s, k, a = s.shaft) {
     const { base, lobe } = CAM[s.id], set = k === 0 ? s.camC : k === 1 ? s.camO : s.camP;
     const u = wrap(k === 1 ? a - set : set - a), far = k === 2 ? 110 : LOBE; // u > 0: выступ напротив датчика
@@ -46,7 +47,7 @@
   }
   // Что видно снаружи: контакты или токи, сигналы системе, индикатор.
   function observe(s) {
-    const names = ['Закрыто', 'Открыто', 'Датчик 3'];
+    const names = ['Закрыто', 'Открыто'];
     const ch = s.hold.map((h, k) => {
       if (s.id === 'by2m11') {
         const no = h && !(k === 0 && s.bad.wire), nc = !h; // обрыв провода от НО к клемме 3

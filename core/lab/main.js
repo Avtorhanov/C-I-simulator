@@ -13,27 +13,28 @@ const explain={
 let mode=valve?'solid':'diagram',lab,labels=!valve,big=false,oldTime,lastSample=-1,failed=false;
 s=initial();
 function change(v){s.cmd=+cl(v,m[4],m[5]).toFixed(2);$('drive').value=s.cmd;solve(s,0);refresh(true)}
-// Соленоид из трёх узлов: взрыв-схема РЭ, с. 7. Номера позиций — оттуда же.
+// Соленоид из трёх узлов: взрыв-схема РЭ, с. 7. Номера позиций — оттуда же. Кнопки снимают те же шаги, что «Разобрать» (core/dismantle.js).
 const NODES={
  head:['Клеммная коробка','Сюда приходит кабель 24 В DC. Внутри плата клемм, провод от неё идёт к катушке через штекер. Поз. 6, 7, 25.',[['plug','Вынуть штекер','Вставить штекер'],['head','Снять коробку','Поставить коробку']]],
- mag:['Электромагнитный узел','Катушка с током втягивает сердечник. Он открывает сопло и закрывает выпуск. Без тока пружина возвращает его на сопло. Поз. 4, 5, 10–12, 17–23, 27.',[['unit','Отделить узел','Присоединить узел'],['coil','Вынуть катушку','Вставить катушку']]],
- body:['Золотниковый узел','Золотник соединяет выход A с питанием P или сбросом R. С сердечником он не связан: его двигает воздух, который приходит через сопло. Поз. 1–3, 8, 9, 13–16, 28.',[['unit','Отделить узел','Присоединить узел']]]
+ mag:['Электромагнитный узел','Катушка с током втягивает сердечник. Он открывает сопло и закрывает выпуск. Без тока пружина возвращает его на сопло. Поз. 4, 5, 10–12, 17–23, 27.',[['coil','Вынуть катушку','Вставить катушку'],['box','Разобрать узел','Собрать узел']]],
+ body:['Золотниковый узел','Золотник соединяет выход A с питанием P или сбросом R. С сердечником он не связан: его двигает воздух, который приходит через сопло. Поз. 1–3, 8, 9, 13–16, 28.',[['spool','Вынуть золотник','Вставить золотник']]]
 };
 let node='',splitKey='';
 function drawSplit(){
  const box=$('split');if(!box)return;
  box.hidden=id!=='sov'||big||failed||['diagram','explode','hmi'].includes(mode);if(box.hidden)return;
- const a=s.apart,key=node+JSON.stringify(a);if(key===splitKey)return;splitKey=key;
+ const dm=steps(),key=node+(dm?.taken.join()||'');if(key===splitKey)return;splitKey=key;
  for(const b of box.querySelectorAll('[data-node]'))press(b,b.dataset.node===node);
- const all=a.head&&a.coil&&a.unit;$('splitAll').textContent=all||a.plug||opened(s)?'Собрать':'Разобрать';
+ put('splitAll',dm?.taken.length?'Собрать':'Разобрать');
  $('splitInfo').hidden=!node;if(!node)return;
  const [name,text,acts]=NODES[node];put('splitName',name);put('splitText',text);
- $('splitActs').replaceChildren(...acts.map(([k,off,on])=>{const b=document.createElement('button');b.textContent=a[k]?on:off;b.dataset.apart=k;b.onclick=()=>apart(k,!s.apart[k]);return b}));
+ $('splitActs').replaceChildren(...acts.map(([k,off,on])=>{const b=document.createElement('button');b.textContent=dm?.off(k)?on:off;b.dataset.apart=k;b.onclick=()=>apart(k,!steps()?.off(k));return b}));
 }
-function apart(k,on){takeApart(s,k,on);if(focused)focusView(false);refresh(true);$('splitActs').querySelector('[data-apart="'+k+'"]')?.focus({preventScroll:true})}
+const steps=()=>lab?.inspector.dismantle;
+function apart(k,on){steps()?.[on?'take':'put'](k);if(focused)focusView(false);refresh(true);$('splitActs').querySelector('[data-apart="'+k+'"]')?.focus({preventScroll:true})}
 function wireSplit(){
  for(const b of $('split').querySelectorAll('[data-node]'))b.onclick=()=>{node=node===b.dataset.node?'':b.dataset.node;lab?.inspector.clear();refresh(true)};
- $('splitAll').onclick=()=>{const on=!(s.apart.plug||opened(s));for(const k of on?['head','coil','unit']:['unit','plug'])takeApart(s,k,on);if(focused)focusView(false);refresh(true)};
+ $('splitAll').onclick=()=>{const dm=steps();if(dm?.taken.length)dm.all();else for(const k of ['box','spool','ret'])dm?.take(k);if(focused)focusView(false);refresh(true)};
  $('splitOpen').onclick=()=>lab?.inspector.open({head:'Клеммная коробка · узел',mag:'Электромагнитный узел',body:'Золотниковый узел'}[node]);
 }
 let focused=false;
@@ -61,8 +62,9 @@ function toView(v){
  $('stage').hidden=$('options').hidden=panel;
  $('hmi').hidden=$('meter').hidden=$('journal').hidden=$('book').hidden=$('preflight').hidden=!panel;
  document.body.classList.toggle('panelMode',panel);
- (panel?$('jobs'):$('views')).append($('full'));
- if(panel)$('jobs').insertBefore($('pause'),$('restart'));else $('minimal').append($('pause'));
+ if(panel&&!big)$('jobs').insertBefore($('pause'),$('restart'));else $('minimal').append($('pause'));
+ // На весь экран «Свернуть» остаётся рядом с регулятором при любом режиме.
+ (big?$('minimal'):panel?$('jobs'):$('views')).append($('full'));
  $('scheme').toggleAttribute('hidden',three||panel);$('gl').hidden=!three;
  $('feedback').hidden=$('explainNow').hidden=panel;
  for(const b of document.querySelectorAll('[data-v]'))press(b,b.dataset.v===v);
@@ -71,13 +73,14 @@ function toView(v){
  if(three)lab.invalidate();$('options').classList.toggle('flat',!three);refresh(true)
 }
 function fallback(e){console.warn(e);failed=true;for(const b of document.querySelectorAll('[data-v]'))if(!['diagram','hmi'].includes(b.dataset.v))b.disabled=true;toView('diagram')}
-function full(){big=!big;document.body.classList.toggle('big',big);$('scene').classList.toggle('full',big);$(big?'minimal':mode==='hmi'?'jobs':'views').append($('full'));put('full',big?'✕':'⛶');press($('full'),big);
+function full(){big=!big;CILayers.full(big,()=>big&&full());document.body.classList.toggle('big',big);$('scene').classList.toggle('full',big);$(big?'minimal':mode==='hmi'?'jobs':'views').append($('full'));put('full',big?'✕':'⛶');press($('full'),big);
  if(mode==='hmi'){
   if(big)$('minimal').insertBefore($('pause'),$('full'));else $('jobs').insertBefore($('pause'),$('restart'));
  }
  for(const n of document.querySelectorAll(':is(header,nav,aside):not(.partView *)'))n.inert=big;
  $('full').focus({preventScroll:true});$('full').ariaLabel=big?'Свернуть':'На весь экран';refresh(true)}
 function refresh(force=false){
+ if(id==='sov'&&steps())syncApart(s,steps().off);
  const pc=s.x*100,q=s.q,vent=q<-.012,feed=q>.012,fail=s.fault==='fail',bar=v=>num(v,2)+' бар';
  const input=(id==='sov'?s.cmd:num(s.cmd,id==='asd'?2:1))+' '+m[3],v=value(),unit=valve?m[3]:id==='asd'?'%':'бар',end=valve?m[5]:id==='asd'?100:id==='fr'?8:6;
  let ph,txt;
@@ -103,13 +106,13 @@ function refresh(force=false){
  if(id==='fr'||id==='booster')put('otherVal',num(100*(id==='fr'?s.load:s.bypass),0)+' %');
  if(id==='fr'){press($('fr21'),s.frType===21);press($('fr31'),s.frType===31)}
  drawSplit();
- $('marks').hidden=!labels||mode==='diagram'||mode==='hmi'||big;press($('labels'),labels);
+ $('marks').hidden=!labels||mode==='diagram'||mode==='hmi';press($('labels'),labels);
  if(mode==='diagram')drawPneumatic($('scheme'),id,s,labels);
  else if(mode==='hmi'){
   (engine()?.draw||drawPanel)();
   put('stemValue',num(pc)+' %');put('airValue',bar(s.p));
  }
- else if(lab)try{lab.render(s,{fraction:s.x,o:s.o,supply:s.supply,open:s.x>=.999,shut:s.x<=.001},mode,labels&&!big,force)}catch(e){fallback(e)}
+ else if(lab)try{lab.render(s,{fraction:s.x,o:s.o,supply:s.supply,open:s.x>=.999,shut:s.x<=.001},mode,labels,force)}catch(e){fallback(e)}
  if(s.t-lastSample>=.09||lastSample>s.t||force){
   if(lastSample>s.t||s.t-lastSample>=.09){lastSample=s.t;s.hist.push([s.t,s.cmd,v]);if(s.hist.length>220)s.hist.shift()}
   for(const [j,key] of [[1,'ref'],[2,'trace']])$(key).setAttribute('d',s.hist.map((p,i)=>(i?'L':'M')+((p[0]-s.t+22)*15).toFixed(1)+' '+(80-70*(j===1?(p[1]-m[4])/(m[5]-m[4]):p[2]/end)).toFixed(1)).join(' '))
@@ -154,7 +157,7 @@ function init(){
  $('fault').onchange=e=>{s.fault=e.target.value;refresh(true)};
  $('slow').onclick=()=>{s.slow=!s.slow;press($('slow'),s.slow)};
  $('pause').onclick=()=>{s.paused=!s.paused;refresh(true)};
- $('reset').onclick=()=>{s=initial();if(id==='asd'){const P=engine();if(P)P.begin(P.task||P.H.job);else startJob(H.task||H.job)}$('fault').value='ok';$('other').value=id==='fr'?0:35;press($('slow'),false);change(m[7])};
+ $('reset').onclick=()=>{s=initial();steps()?.reset();if(id==='asd'){const P=engine();if(P)P.begin(P.task||P.H.job);else startJob(H.task||H.job)}$('fault').value='ok';$('other').value=id==='fr'?0:35;press($('slow'),false);change(m[7])};
  $('labels').onclick=()=>{labels=!labels;refresh(true)};$('home').onclick=()=>{focusView(false);refresh(true)};
  $('focus').onclick=()=>{if(mode==='solid')toView('cut');focusView(!focused);refresh(true)};
  $('full').onclick=full;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&big)full()});

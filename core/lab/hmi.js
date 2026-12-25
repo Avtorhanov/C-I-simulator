@@ -194,7 +194,7 @@ function guidance(){
  return '▲ / ▼ — выбор. Ent — войти. Mo — назад.'
 }
 // Семисегментные цифры рисует общая графика панелей. Без неё остаётся текст.
-function digits(v){const g=globalThis.Positioners?.art;if(g)g.seg($('digits'),v);else put('digits',v)}
+function digits(v){const g=globalThis.Positioners?.art;if(g)g.seg($('digits'),v,5,13);else put('digits',v)}
 // Всё, что видно на ЖК: число, строка, знаки и горящие слева метки.
 function lcdState(){
  const v=config.PVRVDV,pc=(v==='REV'?1-s.x:v==='DEV'?s.target-s.x:s.x)*100;
@@ -215,7 +215,7 @@ function drawPanel(){
 function clearHold(){clearTimeout(heldTimer);if(pressedKey)pressedKey.classList.remove('down');pressedKey=null;holding=false;$('held').style.width='0'}
 function wirePanel(){
  $('indicators').innerHTML=split('DISP|MAN|MON|RUN|AUTO|PARM|TEST|LOCK').map(x=>'<i>'+x+'</i>').join('');
- if(globalThis.Positioners)$('terms').innerHTML=Positioners.art.asd();
+ if(globalThis.Positioners)$('terms').innerHTML=Positioners.art.asd();globalThis.Positioners?.lidView($);
  $('mission').onchange=()=>startJob($('mission').value);$('restart').onclick=() =>startJob(H.task||H.job);
  for(const [id,k] of [['safe','safe'],['link','offline'],['hint','tips']])$(id).onclick=()=>{H.message='';H[k]=!H[k];drawPanel()};
  for(const b of document.querySelectorAll('[data-key]')){

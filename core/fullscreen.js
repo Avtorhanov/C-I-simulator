@@ -51,6 +51,7 @@ function sceneDock({scene,read,adjust,pause}){
  function toggle(){
   stop();
   const on=!big;big=on;
+  CILayers.full(on,()=>big&&toggle());
   document.body.classList.toggle('big',on);
   scene.classList.toggle('full',on);
   

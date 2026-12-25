@@ -44,7 +44,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  glass=M.glass({transmission:0,opacity:.10,depthWrite:false}),ghost=new T.MeshStandardMaterial({color:0x70b6d2,transparent:true,opacity:.135,depthWrite:false,roughness:.35});
  const faultMat=new T.MeshBasicMaterial({color:0xff4732});
  const fixed=m=>{const x=m.clone();x.clippingPlanes=null;x.side=T.FrontSide;return x};
- const hot=fixed(gold),cold=fixed(cool),board=fixed(green),copper=fixed(brass),core=fixed(metal),voidMat=fixed(black);
+ const hot=fixed(gold),cold=fixed(cool),board=fixed(green),copper=fixed(brass),hotW=fixed(gold),coldW=fixed(cool),core=fixed(metal),voidMat=fixed(black);
  const tracer=new T.MeshBasicMaterial({color:0x49eccc});
  const liquid=new T.MeshStandardMaterial({color:0x0dcdb4,transparent:true,opacity:.55});
  const root=new T.Group();root.scale.setScalar(.001);scene.add(root);
@@ -56,7 +56,9 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  metalH=own(M.stainless({color:[.74,.75,.76],metalness:.75,roughness:.38,cap:steelCut})),darkH=own(M.steelDark({roughness:.72})),blackH=own(M.rubber()),bezelH=own(M.plastic({color:0x0b0d0f})),
  steelF=fixed(metal),plugF=fixed(M.plastic({color:0x0c0e10})),sealF=fixed(M.ceramic()),jumpF=own(M.plastic({color:0x2a4a86}));
  const flat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.6});
- let home=root,headUnit,band,front=0,yaw=0;
+ let home=root,headUnit,band,wiring,clip,front=0,yaw=0;
+ // Ход разборки, который меняет форму: плата выдвинута, фишка шлейфа, кабель вынут, жилы отведены.
+ const ZERO=[0,0,0],loose={pull:ZERO,lead:ZERO,cable:0,core:ZERO};
  function texture(w,h){
   const c=document.createElement('canvas');c.width=w;c.height=h;
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;
@@ -70,7 +72,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  let pausedBefore,k,U=null,cut=null,ticks=[],nodes={},parts=[],points,flex,water,arrows,pulses,last=null,mode='solid',explode=0;
  face.m.clippingPlanes=rimText.m.clippingPlanes=tagPlate.m.clippingPlanes=headPlanes;
  const spread=MachineKit.tween(),swing=MachineKit.glide(),pivot=MachineKit.tween();
- let az=.42,el=.17,zoom=1,dy=0,px=0,pz=0,seen=null,dirty=true,W,H,D,top,bottom,width,center;
+ let az=.42,el=.17,ro=0,reach=1,zoom=1,dy=0,px=0,pz=0,seen=null,dirty=true,W,H,D,top,bottom,width,center;
  function part(name,geo,mat,x,y,z,offset=[0,0,0],shell=false,axis='y'){
   const obj=new T.Mesh(geo,mat);obj.name=name;obj.position.set(x,y,z);
   if(axis==='z')obj.rotation.x=pi/2;
@@ -126,7 +128,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  const cap=texture(1536,768);
  cap.m.alphaTest=.5;cap.t.generateMipmaps=false;cap.t.minFilter=T.LinearFilter;
  const fill=new T.MeshStandardMaterial({color:0x16dfbc,transparent:true,opacity:.32,depthWrite:false});
- const oilMat=new T.MeshStandardMaterial({color:0x22c4ae,roughness:.36}),sealMat=fixed(M.paint({color:0xb092ff}));
+ const oilMat=new T.MeshStandardMaterial({color:0x22c4ae,roughness:.36}),sealMat=fixed(M.paint({color:0xb092ff})),sealW=fixed(M.paint({color:0xb092ff}));
  let cutFace,lastStamp='',lastBow;
  // Two faces of a clamped, flexible circular sheet and a closed rim.
  function sheet(name,mat,x,y,r,axis,offset,profile,faces=null){
@@ -174,6 +176,8 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   keep(part('Игла',fuse([cyl(3.4,67,72,24),cyl(5,72,78,6,0,.8)]),shine,0,y,0,[d*50,off[1],0]));
   const spout=disc('Выход дренажа',metal,3,6,d*58,y-9.5,0,'y',o,true,1.6);spout.userData.stroke={...stroke,still:true};
  }
+ // Винт со шлицем: головка и стержень вдоль y, наружу +y.
+ const screwHead=(r,h,len)=>fuse([G.disc(r,h,.3,28).translate(0,h/2,0),G.disc(r*.55,len,.3,16).translate(0,-len/2,0)]);
  // Имя вентиля то же, что у его кнопки.
  const valveId=(type,i=0)=>type==='equal1'?'eq2':type.startsWith('equal')?'eq':type==='mid'?'vm':type[0]+i;
  // Рёбра крышки одной геометрией.
@@ -194,7 +198,8 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   ['4–20 mA · HART','Перепад давления','Учебная модель · не заменяет РЭ'].forEach((v,i)=>t.fillText(v,512,230+80*i));tagPlate.t.needsUpdate=true;
   Shell.rim(rimText.g);rimText.t.needsUpdate=true;
  }
- // Шлейф сенсорного модуля. Нижний конец стоит в шейке, верхний поворачивается с головой.
+ // Шлейф сенсорного модуля. Нижний конец стоит в шейке, верхний держит фишку: идёт за ней, когда плату выдвигают и фишку снимают.
+ const LEAD=[0,131.5,8.4];
  function ribbon(offset){
   const wires=12,cols=wires*3+1,rows=26,pitch=1.05,color=[],idx=[];
   const grey=new T.Color(0xaab2b7),edge=new T.Color(0xc5372d),dim=new T.Color(0x7d868c);
@@ -204,18 +209,45 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   g.setAttribute('position',new T.BufferAttribute(new Float32Array(rows*cols*3),3));
   g.setAttribute('color',new T.Float32BufferAttribute(color,3));g.setIndex(idx);
   const mesh=part('Шлейф сенсора',g,flat,0,0,0,offset);mesh.frustumCulled=false;mesh.userData.upper=true;
-  let old=null;
-  return a=>{
-   if(old===a)return;old=a;
-   const p=g.attributes.position,q=new T.CatmullRomCurve3([[0,97,7.5],[0,101,9.5],[0,106,8],[0,113,6],[0,121,6],[0,127,8.6],[0,132,10.2]].map(v=>new T.Vector3(...v)));
+  let old='';
+  // a — поворот головы, d — смещение фишки от разъёма платы.
+  return (a,d)=>{
+   const key=a+'/'+d.map(v=>v.toFixed(2));if(old===key)return;old=key;
+   const fold=1+d[1]/36,p=g.attributes.position;
+   const q=new T.CatmullRomCurve3([[0,97,7.5],[0,101,9.5],[0,106,8],[0,113,6],[0,121,6],[0,127,7.2],[0,132,8.4]].map(([x,y,z],i)=>{const t=i/6,w=t*t*(3-2*t);return new T.Vector3(x+d[0]*w,97+(y-97)*fold,z+d[2]*w+(1-fold)*5*Math.sin(t*pi)*(i%2?-1:1))}));
    for(let j=0;j<rows;j++){
-    const c=q.getPoint(j/(rows-1)),t=Math.min(1,Math.max(0,(c.y-99)/13)),b=a*t*t*(3-2*t);
+    const u=j/(rows-1),c=q.getPoint(u),t=Math.min(1,Math.max(0,(u-.06)/.4)),b=a*t*t*(3-2*t);
     for(let i=0;i<cols;i++){
-     const x=(i/3-wires/2)*pitch,z=c.z+(i%3?.42:.12);
+     const x=(i/3-wires/2)*pitch+c.x,z=c.z+(i%3?.42:.12);
      p.setXYZ(j*cols+i,x*Math.cos(b)+z*Math.sin(b),c.y,z*Math.cos(b)-x*Math.sin(b));
     }
    }
    g.computeVertexNormals();p.needsUpdate=true;
+  };
+ }
+ // Жилы кабеля: от ввода под винты «+» и «−», с наконечниками. Кабель вынимают — жилы уходят за ним через ввод.
+ const CORES=[[0xd3382c,[[69,181,-22],[43,181,-23.2],[36,181,-26],[25,178,-32],[16,171.5,-34],[12.8,167.6,-32],[12.5,164.4,-29.6]]],[0x262b33,[[69,178.6,-22],[43,178.4,-23.2],[36,178.4,-27],[23,174.4,-34.7],[8,171.6,-35.4],[.8,168,-32.6],[0,164.4,-29.6]]]];
+ function cores(off0){
+  const list=CORES.map(([color,path])=>{
+   const curve=new T.CatmullRomCurve3(path.map(q=>new T.Vector3(...q)),false,'catmullrom',.4);
+   const g=fuse([new T.TubeGeometry(curve,44,1.15,8,false),G.rbox(3.4,4.6,.8,.2,1).translate(path[6][0],165.2,-29.2)]);
+   part('Жилы кабеля',g,fixed(M.plastic({color,roughness:.45})),0,0,0,off0).frustumCulled=false;
+   const base=g.attributes.position.array.slice(),L=curve.getLength(),P=curve.getSpacedPoints(120),at=[];
+   // Для каждой вершины: место вдоль жилы и смещение от её оси.
+   for(let i=0;i<base.length/3;i++){let b=0,near=1e9;for(let j=0;j<=120;j++){const d=(base[3*i]-P[j].x)**2+(base[3*i+1]-P[j].y)**2+(base[3*i+2]-P[j].z)**2;if(d<near){near=d;b=j}}at.push([b/120*L,base[3*i]-P[b].x,base[3*i+1]-P[b].y,base[3*i+2]-P[b].z])}
+   return {g,base,at,L,spot:s=>s<=0?[69-s,path[0][1],path[0][2]]:P[Math.min(120,Math.round(s/L*120))].toArray()};
+  });
+  let old='';
+  // d — насколько кабель вынут, off — насколько жилы отведены от клемм: в проходе ввода они остаются на месте.
+  return (d,off)=>{
+   const key=d.toFixed(1)+'/'+off.map(v=>v.toFixed(1));if(key===old)return;old=key;
+   for(const {g,base,at,spot,L} of list){
+    const p=g.attributes.position,D=Math.min(d,L+4);
+    if(D<.05&&!off.some(v=>Math.abs(v)>.05))p.array.set(base);
+    else for(let i=0;i<at.length;i++){const [s,x,y,z]=at[i],q=spot(s-D),k=Math.max(0,Math.min(1,(q[0]-18)/22));
+     p.setXYZ(i,q[0]-D+x-off[0]*k,q[1]+y-off[1]*k,q[2]+z-off[2]*k)}
+    g.computeVertexNormals();p.needsUpdate=true;
+   }
   };
  }
  // Плата электроники: лицо к ЖКИ, шлейф и гнёзда штырей корпуса — с обратной стороны.
@@ -229,9 +261,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
    .header(23,8,6,{rows:2,rot:90,shroud:false,z:21}).text(29.4,8,'ЖКИ',2.1,'#e9f2ea',90)
    .header(0,31,3,{rows:1,shroud:false,z:7}).text(0,34.6,'ALARM',2).text(-7,31,'HI',2).text(7,31,'LO',2)
    .header(0,-31,3,{rows:1,shroud:false,z:7}).text(0,-34.6,'SECURITY',2).text(-7,-31,'ON',2).text(7,-31,'OFF',2)
-   .screw(-33,0).screw(33,0).text(-17,-24,'4–20 мА · HART',2,'#e9f2ea',-38)
-   .fill(30);
-  for(const x of [-33,33])b.post(x,0,{h:12.6});
+   .text(-17,-24,'4–20 мА · HART',2,'#e9f2ea',-38).fill(30);
   const back=MachineKit.board({r:38,t:.1,seed:44,px:14,traces:70,name:'Обратная сторона платы'});
   // Обратная сторона: разъём шлейфа с защёлками, гнёзда питания, помехоподавление.
   back.box(0,-25.5,18,6.4,3.2,0x22272b).box(0,-28,16,1.6,2.2,0xe9e4d2,{z:1}).text(0,-19,'СЕНСОР',2);
@@ -263,13 +293,8 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   }
   b.text(-12.5,-10,'+',6,ink).text(0,-10,'−',6,ink).text(12.5,-10,'+',6,ink)
    .text(-6.3,-15.5,'PWR / COMM',3.1,ink).text(12.5,-15.5,'TEST',3.1,ink).text(-6,-22,'4–20 мА HART',2.8,'#aeb8bd');
-  b.screw(-31.5,-1,{r:3}).screw(17.5,-27,{r:3});
   // Знак заземления возле винта корпуса.
   for(const [y,w] of [[16.6,7],[15,4.4],[13.4,1.8]])b.box(12,y+1.4,w,.6,.1,0xf1f3ee,{z:6});
-  // Жилы от кабельного ввода под винты «+» и «−», красная и чёрная, в наконечниках.
-  b.wire([[-43,24,8],[-36,24,11],[-25,21,17],[-16,14.5,19],[-12.8,10.6,17],[-12.5,7.4,14.4]],0xd3382c,1.15)
-   .wire([[-43,21.4,8],[-36,21.4,12],[-23,17.4,19.5],[-8,14.6,20.2],[-.8,11,17.4],[0,7.4,14.4]],0x262b33,1.15);
-  for(const x of [-12.5,0])b.box(x,7.6,3.4,4,.8,0xe0b75a,{z:13.6,metal:true});
   // Гнёзда проходных штырей с обратной стороны.
   for(const x of [-12,12])b.cyl(x,-8,3.4,1.2,0x2f363a,{z:-7});
   return b.build();
@@ -317,7 +342,13 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   box('Шлиц винта заземления',plugF,7,1,.3,2,Y+31,-14.7,up);
   box('Шлиц винта заземления',plugF,1,7,.3,2,Y+31,-14.7,up);
   mount(terminals(),0,Y,-15.2,B,pi);
+  // Невыпадающие винты клеммного блока, 9 и 5 часов (п. 5.4.2).
+  for(const [x,y] of [[31.5,-1],[-17.5,-27]])part('Винт клеммного блока',screwHead(3.1,2.2,9),steelF,x,Y+y,-21.2,B).rotation.x=-pi/2;
+  wiring=cores([0,lift,-46]);
   label(mount(mainBoard(),0,Y,14,P),'Электроника',k==='L'?1:-1,k==='L'?.1:.16);
+  // Невыпадающие винты платы: стойки, за которые её вытягивают (п. 5.4.3). В них же входят винты ЖКИ.
+  for(const d of [-1,1])part('Винт платы',fuse([G.disc(2.9,12.6,.4,6).translate(0,7.1,0),G.disc(1.7,9,.3,16).translate(0,-3.6,0)]),copper,d*33,Y,14,P).rotation.x=pi/2;
+  box('Фишка шлейфа',plugF,15,4.6,3.6,...LEAD,P,false,.5);clip=parts.at(-1);
   mount(displayBoard(),0,Y,37,D,pi).userData.screen=true;
   disc('Корпус ЖКИ',bezelH,37.5,9.6,0,Y,42.8,'z',D,true);
   part('Индикация',new T.CircleGeometry(35.6,72),face.m,0,Y,47.75,D,true);
@@ -329,6 +360,10 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   part('Воронка окна',Shell.funnel(),bezelH,0,Y,0,F,true,'z');
   part('Надпись крышки',new T.RingGeometry(38,49.4,96,1),rimText.m,0,Y,65.62,F,true);
   part('Переходник',Shell.neck(Y),paintH,0,0,0,up,true);
+  // Стопорный винт поворота корпуса под шестигранник 5/64″ (рис. 3-10). Место на переходнике условное.
+  {const n=[-Math.SQRT1_2,0,Math.SQRT1_2],p=n.map(v=>v*36);p[1]=105;
+   placed('Прилив стопора',G.disc(5.6,7,.9,32).translate(0,.5,0),paintH,p,n,up,true);
+   placed('Стопорный винт',fuse([G.disc(2.9,6,.4,24).translate(0,2.2,0),G.disc(3.6,1,.2,24,1.5).translate(0,4.9,0)]),steelF,p,n,up,false)}
   box('Внутренняя заглушка шлейфа',plugF,22,15,11,0,112.5,6.4,up,false,2);
   home=root;
   const upper=parts.length,mid=[0,46,0];
@@ -356,11 +391,11 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   const first=parts.length;
   label(sheet('Чувствительная мембрана',copper,0,49,13,'x',[0,9,0],RoseCell.center),'Мембрана Δp',1,.49);
   for(let i=0;i<2;i++){
-   const d=i*2-1,x=d*27,sealed=k==='L'&&!i,ink=U?chamber(i):sealed?sealMat:i?cold:hot;
+   const d=i*2-1,x=d*27,sealed=k==='L'&&!i,ink=U?chamber(i):sealed?sealW:i?coldW:hotW;
    disc('Электрод',core,12,1.5,d*9,49,0,'x',[d*16,9,0],false,2.6);
    sheet('Масляная полость',fill,0,49,13,'x',[d*8,9,0],RoseCell.center,
     (u,h)=>i?[h+.28,8.25]:[-8.25,h-.28]);
-   disc('Кольцо зажима',dark,16,3,x,25,0,'y',[0,-2,0],true,14);
+   disc('Кольцо PTFE',sealF,16,3,x,25,0,'y',[0,-2,0],true,14).userData.ring=true;
    const shape=(u,w)=>RoseCell.isolate(u,d,w)-25;
    sheet('Разделительная мембрана',core,x,25,14,'y',[0,-2,0],shape);
    line('Масло',oilMat,[[x,30,0],[x,41,0],[d*20,49,0],[d*8,49,0]],2.5,[0,9,0]);
@@ -374,8 +409,8 @@ function makeRose(canvas,onPick,onValve=()=>{}){
     needle(i,'vent',13,[0,-17,0]);
    }
    for(const z of [-24,24]){
-    disc('Стяжка',dark,4,47,d*39,24,z,'y',[0,-50,0],true);
-    part('Головка болта',fuse([cyl(7.2,46.8,52.4,6,0,.9),cyl(8,45.9,47,32)]),shine,d*39,0,z,[0,30,0],true);
+    // У блока 305 болты стоят снизу, наверху видны только их концы (п. 3.11.1): их рисует узел.
+    if(!U?.bolted)part('Болт фланца',fuse([cyl(4,.5,46.4,24),cyl(7.2,46.8,52.4,6,0,.9),cyl(8,45.9,47,32)]),shine,d*39,0,z,[0,57,0],true);
    }
    if(U)continue;
    const v=disc('Маркер',ink,2.3,1,x,13,35.7,'z',[0,-17,0]);
@@ -384,6 +419,8 @@ function makeRose(canvas,onPick,onValve=()=>{}){
    label(v,d<0?'HP · плюс':'LP · минус',d,.65);
   }
   for(const p of parts.slice(first))if(!p.shell)p.obj.userData.internal=true;
+  // Что уходит вместе с сенсорным модулем при разборке; остальное ниже плоскости y = 25 — фланец.
+  for(const {obj:o} of parts.slice(upper))if(!/^(Болт фланца|Кольцо PTFE|Копланарный фланец|Полость под разделителем|Канал|Подвод к седлу|Маркер|Блокировка|Корпус дренажа|Игла|Выход дренажа)$/.test(o.name))o.userData.module=true;
   if(U)for(const p of parts.slice(upper))p.top=true;
  }
  // Reduced lengths for the mounting examples. The arrows are annotations
@@ -446,7 +483,8 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   }
   label(disc('Отбор газа',metal,12,36,-126,197,0,'x',off,true,4),'Газ · LP',-1,.15);
   disc('Муфта LP',dark,11,10,-106,197,0,'x',off,true,4,6);
-  line('Сухая линия LP',cold,[[27,0,0],[27,-50,0],[42,-62,0],[96,-62,0],[106,-51,0],[106,187,0],[100,197,0],[94,197,-81],[78,197,-95],[-78,197,-95],[-91,197,-81],[-93,197,-9],[-102,197,0],[-142,197,0]],4,off);
+  for(const path of [[[27,0,0],[27,-20,0],[27,-39.5,0]],[[-101,197,0],[-120,197,0],[-142,197,0]]])line(path[0][0]>0?'Конец линии':'Конец отбора',cold,path,3.9,off);
+  line('Сухая линия LP',cold,[[27,-40,0],[27,-50,0],[42,-62,0],[96,-62,0],[106,-51,0],[106,187,0],[100,197,0],[94,197,-81],[78,197,-95],[-78,197,-95],[-91,197,-81],[-91,197,-9],[-94,197,-2],[-101,197,0]],4,off);
   disc('Гайка LP',metal,12,12,27,-40,0,'y',off,true,5,6);
   for(let i=0;i<=12;i++)box('Риска уровня',core,i%4?8:20,2,2,x,-20+i*14.25,106,off);
  }
@@ -492,7 +530,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   * at — центр седла, dir — ось наружу, face — от седла до грани корпуса, long — вылет рукоятки от грани. */
  function needleValve({at,dir,face,type,i=0,ring='blue',long=62,grip=62,name,off=[0,0,0],spin=0}){
   const Y=new T.Vector3(...dir).normalize(),far=Y.clone().multiplyScalar(face).add(new T.Vector3(...at)).toArray(),note=type.startsWith('equal')?'equal':type==='mid'?'vent':type;
-  const title=name||(type==='equal'?'Уравнительный вентиль':'Запорный вентиль'),add=(n,g,m,p,shell)=>{const q=placed(n,g,m,p,dir,off,shell,spin);q.userData.note=note;q.userData.valve=valveId(type,i);return q};
+  const title=name||(type==='equal'?'Уравнительный вентиль':'Запорный вентиль'),add=(n,g,m,p,shell)=>{const q=placed(n,g,m,p,dir,off,shell,spin);q.userData.note=note;q.userData.valve=valveId(type,i);q.userData.depth=face;return q};
   add(title,body('bonnet','common'),metal,far,true);
   add('Гайка сальника',body('gland','common'),glandMat,far,true);
   add('Набивка сальника',cyl(5.2,.4,11,32,2.65,.3),packing,far,false);
@@ -507,7 +545,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  }
  // Дренажный клапан: корпус ввёрнут в грань, седло на 9 мм глубже неё, выход вбок (out — угол выхода вокруг оси).
  function drainValve({at,dir,i,off=[0,0,0],out=0}){
-  const add=(n,g,m,shell)=>{const q=placed(n,g,m,at,dir,off,shell,out);q.userData.note='vent';q.userData.valve='v'+i;return q};
+  const add=(n,g,m,shell)=>{const q=placed(n,g,m,at,dir,off,shell,out);q.userData.note='vent';q.userData.valve='v'+i;q.userData.depth=9;return q};
   add('Корпус дренажа',body('vent','common'),metal,true);
   const s=add('Игла дренажа',fuse([G.lathe([[0,-6.6],[.9,-6.4],[2.95,-3],[2.95,17],[0,17]],32),cyl(4.6,17,23,6,0,.6)]),bright,false);
   s.userData.stroke={type:'vent',i,dir:s.userData.axis,travel:3,turns:2};
@@ -529,12 +567,19 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   tick(f){ticks.push(f)},note(q,key){q.userData.note=key;return q},
   mats:{steel:bodySteel,bright,metal,cast,grey,black,dark,brass,shine,zinc,navy,ringBlue,ringGreen,ringRed,hot,cold,core,oil:oilMat,tracer,glass,ghost}};
  // Детали для отдельного просмотра: одинаковые имена — один узел, платы первыми.
+ let strip=null;
  const HIDE=/^(Тень|Сечение камер|Направление потока|Маркер)$/;
  const inspector=partInspector({canvas,scene,camera,root:()=>root,redraw(){dirty=true},mat:m=>parts.find(p=>p.obj===m)?.mat,list(){
   return MachineKit.partList(parts.map(p=>p.obj).filter(obj=>obj.name&&!HIDE.test(obj.name)&&!obj.userData.fault&&!obj.userData.gas&&!(obj.userData.stroke&&!U)));
+ },dismantle(){
+  const id='3051'+k+(U?.mf||'');
+  if(!parts.length)return null;
+  if(strip?.id!==id||strip.first!==parts[0])strip=Object.assign(RosePlan({id,k,U,parts,loose}),{first:parts[0]});
+  return strip;
  }});
+ const taken=id=>{const d=inspector.dismantle;return d?id?d.off(id):d.taken.length>0:false};
  function build(key,unit){
-  inspector.clear();
+  inspector.clear();if(k)hand.clear();
   root.traverse(o=>{if(!o.geometry)return;o.geometry.dispose();if(o.parent?.isGroup&&!parts.some(p=>p.obj===o))for(const m of [].concat(o.material)){if(m.map){m.map.dispose();m.dispose()}}});pulses?.mesh.dispose();for(const t of ticks)t.dispose?.();for(const n of Object.values(nodes))n.dispose();root.clear();
   k=key;U=unit||globalThis.RoseUnits?.[k]||null;cut=null;ticks=[];nodes={};parts=[];points=[];pulses=null;water=null;last=null;explode=0;spread.set(0);pivot.set(0);home=root;
   ({top,bottom,width,center=0}=U?U.frame:{top:255,bottom:-120,width:465,center:-120});
@@ -544,13 +589,14 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   const sh=part('Тень',new T.PlaneGeometry(width*1.35,170),shadow.m,center,bottom-1,0,[0,-50,0]);
   sh.rotation.x=-pi/2;reset();setMode('solid');
  }
- function reset(){hand.stop();if(mode==='cell'){setMode('cell');return}az=U?.frame.az??(U?.34:-.25);el=U?.frame.el??.165;zoom=1;dy=px=pz=0;dirty=true}
- const pose=()=>({az,el,zoom,dy,px,pz});
+ function reset(){hand.stop();ro=0;if(mode==='cell'){setMode('cell');return}az=U?.frame.az??(U?.34:-.25);el=U?.frame.el??.165;zoom=1;dy=px=pz=0;dirty=true}
+ const pose=()=>({az,el,ro,zoom,dy,px,pz});
  // Нажатие на голову в разрезе приближает её: сначала плата и ЖКИ, повторно — отсек клемм.
  function approach(){
   if(mode!=='cut')return;
+  hand.mark();
   const from=seen||pose(),w=canvas.clientWidth/canvas.clientHeight||1;
-  front=from.zoom>1.9?-front||1:1;
+  front=from.zoom>1.9?-front||1:1;ro=0;
   const span=Math.max(top-bottom,width/w);
   az=front>0?cutYaw()-.72:cutYaw()-pi+.72;el=.2;zoom=Math.min(8,span/Math.max(134,134/w));
   dy=155-(top+bottom)/2;px=-center;pz=0;
@@ -561,7 +607,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  function setMode(m){const before=pose(),same=m===mode;swing.stop();pickMode(m);if(!same&&m!=='cell')swing.start(before,pose())}
  function pickMode(m){
   const wasCell=mode==='cell',open=m==='cut'||m==='cell';
-  mode=m;lastStamp='';cut=U&&open?(m==='cell'?null:U.cuts.find(c=>c.id===cut?.id)||U.cuts[0]):null;
+  mode=m;ro=0;lastStamp='';cut=U&&open?(m==='cell'?null:U.cuts.find(c=>c.id===cut?.id)||U.cuts[0]):null;
   plane(open);dirty=true;
   const main=!cut?.n;headPlane.constant=headCut.value.w=open&&main?.0001:1e5;
   if(wasCell&&m!=='cell')reset();
@@ -595,15 +641,15 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  const flowing=(s,r)=>k==='CD'?(Math.abs(r.dp)>.001?Math.sign(r.dp)*Math.min(1,Math.abs(r.dp)/60):0):s.input/110;
  function draw(s,r,dt,force=false){
   if(MachineKit.inspecting)return;
-  const moved=swing.step();if(moved){({az,el,zoom,dy,px,pz}=moved);dirty=true}
+  const moved=swing.step();if(moved){({az,el,ro,zoom,dy,px,pz}=moved);dirty=true}
   const led=hand.step();if(led)dirty=true;
-  if(sharp.step(led||!!moved||hand.held||spread.active,1.75))dirty=true;
+  if(sharp.step(led||!!moved||hand.moving||hand.held||spread.active,1.75))dirty=true;
   if(mode==='cell')spread.set(0);
   explode=spread.step(mode==='explode');if(spread.active)dirty=true;
   const turned=cutYaw()*pivot.step(mode==='cut'&&!cut?.n);if(pivot.active||turned!==yaw)dirty=true;
   yaw=turned;
-  if(mode==='cut'&&!cut?.n){const flat=explode<.001;if(cutFace.visible!==flat){cutFace.visible=flat;dirty=true}}
-  const str=s.fault==='open'?'':(r.pv/1000).toFixed(2),shown=str+s.root;
+  if(mode==='cut'&&!cut?.n){const flat=explode<.001&&!taken('module');if(cutFace.visible!==flat){cutFace.visible=flat;dirty=true}}
+  const bare=taken(),str=s.fault==='open'||bare?'':(r.pv/1000).toFixed(2),shown=str+s.root+bare;
   const stamp=RoseCell.stamp(s,r);
   if(stamp!==lastStamp){dirty=true;lastStamp=stamp;if(cutFace.visible){RoseCell.draw(cap.g,s,r);cap.t.needsUpdate=true}}
   if(!dirty&&!force&&pausedBefore===s.paused&&shown===last&&(!pulses&&!ticks.some(t=>t.live)||!U&&!flowing(s,r)||mode==='solid'||mode==='cell'||mode==='explode'||!dt))return;
@@ -628,7 +674,8 @@ function makeRose(canvas,onPick,onValve=()=>{}){
    face.t.needsUpdate=true;last=shown;
   }
   for(const {obj,offset,p} of parts)obj.position.set(p.x+offset[0]*explode,p.y+offset[1]*explode,p.z+offset[2]*explode);
-  headUnit.rotation.y=yaw;band(yaw);
+  headUnit.rotation.y=yaw;const drawn=loose.pull.map((v,i)=>v+loose.lead[i]);band(yaw,drawn);
+  if(clip)clip.obj.position.add({x:drawn[0],y:drawn[1],z:drawn[2]});wiring(loose.cable,loose.core);
   headPlane.normal.set(Math.cos(yaw),0,-Math.sin(yaw));headCut.value.set(Math.cos(yaw),0,-Math.sin(yaw),headPlane.constant);
   for(const {obj} of parts){
    if(obj.userData.fault)obj.visible=(U||!cutFace.visible)&&s.fault===obj.userData.fault;
@@ -643,23 +690,23 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   const bow=Rose.bow(r.cell,s.span);
   if(lastBow!==bow&&!cutFace.visible&&(mode!=='solid'||k==='L')){flex.forEach(f=>f(bow));lastBow=bow}
   pausedBefore=s.paused;for(const arrow of arrows){
-   arrow.visible=!s.paused&&mode==='solid'&&(k==='CD'?Math.abs(r.dp)>.001:s.input>0);
+   arrow.visible=!bare&&!s.paused&&mode==='solid'&&(k==='CD'?Math.abs(r.dp)>.001:s.input>0);
    arrow.rotation.z=k==='CD'&&r.dp<0?pi:0;
   }
-  for(const n in nodes)nodes[n].tint(s,r);
-  if(water){water.scale.y=37+171*s.input/3;water.position.y+=water.scale.y/2}
+  for(const n in nodes){nodes[n].tint(s,r);nodes[n].mat.visible=!bare}
+  hotW.visible=coldW.visible=sealW.visible=!bare;
+  if(water){water.scale.y=37+171*s.input/3;water.visible=!taken('flange');water.position.y+=water.scale.y/2}
   if(pulses){
-   const seen=!s.paused&&explode<.001&&(mode==='xray'||mode==='cut');
+   const seen=!bare&&!s.paused&&explode<.001&&(mode==='xray'||mode==='cut');
    pulses.update(seen?flowing(s,r):0,cut?.flow??(mode==='cut'?-1:0),dt||0);
   }
-  const live=!s.paused&&explode<.001&&(mode==='xray'||mode==='cut');
+  const live=!bare&&!s.paused&&explode<.001&&(mode==='xray'||mode==='cut');
   for(const t of ticks)t(s,r,dt||0,{live,mode,cut:cut?.id||null});
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
   if(w!==W||h!==H||D!==sharp.ratio){W=w;H=h;D=sharp.ratio;renderer.setPixelRatio(D);renderer.setSize(w,h,false)}
   const close=mode==='cell',span=close?Math.max(108,161/(w/h)):Math.max(top-bottom+160*explode,(width+155*explode)/(w/h));
-  const dist=.001*span*2.35/zoom,tx=close?0:(center+px)*.001,ty=((close?22:(top+bottom)/2+16*explode)+dy)*.001,tz=pz*.001;
-  camera.aspect=w/h;seen={...pose(),span};camera.position.set(tx+dist*Math.cos(el)*Math.sin(az),ty+dist*Math.sin(el),tz+dist*Math.cos(el)*Math.cos(az));
-  camera.lookAt(tx,ty,tz);camera.updateProjectionMatrix();renderer.render(scene,camera);
+  reach=.001*span*2.35;const tx=close?0:(center+px)*.001,ty=((close?22:(top+bottom)/2+16*explode)+dy)*.001,tz=pz*.001;
+  camera.aspect=w/h;seen={...pose(),span};hand.aim(tx,ty,tz,reach/zoom);camera.updateProjectionMatrix();renderer.render(scene,camera);
   const lines=document.getElementById('leaders'),tags=document.getElementById('marks');
   if(tags.hidden){lines.innerHTML='';return;}
   if(close){
@@ -713,7 +760,6 @@ function makeRose(canvas,onPick,onValve=()=>{}){
    if(part){const up=part.point.y>.07;let o=part.object;while(o&&!o.userData.note)o=o.parent;onPick(up?'electronics':o?.userData.note||'primary');if(up)approach()}
   }
  });
- const lim=v=>Math.min(300,Math.max(-300,v));
  function scale(f){hand.nudge(f)}
  let down=0;
  canvas.addEventListener('pointerdown',e=>{if(e.isPrimary)down=0;tap=down++?null:e});
@@ -721,12 +767,12 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  for(const n of ['pointerup','pointercancel'])canvas.addEventListener(n,()=>down=Math.max(0,down-1));
  const sharp=MachineKit.sharp(1.75),hand=MachineKit.hand(canvas,{
   grab(){swing.stop()},
-  turn(a,b){az+=a;el=Math.max(-1.3,Math.min(1.3,el+b))},
-  zoom(f){zoom=Math.max(.65,Math.min(8,zoom*f))},
-  pan(x,y){const step=(seen?.span||top-bottom)/(H||1)/zoom,go=x*step;dy=lim(dy+y*step);px=lim(px-go*Math.cos(az));pz=lim(pz+go*Math.sin(az))}
+  // Сдвиг цели — мм в осях стенда.
+  rig:{camera,unit:.001,root:()=>root,base:()=>reach,home:reset,
+   get:()=>({az,el,ro,zoom,x:px,y:dy,z:pz}),set(p){({az,el,ro,zoom,x:px,y:dy,z:pz}=p);dirty=true}}
  });
  MachineKit.twice(canvas,e=>{const id=valveAt(e);if(id){inspector.clear();onValve(id)}});
  new ResizeObserver(()=>dirty=true).observe(canvas);
  MachineKit.guard(canvas,{renderer,scene,light:'night',redraw(){dirty=true;last=lastStamp=null}});
- return {build,draw,reset,inspector,valveAt,setMode,setCut,cuts:()=>U?.cuts||[],cut:()=>cut?.id,scale,pose(a,e,z=1,y=0,x){swing.stop();hand.stop();az=a;el=e;zoom=z;dy=y;px=pz=0;if(x!==undefined){explode=x;spread.set(x)}dirty=true},stats:()=>[parts.length,renderer.info.render.triangles]};
+ return {build,draw,reset,inspector,valveAt,setMode,setCut,cuts:()=>U?.cuts||[],cut:()=>cut?.id,scale,pose(a,e,z=1,y=0,x){swing.stop();hand.stop();az=a;el=e;zoom=z;dy=y;ro=px=pz=0;if(x!==undefined){explode=x;spread.set(x)}dirty=true},stats:()=>[parts.length,renderer.info.render.triangles]};
 }

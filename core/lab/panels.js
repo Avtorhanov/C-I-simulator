@@ -34,7 +34,7 @@ const slot=(x,y,a=0,r=15)=>`<g transform="translate(${x} ${y}) rotate(${a})">${d
 const label=(x,y,text,size=30,fill='#fff',anchor='start',extra='')=>`<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" ${extra}>${text}</text>`;
 // Колодка из n винтов с шагом step; c — цвет корпуса: green или black.
 const block=(x,y,n,c='green',step=44,flat=false)=>{
- const w=flat?n*step:54,h=flat?54:n*step,edge=c==='green'?'#1d4931':'#0b0c0e',face=c==='green'?'#6fae82':'#33373c';
+ const w=flat?n*step:54,h=flat?54:n*step,edge=c==='black'?'#0b0c0e':'#1d4931',face=c==='black'?'#33373c':c==='clamp'?'#7fc185':'#6fae82';
  return `<g filter="url(#mx-soft)">${rect(x,y,w,h,5,edge)+rect(x+2,y+2,w-4,h-4,4,c)}${range(n,i=>{const cx=flat?x+step*(i+.5):x+27,cy=flat?y+27:y+step*(i+.5);
   return rect(cx-(flat?step/2-3:23),cy-(flat?23:step/2-3),flat?step-6:46,flat?46:step-6,3,face)+dot(cx,cy,17,edge)+slot(cx,cy,(i*47+x)%90-45,14)})}</g>`};
 // Рамка ЖК. Текст ложится поверх живой разметкой.
@@ -51,8 +51,10 @@ ${grad('alu','f7f8f9 dfe3e6 c3c9ce d9dde1 a9b0b7','d')}
 ${grad('alu2','ffffff e9ecee d5dade','y')}
 ${grad('blue','6b7884 46525d 323d47 495661 2a343d','d')}
 ${grad('blue2','566370 3d4954 333e48','y')}
-${grad('plum','5e525b 41363f 2c232b 453b44 241c24','d')}
-${grad('plum2','5b4e57 40353e 362c34','y')}
+${grad('navy','4c5467 383f4f 2a303d 363d4d 212733','d')}
+${grad('brown','563b35 44302b 392723 422e29 2f1f1c','d')}
+${grad('brown2','47322c 3a2824 33221f','y')}
+${grad('clamp','4e9a58 86c98b 6fb476 57a160 3f8249')}
 <radialGradient id="mx-white" cx=".38" cy=".28" r=".85"><stop stop-color="#fff"/><stop offset=".55" stop-color="#e6eaed"/><stop offset="1" stop-color="#a7afb6"/></radialGradient>
 <radialGradient id="mx-orange" cx=".36" cy=".26" r=".85"><stop stop-color="#ffc27a"/><stop offset=".42" stop-color="#f98a2c"/><stop offset=".86" stop-color="#cf5607"/><stop offset="1" stop-color="#8d3703"/></radialGradient>
 <radialGradient id="mx-knob" cx=".36" cy=".28" r=".85"><stop stop-color="#a9b4bd"/><stop offset=".45" stop-color="#5f6b75"/><stop offset="1" stop-color="#252d34"/></radialGradient>
@@ -73,30 +75,77 @@ const SEG={'0':'abcdef','1':'bc','2':'abdeg','3':'abcdg','4':'bcfg','5':'acdfg',
 const segPaths=['M5 4H31','M33 7V33','M33 41V67','M5 70H31','M3 41V67','M3 7V33','M5 37H31'];
 // Число — семисегментное, с бледными погашенными сегментами. Остальное остаётся текстом.
 // Сам текст всегда в разметке: его читают тесты и экранный диктор.
-function seg(el,v,cells=5){
+// gap — добавочное место под точку.
+function seg(el,v,cells=5,gap=0){
  v=String(v??'');if(el.dataset.v===v)return;el.dataset.v=v;
  if(!/^[-\d. ]+$/.test(v)){el.textContent=v;return}
- const chars=[...v].filter(c=>c!=='.').length,all=v.padStart(v.length+Math.max(0,cells-chars),' ');let out='',k=0;
+ const chars=[...v].filter(c=>c!=='.').length,all=v.padStart(v.length+Math.max(0,cells-chars),' ');let out='',k=0,dx=0;
  for(const c of all){
-  if(c==='.'){out+=`<circle cx="${k*46-5}" cy="70" r="4.4"/>`;continue}
-  out+=`<g transform="translate(${k*46} 0)">`+range(7,i=>`<path d="${segPaths[i]}" opacity="${SEG[c].includes('abcdefg'[i])?.93:.055}"/>`)+'</g>';k++;
+  if(c==='.'){out+=`<circle cx="${k*46+dx-5+gap/2}" cy="${70-gap*.1}" r="${gap?5:4.4}"/>`;dx+=gap;continue}
+  out+=`<g transform="translate(${k*46+dx} 0)">`+range(7,i=>`<path d="${segPaths[i]}" opacity="${SEG[c].includes('abcdefg'[i])?.93:.055}"/>`)+'</g>';k++;
  }
- el.innerHTML=`<span class="sr">${v}</span><svg class="seg" aria-hidden="true" viewBox="-2 -2 ${k*46-4} 78"><g transform="skewX(-5) translate(6 0)">${out}</g></svg>`;
+ el.innerHTML=`<span class="sr">${v}</span><svg class="seg" aria-hidden="true" viewBox="-2 -2 ${k*46+dx-4} 78"><g transform="skewX(-5) translate(6 0)">${out}</g></svg>`;
 }
 
-/* ASD-5000: клеммы 16–11, 1–5 слева, ЖК и четыре кнопки справа */
+/* ASD-5000 по фото открытого прибора: корпус с проёмом со срезанными углами, коричневый кожух, колодки в карманах,
+   площадка с ЖК и четырьмя оранжевыми кнопками. ЖК и кнопки крупнее настоящих, поле с заглушкой уже: экран должен читаться на телефоне. */
+const crossHead=(x,y,r=13,a=20)=>`<g transform="translate(${x} ${y}) rotate(${a})">${dot(0,1,r+4,'#0009')+dot(0,0,r,'metal')+dot(0,0,r-2.5,'steel')}<path d="M${-r*.62} 0H${r*.62}M0 ${-r*.62}V${r*.62}" stroke="#2a2825" stroke-width="${r*.3}" stroke-linecap="round"/></g>`;
+const signMark=(c,x,y,r=12)=>c==='F'?label(x,y+10,'F',28,'#ece8e4','middle'):stroke(`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0M${x-r*.58} ${y}h${r*1.16}`+(c==='+'?`M${x} ${y-r*.58}v${r*1.16}`:''),'#ece8e4',2.6);
 function asdArt(){
- const rows=[[70,3,['16','15','14'],'LIMIT 2'],[206,3,['13','12','11'],'LIMIT 1'],[342,3,['1  +','2  −','3  F'],'INPUT'],[478,2,['4  +','5  −'],'OUTPUT']],x=122;
- return face(620,shell(620,'alu','plum')
-  +'<path d="M27 60H92V560H27Z" fill="#120e13"/><path d="M92 60V560" stroke="#7a6d76" stroke-width="2"/>'
-  +wire('M28 214 C70 220 74 352 136 362','#c9cdcd',13)+wire('M28 306 C66 320 80 398 136 404','#c4372e',13)+wire('M28 402 C62 420 84 442 136 446','#d8bf4c',13)
-  +rows.map(([y,n,names,name])=>block(x,y,n,'green',42)+names.map((s,i)=>label(x+66,y+31+i*42,s,28,'#f0eaed','start','xml:space="preserve"')).join('')
-   +`<path d="M${x+126} ${y+6}V${y+n*42-6}" stroke="#ffffff38" stroke-width="2"/>`+label(0,0,name,n===2?19:23,'#d5cbd1','middle',`transform="translate(${x+150} ${y+n*21}) rotate(-90)"`)).join('')
-  +`<g filter="url(#mx-shade)">${rect(304,56,660,510,14,'lip')+rect(307,59,654,504,12,'plum2')}</g>`
-  +label(634,94,'Mo · 5 s     AUTO CALIBRATION',24,'#e9dfe4','middle','xml:space="preserve"')
-  +lcdFrame(326,112,616,280)
-  +[['U',405,'△'],['D',557,'▽'],['M',711,'Mo'],['E',863,'Ent']].map(([k,cx,s])=>key(k,cx,506,41,'orange')
-   +(k==='U'?`<path d="M${cx-15} 442h30L${cx} 416Z" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>`:k==='D'?`<path d="M${cx-15} 418h30L${cx} 444Z" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>`:label(cx,442,s,34,'#fff','middle'))).join(''));
+ const W='#ece8e4',rows=[[62,['16','15','14'],'LIMIT 2'],[200,['13','12','11'],'LIMIT 1'],[338,['1+','2-','3F'],'INPUT'],[476,['4+','5-'],'OUTPUT']],x=52;
+ const well='M92 18H908L982 92V528L908 602H92L18 528V92Z',deck='M296 28H906L972 94V526L906 592H296Z';
+ return face(620,rect(0,0,1000,620,30,'navy')+[[38,38],[962,38],[38,582],[962,582]].map(([a,b])=>dot(a,b,15,'#4b5365')+dot(a,b,11,'#05070a')).join('')
+  +`<path d="${well}" fill="#0a0d13" stroke="#0a0c11" stroke-width="7" stroke-linejoin="round"/><path d="${well}" fill="none" stroke="#6b7487" stroke-width="1.6" stroke-linejoin="round" opacity=".6"/>`
+  +wire('M20 380 C34 372 38 354 58 359','#c4372e',11)+wire('M20 392 C36 394 40 400 58 401','#23272c',11)+wire('M20 404 C34 414 40 440 58 443','#2f8a52',11)
+  // Карманы под колодки и гладкое поле
+  +`<g filter="url(#mx-shade)"><path d="M112 28H300V592H112Z" fill="${paint('brown2')}"/><path d="M44 28H128V592H44V564H112V472H44V468H112V334H44V330H112V196H44V192H112V58H44Z" fill="${paint('brown')}"/></g>`
+  +'<path d="M112 28H128V592H112Z" fill="#000" opacity=".28"/><path d="M112 28V592" stroke="#a07f77" stroke-width="1.6" opacity=".55"/>'
+  +rows.map(([y,l,name])=>{const n=l.length,at=i=>y+21+i*42,mid=y+n*21;
+   return block(x,y,n,'clamp',42)+l.map((s,i)=>name[0]==='L'?label(156,at(i)+10,s,28,W,'middle'):label(146,at(i)+10,s[0],28,W,'middle')+signMark(s[1],180,at(i))).join('')
+    +(name[0]==='L'?stroke(`M180 ${at(0)}h15v84h-15M195 ${at(1)}h9`,W,2.4):'')+`<text transform="translate(${name[0]==='L'?213:208} ${mid}) rotate(90)" font-size="${n===2?20:24}" font-weight="400" fill="${W}" text-anchor="middle">${name}</text>`}).join('')
+  +crossHead(156,44,11)+crossHead(156,577,11,50)+dot(262,392,19,'#0009')+dot(262,390,17,'#17191b')+dot(258,385,9,'#2c3034')+dot(262,232,21,'#e9ecec')+label(262,239,'ОТК',18,'#26303a','middle')
+  // Площадка с ЖК и кнопками
+  +`<g filter="url(#mx-shade)"><path d="${deck}" fill="${paint('brown')}" stroke="#7a5a53" stroke-width="2" stroke-linejoin="round"/></g>`
+  +rect(312,460,640,94,10,'brown2')+'<path d="M322 461H942" stroke="#8d6a62" stroke-width="1.6" opacity=".8"/>'
+  +crossHead(330,64)+crossHead(330,572,11,40)+crossHead(945,440,11)+dot(338,444,7,'#d9d2cd')
+  +`<g font-weight="400">${label(512,62,'Push',25,W)+label(622,62,'button 5 seconds',25,W)+label(512,92,'to start auto-calibration.',25,W)}</g>`+stroke('M578 42h34v25h-34Z',W,2)+label(595,61,'Mo',19,W,'middle')
+  +rect(320,106,628,300,6,'#0b0c0c')+rect(328,114,612,284,2,'glass')
+  // Деления стекла: верхняя полоса, столбец режимов, строка меню
+  +stroke('M444 122V390M444 164H932M514 122V164M608 122V164M726 122V164','#1b2a22',2)
+  +[['U',405],['D',557],['M',711],['E',863]].map(([k,cx])=>key(k,cx,507,39,'orange','','#2a1815')
+   +(k==='U'?stroke(`M${cx-17} 447h34L${cx} 418Z`,W,3.4):k==='D'?stroke(`M${cx-17} 419h34L${cx} 448Z`,W,3.4):k==='M'?stroke(`M${cx-26} 415h52v35h-52Z`,W,3)+label(cx,443,'Mo',29,W,'middle','font-weight="400"'):label(cx-4,440,'Ent',30,W,'middle','font-weight="400"')+stroke(`M${cx+27} 424V450H${cx-20}m8-7l-8 7l8 7`,W,2.6))).join(''));
+}
+/* Крышка ASD-5000 изнутри по фото: окно в рамке, кольцо с приливами, прокладка, невыпадающие винты, схема подключения.
+   Верх рисунка — сторона манометров. Схема — AsdWiring из core/komoto/view3d.js. */
+function asdLidArt(){
+ const A=root.AsdWiring,cut=(m,c,w=620,h=1090)=>`M${m+c} ${m}H${w-m-c}L${w-m} ${m+c}V${h-m-c}L${w-m-c} ${h-m}H${m+c}L${m} ${h-m-c}V${m+c}Z`,k=348/A.w;
+ const boss=(x,y)=>dot(x,y+4,21,'#0007')+dot(x,y,20,'navy')+dot(x,y,9,'#05070a')+stroke(`M${x-14} ${y-12}a19 19 0 0 1 27 0`,'#8a93a5',2);
+ const pin=(x,y)=>dot(x,y,17,'#0b0e14')+dot(x,y,12,'metal')+range(4,i=>`<path d="M${x-10} ${y-7+i*5}h20" stroke="#3b3d40" stroke-width="1.8"/>`);
+ return `<svg class="fpArt" viewBox="0 0 620 1090" font-family="Arial,sans-serif" role="img" aria-label="Крышка изнутри: схема подключения. Клеммы 1 плюс и 2 минус — вход 4–20 мА и HART-коммуникатор, 3 F — земля, 4 плюс и 5 минус — выход положения с питанием 12…30 В">${defs()}
+ <linearGradient id="mx-paper" x2="1" y2="1"><stop stop-color="#cfd2d3"/><stop offset=".5" stop-color="#e3e5e6"/><stop offset="1" stop-color="#c6cacc"/></linearGradient>
+ ${rect(2,2,616,1086,34,'navy')+rect(2,2,616,1086,34,'#000').replace('/>',' filter="url(#mx-grain)" opacity=".12"/>')}
+ <path d="${cut(26,70)}" fill="none" stroke="#05070a" stroke-width="17" stroke-linejoin="round"/><path d="${cut(26,70)}" fill="none" stroke="#7b2320" stroke-width="11" stroke-linejoin="round"/><path d="${cut(25,70)}" fill="none" stroke="#b5564e" stroke-width="2.5" stroke-linejoin="round" opacity=".7"/>
+ <path d="${cut(42,64)}" fill="#1a1f29" stroke="#4a5264" stroke-width="2"/>
+ <path d="M112 112H508V978H112Z" fill="url(#mx-navy)"/><path d="M106 42L112 112V978L106 1048L42 984V106Z" fill="#000" opacity=".28"/><path d="M514 42L508 112V978L514 1048L578 984V106Z" fill="#fff" opacity=".06"/><path d="M106 1048L112 978H508L514 1048Z" fill="#fff" opacity=".1"/>
+ <path d="M112 112H508V978H112Z" fill="#000" filter="url(#mx-grain)" opacity=".16"/>
+ ${[[36,36],[584,36],[36,1054],[584,1054]].map(v=>pin(...v)).join('')}
+ ${[[198,392],[470,540],[395,655],[462,930],[165,150],[150,700]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="21" fill="none" stroke="#5a6375" stroke-width="2" opacity=".75"/>`).join('')}
+ <g filter="url(#mx-soft)"><path d="M262 92H532V506H376L352 470H262Q262 508 214 512Z" fill="url(#mx-navy)" stroke="#69738a" stroke-width="2.5"/></g>${rect(284,116,226,350,12,'#10141b')+rect(294,128,206,326,5,'#9fb4c2')}<path d="M294 128H500V230L294 340Z" fill="#fff" opacity=".22"/>
+ <g fill="none"><circle cx="254" cy="592" r="118" stroke="#0008" stroke-width="16" transform="translate(0 5)"/><circle cx="254" cy="592" r="118" stroke="url(#mx-navy)" stroke-width="15"/><circle cx="254" cy="592" r="126" stroke="#7d879b" stroke-width="2" opacity=".8"/><circle cx="254" cy="592" r="110" stroke="#000" stroke-width="2" opacity=".6"/></g>
+ ${boss(166,504)+boss(342,504)+boss(166,680)+boss(342,680)}
+ <g transform="translate(106 742) scale(${k.toFixed(4)})"><path d="${A.sheet}" fill="url(#mx-paper)"/><path d="${A.lines}" fill="none" stroke="${A.ink}" stroke-width="2.2"/><path d="${A.dots}" fill="${A.ink}"/>
+ ${A.text.map(([t,x,y,z])=>label(x,y+z*.35,t.replace('<','&lt;').replace('>','&gt;'),z,A.ink,'middle')).join('')}</g></svg>`;
+}
+/* Кнопка «Крышка изнутри» над панелью: та же кнопка возвращает лицевую сторону. Касание схемы или «Схема крупно» приближает наклейку. */
+function lidView(get){
+ const b=get('lidSide'),z=get('lidZoom'),box=get('lidIn'),front=get('faceOut');if(!b||!box||!root.AsdWiring)return;
+ let on=false,near=false;
+ const show=()=>{
+  if(on&&!box.innerHTML)box.innerHTML=asdLidArt();
+  b.textContent=on?'← Панель':'Крышка изнутри';b.setAttribute('aria-pressed',String(on));z.textContent=near?'Вся крышка':'Схема крупно';z.setAttribute('aria-pressed',String(near));
+  box.hidden=z.hidden=!on;front.hidden=on;if(!on)box.innerHTML='';/* одинаковые id градиентов: в разметке только один рисунок */else box.firstElementChild.setAttribute('viewBox',near?'98 726 364 232':'0 0 620 1090');box.classList.toggle('near',near)};
+ b.onclick=()=>{on=!on;near=false;show()};z.onclick=()=>{near=!near;show()};
+ box.onclick=e=>{if(near||e.target.closest?.('g[transform]'))z.onclick()};
 }
 /* TS800 по фото платы: литая белая накладка с нишей, вал обратной связи, съёмная колодка A1/A2,
    барьерная колодка IN–OUT и кнопки-язычки. ЖК крупнее настоящего, чтобы читался на телефоне. */
@@ -167,7 +216,7 @@ function smArt(){
   +`<g class="fpKey" part="kI" filter="url(#mx-soft)">${rect(706,322,234,130,14,'#0d1114')}<g class="cap">${rect(710,326,226,122,11,'black')+dot(752,387,19,'#08090a')+dot(752,387,15,'orange')+label(786,400,'INIT',38,'#ffd257')}</g></g>`
   +`<g filter="url(#mx-soft)">${rect(706,464,234,130,14,'#0d1114')+rect(710,468,226,122,11,'black')}</g>`);
 }
-const Art={seg,asd:asdArt};
+const Art={seg,asd:asdArt,asdLid:asdLidArt};
 
 /* ───────────── TS800: кнопки UP, DOWN, ENTER, ESC ───────────── */
 function TS800(){
@@ -860,6 +909,7 @@ function mount(dev){
  const E=makers[dev]();api.active=E;
  const old=document.querySelector('#hmi .case'),box=document.createElement('div');
  box.className='case '+E.cls;box.innerHTML=E.face;old.replaceWith(box);E.box=box;
+ const lid=document.getElementById('lidBar');if(lid)lid.hidden=true;// крышка со схемой есть только у ASD-5000
  const sel=document.getElementById('mission');sel.replaceChildren(...E.jobs.map(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o}));
  // Своя операция (u:…) начинается со свободного режима.
  const begin=job=>{E.task=job;E.start(String(job).startsWith('u:')?'free':job);sel.value=job;const ol=document.getElementById('log');if(ol)ol.replaceChildren();root.Tutor?.start(job);E.draw()};
@@ -901,7 +951,7 @@ function wireKeys(E,box){
  }
  addEventListener('blur',clear);
 }
-const api={active:null,art:Art,mount,makers,models:{ts800:'TS800',samson:'3730-3',maxonic:'Maxonic'}};
+const api={active:null,art:Art,mount,lidView,makers,models:{ts800:'TS800',samson:'3730-3',maxonic:'Maxonic'}};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.Positioners=api;
 })(globalThis);

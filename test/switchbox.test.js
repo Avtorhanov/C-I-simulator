@@ -9,6 +9,7 @@ test('BY-2M11 · контакты в крайних и среднем полож
 });
 test('LSB-3060 · ток в паспортных пределах датчика', () => {
   const s = B.init('lsb3060');
+  assert.equal(B.observe(s).ch.length, 2); // шильд LSB-3060-I7AE2NN
   for (const a of [0, 45, 90]) { const o = go(s, a); for (const c of o.ch) assert(c.metal ? c.ma <= 1 : c.ma >= 3, a + ' ' + c.name + ' ' + c.ma); }
   assert(B.curve(B.SAFE) <= 1); assert(B.curve(5) >= 3);
   assert.equal(go(s, 0).state, 'Закрыто'); assert.equal(go(s, 90).state, 'Открыто');
@@ -39,4 +40,8 @@ test('Блокировка: питание и крышка', () => {
   const s = B.init('by2m11');
   assert(B.cover(s, true)); assert(!s.open); B.power(s, false); B.cover(s, true); assert(B.power(s, true)); assert(!s.power);
   assert(B.repair(s, 'wire').includes('исправно'));
+});
+test('LSB-3060 · металл против датчика ровно тогда, когда флажок рядом', () => {
+  const s = B.init('lsb3060'), { base, lobe } = B.CAM.lsb3060;
+  for (let a = 0; a <= 90; a++) { s.target = a; B.step(s, 4000); B.observe(s).ch.forEach((c, k) => { const r = B.radius(s, k); if (r >= lobe - 0.5) assert(c.metal, a + '° ' + k); if (r <= base + 0.5) assert(!c.metal, a + '° ' + k); }); }
 });

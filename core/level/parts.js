@@ -133,18 +133,24 @@ const LevelParts = (() => {
         .soic(-1, -17, { n: 8, label: 'EEPROM' })
         .crystal(-9, 19, { label: '16.000' })
         .elcap(21, -2, { r: 3.4, h: 7, label: '47 µF' })
-        .screw(-28, 0)
-        .screw(28, 0)
         .fill(22);
       mount(b.build(), [0, HY, 10], [0, 96, 40]);
+      const slot = (name, x, z, off, back) => (lathe(name, steel, [x, HY, z], [[0, -6], [1.3, -6], [1.3, 0], [2.6, 0], [2.6, 1.6], [0, 1.6]], off).rotation.x = back ? -Math.PI / 2 : Math.PI / 2);
+      for (const x of [-28, 28]) slot('Винт платы', x, 10.8, [0, 96, 50]);
       const t = kit({ r: 32, t: 5, color: 'black', px: 20, name: 'Клеммный блок' });
-      t.terminal(0, 3, 2, { pitch: 12, depth: 14, z: 10, color: 0x2b3338, wires: [0xd3382c, 0x262b33] })
+      t.terminal(0, 3, 2, { pitch: 12, depth: 14, z: 10, color: 0x2b3338 })
         .text(-6, 15, '+', 5)
         .text(6, 15, '−', 5)
-        .text(0, 21, '4–20 мА', 3.6)
-        .screw(-26, 0)
-        .screw(26, 0);
+        .text(0, 21, '4–20 мА', 3.6);
       mount(t.build(), [0, HY, -14], [0, 96, -44], [0, Math.PI, 0]);
+      for (const x of [-26, 26]) slot('Винт клеммного блока', x, -16.5, [0, 96, -54], true);
+      // Жилы от ввода к клеммам: на месте, отведены от клемм, вытянуты вслед за кабелем
+      const cores = [[0xd3382c, 6, 1.2], [0x262b33, -6, -1.2]].map(([color, x, dy]) => [M.plastic({ color, roughness: 0.45 }), x, HY - 2 + dy]),
+        core = (x, y, d) => [[-62, y, -20], [-44, y, -20], [-36, y - 2, -24 - d], [-26, y - 9, -31 - d], [x - 8, HY - 13, -33 - d], [x, HY - 11, -30 - d], [x, HY - 5, -23 - d]],
+        trail = (y) => [0, 5, 10, 15, 20, 26, 32].map((q) => [q - 62, y, -20]),
+        wires = LevelRazbor.flex([0, 6, null].map((d) => cores.map(([mat, x, y]) => [d === null ? trail(y) : core(x, y, d), 1.1, mat])));
+      wires.obj.name = 'Жилы кабеля';
+      mount(wires.obj, [0, 0, 0], [-10, 96, -44]);
       const lcdAt = [0, 96, 66];
       disc('Рамка индикатора', M.plastic({ color: 0x14181b }), [0, HY, 33], 31, 9, 'z', lcdAt, true);
       const lcd = textPlate([0, HY + (tek ? 7 : 0), 38], 42, tek ? 20 : 25, lcdAt, true);
@@ -161,6 +167,7 @@ const LevelParts = (() => {
           ['Зонд', 0, TOP - 90, 0, rod],
           ['Конец зонда', 0, BOT + 12, 0, rod],
         ],
+        dismantle: () => LevelRazbor.tekflex({ id: 'tekflex', parts: c.parts(), az: 0.37, HY, loose: { wires: wires.set } }),
         modes: (st) => (cutaway = st.cut),
         key: (s) => [s.level.toFixed(3), s.product, !!s.obstacle, s.noProbe, s.view, s.r?.status, s.pulse ? performance.now() : 0].join(),
         update(s) {

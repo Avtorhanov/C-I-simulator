@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="../../core/compact.css">
 <link rel="stylesheet" href="../../core/shell.css">
 <link rel="stylesheet" href="../../core/inspect.css">
+<link rel="stylesheet" href="../../core/dismantle.css">
 <link rel="stylesheet" href="../../core/actions.css">
 <link rel="stylesheet" href="../../core/course.css">
 <script src="../../core/shell.js"></script>
@@ -28,7 +29,8 @@
 <div id="stage"><canvas id="gl" hidden></canvas><svg id="scheme" viewBox="0 0 440 380" role="img"></svg><div id="marks" hidden></div></div>
 <div id="hmi" hidden>
 <div class="line" id="jobs"><select id="mission" aria-label="Задание"><option value="free">Свободный режим</option><option value="cal">Автокалибровка</option><option value="hart">Адрес HART → 00</option><option value="test">Ступенчатый тест</option><option value="install">Проверка монтажа</option><option value="inv">Инверсия входа 20-4mA</option></select><button id="restart" aria-label="Начать задание заново">↻</button></div>
-<div class="case fpCase asdCase"><div class="fp"><div id="terms"></div>
+<div id="lidBar" class="lidBar"><button id="lidSide" type="button" aria-pressed="false">Крышка изнутри</button><button id="lidZoom" type="button" aria-pressed="false" hidden>Схема крупно</button></div><div id="lidIn" class="lidIn" hidden></div>
+<div id="faceOut" class="case fpCase asdCase"><div class="fp"><div id="terms"></div>
 <div id="lcd" class="lcdG fpLcd" aria-label="Экран ASD-5000"><div id="indicators"></div><div id="reading"><div id="flags"></div><div class="pv"><span id="what">PV</span><strong id="digits">0.0</strong><small>%</small></div><div id="legendLCD"></div></div></div>
 <div class="fpKeys asdKeys"><button data-key="U" aria-label="Вверх"></button><button data-key="D" aria-label="Вниз"></button><button data-key="M" aria-label="Mo"></button><button data-key="E" aria-label="Ent"></button></div>
 </div></div>
@@ -70,6 +72,7 @@
 <script src="../../core/komoto/three.r170.js"></script>
 <script src="../../core/komoto/kit.js"></script>
 <script src="../../core/komoto/pcb.js"></script>
+<script src="../../core/dismantle.js"></script>
 <script src="../../core/inspect.js"></script>
 <script src="../../core/komoto/flow.js"></script>
 <script src="../../core/sim-core.js"></script>

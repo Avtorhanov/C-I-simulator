@@ -148,7 +148,7 @@ const Level5300 = (() => {
         const a = ((j + 0.5) * Math.PI * 2) / n,
           x = r * Math.sin(a), z = r * Math.cos(a);
         add('Крепёж', bar, dark, [x, y + (top + bot) / 2, z], 'y', off);
-        for (const h of [top - 4.5, bot + 4.5]) add('Крепёж', nut, steel, [x, y + h, z], 'y', off);
+        for (const h of [top - 4.5, bot + 4.5]) add('Крепёж', nut, steel, [x, y + h, z], 'y', off).userData.top = y === TOP && h > 0;
       }
     }
     let beam;
@@ -337,7 +337,7 @@ const Level5300 = (() => {
       oTerm = push(oDome, bN, 40),
       fAt = (d, x = 0, h = 0) => [x * K, Y(210 + fN[1] * d + fN[2] * h), (56 + fN[2] * d - fN[1] * h) * K],
       bAt = (d) => [0, Y(219 + bN[1] * d), (-66 + bN[2] * d) * K];
-    let lcd;
+    let lcd, tape, wires;
     scope({ head: true }, () => {
       disc('Гайка', zinc, [0, Y(84), 0], 20.5, 14, 'y', oNut, true, 14.6, 6);
       disc('Горловина', navy, [0, Y(103), 0], 16.5, 13.5, 'y', oBowl, true, 9);
@@ -347,7 +347,24 @@ const Level5300 = (() => {
         const o = box('Рёбра чаши', navy, [r * K * Math.sin(a), Y(113), r * K * Math.cos(a)], 1.6, 13, 11, 0.5, oBowl, true);
         o.rotation.y = a;
       }
-      cast('Верхний корпус', blue, dome, 4, oDome, true);
+      // Проёмы отсеков: видны, когда сняты индикатор или крышка клемм. Ось, начало оси и радиус — в осях детали, м
+      const bore = [[210, 56, fN, 37], [219, -66, bN, 41]].map(([v, z, n, r]) => ({ o: new T.Vector3(0, mm(v * K), mm(z * K)), n: new T.Vector3(...n), r: mm(r * K), d: mm(-52 * K) })),
+        inBore = (p) => bore.some((q) => { const w = p.clone().sub(q.o), d = w.dot(q.n); return d > q.d && w.addScaledVector(q.n, -d).length() < q.r; }),
+        holed = own(M.paint({ color: 0x4681ad, roughness: 0.45 })),
+        patch = holed.onBeforeCompile;
+      holed.onBeforeCompile = (sh, gl) => {
+        patch?.(sh, gl);
+        const f = (v) => v.toFixed(6), vec = (v) => `vec3(${v.toArray().map(f)})`;
+        sh.vertexShader = 'varying vec3 vBore;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBore=position;');
+        sh.fragmentShader = 'varying vec3 vBore;\n' + sh.fragmentShader.replace(/void main\(\)\s*\{/, (s) => s + bore.map((q) => `{vec3 w=vBore-${vec(q.o)};float d=dot(w,${vec(q.n)});if(d>${f(q.d)}&&length(w-d*${vec(q.n)})<${f(q.r)})discard;}`).join(''));
+      };
+      holed.customProgramCacheKey = () => 'dome5300';
+      const roof = cast('Верхний корпус', holed, dome, 4, oDome, true);
+      roof.raycast = function (ray, hits) {
+        const list = [];
+        T.Mesh.prototype.raycast.call(this, ray, list);
+        for (const h of list) if (!inBore(this.worldToLocal(h.point.clone()))) hits.push(h);
+      };
       // Поясок разъёма
       cast('Поясок корпуса', navy, [[155.5, 67.2, -83.2, 87.7], [157.5, 67.8, -83.8, 88.3], [159.5, 67.2, -83.2, 87.7]], 3, oBowl, false);
       // Рёбра на боках: от крышки индикатора вниз и назад к кабельному вводу, как на рис. 7-26
@@ -408,7 +425,7 @@ const Level5300 = (() => {
           line('Кабель петли', black, [[98, 175, -50], [112, 172, -50], [122, 150, -52], [130, 132, -56], [141, 138, -60], [146, 168, -64], [148, 215, -68]], 4.2, o, 60);
         }
       }
-      disc('Наружный винт заземления', zinc, [-49 * K, Y(131), 34 * K], 5 * K, 7 * K, 'x', oBowl, true, 0, 6);
+      disc('Наружный винт заземления', zinc, [-(side(bowl, 131, 34) + 1.5) * K, Y(131), 34 * K], 5 * K, 7 * K, 'x', oBowl, true, 0, 6);
       disc('Винт крышки', zinc, [-63 * K, Y(196), -30 * K], 2.6 * K, 5 * K, 'x', oDome, true);
       // ───────── Внутри. Состав по РЭ, компоновка плат условная
       const board = (o) => MachineKit.board({ px: 20, traces: 90, ...o });
@@ -420,7 +437,6 @@ const Level5300 = (() => {
         .soic(19, 8, { n: 8, label: ['СТРОБ', 'TDR'] })
         .crystal(17, -10, { label: 'КВАРЦ' })
         .soic(-11, -19, { n: 8, label: 'УСИЛ' })
-        .screw(-29, -8).screw(29, -8)
         .fill(20);
       lay(rf.build(), 143, oRadar, [-Math.PI / 2, 0, 0]);
       const cpu = board({ r: 38, seed: 67, name: 'Плата обработки сигнала', traces: 120 });
@@ -433,12 +449,20 @@ const Level5300 = (() => {
         .elcap(26, -14, { r: 3.6, h: 8, label: '47 µF' })
         .tant(14, -17, { label: '22' })
         .header(0, 31, 6, { rows: 2, shroud: false, z: 8 })
-        .screw(-32, 0).screw(32, 0)
         .fill(28);
       lay(cpu.build(), 161, oRadar.map((q) => q + 14 * (q > 0)), [-Math.PI / 2, 0, 0]);
       for (const [x, z] of [[-26, 14], [26, 14], [0, -28]]) disc('Стойка плат', gold, [x, Y(152), z], 2, 11, 'y', oRadar, false, 0, 6);
-      const ribbon = own(M.plastic({ color: 0x8b949a }));
-      line('Шлейф индикатора', ribbon, [[0, 168, 30], [0, 182, 34], [0, 188, 30], [0, 194, 38]], 2.6, oLcd);
+      for (const x of [-32, 32]) lathe('Винт платы', zinc, [x, Y(161) + 0.8, 2 * K], [[0, -6], [1.3, -6], [1.3, 0], [2.6, 0], [2.6, 1.6], [0, 1.6]], oRadar.map((q) => q + 24 * (q > 0)));
+      // Шлейф индикатора с фишкой у платы: собран, натянут выдвинутым индикатором, снят
+      const ribbon = own(M.plastic({ color: 0x8b949a })),
+        tail = [[0, 166, 31], [0, 171, 30], [0, 182, 34], [0, 188, 30], [0, 194, 38]].map(([x, v, z]) => [x, v * K, z * K]),
+        bent = (d) => tail.map(([x, y, z], j) => { const w = 1 - Math.max(0, j - 1) / 3; return [x, y - fN[1] * d * w, z - fN[2] * d * w]; });
+      tape = LevelRazbor.flex([0, 22, 0].map((d) => {
+        const p = bent(d);
+        return [[p.slice(1), 0.45, ribbon, 9], [[p[0], [0, (p[0][1] + p[1][1]) / 2, (p[0][2] + p[1][2]) / 2], p[1]], 1.7, hBlack, 3.2]];
+      }));
+      tape.obj.name = 'Шлейф индикатора';
+      mount(tape.obj, [0, TOP, 0], oLcd);
       // СВЧ-ввод: штырь в изоляторе и подпружиненный контакт к уплотнению
       disc('Изолятор СВЧ-ввода', hPtfe, [0, Y(105), 0], 8.6, 24, 'y', oBowl, true, 2.4);
       disc('СВЧ-ввод', gold, [0, Y(107), 0], 2.2, 26, 'y', oBowl);
@@ -473,10 +497,19 @@ const Level5300 = (() => {
       t.text(-10, 13, '+', 5, ink).text(0, 13, '−', 5, ink).text(-5, 20, 'PWR', 3.2, ink).text(-5, 16.4, 'COMM', 3.2, ink)
         .cyl(0, -20, 4.6, 3, 0xd4b24c, { z: 8.5, metal: true })
         .box(0, -20, 6, 1, 0.12, 0x33280a, { z: 11.6 })
-        .text(8.5, -9.5, 'ЗЕМЛЯ', 2.4, ink)
-        .wire([[30, -20, 9], [16, -17, 13], [-4, -14, 17], [-10, -8, 16], [-10, 0, 14]], 0xd3382c, 1.1)
-        .wire([[30, -22, 9], [18, -20, 13], [4, -14, 16], [0, -8, 16], [0, 0, 14]], 0x262b33, 1.1);
+        .text(8.5, -9.5, 'ЗЕМЛЯ', 2.4, ink);
       mount(t.build(), bAt(-29), oTerm, [Math.PI / 2 + B, Math.PI, 0]);
+      // Жилы от ввода к клеммам: на месте, отведены от клемм, вытянуты вслед за кабелем
+      const red = own(M.plastic({ color: 0xd3382c, roughness: 0.45 })), ink2 = own(M.plastic({ color: 0x262b33, roughness: 0.45 })),
+        core = (x, y, d, end) => [[-66, y, -6.6], [-42, y, -6.6], [-33, y, 1], [-26, y + 1, 11 + d], [x - 5, -13, 16 + d], [x, -8, 16 + d], [x, end, 14 + d]],
+        trail = (y) => [0, 5, 10, 15, 20, 26, 32].map((x) => [x - 66, y, -6.6]);
+      wires = LevelRazbor.flex([0, 7, null].map((d) => [[d === null ? trail(-17.6) : core(-10, -17.6, d, 0), 1.1, red], [d === null ? trail(-19.9) : core(0, -19.9, d, 0), 1.1, ink2]]));
+      wires.obj.name = 'Жилы кабеля';
+      mount(wires.obj, bAt(-29), oTerm, [Math.PI / 2 + B, Math.PI, 0]);
+      for (const x of [-22, 22]) {
+        const [, y, z] = bAt(-29);
+        lathe('Винт клеммного блока', zinc, [x, y + (4 * -Math.sin(B)) + 3.5 * bN[1], z + 4 * Math.cos(B) + 3.5 * bN[2]], [[0, -6], [1.3, -6], [1.3, 0], [2.6, 0], [2.6, 1.6], [0, 1.6]], oTerm).rotation.x = B;
+      }
       along('Перегородка отсеков', blue, 219, -66, B, [[0, -44], [40, -44], [40, -40], [0, -40]], oDome);
     });
     for (const p of parts()) if (p.obj.userData.probe) probe.push(p);
@@ -503,6 +536,10 @@ const Level5300 = (() => {
       },
       off: () => cut.set(null),
       // Касание головки в разрезе: электроника, затем клеммный отсек
+      dismantle() {
+        const k = state?.mount || 'rod';
+        return state && LevelRazbor.r5300({ id: '5300-' + k + (state.noProbe ? '-' : ''), k, parts: parts(), az: AZ, lift: k === 'coax' ? LIFT : 0, K, Y, fN, bN, loose: { wires: wires.set, tape: tape.set } });
+      },
       miss: (p) => p.y < TOP + 40,
       poses: [
         { x: 0, y: mm(Y(178)), z: 0.012, az: -1.2, ph: 1.25, rad: 0.36 },

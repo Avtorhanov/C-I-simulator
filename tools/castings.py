@@ -52,7 +52,8 @@ def save(name,m,tol=.24):
     parts[name]=[len(verts),len(shell),base64.b64encode(struct.pack('<%dh'%len(data),*data)).decode()]
     print(name,len(verts),len(shell)//3,len(caps)//3,len(parts[name][2]),flush=True)
 # Globe valve. Chamber split by an S-shaped web, independent axial throat and packing bore.
-outer=orb(94).fuse(X(52,-128,128),Y(54,48,82)).clean()
+# Body and bonnet part at y = 100, so the bonnet lifts off its own flange.
+outer=orb(94).fuse(X(52,-128,128),Y(54,48,82),Y(75,82,100)).clean()
 inside=orb(78).fuse(X(41,-140,140),Y(38,35,110)).clean()
 left=box(-165,-51,-125,100,120).fuse(box(-140,46,-111,-12,110)).clean()
 right=box(51,165,-125,100,120).fuse(box(-46,140,0,111,110)).clean()
@@ -60,7 +61,10 @@ save('globe',outer.cut(inside.intersect(left),inside.intersect(right),Y(34,-14,2
 # Valve and actuator bearing bores. Holes do not stop in the flanges.
 save('butterfly',X(184,-52,52).fuse(Y(57,156,251)).cut(X(150,-54,54),Y(23,-155,260)))
 shell=Y(178,-22,22).fuse(cq.Solid.makeCone(178,129,116,(0,22,0),(0,1,0)),cq.Solid.makeCone(178,129,116,(0,-22,0),(0,-1,0))).rotate((0,0,0),(0,0,1),90).fuse(X(129,-166,166),Y(72,136,251),Y(64,-228,-134),X(196,-126,-98)).clean()
-save('ball',shell.cut(X(139,-97,97),X(76,-186,186),X(114,-117,117),Y(27,123,270)))
+# Side-entry body: the closure takes the left end with a spigot, the ball leaves through a bore of 139.
+full=shell.fuse(X(159,-200.5,-160),X(159,160,200.5)).cut(X(139,-97,97),X(76,-210,210),X(114,-117,117),Y(27,123,270))
+save('ball',full.intersect(box(-112,300,-300,300,300)).cut(X(139,-113,-96)))
+save('ballCap',full.intersect(box(-300,-112,-300,300,300)).fuse(X(139,-112,-97).cut(X(114,-113,-96))))
 save('rack',X(140,-300,300).fuse(box(-130,130,110,157,75),box(-130,130,-157,-110,75),Y(20,-160,-120,-140)).clean().cut(X(122,-310,310),Y(24,-174,174),Y(10,-172,-105,-140)))
 save('yoke',rounded(204,182,192,22).cut(rounded(170,148,160,14),Y(24,-110,110),X(23,-122,122)))
 save('diaphragm',Y(145,405,469).fuse(cq.Solid.makeCone(106,145,34,(0,371,0),(0,1,0)),X(19,116,161,426)).cut(Y(137,409,480),cq.Solid.makeCone(101,137,28,(0,381,0),(0,1,0)),Y(12,357,396),X(10,110,175,426)))
@@ -145,16 +149,16 @@ save('probe',probe)
 for key,L,neck,r,f,F in [('globePipe',314,128,41,153,89),('discPipe',465,52,150,77,215)]:
     blank=X(r+9,neck,L-18).fuse(X(r+14,L-18,L),X(F,neck,f-1),X(F-12,f-1,f+1),X(F,f+1,f+25))
     save(key,blank.cut(X(r,neck-6,L+5)))
-save('ballTail',X(84,166,620).fuse(X(159,166,200.5),X(108,200.5,203.5),X(159,203.5,238),X(96,238,272)).cut(X(76,163,625)))
-save('bonnet',Y(75,82,100).fuse(Y(68,100,101),Y(75,101,119),Y(43,119,160)).cut(Y(38,74,101),Y(12,99,172)))
+save('ballTail',X(84,206,620).fuse(X(108,200.5,203.5),X(159,203.5,238),X(96,238,272)).cut(X(76,163,625)))
+save('bonnet',Y(68,100,101).fuse(Y(75,101,119),Y(43,119,160)).cut(Y(38,74,101),Y(12,99,172)))
 # Signal connection and bypass Tee with both legs open in the plane of section.
 save('bypass',Y(8,82,116).fuse(X(3.5,0,85,106),Y(3.5,11,109.5,85),X(8.6,67,121,11)).cut(
     Y(5,79,119),X(2,-1,87,106),Y(2,8,107,85),X(6,66,125,11)))
 # ASD enclosure: cable entries left, SUP and OUT to the gauge block right, vent below, Auto/Manual screw above.
 def rim():
-    posts=[cq.Solid.makeCylinder(7,78,(x,y,-39),(0,0,1)) for x in (-90,90) for y in (-51,51)]
-    m=rounded(200,121,78,9).cut(rounded(187,108,124,6)).fuse(*[c.intersect(rounded(200,121,78,9)) for c in posts]).clean()
-    return m.cut(Y(7,-66,-48,20),Y(4.2,48,66,52),*[X(9,-110,-84,k) for k in (-22,22)],*[X(8.2,84,110,k) for k in (-33,-13)])
+    # Проём со срезанными углами: в углах литья остаётся место под винты крышки.
+    hole=cq.Workplane('XY').box(186,101.6,124).edges('|Z').chamfer(14.1).edges('|Z').fillet(1.6).val()
+    return rounded(198,112.8,78,5).cut(hole,Y(7,-66,-48,20),Y(4.2,48,66,52),*[X(10.6,-110,-84,k) for k in (-22,22)],*[X(8.2,84,110,k) for k in (-33,-13)])
 save('asdRim',rim)
 def asdBlock():
     m=slab(102,126,-49,49,15,5,'|X').fuse(*[X(12,112,140,k) for k in (32,0,-33)]).clean()
