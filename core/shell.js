@@ -78,11 +78,14 @@ document.addEventListener('DOMContentLoaded',()=>{
 // Строка миниатюр длиннее экрана: отмечаем сторону, где есть ещё кнопки, и держим выбранный режим на виду.
 document.addEventListener('DOMContentLoaded',()=>{
  for(const r of document.querySelectorAll('.modeRail')){
+  // Телефон: подписи слегка ужимаются под ширину экрана и системного шрифта, чтобы весь ряд был виден. Не хватило — ряд прокручивается.
+  const fit=()=>{r.style.removeProperty('--fit');if(innerWidth>=600||!r.clientWidth)return;
+   for(let k=.97,low=innerWidth>345?.86:.8;k>=low&&r.scrollWidth>r.clientWidth+1;k-=.03)r.style.setProperty('--fit',k.toFixed(2))};
   const mark=()=>{const end=r.scrollWidth-r.clientWidth,v=((r.scrollLeft>2?'l ':'')+(end-r.scrollLeft>2?'r':'')).trim();if(v)r.dataset.more=v;else delete r.dataset.more};
   r.addEventListener('scroll',mark,{passive:true});
-  if(window.ResizeObserver)new ResizeObserver(mark).observe(r);
+  if(window.ResizeObserver)new ResizeObserver(()=>{fit();mark()}).observe(r);
   new MutationObserver(mark).observe(r,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
   r.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=r.getBoundingClientRect(),c=b.getBoundingClientRect(),d=c.left<a.left+30?c.left-a.left-30:c.right>a.right-30?c.right-a.right+30:0;if(d)r.scrollBy({left:d,behavior:'smooth'})});
-  mark();
+  fit();mark();
  }
 });

@@ -384,13 +384,14 @@ def switchbox(page,item):
         page.click('#settingsDrawer summary')
     keys=page.locator('#fault option').evaluate_all("x=>x.map(o=>o.value).filter(v=>v!='ok'&&v!='hidden')")
     assert len(keys)==6
+    good={'camC':24,'camO':66,'gap':2} if unit=='lsb3060' else {'camC':5,'camO':85,'gap':2}
     for k in keys:
         page.click('#reset')
         page.select_option('#fault',k)
         page.click('#power')
         page.click('#cover')
         if k in ('camC','camO','gap'):
-            page.evaluate("([k,v])=>{const d=document.getElementById(k);d.value=v;d.dispatchEvent(new Event('input'));d.dispatchEvent(new Event('change'))}",[k,{'camC':5,'camO':85,'gap':2}[k]])
+            page.evaluate("([k,v])=>{const d=document.getElementById(k);d.value=v;d.dispatchEvent(new Event('input'));d.dispatchEvent(new Event('change'))}",[k,good[k]])
         else:
             page.click(f'[data-fix="{k}"]')
         assert page.input_value('#fault')=='ok',(unit,k)
@@ -405,7 +406,7 @@ def switchbox(page,item):
         if page.locator(f'[data-fix="{k}"]').count():
             page.click(f'[data-fix="{k}"]')
         else:
-            page.evaluate("([k,v])=>{const d=document.getElementById(k);d.value=v;d.dispatchEvent(new Event('input'));d.dispatchEvent(new Event('change'))}",[k,{'camC':5,'camO':85,'gap':2}[k]])
+            page.evaluate("([k,v])=>{const d=document.getElementById(k);d.value=v;d.dispatchEvent(new Event('input'));d.dispatchEvent(new Event('change'))}",[k,good[k]])
     assert page.inner_text('#task')=='Неисправность устранена'
     widths(page,unit)
     print('✓ БКВ',unit,flush=True)
