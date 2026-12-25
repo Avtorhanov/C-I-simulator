@@ -5,6 +5,10 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,4 +24,6 @@ jobs:
           pip install playwright
           python -m playwright install --with-deps chromium
       - name: E2E на профиле телефона (CPU×6)
+        env:
+          E2E_PART: ${{ matrix.part }}/4
         run: npm run e2e

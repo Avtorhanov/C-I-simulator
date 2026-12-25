@@ -1066,7 +1066,8 @@ class Order:
             assert self.page.evaluate('document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll("#n-arm.on .aBody,#n-sheet,#n-bar")].every(e=>e.scrollWidth<=e.clientWidth)'),('naryad',w,self.state('layers'))
     def finish(self,remarks):
         page=self.page
-        page.wait_for_selector('#n-hand',timeout=180000)
+        # Время модели идёт по кадрам: на медленной машине без видеокарты ремонт длится минуты.
+        page.wait_for_selector('#n-hand',timeout=600000)
         page.click('#n-hand')
         page.wait_for_selector('.nStamp')
         assert 'Неисправность устранена' in page.inner_text('.nVerdict')
