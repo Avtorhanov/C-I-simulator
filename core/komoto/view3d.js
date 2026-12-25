@@ -1320,7 +1320,10 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     const name=n=>/^(Крышка|Винты кр|Винты кол|Колпак|Уплотнение|Вал крышки)/.test(n)?'Крышка БКВ':/^Диск/.test(n)?'Индикатор БКВ':n==='Вал привода'?'Муфта с прорезью':/^(Вал|Кулачок)/.test(n)?'Кулачковый вал БКВ':/датчика? \d$|^Датчик/.test(n)?'Датчики NAMUR':'Корпус БКВ';
     for(const q of u.parts){tag(q.obj,name(q.name));if(!/^(Клеммник|Провода|Винты крышки)/.test(q.name))bake(q.obj);at[q.name]=q}
     at['Шильд'].obj.userData.section=cut=>{at['Шильд'].obj.visible=!cut};
-    const set=[3,87,83],bodies=[1,2,3].map(k=>{const l=[];at['Датчик '+k].obj.traverse(m=>{if(m.isMesh)l.push([m,m.material])});return l});
+    // Флажки «Закрыто» и «Открыто» в крайних положениях стоят по оси датчика. Сигналы считает esd-model.js по углу вала.
+    // Сбитый кулачок «Открыто» показан сильнее, чем сдвиг в модели: флажок уходит от торца датчика.
+    const {camC,camO,camP}=SwitchBox.SET.lsb3060,set=[camC,camO,camP],angle=(q,deg,shift)=>-(deg-(q.cam==null?0:set[q.cam]+(q.cam===1?shift*4:0)))*pi/180;
+    const bodies=[1,2,3].map(k=>{const l=[];at['Датчик '+k].obj.traverse(m=>{if(m.isMesh)l.push([m,m.material])});return l});
     // Крышка уходит вверх, затем в сторону: детали не проходят сквозь корпус.
     const S=v=>{v=clamp01(v);return v*v*(3-2*v)},way=(m,e)=>Math.abs(m[1])>25&&m[0]?[m[0]*S((e-.4)/.6),m[1]*S(e/.55),m[2]*S((e-.4)/.6)]:m.map(v=>v*e);
     let broken='';
@@ -1331,11 +1334,11 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     const steps=(lay,id='bkv.')=>[
       {id:id+'screws',name:'Винты крышки БКВ',objs:bolts,kind:'screw',axis:[0,1,0],turns:7,out:26,away:bolts.map((b,i)=>[lay.screws[0]+i*16-b.position.x+bolts[0].position.x,lay.screws[1],lay.screws[2]-b.position.z+bolts[0].position.z]),needs:[],text:'Отверните четыре винта крышки БКВ шестигранным ключом.'},
       {id:id+'lid',name:'Крышка БКВ',objs:lids,kind:'lift',move:[0,75,0],away:lay.lid,needs:[id+'screws'],text:'Поднимите крышку БКВ вертикально: вместе с ней выходит верхний вал с индикатором.'}];
-    return {u,at,set,steps,update(st){
+    return {u,at,angle,steps,update(st){
       const deg=st.theta*180/pi,e=st.apart||0;
       for(const q of u.parts){
         const d=way(q.move,e);q.obj.position.set(q.home[0]+d[0],q.home[1]+d[1],q.home[2]+d[2]);
-        if(q.spin)q.obj.rotation.y=-(deg-(q.cam==null?0:set[q.cam]+st.shift*180/pi))*pi/180;
+        if(q.spin)q.obj.rotation.y=angle(q,deg,st.shift*180/pi);
       }
       const key=st.sensors.map(x=>+!!x.fault).join('');
       if(key!==broken){broken=key;bodies.forEach((l,i)=>{for(const [m,was] of l)m.material=st.sensors[i].fault?noCut(red):was})}

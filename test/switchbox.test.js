@@ -22,12 +22,12 @@ test('Ход 90° занимает 3 с, результат не зависит 
 });
 test('Каждый отказ виден снаружи и устраняется ремонтом', () => {
   for (const id of ['by2m11', 'lsb3060']) for (const key of Object.keys(B.FAULTS[id])) {
-    const seen = s => [0, 20, 70, 90].map(a => { const o = go(s, a); return [o.state, o.disc, ...o.ch.map(c => c.fault || c.signal)].join(); }).join('|');
+    const seen = s => [0, 20, 40, 50, 70, 90].map(a => { const o = go(s, a); return [o.state, o.disc, ...o.ch.map(c => c.fault || c.signal)].join(); }).join('|');
     const s = B.init(id), good = seen(s);
     go(s, 0); B.fault(s, key); assert(!B.healthy(s), id + key); assert.notEqual(seen(s), good, id + ' ' + key);
     if (key !== 'coupling') assert(B.repair(s, 'wire')); // крышка закрыта
     assert.equal(B.power(s, false), ''); assert.equal(B.cover(s, true), '');
-    if (key.startsWith('cam')) B.tune(s, key, key === 'camC' ? 5 : 85); else if (key === 'gap') B.tune(s, 'gap', 2); else assert.equal(B.repair(s, key), '');
+    if (key.startsWith('cam')) B.tune(s, key, B.SET[id][key]); else if (key === 'gap') B.tune(s, 'gap', 2); else assert.equal(B.repair(s, key), '');
     assert(B.healthy(s), id + key); B.cover(s, false); B.power(s, true); assert.equal(seen(s), good, id + ' ' + key);
   }
 });
@@ -44,4 +44,11 @@ test('Блокировка: питание и крышка', () => {
 test('LSB-3060 · металл против датчика ровно тогда, когда флажок рядом', () => {
   const s = B.init('lsb3060'), { base, lobe } = B.CAM.lsb3060;
   for (let a = 0; a <= 90; a++) { s.target = a; B.step(s, 4000); B.observe(s).ch.forEach((c, k) => { const r = B.radius(s, k); if (r >= lobe - 0.5) assert(c.metal, a + '° ' + k); if (r <= base + 0.5) assert(!c.metal, a + '° ' + k); }); }
+});
+test('LSB-3060 · в крайнем положении середина флажка напротив торца датчика', () => {
+  for (const [k, a] of [[0, 0], [1, 90]]) {
+    const s = B.init('lsb3060'); let near = 0, sum = 0;
+    for (let d = -180; d < 180; d += 0.25) if (B.radius(s, k, a + d) > 9) { near++; sum += d; }
+    assert(Math.abs(sum / near) < 0.3, k + ' ' + sum / near); assert(near / 4 > 40 && near / 4 < 55);
+  }
 });

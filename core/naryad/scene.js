@@ -190,7 +190,7 @@ function create(canvas,{onPick,onReady}={}){
   const deg=a*90,shift=view?.cfg?.bkv?.camShiftDeg||0;
   for(const q of spin){
    if(q.spin==='disc'){if(tracks.bkv.u>1.02){frozen??=deg;q.obj.rotation.y=-frozen*PI/180;continue}frozen=null}
-   q.obj.rotation.y=-(deg-(q.cam==null?0:box3.set[q.cam]+shift))*PI/180;
+   q.obj.rotation.y=box3.angle(q,deg,shift);
   }
  }
 

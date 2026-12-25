@@ -91,7 +91,7 @@ body:not(.big) #quick .quickHide{display:none!important}
 /* Строка прокручивается: край затухает там, где есть продолжение (core/shell.js) */
 .modeRail[data-more]{-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--ml,0px),#000 calc(100% - var(--mr,0px)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--ml,0px),#000 calc(100% - var(--mr,0px)),transparent)}
 .modeRail[data-more~=l]{--ml:26px}.modeRail[data-more~=r]{--mr:26px}
-:is(#scene,#studio,#left) .modeRail button,#quick .quickHide{flex:1 0 auto;min-width:35px;width:auto;min-height:44px;height:44px;margin:0;padding:3px 1.5px 2px;display:grid;justify-items:center;align-content:center;gap:2px;border:0;border-radius:9px;background:none;color:var(--muted);font:600 9px/1.1 var(--f-ui);letter-spacing:-.02em;white-space:nowrap}
+:is(#scene,#studio,#left) .modeRail button,#quick .quickHide{flex:1 0 auto;min-width:35px;width:auto;min-height:44px;height:44px;margin:0;padding:3px 1.5px 2px;display:grid;justify-items:center;align-content:center;gap:2px;border:0;border-radius:9px;background:none;color:var(--muted);font:600 calc(9px*var(--fit,1))/1.1 var(--f-ui);letter-spacing:-.02em;white-space:nowrap}
 :is(.modeRail,#quick) svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 :is(#scene,#studio,#left) .modeRail button[aria-pressed=true]{color:var(--accent);background:var(--tint);box-shadow:inset 0 0 0 1px var(--edge)}
 .modeRail button:disabled{opacity:.35}
@@ -149,8 +149,8 @@ body.wide :is(header.shell,#side,#right){visibility:hidden}
 .big .partPick{bottom:10px}
 .big .full>#meter{padding-bottom:6px}
 .big .full #minimal button:is(#decrease,#increase):is([aria-label="Уменьшить"],[aria-label="Увеличить"]){font-size:23px}
-@media(max-width:380px){:is(#scene,#studio,#left) .modeRail button{min-width:32px;font-size:8.5px;letter-spacing:-.03em}.modeRail{gap:1px}}
-@media(max-width:345px){:is(#scene,#studio,#left) .modeRail button{min-width:29px;font-size:7.6px;padding-inline:1px}#quick .quickHide{flex-basis:28px}}
+@media(max-width:380px){:is(#scene,#studio,#left) .modeRail button{min-width:30px;font-size:calc(8.5px*var(--fit,1));letter-spacing:-.03em}.modeRail{gap:1px}}
+@media(max-width:345px){:is(#scene,#studio,#left) .modeRail button{min-width:27px;font-size:calc(7.6px*var(--fit,1));padding-inline:1px}#quick .quickHide{flex-basis:28px}}
 /* Калибраторы: схема, разбор и журнал в том же виде, что и строка миниатюр */
 #bottom>:is(#scheme,#notes,#journal){display:grid;justify-items:center;align-content:center;gap:3px;min-height:48px;padding:3px;background:none;border:1px solid transparent;color:var(--muted);font:600 11px/1.1 var(--f-ui)}
 #bottom>button::before{content:"";width:21px;height:21px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}

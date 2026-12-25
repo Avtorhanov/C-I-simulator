@@ -1,34 +1,37 @@
 // Блоки концевых выключателей: вал, кулачки, датчики. Шаг 1 мс, без DOM.
 //   by2m11  — 2 × SPDT, сухой контакт. Клеммы: 1 НЗ, 2 общий, 3 НО — «Закрыто»; 4 НЗ, 5 общий, 6 НО — «Открыто» (РЭ I.BY.25.1, разд. 10).
 //   lsb3060 — 2 × NJ4-12GK-SN, NAMUR НЗ, 8,2 В: металла нет ≥ 3 мА, металл ближе 3,24 мм ≤ 1 мА (паспорт датчика).
-// Условно: форма кулачка, углы срабатывания 5° и 85°, время хода 3 с, вид кривой ток — зазор между паспортными точками.
+// У LSB середина флажка стоит напротив торца датчика в крайнем положении, поэтому угол срабатывания — половина дуги флажка.
+// Условно: форма кулачка, углы срабатывания (BY 5° и 85°, LSB 24° и 66°), время хода 3 с, вид кривой ток — зазор между паспортными точками.
 (root => {
   const STEP = 1, RATE = 90 / 3000; // 90° за 3 с
-  const RAMP = 6, LOBE = 60;
+  const RAMP = 6;
   // Радиусы кулачка, мм. У LSB выступ — стальной флажок, мишень индуктивного датчика; вне флажка ближайший металл — вал, обод пластиковый.
-  const CAM = { by2m11: { base: 11, lobe: 15 }, lsb3060: { base: 4.75, lobe: 10.5 } };
+  const CAM = { by2m11: { base: 11, lobe: 15, far: 60 }, lsb3060: { base: 4.75, lobe: 10.5, far: 45 } };
   const GAP = 2, SAFE = 3.24, ON = 1.2, OFF = 2.1; // зазор исправного датчика; пороги NAMUR
   const PRESS = 13.4, FREE = 12.6;                 // срабатывание и отпускание рычага по радиусу кулачка
   const FAULTS = {
     by2m11: { camC: 'Сбит кулачок «Закрыто»', camO: 'Сбит кулачок «Открыто»', wire: 'Обрыв провода «Закрыто»', sw: 'Неисправен выключатель «Открыто»', disc: 'Диск индикатора не сел на вал', coupling: 'Вал БКВ не связан с приводом' },
     lsb3060: { camC: 'Сбит кулачок «Закрыто»', camO: 'Сбит кулачок «Открыто»', wire: 'Обрыв цепи датчика 1', short: 'Замыкание цепи датчика 2', gap: 'Большой зазор датчика 2', coupling: 'Вал БКВ не связан с приводом' },
   };
-  const SET = { camC: 5, camO: 85, camP: 83 };
+  // Настройка и допуск. Для LSB: (far + RAMP / 2) / 2 = 24° — флажок по оси датчика.
+  const SET = { by2m11: { camC: 5, camO: 85, camP: 83 }, lsb3060: { camC: 24, camO: 66, camP: 83 } };
+  const GOOD = { by2m11: [3, 12], lsb3060: [19, 29] }, LOST = { by2m11: 28, lsb3060: 44 };
   const smooth = u => (u = Math.max(0, Math.min(1, u)), u * u * (3 - 2 * u));
   const wrap = a => ((a + 180) % 360 + 360) % 360 - 180;
 
   function init(id) {
     if (!CAM[id]) id = 'by2m11';
     return { id, time: 0, angle: 0, target: 0, shaft: 0, disc: 0, paused: false, power: true, open: false,
-      camC: SET.camC, camO: SET.camO, camP: SET.camP, gap: GAP,
+      ...SET[id], gap: GAP,
       bad: { wire: false, sw: false, short: false, disc: false, coupling: false },
       hold: [true, false], trace: [], hunt: false, solved: false };
   }
   // Радиус кулачка напротив датчика при угле вала a. Середина ската — ровно на угле настройки.
   // k = 2 — третий датчик, он есть только в исполнении комплекса 31-XZV-700: по этой функции body.js строит его флажок.
   function radius(s, k, a = s.shaft) {
-    const { base, lobe } = CAM[s.id], set = k === 0 ? s.camC : k === 1 ? s.camO : s.camP;
-    const u = wrap(k === 1 ? a - set : set - a), far = k === 2 ? 110 : LOBE; // u > 0: выступ напротив датчика
+    const { base, lobe, far: arc } = CAM[s.id], set = k === 0 ? s.camC : k === 1 ? s.camO : s.camP;
+    const u = wrap(k === 1 ? a - set : set - a), far = k === 2 ? 110 : arc; // u > 0: выступ напротив датчика
     return base + (lobe - base) * smooth((u + RAMP / 2) / RAMP) * (1 - smooth((u - far) / RAMP));
   }
   const gapOf = (s, k) => CAM.lsb3060.lobe + (k === 1 ? s.gap : GAP) - radius(s, k);
@@ -75,16 +78,16 @@
   }
   function fault(s, key) {
     clear(s);
-    if (key === 'camC') s.camC = 28; else if (key === 'camO') s.camO = 62; else if (key === 'gap') s.gap = 5.5; else if (key in s.bad) s.bad[key] = true;
+    if (key === 'camC') s.camC = LOST[s.id]; else if (key === 'camO') s.camO = 90 - LOST[s.id]; else if (key === 'gap') s.gap = 5.5; else if (key in s.bad) s.bad[key] = true;
     if (key === 'coupling' || key === 'disc') { s.shaft = key === 'coupling' ? 40 : s.shaft; s.disc = key === 'coupling' ? 40 : 40; }
     sense(s);
     return s;
   }
   // Сбитый кулачок «Закрыто» отпускает датчик слишком поздно, «Открыто» — включает слишком рано.
-  const camGood = s => s.camC >= 3 && s.camC <= 12 && s.camO >= 78 && s.camO <= 87;
+  const camGood = s => { const [a, b] = GOOD[s.id]; return s.camC >= a && s.camC <= b && s.camO >= 90 - b && s.camO <= 90 - a; };
   const healthy = s => camGood(s) && s.gap >= 1 && s.gap <= SAFE && !Object.values(s.bad).some(Boolean);
   function clear(s) {
-    Object.assign(s, { camC: SET.camC, camO: SET.camO, gap: GAP });
+    Object.assign(s, { camC: SET[s.id].camC, camO: SET[s.id].camO, gap: GAP });
     for (const k in s.bad) s.bad[k] = false;
     s.shaft = s.disc = s.angle; sense(s);
   }
@@ -101,6 +104,6 @@
   function tune(s, key, v) { const no = access(s, key); if (no) return no; s[key] = v; sense(s); return ''; }
   function cover(s, on) { if (on && s.power) return 'Крышку открывают только при снятом питании.'; s.open = on; return ''; }
   function power(s, on) { if (on && s.open) return 'Сначала закройте крышку.'; s.power = on; return ''; }
-  const api = { init, step, observe, radius, current, curve, fault, healthy, repair, tune, cover, power, FAULTS, CAM, SAFE, GAP, RAMP, LOBE };
+  const api = { init, step, observe, radius, current, curve, fault, healthy, repair, tune, cover, power, FAULTS, CAM, SET, SAFE, GAP, RAMP };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.SwitchBox = api;
 })(typeof window === 'object' ? window : globalThis);
