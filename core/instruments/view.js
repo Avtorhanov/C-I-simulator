@@ -44,7 +44,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  glass=M.glass({transmission:0,opacity:.10,depthWrite:false}),ghost=new T.MeshStandardMaterial({color:0x70b6d2,transparent:true,opacity:.135,depthWrite:false,roughness:.35});
  const faultMat=new T.MeshBasicMaterial({color:0xff4732});
  const fixed=m=>{const x=m.clone();x.clippingPlanes=null;x.side=T.FrontSide;return x};
- const hot=fixed(gold),cold=fixed(cool),board=fixed(green),copper=fixed(brass),hotW=fixed(gold),coldW=fixed(cool),core=fixed(metal),voidMat=fixed(black);
+ const hot=fixed(gold),cold=fixed(cool),board=fixed(green),copper=fixed(brass),hotW=fixed(gold),coldW=fixed(cool),core=fixed(metal);
  const tracer=new T.MeshBasicMaterial({color:0x49eccc});
  const liquid=new T.MeshStandardMaterial({color:0x0dcdb4,transparent:true,opacity:.55});
  const root=new T.Group();root.scale.setScalar(.001);scene.add(root);

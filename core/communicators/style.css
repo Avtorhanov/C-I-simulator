@@ -1035,9 +1035,6 @@ body.fold #mini {
     width: 31px;
     height: 32px;
   }
-  .tools #reset3d {
-    grid-column: 2;
-  }
   .dials {
     padding: 1px 3px;
   }
@@ -1149,9 +1146,6 @@ body.big #big {
     width: 33px;
     height: 33px;
   }
-  .tools #reset3d {
-    grid-column: 2;
-  }
 }
 /* Общие правила страниц не меняют экран прибора и его полноэкранный вид */
 body.big {
@@ -1211,9 +1205,6 @@ body.big :is(header, #nav) {
   }
   .tools {
     gap: 4px;
-  }
-  #reset3d {
-    grid-column: 2;
   }
   .dial strong {
     font-size: 20px;

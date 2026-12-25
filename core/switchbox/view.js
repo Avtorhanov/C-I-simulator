@@ -1,6 +1,6 @@
 // 3D-стенд блоков концевых выключателей: режимы, камера, выноски. Геометрия — body.js.
 function switchboxView(canvas){
- const T=THREE,{studioEnvironment,section}=MachineKit,pi=Math.PI,rad=pi/180,v0=[0,0,0];
+ const T=THREE,{studioEnvironment,section}=MachineKit,pi=Math.PI,rad=pi/180;
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
  renderer.localClippingEnabled=true;renderer.toneMapping=T.ACESFilmicToneMapping;
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(29,1,.005,6);

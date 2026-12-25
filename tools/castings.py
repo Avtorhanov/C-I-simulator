@@ -133,11 +133,7 @@ save('pilotCover',Y(29,23,43).cut(Y(24,16,38),X(3,-34,-13,32)))
 # Vent window in the sliding stem. It remains inside the middle gallery throughout the stroke.
 save('pilotStem',Y(5.9,-11.5,15.5).cut(Y(3.3,-14,17),box(0,8,-4.5,8.5,2.8)))
 # Sensor mounting bores. Eccentric orifice taps end in the tube, not at its exterior.
-save('cdTube',X(50,39,255).cut(X(45,36,264),Y(5,39,54,126)))
 save('tank',Y(105,-58,223).cut(Y(102,-61,230),X(26,82,116,-20),X(4,90,116,197)))
-save('annubarPipe',X(65,-282.5,282.5).cut(X(60,-284,284),Y(15,48,75)))
-for key,l,r,R,t in [('holderC',15,50,68,8),('holderP',19,12.7,32,11)]:
-    save(key,X(R,-l,l).cut(X(r,-l-2,l+2),Y(2.6,r-4,R+6,t),Y(2.6,r-4,R+6,-t)))
 # Actual hollow take-off probe with a pair of passages and five sampling levels.
 probe=box(-9,-3,-60,60,11.5).fuse(box(-3,12,-60,60,3)).clean()
 for x,sg in [(-5.8,-1),(5,1)]:

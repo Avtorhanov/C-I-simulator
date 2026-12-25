@@ -493,7 +493,6 @@
       setMode(m) { if (m === 'auto' && !s.cal) m = 'nocal'; s.mode = m; s.init = null; return api; },
       setManual(u) { s.man = clamp(u, -1, 1); return api; },
       startInit,
-      recalibrateFromGeometry() { s.cal = geomCal(); if (s.mode === 'nocal') s.mode = 'auto'; return api; },
       step, run, snapshot,
       get state() { return snapshot(); }
     };

@@ -420,7 +420,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
       const Y=491;
       casting(head,'yoke',blue,0,Y);
       cylinder(head,blue,107,21,0,410,0,'y',31,true);
-      const barrel=group(head),lid=group(head),ties=bolts(barrel,115,8,5,290,-255,Y,'x');tag(barrel,'Гильза цилиндра',lid,'Торцевая крышка цилиндра');
+      const barrel=group(head),lid=group(head);bolts(barrel,115,8,5,290,-255,Y,'x');tag(barrel,'Гильза цилиндра',lid,'Торцевая крышка цилиндра');
       cylinder(barrel,blue,108,270,-255,Y,0,'x',99,true);
       cylinder(lid,blue,124,19,-399.5,Y,0,'x',11,true);cylinder(head,blue,124,19,-111.5,Y,0,'x',23,true);
       const lidNuts=bolts(head,115,8,10,14,-415.5,Y,'x');bolts(head,115,8,10,14,-95.5,Y,'x');

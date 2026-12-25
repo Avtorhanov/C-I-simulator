@@ -2,7 +2,7 @@
    Правила: выбранный режим — сплошная заливка; включаемый слой (подписи, замедление) — контур;
    служебные кнопки — иконки из одного набора; показания — моноширинные цифры. */
 :root{
- --r-card:14px;--r-btn:10px;--tap:44px;
+ --r-card:14px;--r-btn:10px;
  --accent:var(--fluid);--on-accent:var(--bg);
  --tint:color-mix(in srgb,var(--accent) 12%,var(--panel));
  --edge:color-mix(in srgb,var(--accent) 60%,var(--line));

@@ -14,7 +14,6 @@
 @keyframes ciRise{from{opacity:0;transform:translateY(9px)}}
 @keyframes ciFade{from{opacity:0}}
 @keyframes ciPop{from{opacity:0;transform:scale(.9)}}
-@keyframes ciUp{from{opacity:0;transform:translateY(40px)}}
 .cards nav:not([hidden]) .unit,.cards .empty{animation:ciRise .32s var(--ease) backwards}
 :where(#catTools,#query,#folderTools,#editHint,#noMatch,#hmi,#gasPanel,#journal ol,#tCheck,#tDone,#tMsg,#recName,#task,#cap,#finfo>*,#coach>*,#faultMsg,#detail,.modelPicker nav,#pc>*){animation:ciRise var(--mid) var(--ease) backwards}
 :where(#gl,#scheme,#kinetic,#diagram2d,#marks,#options,#modes,#parts,#chain,#minimal,.full){animation:ciFade .3s var(--ease) backwards}

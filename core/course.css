@@ -40,7 +40,7 @@ header:has(#bookBtn:not([hidden])) #info{grid-column:4}
 #lessonBar select{flex:1;min-width:0;min-height:42px;margin:0;width:auto}
 :is(#practice,#zeroPractice,#seqSel){display:none}
 label:has(#seqSel){display:none!important}
-.practice:not(.big) :is(#quick,#chartDrawer,#mountInfo,#strip){display:none!important}
+.practice:not(.big) :is(#quick,#mountInfo,#strip){display:none!important}
 /* Позиционер: урок над прибором, под ним — только то, чем пользуются в шагах */
 .panelMode.lesson:not(.big) :is(#quick,#jobs,aside){display:none!important}
 #lessonBar:has(#book)>.coachHead{position:absolute;right:8px;top:8px;z-index:1}

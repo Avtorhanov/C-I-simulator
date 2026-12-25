@@ -549,7 +549,7 @@ function SAMSON(){
   if(job==='init')c.sw='AIR TO CLOSE';
   if(job==='hart'){c.c46=5;E.H.offline=false}
  };
- const code=()=>list()[E.H.ci]||C[0],nr=n=>C.findIndex(z=>z[0]===n);
+ const code=()=>list()[E.H.ci]||C[0];
  const valOf=z=>E.cfg['c'+z[0]];
  function show(z,v){
   const n=z[0],c=E.cfg;

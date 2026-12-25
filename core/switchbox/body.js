@@ -17,7 +17,7 @@ function switchboxBody(parent,id,{dir=1,bracket=true,second=false,sensors=2,scal
  const whole=m=>{m.clippingPlanes=null;m.side=T.FrontSide;return m};
  const steel=M.stainless({roughness:.42,cap:0xb9c6cf}),rubber=M.satin({color:0xb8321f,cap:0xd2503a}),black=M.plastic({color:0x15191e,cap:0x4a5866}),hose=M.rubber({cap:0x3b4650}),
   glass=M.glass({transmission:0,color:0xdcecf5,opacity:.17,depthWrite:false,roughness:.08}),
-  inSteel=whole(M.aluminium({color:[.74,.76,.78],roughness:.46})),inBlack=whole(M.plastic({color:0x171b20})),inGrey=whole(M.steelDark({})),inRed=whole(M.satin({color:0xc4261d})),inYellow=whole(M.satin({color:0xe9a912})),inBlue=whole(M.satin({color:0x2c55b8})),inRubber=whole(M.satin({color:0xb8321f})),inWhite=whole(M.satin({color:0xf0efe9})),grey=whole(M.aluminium({roughness:.5}));
+  inSteel=whole(M.aluminium({color:[.74,.76,.78],roughness:.46})),inBlack=whole(M.plastic({color:0x171b20})),inGrey=whole(M.steelDark({})),inRed=whole(M.satin({color:0xc4261d})),inYellow=whole(M.satin({color:0xe9a912})),inRubber=whole(M.satin({color:0xb8321f})),inWhite=whole(M.satin({color:0xf0efe9})),grey=whole(M.aluminium({roughness:.5}));
  // Детали из конструктора плат без текстолита: клеммник и провода.
  function loose(fill){const b=MachineKit.board({w:1,h:1,px:1,traces:0});fill(b);const g=b.build(),p=g.children[0];g.remove(p);p.geometry.dispose();return g}
  // Плоский контур в плане (x, z), выдавленный вверх от y0 на высоту h.

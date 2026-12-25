@@ -8,7 +8,6 @@ const GasLessons=(()=>{
  const G=typeof Gas==='object'?Gas:require('./model');
  const S=typeof GasSignals==='object'?GasSignals:require('./signals');
  const did=(s,k,f=()=>true)=>s.h.log.some(e=>e.k===k&&f(e));
- const saved=(s,n,v)=>did(s,'save',e=>e.n===n&&e.v===v);
  const res=(s,i=0)=>G.observe(s).results[i];
  const main=s=>s.h.view==='main'&&!s.h.svc;
  const inside=(s,...names)=>names.every(n=>s.h.stack.some(x=>x.name===n));

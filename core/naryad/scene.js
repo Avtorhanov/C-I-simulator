@@ -195,7 +195,7 @@ function create(canvas,{onPick,onReady}={}){
  for(const id of SOV)for(const b of sov[id].b.bolts7)K.bake(b);
  for(const g of [B.base,B.drive,B.capL,B.capR])K.bake(g);
  K.live(B.capL);K.live(B.capR);K.bake(B.head);K.bake(B.top);K.live(B.panel);K.bake(B.extern);B.panel.userData.live=false;K.bake(B.panel);
- const LSB=B.lsbG;let frozen=null;
+ let frozen=null;
  function mechanism(a){
   const th=a*PI/2;B.shaft.rotation.y=B.coupling.rotation.y=-th;B.linkage(th);
   const deg=a*90,shift=view?.cfg?.bkv?.camShiftDeg||0;
@@ -462,7 +462,7 @@ function create(canvas,{onPick,onReady}={}){
  // Вокруг пальца рисуется маленький кадр, где цвет — номер детали: видно всё, что попало под палец, за один проход.
  const ray=new T.Raycaster(),R=22,PAD=2*R+1,patch=new T.WebGLRenderTarget(PAD,PAD),pixels=new Uint8Array(PAD*PAD*4),names=[null],paints=[null];
  const where=[[B.tapG,'air'],[B.frG,'fr'],[B.boG,'booster'],[sov.sovR.rig,'sovR'],[sov.sovP.rig,'sovP'],[sov.sovR.tray,'sovR'],[sov.sovP.tray,'sovP'],[B.lsbG,'bkv'],[B.posG,'pos'],[B.head,'act'],[B.capL,'act'],[B.capR,'act'],[B.top,'act'],[B.base,'valve'],[B.drive,'valve']];
- const under=(o,g)=>{for(;o;o=o.parent)if(o===g)return true;return false},seen=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
+ const under=(o,g)=>{for(;o;o=o.parent)if(o===g)return true;return false};
  function number(node,part){const key=node+'.'+part;let i=names.findIndex(n=>n&&n.key===key);if(i<0){i=names.push({key,node,part})-1;paints[i]=new T.MeshBasicMaterial({color:new T.Color().setRGB(i/255,0,1,T.LinearSRGBColorSpace),toneMapped:false,side:T.DoubleSide})}return i}
  function part(node,o){
   const A=sov[node];if(A){if(under(o,A.box)||under(o,A.lid))return 'head';return [A.cap,A.nut,A.tin,A.coils.old?.g,A.coils.fresh?.g,A.b.tube,A.b.vent,A.b.box].some(g=>g&&under(o,g))?'coil':'body'}

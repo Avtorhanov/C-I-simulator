@@ -66,7 +66,7 @@ lesson(4,'OUT','mA','Преобразовать Гц в мА',12,'Генерат
 lesson(4,'OUT','mA','Запись и график',12,'Вход ПЛК · AI',amp,'Запишите несколько точек выходного сигнала и посмотрите тренд на экране прибора.','Запись стенда хранит до 600 отсчётов с периодом 0,25 с. В журнале доступна выгрузка CSV.','curve')
 lesson(4,'OUT','mA','Найти обрыв петли',12,'Вход ПЛК · AI',amp,'Сравните заданный ток и сигнал на входе ПЛК при разрыве петли. Перед восстановлением цепи отключите выход.','При обрыве ток в нагрузке равен нулю даже при заданных 12 мА. После восстановления цепи должно вернуться 3 В на 250 Ом.','break')
 const categories=['Ток и питание','Напряжение','Сопротивление и температура','Частота и импульсы','Дополнительные режимы']
-let s,l,id,course=true,done=new Set,steps,logs=[],history=[],clock=0,alertText='',flash=0,pressed='',stamp=0
+let s,l,id,course=true,done=new Set,steps,logs=[],history=[],clock=0,alertText='',pressed='',stamp=0
 try{done=new Set(JSON.parse(localStorage.getItem('sg004.training.2')||'[]'))}catch{}
 const now=()=>steps[s.step], studying=()=>course&&!!now(), setting=()=>s.menu||'OUT'
 const valrange=[99.999,999.99,9999,200000]

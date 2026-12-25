@@ -103,7 +103,7 @@ function filter(kit,t){
 
 // ---------- 2D: тот же блок в условном разрезе. Каналы развёрнуты в одну плоскость.
 function scheme(c,s,r,k,id,t){
- const X=[146,254],INK=c.cam,out=[],live=s.input>0&&!s.paused,wall='var(--bg)',p=[r.h,r.l],stuck=i=>s.block[i]||s.fault===(i?'lp':'hp'),swap=s.fault==='swap',m=(i,x)=>i?400-x:x,A=i=>i?'end':'start';
+ const X=[146,254],INK=c.cam,out=[],live=s.input>0&&!s.paused,p=[r.h,r.l],stuck=i=>s.block[i]||s.fault===(i?'lp':'hp'),swap=s.fault==='swap',m=(i,x)=>i?400-x:x,A=i=>i?'end':'start';
  const run=d=>live?`<path data-tracer="" d="${d}" stroke="${c.f}" fill="none" stroke-linecap="round" stroke-width="2.4" stroke-dasharray="9 19" stroke-dashoffset="${c.dash}"/>`:'';
  const pipe=(d,color,w=8)=>`<path d="${d}" stroke="#1d2a31" stroke-width="${w+3}" fill="none" stroke-linejoin="round"/><path d="${d}" stroke="${color}" stroke-width="${w}" fill="none" stroke-linejoin="round"/>`;
  const say=(x,y,v,a='middle',f=c.ink,z=14)=>`<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" fill="${f}" stroke="none">${v}</text>`;

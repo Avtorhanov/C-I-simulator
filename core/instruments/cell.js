@@ -98,7 +98,7 @@ const RoseCell=(()=>{
   const boundary=curve(u=>[center(u,w),49+13*u]),face=u=>1.5+6.4*(1-u*u);
   for(let i=0;i<2;i++){
    const d=i*2-1,seal=s.k==='L'&&!i,c=seal?SEAL:unit?tint(s,r,i):i?LP:HP;
-   const pressure=i?r.l:r.h,vent=s.vent[i],stop=s.block[i];
+   const pressure=i?r.l:r.h,vent=s.vent[i];
    g.save();g.scale(d,1);
    // Вентиль в сечении: корпус, сальник, шпиндель с конусом на седле.
    function needle(y,seat,open){
