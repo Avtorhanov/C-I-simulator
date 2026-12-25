@@ -1403,30 +1403,33 @@ def viewer_tools(page,kind):
     wide=not page.is_visible('.viewBar [data-view="lock"]')
     if wide:
         page.click('#wide');page.wait_for_timeout(700);page.evaluate('MachineKit.viewer.clear()')
+    # Полный экран — тоже шаг: последнее «Назад» его сворачивает.
+    base=int(wide)
+    assert pose()['steps']==base
     level=page.get_attribute('.viewBar [data-view="light"]','data-level')
     tool('light')
     assert page.get_attribute('.viewBar [data-view="light"]','data-level')!=level and page.evaluate("localStorage.getItem('cis.light')")!=level
     tool('light');tool('light')
     tool('plus')
-    page.wait_for_function('MachineKit.viewer.grown>1.25&&MachineKit.viewer.steps.length===1')
+    page.wait_for_function('n=>MachineKit.viewer.grown>1.25&&MachineKit.viewer.steps.length===n',arg=base+1)
     tool('lock')
     a=pose()
     box=page.locator('canvas:visible').first.bounding_box()
     x,y=box['x']+box['width']*.6,box['y']+box['height']*.5
     page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+30,y+20,steps=4);page.mouse.up()
-    page.wait_for_function('MachineKit.viewer.steps.length===2')
+    page.wait_for_function('n=>MachineKit.viewer.steps.length===n',arg=base+2)
     b=pose()
     assert abs(a['az']-b['az'])<1e-9 and abs(a['el']-b['el'])<1e-9 and abs(a['x']-b['x'])+abs(a['z']-b['z'])>0
     tool('lock')
     tool('back');still()
     tool('back');still()
     c=pose()
-    assert c['steps']==0 and abs(c['grown']-1)<.02,(kind,c)
+    assert c['steps']==base and abs(c['grown']-1)<.02,(kind,c)
+    if wide:
+        tool('back');page.wait_for_function("!document.body.classList.contains('wide')")
     assert page.is_disabled('.viewBar [data-view="back"]')
     if was and was!='solid':
         page.click(f'#quick [data-q="{was}"]')
-    if wide:
-        page.click('#wide')
     page.evaluate('MachineKit.viewer.clear()')
     print('✓ Камера',kind,flush=True)
 
