@@ -11,7 +11,8 @@
 window.NaryadScene=(()=>{
 'use strict';
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),lerp=(a,b,k)=>a+(b-a)*k;
-const soft=u=>{u=clamp(u);return u*u*u*(u*(6*u-15)+10)},S=(t,a,b)=>soft((t-a)/(b-a));
+// Округление у самого конца даёт чуть больше 1, а getPointAt за концом кривой падает.
+const soft=u=>{u=clamp(u);return Math.min(1,u*u*u*(u*(6*u-15)+10))},S=(t,a,b)=>soft((t-a)/(b-a));
 const PI=Math.PI,SOV=['sovR','sovP'];
 
 function create(canvas,{onPick,onReady}={}){

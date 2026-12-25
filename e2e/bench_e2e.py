@@ -26,16 +26,16 @@ SECONDS={'naryad:coil':300,'naryad:hart':160,'3051CD':121,'trex':120,'5300':112,
 UNITS = ['komoto-lv','komoto-xzv','esd-ball-rp']
 
 # Видеокарты в тестовом браузере нет: кадр 3D рисует процессор, 50–150 мс, и всё остальное ждёт его.
-# Проверки пиксели экрана не читают, поэтому на экран рисуем кадр раз в секунду. Расчёт, анимация и камера идут
+# Проверки пиксели экрана не читают, поэтому на экран рисуем не чаще раза в секунду и одного кадра из 30: на слабой машине кадр сам длится дольше секунды. Расчёт, анимация и камера идут
 # каждый кадр, рисование в текстуру (по нему наряд узнаёт деталь под пальцем) не трогаем. E2E_FRAMES=all — рисовать всё.
 SPARSE="""(()=>{
- const P=WebGL2RenderingContext.prototype,state=new WeakMap(),of=g=>{let s=state.get(g);if(!s)state.set(g,s={screen:true,frame:-1,draw:true,last:-1e9});return s};
+ const P=WebGL2RenderingContext.prototype,state=new WeakMap(),of=g=>{let s=state.get(g);if(!s)state.set(g,s={screen:true,frame:-1,draw:true,last:-1e9,skipped:1e9});return s};
  const bind=P.bindFramebuffer;
  P.bindFramebuffer=function(target,fb){if(target!==this.READ_FRAMEBUFFER)of(this).screen=!fb;return bind.call(this,target,fb)};
  const skip=g=>{
   const s=of(g);if(!s.screen)return false;
   const t=document.timeline.currentTime;
-  if(t!==s.frame){s.frame=t;s.draw=t-s.last>=1000;if(s.draw)s.last=t}
+  if(t!==s.frame){s.frame=t;s.draw=t-s.last>=1000&&s.skipped>=30;if(s.draw){s.last=t;s.skipped=0}else s.skipped++}
   return !s.draw};
  for(const name of ['clear','drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced','drawRangeElements']){
   const own=P[name];P[name]=function(...a){if(!skip(this))return own.apply(this,a)}}
@@ -1534,7 +1534,7 @@ def run(browser, url):
     page.set_default_timeout(90000)
     page.on('console',lambda v: print('Script warning', v.text[:160],flush=True) if v.type=='error' and not FALLBACK else None)
     errors = []
-    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.on('pageerror',lambda e:errors.append(e.stack or str(e)))
     page.goto(url+'units/index.json')
     page.evaluate("async()=>{await caches.open('other-app');await caches.open('ci-simulator:/:older')}")
     page.goto(url)

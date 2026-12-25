@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,5 +36,7 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: E2E на профиле телефона
         env:
-          E2E_PART: ${{ matrix.part }}/4
+          E2E_PART: ${{ matrix.part }}/6
+          # Больше двух браузеров машина CI не тянет: проверки мешают друг другу.
+          E2E_JOBS: 2
         run: npm run e2e

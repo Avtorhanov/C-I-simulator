@@ -6,7 +6,7 @@
     "kind": "job",
     "category": "Наряды",
     "path": "units/naryad/index.html",
-    "version": "0.37.1",
+    "version": "0.37.2",
     "status": "beta"
   },
   {
@@ -15,7 +15,7 @@
     "kind": "valve",
     "category": "Клапаны",
     "path": "units/lab/index.html#komoto-lv",
-    "version": "0.37.1",
+    "version": "0.37.2",
     "subtitle": "Мембранный привод · ход 30 мм",
     "status": "beta"
   },
@@ -25,7 +25,7 @@
     "kind": "valve",
     "category": "Клапаны",
     "path": "units/lab/index.html#komoto-xzv",
-    "version": "0.37.1",
+    "version": "0.37.2",
     "subtitle": "Поворот диска от 0 до 90°",
     "status": "beta"
   },
@@ -35,7 +35,7 @@
     "kind": "valve",
     "category": "Клапаны",
     "path": "units/lab/index.html#ball",
-    "version": "0.37.1",
+    "version": "0.37.2",
     "subtitle": "Шар с проходным отверстием · 6″",
     "status": "beta"
   },
@@ -45,7 +45,7 @@
     "kind": "pneumatic",
     "category": "Приводы",
     "path": "units/lab/index.html#fr",
-    "version": "0.37.1",
+    "version": "0.37.2",
     "subtitle": "FR21 / FR31 · фильтр, мембрана и седло",
     "status": "beta"
   },
@@ -55,7 +55,7 @@
     "kind": "pneumatic",
     "category": "Позиционеры",
     "path": "units/lab/index.html#asd",
-    "version": "0.37.1",
+    "version": "0.37.2",
     "subtitle": "ASD-5000 · I/P, обратная связь, учебник и журнал",
     "status": "beta"
   },
@@ -65,7 +65,7 @@
     "kind": "pneumatic",
     "category": "Позиционеры",
     "path": "units/lab/index.html#ts800",
-    "version": "0.37.1",
+    "version": "0.37.2",
     "subtitle": "UP, DOWN, ENTER, ESC · автокалибровка, PST, инверсия",
     "status": "beta"
   },
@@ -75,7 +75,7 @@
     "kind": "pneumatic",
     "category": "Позиционеры",
     "path": "units/lab/index.html#samson",
-    "version": "0.37.1",
+    "version": "0.37.2",
     "subtitle": "Поворотная кнопка и INIT · коды 0–48, адрес HART",
     "status": "beta"
   },
@@ -85,7 +85,7 @@
     "kind": "pneumatic",
     "category": "Позиционеры",
     "path": "units/lab/index.html#maxonic",
-    "version": "0.37.1",
+    "version": "0.37.2",
     "subtitle": "A/M, ▼, ▲ · калибровка и инверсия по видео",
     "status": "beta"
   },
@@ -95,7 +95,7 @@
     "kind": "pneumatic",
     "category": "Приводы",
     "path": "units/lab/index.html#booster",
-    "version": "0.37.1",
+    "version": "0.37.2",
     "subtitle": "AVB-2113-N · сигнал, подача и выхлоп",
     "status": "beta"
   },
@@ -105,7 +105,7 @@
     "kind": "pneumatic",
     "category": "Приводы",
     "path": "units/lab/index.html#sov",
-    "version": "0.37.1",
+    "version": "0.37.2",
     "subtitle": "ESV-31C · 24 В DC, нормально закрытый",
     "status": "beta"
   },
@@ -115,7 +115,7 @@
     "subtitle": "Отсечной шаровой кран ПАЗ 6″ · реечный привод, SOV РСУ и ПАЗ, бустер, БКВ 3 × NAMUR, PST и 15 неисправностей",
     "kind": "on-off",
     "status": "ready",
-    "version": "0.37.1",
+    "version": "0.37.2",
     "category": "Приводы",
     "path": "units/drives/esd-ball-rp/index.html"
   },
@@ -125,7 +125,7 @@
     "kind": "switchbox",
     "category": "Приводы",
     "path": "units/switchbox/index.html#lsb3060",
-    "version": "0.37.1",
+    "version": "0.37.2",
     "subtitle": "БКВ 2 × NAMUR · ток датчиков, кулачки и 6 отказов",
     "status": "beta"
   },
@@ -135,7 +135,7 @@
     "kind": "switchbox",
     "category": "Приводы",
     "path": "units/switchbox/index.html#by2m11",
-    "version": "0.37.1",
+    "version": "0.37.2",
     "subtitle": "БКВ 2 × SPDT · сухой контакт, клеммы 1–6 и 6 отказов",
     "status": "beta"
   },
@@ -147,7 +147,7 @@
     "category": "Приборы",
     "path": "units/instruments/index.html#CD",
     "status": "beta",
-    "version": "0.37.1"
+    "version": "0.37.2"
   },
   {
     "id": "3051CFA",
@@ -157,7 +157,7 @@
     "category": "Приборы",
     "path": "units/instruments/index.html#CFA",
     "status": "beta",
-    "version": "0.37.1"
+    "version": "0.37.2"
   },
   {
     "id": "3051CFC",
@@ -167,7 +167,7 @@
     "category": "Приборы",
     "path": "units/instruments/index.html#CFC",
     "status": "beta",
-    "version": "0.37.1"
+    "version": "0.37.2"
   },
   {
     "id": "3051CFP",
@@ -177,7 +177,7 @@
     "category": "Приборы",
     "path": "units/instruments/index.html#CFP",
     "status": "beta",
-    "version": "0.37.1"
+    "version": "0.37.2"
   },
   {
     "id": "3051L",
@@ -187,7 +187,7 @@
     "category": "Уровнемеры",
     "path": "units/level/3051l.html",
     "status": "beta",
-    "version": "0.37.1"
+    "version": "0.37.2"
   },
   {
     "id": "5300",
@@ -195,7 +195,7 @@
     "kind": "level",
     "category": "Уровнемеры",
     "path": "units/level/index.html#5300",
-    "version": "0.37.1",
+    "version": "0.37.2",
     "subtitle": "Волноводный радар · 4 исполнения, эхограмма, 4 урока",
     "status": "beta"
   },
@@ -205,7 +205,7 @@
     "kind": "level",
     "category": "Уровнемеры",
     "path": "units/level/index.html#tekflex",
-    "version": "0.37.1",
+    "version": "0.37.2",
     "subtitle": "Меню на четырёх кнопках · 7 уроков",
     "status": "beta"
   },
@@ -217,7 +217,7 @@
     "category": "Газоанализаторы",
     "path": "units/gas/index.html#atom",
     "status": "beta",
-    "version": "0.37.1"
+    "version": "0.37.2"
   },
   {
     "id": "advant",
@@ -227,7 +227,7 @@
     "category": "Газоанализаторы",
     "path": "units/gas/index.html#advant",
     "status": "beta",
-    "version": "0.37.1"
+    "version": "0.37.2"
   },
   {
     "id": "dgs",
@@ -237,7 +237,7 @@
     "category": "Газоанализаторы",
     "path": "units/gas/index.html#dgs",
     "status": "beta",
-    "version": "0.37.1"
+    "version": "0.37.2"
   },
   {
     "id": "trex",
@@ -247,7 +247,7 @@
     "category": "Коммуникаторы",
     "path": "units/communicators/index.html",
     "status": "beta",
-    "version": "0.37.1"
+    "version": "0.37.2"
   },
   {
     "id": "sg004a",
@@ -257,7 +257,7 @@
     "category": "Коммуникаторы",
     "path": "units/communicators/sg004a.html",
     "status": "beta",
-    "version": "0.37.1"
+    "version": "0.37.2"
   },
   {
     "id": "rzu420",
@@ -267,7 +267,7 @@
     "category": "Коммуникаторы",
     "path": "units/communicators/rzu420.html",
     "status": "beta",
-    "version": "0.37.1"
+    "version": "0.37.2"
   },
   {
     "id": "h375",
@@ -277,6 +277,6 @@
     "category": "Коммуникаторы",
     "path": "units/communicators/h375.html",
     "status": "beta",
-    "version": "0.37.1"
+    "version": "0.37.2"
   }
 ]
