@@ -53,7 +53,7 @@ test('тексты заявок: две заявки, симптом есть, �
   for (const x of J.list) {
     for (const f of ['no', 'tag', 'from', 'ad', 'title', 'joke', 'brief']) assert.ok(x[f].length > 2, x.id + f);
     assert.equal(typeof x.urgent, 'boolean');
-    assert.ok(!/катуш|соленоид|SOV|адрес|HARTADD|обмотк|сгоре/i.test([x.ad, x.title, x.joke, x.brief].join(' ')), x.id);
+    assert.ok(!/катуш|соленоид|SOV|адрес|HART|обмотк|сгоре/i.test([x.ad, x.title, x.joke, x.brief].join(' ')), x.id);
     assert.ok(x.ad.length < 40 && x.joke.length < 160);
   }
   assert.deepEqual(J.done(), {});
