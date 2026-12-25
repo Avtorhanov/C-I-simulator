@@ -42,7 +42,7 @@ const unit={
    const d=i*2-1,h=HL[i],arm=[d*34,-34,-50],x=27*d;
    note(kit.solid('Корпус 1195 · '+(i?'выход':'вход'),'body'+h,m.cast,arm),'primary');
    note(kit.solid('Труба · '+(i?'выход':'вход'),'pipe'+h,m.metal,[d*50,-34,-50]),'primary');
-   at('Кольцо пластины','seal'+h,m.black,[2*d,Y,PZ],[d*15,-34,-50],false);
+   at('Кольцо пластины','seal'+h,m.black,[2*d,Y,PZ],[d*15,-34,-50],false).userData.half=d;
    const seal=note(at('Прокладка блока','face'+h,m.black,[x,Y,-52.5],[d*20,-34,-22],false),'process');
    kit.label(seal,i?'Отбор LP':'Отбор HP',d,.69);
    wet('lead'+h,own[i],arm,'process');wet('tap'+h,bore[i],[0,-34,0],'process');wet('cam'+h,kit.chamber(i),[0,-34,0],'process');wet('out'+h,kit.spent(i),[0,-34,44],'vent');
@@ -61,7 +61,9 @@ const unit={
    }
   }
   for(const e of [-1,1])for(const q of [-1,1])kit.placed('Шпилька корпуса',kit.cyl(4.95,-33,33,24),m.bright,[0,Y+e*28,PZ+q*28],[1,0,0],[0,-34,-50],false);
-  kit.solid('Сварной шов','bead',m.shine,[0,-34,-50]);
+  // Швы у двух половин корпуса — отдельные детали: при разборке половины расходятся.
+  for(const d of [-1,1]){const g=body('bead'),p=g.attributes.position,ix=g.index.array,own=[];for(let i=0;i<ix.length;i+=3)if(d*(p.getX(ix[i])+p.getX(ix[i+1])+p.getX(ix[i+2]))>0)own.push(ix[i],ix[i+1],ix[i+2]);
+   g.setIndex(own);part('Сварной шов',g,m.shine,0,0,0,[d*50,-34,-50],true).userData.half=d}
   kit.label(note(at('Пластина диафрагмы','plate',m.bright,[0,Y,PZ],[0,-34,-50],false),'primary'),'Пластина Ø12,70',-1,.8);
   kit.label(kit.needleValve({at:[8,0,12],dir:[0,-1,0],face:26,long:52,type:'equal',ring:'green',off:[0,-78,0]}),'Уравнительный',1,.89);
   // Гравировка хвостовика: сторона входа обращена к HP (РЭ 1195, п. 2.3.3).

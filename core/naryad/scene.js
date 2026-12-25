@@ -155,17 +155,17 @@ function create(canvas,{onPick,onReady}={}){
  // ---------- БКВ ----------
  const box3=B.lsb,at=box3.at,bkv=(()=>{
   const body=box3.u.body;body.updateMatrixWorld(true);
-  const lid=pivot(body,[0,62,0],[at['Крышка'].obj,at['Колпак индикатора'].obj,at['Диск индикатора'].obj]),list=[...at['Винты крышки'].obj.children],bolts=[];
-  for(let i=0;i<list.length;i+=2){const p=list[i].position,g=K.live(K.group(lid,p.x,0,p.z));g.updateMatrixWorld(true);g.attach(list[i]);g.attach(list[i+1]);K.helix(g,C.metal,2.75,-11.5,2,1.8);K.mesh(g,new T.CylinderGeometry(2.6,2.6,.5,6),C.bakelite,0,13.2,0);bolts.push(g)}
+  const lid=pivot(body,[0,62,0],box3.u.parts.filter(p=>p.lid&&p.name!=='Винты крышки').map(p=>p.obj)),list=[...at['Винты крышки'].obj.children],bolts=[];
+  for(const o of list){const p=o.position,g=K.live(K.group(lid,p.x,0,p.z));g.updateMatrixWorld(true);g.attach(o);bolts.push(g)}
   at['Винты крышки'].obj.removeFromParent();
   // Клеммы датчиков: винты 1…6, пары по порядку.
-  const strip=at['Клеммник'].obj,pins=[1,2,3,4,5,6].map(n=>{const o=new T.Object3D();o.position.set(-4+(n-4.5)*7.6,28.5,-33.6);strip.add(o);return o});
+  const strip=at['Клеммник'].obj,pins=[1,2,3,4,5,6].map(n=>{const o=new T.Object3D();o.position.set(...box3.u.pins[n-1]);strip.add(o);return o});
   for(const q of box3.u.parts)if(q.spin)spin.push(q);
   // Плюсовая (коричневая) жила каждого датчика: для замера тока её вынимают из клеммы и щупы встают в разрыв.
   const cores=at['Провода'].obj,slack=[0,1,2].map(k=>{
    const w=cores.children[2*k],pts=w.geometry.parameters.path.points.map(p=>p.clone()),tip=K.live(K.group(cores)),end=new T.Object3D();K.live(w);
    K.mesh(tip,new T.CylinderGeometry(.85,.85,7,14),C.bright,0,2.5,0);end.position.y=5;tip.add(end);
-   const move=q=>{const l=pts.map(p=>p.clone());l[2].add(V(-2*q,3*q,1*q));l[3].add(V(-9*q,8*q,7*q));l[4].add(V(-10*q,20*q,15*q));const c=new T.CatmullRomCurve3(l,false,'centripetal'),d=c.getTangentAt(1);
+   const move=q=>{const l=pts.map(p=>p.clone());l[2].add(V(0,3*q,-1*q));l[3].add(V(-1*q,13*q,-1*q));l[4].add(V(-2*q,26*q,-7*q));const c=new T.CatmullRomCurve3(l,false,'centripetal'),d=c.getTangentAt(1);
     w.geometry.dispose();w.geometry=new T.TubeGeometry(c,44,.95,8);tip.visible=q>.02;tip.position.copy(l[4]);tip.quaternion.setFromUnitVectors(Y,d)};
    move(0);return {loose:0,want:0,move,end}});
   // Снятая крышка ложится на корпус позиционера: он рядом, сверху плоский.
@@ -200,7 +200,7 @@ function create(canvas,{onPick,onReady}={}){
   const th=a*PI/2;B.shaft.rotation.y=B.coupling.rotation.y=-th;B.linkage(th);
   const deg=a*90,shift=view?.cfg?.bkv?.camShiftDeg||0;
   for(const q of spin){
-   if(q.name==='Диск индикатора'){if(tracks.bkv.u>1.02){frozen??=deg;q.obj.rotation.y=-frozen*PI/180;continue}frozen=null}
+   if(q.spin==='disc'){if(tracks.bkv.u>1.02){frozen??=deg;q.obj.rotation.y=-frozen*PI/180;continue}frozen=null}
    q.obj.rotation.y=-(deg-(q.cam==null?0:box3.set[q.cam]+shift))*PI/180;
   }
  }
@@ -325,7 +325,7 @@ function create(canvas,{onPick,onReady}={}){
  }
 
  // ---------- камера ----------
- const FOV=29,now={node:null,x:0,y:330,z:0,az:-.62,el:.24,ld:8},inset={top:0,bottom:0},drift={top:0,bottom:0};
+ const FOV=29,now={node:null,x:0,y:330,z:0,az:-.62,el:.24,ld:8,ro:0},inset={top:0,bottom:0},drift={top:0,bottom:0};
  const glide=MachineKit.glide(1.15);let hop=0,home=null,touched=false,W=0,H=0;
  const mm=o=>{const b=new T.Box3().setFromObject(o);b.min.multiplyScalar(1000);b.max.multiplyScalar(1000);return b};
  const cube=(x1,y1,z1,x2,y2,z2)=>new T.Box3(V(x1,y1,z1),V(x2,y2,z2));
@@ -340,7 +340,7 @@ function create(canvas,{onPick,onReady}={}){
    case 'air':return [size.air,-.5,.36];case 'fr':return [size.fr,-.42,.14];case 'booster':return [size.booster,-.38,.24];
    case 'act':return [cube(-430,320,-160,430,850,160),-.5,.24];case 'valve':return [size.valve,-.5,.2];
    case 'bkv':return tracks.bkv.u>.9||goal('bkv')>1?[cube(-66,707,-66,66,775,66),.12,1.02]:[size.bkv,.3,.3];
-   case 'pos':return tracks.cover.u>.5||goal('cover')>0?[cube(184,700,-10,396,832,92),-.1,.42]:[cube(181,724,-40,358,826,16),-.42,.6];
+   case 'pos':return tracks.cover.u>.5||goal('cover')>0?[cube(184,700,-10,396,832,92),-.1,.42]:[cube(181,724,-40,358,826,16),-.3,.3];
    case 'sovR':case 'sovP':{
     const k=goal(node+'.coil')??tracks[node+'.coil'].u,b=goal(node+'.box')??tracks[node+'.box'].u;
     if(goal(node+'.swap'))return [rel(node,-90,-90,-30,120,150,60),.3,.24];
@@ -362,14 +362,14 @@ function create(canvas,{onPick,onReady}={}){
   for(let n=0;n<4;n++){d=0;for(const [x,y,z] of P)d=Math.max(d,z+Math.abs(x-ox)/kx,z+Math.abs(y-oy)/ky);
    const e=[1e9,-1e9,1e9,-1e9];for(const [x,y,z] of P){const s=d-z,a=(x-ox)/s,b=(y-oy)/s;e[0]=Math.min(e[0],a);e[1]=Math.max(e[1],a);e[2]=Math.min(e[2],b);e[3]=Math.max(e[3],b)}ox+=(e[0]+e[1])/2*d;oy+=(e[2]+e[3])/2*d}
   c.addScaledVector(cam.r,ox).addScaledVector(cam.u,oy);
-  return {x:c.x,y:c.y,z:c.z,az,el,ld:Math.log(d)};
+  return {x:c.x,y:c.y,z:c.z,az,el,ld:Math.log(d),ro:0};
  }
  let waiting=[];
  function go(to,instant){
   home=to;touched=false;hand.stop();const free=()=>{const l=waiting;waiting=[];l.forEach(f=>f())};
   if(instant||calm.matches||!W){glide.stop();Object.assign(now,to);hop=0;free()}
   else{const far=Math.hypot(to.x-now.x,to.y-now.y,to.z-now.z)/Math.exp((to.ld+now.ld)/2);hop=.55*clamp(far-.25,0,1.2);
-   if(far<1e-4&&Math.abs(to.ld-now.ld)<1e-4&&Math.abs(to.az-now.az)+Math.abs(to.el-now.el)<1e-4)free();else glide.start({x:now.x,y:now.y,z:now.z,az:now.az,el:now.el,ld:now.ld,k:0},{...to,k:1})}
+   if(far<1e-4&&Math.abs(to.ld-now.ld)<1e-4&&Math.abs(to.az-now.az)+Math.abs(to.el-now.el)<1e-4)free();else glide.start({...now,k:0},{...to,k:1})}
   dirty=true;
  }
  function frame(instant){if(W&&!probing)go(fit(shot(now.node)),instant)}
@@ -384,9 +384,13 @@ function create(canvas,{onPick,onReady}={}){
   now.node=node||null;return new Promise(r=>{waiting.push(r);if(!W){return}if(probing)probe(null);frame(instant)});
  }
  const hand=MachineKit.hand(canvas,{grab(){glide.stop();const l=waiting;waiting=[];l.forEach(f=>f())},
-  turn(a,b){now.az+=a;now.el=clamp(now.el+b,-.9,1.45);touched=true},
-  zoom(k){now.ld=clamp(now.ld-Math.log(k),home?home.ld-1.5:5,Math.min(8.6,(home?.ld??8)+1.1));touched=true},
-  pan(x,y){const u=2*half*Math.exp(now.ld)/H,lim=.5*Math.exp(home?.ld??now.ld);basis(now.az,now.el);for(const [i,a] of ['x','y','z'].entries())now[a]=clamp(now[a]+(cam.u.getComponent(i)*y-cam.r.getComponent(i)*x)*u,(home?.[a]??0)-lim,(home?.[a]??0)+lim);touched=true}});
+  // Комплекс стоит на площадке: снизу смотрят до −72°, сверху — до отвесного вида, без переворота.
+  rig:{camera,unit:.001,root:()=>root,base:()=>1,whole:()=>Math.exp(home?.ld??8)/1000,mid:()=>home,span:()=>Math.max(.6,Math.exp(home?.ld??8)/1000*.6),
+   low:-1.25,high:1.5,skew:()=>(inset.top-inset.bottom)/2,home(){glide.stop();if(home){const {node}=now;Object.assign(now,home,{node})}touched=false},
+   get:()=>({az:now.az,el:now.el,ro:now.ro,zoom:1000/Math.exp(now.ld),x:now.x,y:now.y,z:now.z}),
+   set(p){now.az=p.az;now.el=p.el;now.ro=p.ro;now.ld=Math.log(1000/p.zoom);now.x=p.x;now.y=p.y;now.z=p.z;touched=true;dirty=true}}});
+
+ const tools=MachineKit.viewBar(hand);canvas.parentElement.append(tools,tools.note);
 
  // ---------- щупы ----------
  const lines=[0,1].map(i=>{
@@ -547,7 +551,7 @@ function create(canvas,{onPick,onReady}={}){
   if(hand.step())dirty=true;
   const step=glide.step();if(step){const {k,...q}=step;Object.assign(now,q);now.ld+=hop*Math.sin(PI*k);dirty=true;if(!glide.active){const l=waiting;waiting=[];l.forEach(f=>f())}}
   if(fly(dt))dirty=true;if(glow(dt))dirty=true;
-  if(sharp.step(hand.held||glide.active||busy.length>0,Math.min(2,1250/Math.max(w,h))))dirty=true;
+  if(sharp.step(hand.held||hand.moving||glide.active||busy.length>0,Math.min(2,1250/Math.max(w,h))))dirty=true;
   const sim=old===null||v.t<old?0:Math.min(.25,v.t-old);old=v.t;
   const r=v.o,active=Math.abs(r.qB)>.2||r.ex1>.2||r.ex2>.2||r.qRelay<-.2||r.qLeak<-.05;tail=active?1.2:Math.max(0,tail-dt);
   const key=keyOf(v);if(key!==lastKey||tail>0&&sim>0){dirty=true;lastKey=key}
@@ -558,7 +562,7 @@ function create(canvas,{onPick,onReady}={}){
   for(const id of SOV)poseSov(sov[id]);
   live(v,sim);
   const d=Math.exp(now.ld)/1000;basis(now.az,now.el);
-  camera.aspect=w/h;camera.near=Math.max(.01,d*.08);camera.far=d+4;camera.position.set(now.x/1000,now.y/1000,now.z/1000).addScaledVector(cam.f,d);camera.up.copy(cam.u);camera.lookAt(now.x/1000,now.y/1000,now.z/1000);
+  camera.aspect=w/h;hand.aim(now.x/1000,now.y/1000,now.z/1000,d);
   camera.setViewOffset(w,h,0,(drift.bottom-drift.top)/2,w,h);camera.updateProjectionMatrix();camera.updateMatrixWorld();
   renderer.render(scene,camera);finish();
   if(!ready){ready=true;onReady?.()}

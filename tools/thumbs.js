@@ -13,14 +13,14 @@ const target=u=>panels.includes(u.id)?'#hmi .case':u.id==='asd'?'#hmi .case':u.i
 server.listen(0,'127.0.0.1',async()=>{
  fs.mkdirSync(out,{recursive:true});
  const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
- const list=JSON.parse(fs.readFileSync(path.join(root,'units/index.json'))).filter(u=>!only||only.includes(u.id));
+ const list=JSON.parse(fs.readFileSync(path.join(root,'units/index.json'))).filter(u=>only?only.includes(u.id):u.kind!=='job');
  async function worker(){
   for(let u;u=list.shift();){
    const page=await browser.newPage({viewport:{width:430,height:932},deviceScaleFactor:2,serviceWorkers:'block'});
    await page.goto('http://127.0.0.1:'+server.address().port+'/'+u.path);await page.waitForTimeout(700);
-   if(u.id==='asd')await page.click('[data-v="hmi"]');
+   if(u.id==='asd')await page.evaluate(()=>document.querySelector('[data-v="hmi"]').click());
    else if(u.kind==='pneumatic'&&!panels.includes(u.id)){await page.click('#quick [data-q="solid"]');if(await page.getAttribute('#labels','aria-pressed')==='true')await page.click('#quick [data-q="labels"]')}
-   await page.addStyleTag({content:'html,body,main,.layout,#scene,#studio,#stage,#rig,#plate{background:transparent!important;border-color:transparent!important}#stage:before,#pad,#expand,#full,.zoom,#zoom,#quick,#wide,.partsBtn{display:none!important}#minimal,#view~*{visibility:hidden!important}'});
+   await page.addStyleTag({content:'html,body,main,.layout,#scene,#studio,#stage,#rig,#plate{background:transparent!important;border-color:transparent!important}#stage:before,#pad,#expand,#full,.zoom,#zoom,#quick,#wide,.viewBar,.partsBtn{display:none!important}#minimal,#view~*{visibility:hidden!important}'});
    await page.waitForTimeout(1500);
    const png=await page.locator(target(u)).screenshot({omitBackground:true});
    // Обрезаем прозрачные поля и вписываем в карточку 480 × 400.

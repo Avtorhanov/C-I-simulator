@@ -40,9 +40,10 @@ test('Every machined part has valid shell triangles and a planar section',()=>{
 });
 const routes={
  globe:[[[-127,0],[-84,-24],[-39,-30],[16,-16],[16,9],[75,16],[125,0]],[-49,23]],
- bonnet:[[[8,84],[8,158]],[50,111]],
+ bonnet:[[[8,102],[8,158]],[50,111]],
  butterfly:[[[-51,18],[51,18]],[40,161]],
  ball:[[[-165,4],[165,4]],[155,105]],
+ ballCap:[[[-165,4],[-98,4]],[-140,110]],
  diaphragm:[[[160,426],[120,426]],[143,442]],
  rack:[[[-140,-156],[-140,-95]],[-122,-142]],
  yoke:[[[-101,0],[101,0]],[91,46]],
@@ -76,7 +77,7 @@ for(const [key,[path,wall]] of Object.entries(routes))test(key+' · open bore an
  assert.ok(solid(...wall),key+' missing wall');
 });
 for(const kind of ['plug','disc','ball'])test(kind+' · three path lines across 181 travel settings',()=>{
- const shell=section(({plug:'globe',disc:'butterfly',ball:'ball'})[kind]);
+ const cast=({plug:['globe'],disc:['butterfly'],ball:['ball','ballCap']})[kind].map(section),shell=(x,y)=>cast.some(f=>f(x,y));
  for(let n=0;n<=180;n++)for(let j=0;j<3;j++){
   const u=n/180,theta=u*Math.PI/2;
   const {pts,q,scale}=valve(kind,u,j);

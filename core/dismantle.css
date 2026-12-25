@@ -1,0 +1,41 @@
+/* «Разобрать»: панель шагов под прибором (core/dismantle.js) и строка в плашке касания */
+.dismantleBtn{display:none!important}
+.dmPanel{box-sizing:border-box;width:100%;max-width:680px;margin:6px auto;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:500 14px/1.35 var(--f-ui);text-align:left}
+.dmPanel[hidden]{display:none!important}
+.dmPanel .dmHead{display:flex;align-items:center;gap:8px}
+.dmPanel .dmHead b{flex:1;min-width:0;font:700 16px/1.2 var(--f-ui)}
+.dmPanel .n{flex:none;color:var(--muted);font:600 13px var(--f-mono)}
+.dmPanel button{box-sizing:border-box;width:auto;min-width:44px;min-height:44px;height:auto;margin:0;padding:5px 9px;border:1px solid var(--line);border-radius:10px;background:var(--chip);color:var(--ink);font:600 13px/1.15 var(--f-ui)}
+.dmPanel button:disabled{opacity:.4}
+.dmPanel button[aria-pressed=true]{border-color:var(--accent,var(--act));color:var(--accent,var(--act))}
+.dmPanel p{margin:4px 0 8px;font-size:14px;line-height:1.35;color:var(--ink)}
+.dmPanel .act{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.dmPanel .act.more{grid-template-columns:1fr 1.15fr .75fr}
+.dmPanel .main{background:var(--act);border-color:var(--act);color:#fff}
+.dmPanel ol{list-style:none;margin:8px 0 0;padding:0;max-height:min(42dvh,340px);overflow:auto;overscroll-behavior:contain}
+.dmPanel li{display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid var(--line)}
+.dmPanel li .name{flex:1;min-width:0;border:0;background:none;padding:2px 0;text-align:left}
+.dmPanel li .name :is(b,span){display:block}
+.dmPanel li .name span{margin-top:2px;color:var(--muted);font-weight:500;font-size:12px}
+.dmPanel li.off .name b{color:var(--fluid)}
+.dmPanel li button[hidden]{display:none}
+.dmPanel li button:not(.name){flex:none}
+.dmPanel>small{display:block;margin-top:7px;color:var(--muted);font-size:11px;line-height:1.3}
+/* Пока прибор разбирают, регуляторы стенда уступают место панели. */
+.dmOpen :is(#scene,#studio) :is(#meter,#strip,#desc,#channels,.measure),.dmOpen:not(.big) :is(#scene,#studio) #minimal,.dmOpen #left>#panel{display:none!important}
+@media(orientation:portrait) and (max-width:780px){.dmOpen:not(.big) :is(#scene,#studio) #stage{height:clamp(300px,43dvh,480px)}}
+.big .full>.dmPanel{order:3;flex:none;margin:0 auto;max-height:52dvh;overflow:auto}
+body.wide #left>.dmPanel{flex:none;max-height:52dvh;overflow:auto;margin:0 auto}
+@media(max-width:380px){.dmPanel{padding:7px 8px}.dmPanel button{padding:4px 6px;font-size:12px}}
+/* Телефон боком: панель справа во всю высоту, прибор слева. */
+@media(orientation:landscape) and (max-height:540px){
+ .big.dmOpen .full,body.wide.dmOpen #left{padding-right:calc(min(320px,42vw) + 10px + env(safe-area-inset-right))!important}
+ .big .full>.dmPanel,body.wide #left>.dmPanel{position:fixed;z-index:9;right:env(safe-area-inset-right);top:0;bottom:0;width:min(320px,42vw);max-height:none;margin:0;border-radius:0;border-width:0 0 0 1px}
+}
+/* Плашка касания: порядок снятия */
+.partPick.dm{flex-wrap:wrap;justify-content:flex-end}
+.partPick.dm b{order:-3;flex:1 1 calc(100% - 52px)}
+.partPick.dm [aria-label="Снять выделение"]{order:-2}
+.partPick .dmWhy{order:-1;flex-basis:100%;margin:-6px 0 2px;color:var(--muted);font:500 12px/1.3 var(--f-ui)}
+.partPick .dmWhy:empty{display:none}
+.partPick.dm .grip{flex:1;background:var(--act);border-color:var(--act);color:#fff}

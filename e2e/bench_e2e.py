@@ -90,6 +90,7 @@ def komoto(page, unit):
         if tag=='esd':
             for part in ('Муфта с прорезью','Индикатор БКВ','Позиционер'):
                 details(page,part)
+        dismantle(page)
     page.click('#hold')
     if tag=='esd' and not FALLBACK:
         nested(page)
@@ -171,6 +172,7 @@ def instrument(page,unit):
     assert page.inner_text('#title') == 'Rosemount '+unit
     assert page.is_disabled('#three') == FALLBACK
     details(page,'Плата электроники')
+    dismantle(page)
     for w,h in [(320,568),(360,780),(412,915),(430,932),(844,390),(1280,800),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(unit,w)
@@ -322,6 +324,42 @@ def details(page,part=None):
     page.click('.partView [data-a="close"]')
     assert page.is_visible(button)
 
+def dismantle(page):
+    # «Разобрать»: три шага снять, закрытый шаг снимается по порядку, всё вернуть; панель помещается, прибор в исходном виде.
+    if FALLBACK:
+        return
+    button='#quick [data-q="dismantle"], #tools #dismantle'
+    page.click(button)
+    page.wait_for_selector('.dmPanel:not([hidden])')
+    total=page.evaluate('__dismantle.steps.length')
+    assert total>=3
+    count=lambda n:page.wait_for_function("t=>document.querySelector('.dmPanel .n').textContent===t&&!__dismantle.active",arg=f'{n} из {total}',timeout=20000)
+    count(0)
+    for n in range(1,4):
+        page.click('.dmPanel [data-d="next"]')
+        count(n)
+    page.click('.dmPanel [data-d="hide"]')
+    assert page.evaluate('__dismantle.taken.every(id=>__dismantle.hidden(id))')
+    page.click('.dmPanel [data-d="hide"]')
+    page.click('.dmPanel [data-d="list"]')
+    assert page.locator('.dmPanel li').count()==total and page.locator('.dmPanel li.off').count()==3
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.click('.dmPanel [data-d="list"]')
+    page.click('.dmPanel [data-d="all"]')
+    count(0)
+    # Последний шаг тянет за собой всё, что мешает; вход в «Разнести» собирает прибор.
+    page.evaluate('__dismantle.take(__dismantle.steps.at(-1).id)')
+    page.wait_for_function("!__dismantle.active&&__dismantle.off(__dismantle.steps.at(-1).id)",timeout=60000)
+    split=page.locator('#quick [data-q="explode"], #tools #explode')
+    if split.count():
+        split.click()
+        assert page.evaluate('__dismantle.taken.length')==0
+        page.click('#quick [data-q="solid"], #tools #solid')
+    else:
+        page.evaluate('__dismantle.reset()')
+    page.click('.dmPanel [data-d="close"]')
+    assert page.is_hidden('.dmPanel')
+
 def feed(page,v):
     page.evaluate("v=>{const d=document.querySelector('#drive');d.value=v;d.dispatchEvent(new Event('input'))}",v)
 
@@ -379,6 +417,7 @@ def gas(page,item):
         for mode in ('cut','xray','explode','solid'):
             page.click(f'#quick [data-q="{mode}"]')
     details(page,'Основная плата')
+    dismantle(page)
     page.click('#quick [data-q="two"]')
     assert page.is_visible('#diagram2d')
     if item['id']=='advant':
@@ -531,7 +570,7 @@ def folder(item):
     return '[data-dir="'+{'Наряды':'naryad','Позиционеры':'positioners','Клапаны':'valves','Приводы':'drives','Приборы':'instruments','Уровнемеры':'level','Газоанализаторы':'gas','Коммуникаторы':'communicators'}[item['category']]+'"]'
 
 def sov_parts(page):
-    """Соленоид по узлам: штекер рвёт цепь катушки, коробка и катушка снимаются с вынутым штекером."""
+    """Соленоид по узлам: кнопки ведут ту же разборку, штекер рвёт цепь катушки, снятая катушка — уже разобранный клапан."""
     page.click('#quick [data-q="cut"]')
     page.fill('#drive','24')
     page.wait_for_function("document.querySelector('#phase').textContent.includes('P → A')")
@@ -541,7 +580,6 @@ def sov_parts(page):
     page.wait_for_function("document.querySelector('#explainNow').textContent.includes('Штекер')")
     page.click('[data-node="mag"]')
     page.click('[data-apart="coil"]')
-    page.click('[data-apart="unit"]')
     page.wait_for_function("document.querySelector('#phase').textContent==='Разобран'")
     for w in (320,360,390,412,430):
         page.set_viewport_size(dict(width=w,height=844))
@@ -552,9 +590,11 @@ def sov_parts(page):
         page.click('#splitOpen')
         assert page.inner_text('.partView strong')==name
         page.click('.partView [data-a="close"]')
+    page.wait_for_function('!__dismantle.active')
+    assert page.evaluate("['plug','jacket','coil'].every(id=>__dismantle.off(id))")
     page.click('#splitAll')
+    page.wait_for_function("document.querySelector('#splitAll').textContent==='Разобрать'",timeout=60000)
     page.wait_for_function("document.querySelector('#phase').textContent.includes('P → A')")
-    assert page.inner_text('#splitAll')=='Разобрать'
     page.click('#quick [data-q="two"]')
     assert page.is_hidden('#split')
     page.click('#reset')
@@ -572,8 +612,9 @@ def mechanism(page,item):
             assert page.is_visible('#gl')
         page.click('#quick [data-q="cut"]')
         details(page)
+        dismantle(page)
         page.click('#quick [data-q="focus"]')
-        page.click('#quick [data-q="home"]')
+        page.click('.viewBar [data-view="home"]')
         page.click('#pause')
     page.click('#quick [data-q="two"]')
     page.fill('#drive',page.get_attribute('#drive','max'))
@@ -911,7 +952,7 @@ SPOT='''([node,part])=>{
  // Деталь ищем лучами от центра свободной части сцены к краям, затем сдвигаемся к середине пятна.
  const top=document.querySelector('#n-bar').getBoundingClientRect().bottom,low=document.querySelector('#n-sheet').getBoundingClientRect().top,sc=NaryadUI.scene,stage=sc.stage;
  stage.scene.updateMatrixWorld();
- const is=(x,y)=>{if(x<6||y<top+4||x>innerWidth-6||y>low-4)return false;const h=stage.pick(x,y);return !!h&&h.node===node&&(!part||h.part===part)};
+ const is=(x,y)=>{if(x<6||y<top+4||x>innerWidth-6||y>low-4||document.elementFromPoint(x,y)?.closest('.viewBar'))return false;const h=stage.pick(x,y);return !!h&&h.node===node&&(!part||h.part===part)};
  const a=sc.anchor(node),cx=NaryadUI.node?innerWidth/2:a.x,cy=NaryadUI.node?(top+low)/2:a.y,grid=[];
  for(let y=top+6;y<low-4;y+=11)for(let x=8;x<innerWidth-6;x+=11)grid.push([x,y]);
  grid.sort((p,q)=>Math.hypot(p[0]-cx,p[1]-cy)-Math.hypot(q[0]-cx,q[1]-cy));
@@ -1041,6 +1082,7 @@ def naryad(page,url):
     assert page.locator('.nTicket').count()==2 and page.is_visible('.nEmpty')
     # 1. Нет обратной связи: адрес HART в позиционере.
     job.start('hart',3,False)
+    viewer_tools(page,'job')
     job.arm()
     page.wait_for_function("document.querySelector('#n-aLink').textContent==='Нет ответа'")
     page.click('#n-aDev')
@@ -1329,13 +1371,72 @@ def quick(page):
     page.click('#quick .quickHide')
     assert page.is_visible('#quick .row')
 
+TOOLED=set()
+def no_overlap(page,selector):
+    # Соседние вкладки не накладываются, текст не выходит за свою кнопку. Проверка и при крупном шрифте.
+    for zoom in ['100%','150%']:
+        page.evaluate("z=>document.documentElement.style.setProperty('-webkit-text-size-adjust',z)",zoom)
+        bad=page.evaluate('''s=>{const b=[...document.querySelectorAll(s)].filter(e=>e.checkVisibility()).map(e=>[e.innerText.trim(),e.getBoundingClientRect(),e]),r=[];
+          for(let i=0;i<b.length;i++){if(b[i][2].scrollWidth>b[i][2].clientWidth+1)r.push('текст '+b[i][0]);
+           for(let j=i+1;j<b.length;j++){const p=b[i][1],q=b[j][1];if(Math.min(p.right,q.right)-Math.max(p.left,q.left)>1&&Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top)>1)r.push(b[i][0]+' × '+b[j][0])}}
+          return r}''',selector)
+        assert not bad,(selector,zoom,bad)
+    page.evaluate("document.documentElement.style.removeProperty('-webkit-text-size-adjust')")
+
+def viewer_tools(page,kind):
+    # Камера на одном стенде каждого типа: свет, фиксация, «+», «Назад», «Общий вид».
+    if FALLBACK or kind in TOOLED:
+        return
+    TOOLED.add(kind)
+    no_overlap(page,'.modeRail button')
+    rail=page.locator('#quick [data-q="solid"]')
+    was=page.get_attribute('#quick [aria-pressed="true"]:not([data-q="labels"])','data-q') if rail.count() else None
+    if rail.count():
+        rail.click()
+    tool=lambda k: page.click(f'.viewBar [data-view="{k}"]')
+    pose=lambda: page.evaluate('(()=>{const h=MachineKit.viewer,p=h.rig.get();return {...p,grown:h.grown,steps:h.steps.length}})()')
+    still=lambda: page.wait_for_function('!MachineKit.viewer.moving&&!MachineKit.viewer.held')
+    page.wait_for_function('!!MachineKit.viewer&&MachineKit.viewer.grown>0')
+    page.wait_for_timeout(1300)
+    page.evaluate('MachineKit.viewer.clear()')
+    # Trex в портрете: на низкой сцене фиксации и масштаба нет, они доступны на весь экран.
+    wide=not page.is_visible('.viewBar [data-view="lock"]')
+    if wide:
+        page.click('#wide');page.wait_for_timeout(700);page.evaluate('MachineKit.viewer.clear()')
+    level=page.get_attribute('.viewBar [data-view="light"]','data-level')
+    tool('light')
+    assert page.get_attribute('.viewBar [data-view="light"]','data-level')!=level and page.evaluate("localStorage.getItem('cis.light')")!=level
+    tool('light');tool('light')
+    tool('plus')
+    page.wait_for_function('MachineKit.viewer.grown>1.25&&MachineKit.viewer.steps.length===1')
+    tool('lock')
+    a=pose()
+    box=page.locator('canvas:visible').first.bounding_box()
+    x,y=box['x']+box['width']*.6,box['y']+box['height']*.5
+    page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+30,y+20,steps=4);page.mouse.up()
+    page.wait_for_function('MachineKit.viewer.steps.length===2')
+    b=pose()
+    assert abs(a['az']-b['az'])<1e-9 and abs(a['el']-b['el'])<1e-9 and abs(a['x']-b['x'])+abs(a['z']-b['z'])>0
+    tool('lock')
+    tool('back');still()
+    tool('back');still()
+    c=pose()
+    assert c['steps']==0 and abs(c['grown']-1)<.02,(kind,c)
+    assert page.is_disabled('.viewBar [data-view="back"]')
+    if was and was!='solid':
+        page.click(f'#quick [data-q="{was}"]')
+    if wide:
+        page.click('#wide')
+    page.evaluate('MachineKit.viewer.clear()')
+    print('✓ Камера',kind,flush=True)
+
 def dock(page):
     page.click('#full')
     for w,h in [(320,568),(844,390),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
         assert page.evaluate("""() => {
           const stage=document.querySelector('#stage').getBoundingClientRect();
-          const buttons=Array.from(document.querySelectorAll('button')).filter(b=>b.offsetWidth && b.closest('.full') && !b.closest('#quick'));
+          const buttons=Array.from(document.querySelectorAll('button')).filter(b=>b.offsetWidth && b.closest('.full') && !b.closest('#quick,.viewBar'));
           const mini=[...document.querySelectorAll('#quick button')].filter(b=>b.offsetWidth);
           if(!mini.length||!mini.every(b=>{const r=b.getBoundingClientRect();return r.top>=stage.bottom-1&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight}))return false;
           return stage.height>190 && buttons.length===4 && buttons.every(b=>{
@@ -1370,6 +1471,7 @@ def run(browser, url):
     assert page.locator('.unit:visible').count()==len(ITEMS)
     assert page.get_attribute('[data-dir="all"]','aria-pressed')=='true'
     assert page.evaluate("new Set([...document.querySelectorAll('#folders button')].map(b=>b.offsetTop)).size===2")
+    no_overlap(page,'#folders button')
     ctx.set_offline(True)
     page.reload()
     for item in TODO:
@@ -1393,6 +1495,7 @@ def run(browser, url):
                 page.click('#models [data-a="pick0"]')
                 block306(page)
                 details(page,'Плата электроники')
+                viewer_tools(page,item['kind'])
                 widths(page,unit)
                 loop_app(page)
                 course(page)
@@ -1403,6 +1506,8 @@ def run(browser, url):
         if item['kind']=='level':
             level(page,item)
             details(page)
+            dismantle(page)
+            viewer_tools(page,item['kind'])
             widths(page,unit)
             course(page,item['id'])
             widths(page,unit)
@@ -1420,6 +1525,7 @@ def run(browser, url):
         if item['kind'] in ('valve','pneumatic'):
             page.click('#quick [data-q="two"]')
         dock(page)
+        viewer_tools(page,item['kind'])
         print('✓ Экран',unit,flush=True)
         if item['kind'] in ('valve','pneumatic'):
             mechanism(page,item)

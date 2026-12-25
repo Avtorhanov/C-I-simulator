@@ -6,6 +6,8 @@ canvas[hidden]~:is(.partsBtn,.partPick),.partsBtn[hidden],.partPick[hidden]{disp
 .partPick:not([hidden]){z-index:7}
 .partPick b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .partPick button{flex:none;min-width:44px;min-height:44px;width:auto;padding:6px 10px;border-radius:9px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font:600 13px var(--f-ui)}
+.partPick .near{display:grid;place-items:center;padding:0}
+.partPick .near svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .partPick button:first-of-type{background:var(--act);border-color:var(--act);color:#fff}
 .inspecting,.inspecting body{overflow:hidden}
 dialog.partView{position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);border:0;border-radius:0;background:var(--bg);color:var(--ink);font-family:var(--f-ui);overflow:hidden;box-sizing:border-box}

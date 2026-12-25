@@ -10,13 +10,13 @@
  const term=(x,y,n)=>'<rect x="'+x+'" y="'+(y-9)+'" width="22" height="18" rx="3" fill="var(--chip)" stroke="var(--line)"/>'+text(x+11,y+4,n,'middle');
  function namur(s,o){
   return o.ch.map((c,k)=>{
-   const y=40+k*100,x=58,scale=2.9,r=B.CAM.lsb3060.lobe,gap=(k===1?s.gap:B.GAP),fx=x+(r+gap)*scale,col=c.fault?'var(--alarm)':c.metal?'var(--ok)':'var(--muted)';
+   const y=42+k*146,x=62,scale=3.7,r=B.CAM.lsb3060.lobe,gap=(k===1?s.gap:B.GAP),fx=x+(r+gap)*scale,col=c.fault?'var(--alarm)':c.metal?'var(--ok)':'var(--muted)';
    return wheel(s,k,x,y,scale,'var(--steel)')+'<rect x="'+f(fx)+'" y="'+(y-14)+'" width="62" height="28" rx="4" fill="'+(c.metal?'color-mix(in srgb,var(--ok) 45%,#15191e)':'#15191e')+'" stroke="var(--metal-ink)"/>'+
     line('M'+f(fx+62)+' '+(y-6)+'H270',s.bad.wire&&k===0?'none':'#a0683c',2.4)+(s.bad.wire&&k===0?line('M'+f(fx+62)+' '+(y-6)+'H198M214 '+(y-6)+'H270','#a0683c',2.4)+text(206,y-2,'✕','middle'):'')+line('M'+f(fx+62)+' '+(y+6)+'H270','#4d86e6',2.4)+
     (s.bad.short&&k===1?line('M220 '+(y-6)+'V'+(y+6),'var(--alarm)',4):'')+
     '<rect x="270" y="'+(y-22)+'" width="122" height="44" rx="7" fill="var(--panel)" stroke="'+col+'" stroke-width="1.6"/>'+
     text(331,y-4,c.fault==='off'?'0 мА':ru(c.ma,2)+' мА','middle')+text(331,y+12,c.fault==='off'?'нет питания':c.fault==='break'?'обрыв':c.fault==='short'?'замыкание':c.metal?'металл есть':'металла нет','middle','m')+
-    text(4,y+50,k===2?'Датчик 3 · вероятно PST, сверить':'Датчик '+(k+1)+' · «'+c.name+'»','start')+text(262,y-11,'+','middle')+text(262,y+19,'−','middle')+text(392,y+38,'зазор '+ru(c.gap)+' мм','end','m');
+    text(4,y+62,'Датчик '+(k+1)+' · «'+c.name+'»')+text(262,y-11,'+','middle')+text(262,y+19,'−','middle')+text(392,y+40,'зазор '+ru(c.gap)+' мм','end','m');
   }).join('')+text(200,311,'Номера клемм: по схеме под крышкой вашего блока','middle','m');
  }
  function spdt(s,o){

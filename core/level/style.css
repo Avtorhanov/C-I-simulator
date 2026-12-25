@@ -60,3 +60,5 @@ body.lesson #valves{display:none}
 /* Плашка выбранной детали не закрывает нижний вентиль камеры */
 [data-mount=chamber] .partPick{margin:0;right:auto;max-width:178px;flex-wrap:wrap;padding:6px}
 [data-mount=chamber] .partPick b{flex:1 0 100%;padding:0 4px}
+/* При разборке питание снято: показание тока не нужно и закрывает снятые детали. */
+.dmOpen #readout{display:none}

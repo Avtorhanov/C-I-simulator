@@ -812,40 +812,36 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     last = '',
     states = { cut: false, explode: false, xray: false, labels: false },
     labels = [];
-  const center = new T.Vector3(),
-    orbit = new T.Spherical();
+  const center = new T.Vector3();
+  // Камера: азимут, угол места, наклон кадра и расстояние до center в метрах.
+  let orbit = { az: 0, el: 0.14, ro: 0, rad: 1 };
   let near = 0,
     tap = null;
   function turn() {
-    cam.position.setFromSpherical(orbit).add(center);
-    cam.lookAt(center);
+    hand.aim(center.x, center.y, center.z, orbit.rad);
+    cam.updateProjectionMatrix();
     dirty = true;
-  }
-  function scale(ratio) {
-    orbit.radius = clamp(orbit.radius * ratio, 0.14, 5);
-    turn();
-  }
-  // Сдвиг кадра двумя пальцами.
-  const side = new T.Vector3(),
-    up = new T.Vector3();
-  function pan(dx, dy) {
-    const k = (orbit.radius * 0.4617) / Math.max(1, host.clientHeight);
-    side.setFromMatrixColumn(cam.matrixWorld, 0);
-    up.setFromMatrixColumn(cam.matrixWorld, 1);
-    center.addScaledVector(side, -dx * k).addScaledVector(up, dy * k).clampScalar(-0.6, 0.75);
-    turn();
   }
   const sharp = MachineKit.sharp(),
     hand = MachineKit.hand(canvas, {
       grab: () => swing.stop(),
-      zoom: (k) => scale(1 / k),
-      pan,
-      turn(a, b) {
-        orbit.theta += a;
-        orbit.phi = clamp(orbit.phi - b, 0.03, Math.PI * 0.64);
-        turn();
+      rig: {
+        camera: cam,
+        unit: 1,
+        root: () => labs[which]?.machine,
+        // zoom здесь — единица, делённая на расстояние; исходный кадр помнит rest.
+        base: () => 1,
+        whole: () => rest.rad,
+        mid: () => rest,
+        span: () => rest.rad * 0.36,
+        home: () => camera(),
+        get: () => ({ az: orbit.az, el: orbit.el, ro: orbit.ro, zoom: 1 / orbit.rad, x: center.x, y: center.y, z: center.z }),
+        set(p) {
+          place({ ...p, rad: 1 / p.zoom });
+        },
       },
     });
+  let rest = { x: 0, y: 0, z: 0, rad: 1 };
   let down = 0;
   canvas.addEventListener('pointerdown', (e) => {
     if (e.isPrimary) down = 0;
@@ -879,7 +875,8 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
       before = pose(),
       wide = Math.max(1, 1 / cam.aspect);
     const to = poses[near];
-    swing.start(before, { ...to, rad: to.rad * wide });
+    hand.mark();
+    swing.start(before, { x: to.x, y: to.y, z: to.z, az: to.az, el: Math.PI / 2 - to.ph, ro: 0, rad: to.rad * wide });
     near = next;
     dirty = true;
   });
@@ -894,12 +891,12 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
   });
   const spread = MachineKit.tween(),
     swing = MachineKit.glide();
-  const place = ({ x, y, z, az, ph, rad }) => {
+  const place = ({ x, y, z, az, el, ro = 0, rad }) => {
     center.set(x, y, z);
-    orbit.set(rad, ph, az);
+    orbit = { az, el, ro, rad };
     turn();
   };
-  const pose = () => ({ x: center.x, y: center.y, z: center.z, az: orbit.theta, ph: orbit.phi, rad: orbit.radius });
+  const pose = () => ({ x: center.x, y: center.y, z: center.z, ...orbit });
   function camera(smooth = false) {
     if (which < 0) return;
     const before = pose();
@@ -914,7 +911,8 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     }
     let dist = (h / 2 / Math.tan((13 * Math.PI) / 180)) * Math.max(1, 0.95 / cam.aspect);
     center.set(0, ctr, 0);
-    orbit.set(dist, 1.434, info.azimuth(states));
+    rest = { x: 0, y: ctr, z: 0, rad: dist };
+    orbit = { az: info.azimuth(states), el: 0.137, ro: 0, rad: dist };
     near = 0;
     turn();
     if (smooth) {
@@ -927,7 +925,8 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     cam.aspect = host.clientWidth / host.clientHeight;
     cam.updateProjectionMatrix();
     r.setSize(host.clientWidth, host.clientHeight, false);
-    camera();
+    // Ракурс, выбранный пользователем, при смене размера сцены остаётся.
+    hand.steps.length ? turn() : camera();
   }
   new ResizeObserver(() => {
     resize();
@@ -990,7 +989,6 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     ['xray', 'xray', 'Рентген'],
     ['explode', 'explode', 'Разнести'],
     ['labels', 'labels', 'Подписи'],
-    ['home', 'reset3d', 'Ракурс'],
     ['parts', 'details', 'Детали'],
   ]) {
     const b = document.createElement('button');
@@ -998,22 +996,30 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     b.id = id;
     b.onclick = () => {
       if (k === 'parts') return host.querySelector('.partsBtn').click();
-      if (k === 'home') camera(true);
-      else {
-        const before = states.explode || states.cut,
-          on = k !== 'solid' && !states[k];
-        if (k !== 'labels') for (const n of looks) states[n] = false;
-        if (k !== 'solid') states[k] = on;
+      const was = { ...states },
+        before = states.explode || states.cut,
+        on = k !== 'solid' && !states[k];
+      // «Назад» возвращает прежний режим вместе с ракурсом.
+      hand.mark(() => {
+        Object.assign(states, was);
         modes();
-        if (k !== 'labels' && (before || states.explode || states.cut)) camera(true);
-      }
+        refresh();
+      });
+      if (k !== 'labels') for (const n of looks) states[n] = false;
+      if (k !== 'solid') states[k] = on;
+      modes();
+      if (k !== 'labels' && (before || states.explode || states.cut)) camera(true);
       refresh();
     };
     tools.append(b);
   }
+  // Кнопки камеры поверх сцены.
+  const bar = MachineKit.viewBar(hand);
+  host.parentElement.append(bar, bar.note);
   function update(i, s) {
     if (MachineKit.inspecting) return;
     if (which !== i) {
+      hand.clear();
       which = i;
       inspector.clear();
       labs.forEach((l, n) => (l.machine.visible = n === i));
@@ -1033,7 +1039,7 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
       out = spread.step(states.explode);
     if (moved) place(moved);
     const led = hand.step();
-    if (sharp.step(led || !!moved || hand.held || spread.active)) {
+    if (sharp.step(led || !!moved || hand.moving || hand.held || spread.active)) {
       r.setPixelRatio(sharp.ratio);
       dirty = true;
     }
@@ -1042,9 +1048,10 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
       dirty = true;
     }
     const { info } = labs[which],
-      key = info.key(s);
+      still = bare(),
+      key = still + info.key(s);
     if (last !== key) {
-      dirty = info.update(s, out) || dirty || !last;
+      dirty = info.update(still ? { ...s, view: ' ', pulse: false } : s, out) || dirty || !last;
       for (let p of labs[which].parts) {
         p.obj.position.copy(p.base).addScaledVector(p.off, out);
         if (info.shift) p.obj.position.y += info.shift(p, s);
@@ -1067,6 +1074,14 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
       el.style.top = clamp(((1 - v.y) * host.clientHeight) / 2 - 10, 0, host.clientHeight - 21) + 'px';
     });
   }
+  // План привязан к прибору и исполнению: пока они те же, детали и их порядок не меняются.
+  let kept = null;
+  function plan() {
+    const p = labs[which]?.info.dismantle?.() || null;
+    return (kept = p && kept?.id === p.id ? kept : p);
+  }
+  // Деталь снята — питания нет: экран пуст, импульсов нет.
+  const bare = () => !!inspector.dismantle?.taken.length;
   // Детали для отдельного просмотра: одинаковые имена — один узел, платы первыми.
   const inspector = partInspector({
     canvas,
@@ -1076,6 +1091,8 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     redraw: () => (dirty = true),
     mat: (m) => m.userData.orig,
     list: () => MachineKit.partList((labs[which]?.parts || []).map((p) => p.obj).filter((o) => !o.userData.hidden)),
+    // Разборку описывают только сцены уровнемеров.
+    ...(labs.some((l) => l.info.dismantle) && { dismantle: plan }),
   });
   if (knobs)
     MachineKit.twice(canvas, (e) => {

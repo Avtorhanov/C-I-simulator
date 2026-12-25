@@ -35,16 +35,21 @@ button{touch-action:manipulation;cursor:pointer}button:disabled{opacity:.42}
 .seg circle{stroke:none}
 
 /* ASD-5000 */
-.asdKeys{left:32.9cqw;top:40.2cqw;width:61.2cqw;height:15.6cqw}
-#lcd{left:34.8cqw;top:13.4cqw;width:57.2cqw;height:23.6cqw;display:grid;grid-template-columns:18% 82%;padding:.9cqw 1.3cqw}
+.asdKeys{left:32.9cqw;top:41cqw;width:61.2cqw;height:14.8cqw}
+#lcd{left:33cqw;top:11.8cqw;width:60.8cqw;height:27.6cqw;display:grid;grid-template-columns:17.5% 82.5%;padding:.9cqw 1cqw}
 #indicators{display:flex;flex-direction:column;justify-content:space-between;text-align:left;font:bold 2.45cqw/1.08 var(--f-mono)}
 #indicators i{font-style:normal;opacity:.12}#indicators .lit{opacity:1}
-#reading{min-width:0;display:flex;flex-direction:column;justify-content:space-between}
+#reading{min-width:0;padding-left:1.2cqw;display:flex;flex-direction:column;justify-content:space-between}
 #flags{min-height:3cqw;font-size:2.9cqw;line-height:1;white-space:pre;text-align:right}
 .pv{display:flex;align-items:flex-end;gap:1.2cqw}
 #what,.pv small{font:bold 3.3cqw/1 var(--f-mono);color:inherit}
 .pv #digits{flex:1;min-width:0;font:600 9.4cqw/1 var(--f-mono);text-align:right}
 #legendLCD{border-top:1px solid #2b3f3866;padding-top:.6cqw;font:600 5.7cqw/1.12 var(--f-mono);letter-spacing:-.2cqw;white-space:pre;text-align:right}
+/* Крышка изнутри: кнопка над панелью, вторая приближает наклейку со схемой */
+.lidBar{display:flex;gap:8px;margin:8px auto 0;max-width:610px}.lidBar[hidden]{display:none}
+.lidBar button{flex:1;min-height:44px;margin:0;font:600 14px var(--f-ui)}
+.lidIn{margin:10px auto 0;max-width:610px;cursor:zoom-in}.lidIn[hidden],#faceOut[hidden]{display:none}.lidIn.near{cursor:zoom-out}
+.lidIn .fpArt{pointer-events:auto;max-height:72dvh;filter:drop-shadow(0 6px 9px #0008)}.lidIn.near .fpArt{border-radius:8px;max-height:none}
 #held{height:100%;background:var(--wire);width:0}
 #guide{padding:9px 10px;min-height:4.5em;margin:6px 0;border-radius:8px;background:var(--bg);font-size:13px;line-height:1.42}
 #preflight{display:flex;gap:4px;margin-bottom:8px}

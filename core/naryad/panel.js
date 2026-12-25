@@ -14,28 +14,14 @@ const STAGE=5;
 const LCD=.2;
 const KEYS=[['U','Вверх'],['D','Вниз'],['M','Mo'],['E','Ent']];
 const stub=()=>({style:{},firstChild:{style:{}},children:[],value:'',textContent:'',replaceChildren(){},setAttribute(){}});
-// Открытый корпус вокруг панели: литьё, канавка уплотнения, резьбовые отверстия под винты крышки. Форма условная.
-const HOLES=[[34,34],[1086,34],[34,706],[1086,706]];
-const housing=()=>`<svg class="npBody" viewBox="0 0 1120 740" aria-hidden="true"><defs>
-<linearGradient id="np-cast" x2="1" y2="1"><stop stop-color="#5a6f8c"/><stop offset=".07" stop-color="#33465f"/><stop offset=".5" stop-color="#1d2c41"/><stop offset=".93" stop-color="#131f30"/><stop offset="1" stop-color="#2b3c54"/></linearGradient>
-<linearGradient id="np-lip" x2="1" y2="1"><stop stop-color="#0a121d"/><stop offset=".5" stop-color="#1a2738"/><stop offset="1" stop-color="#5b708d"/></linearGradient>
-<radialGradient id="np-hole"><stop stop-color="#020305"/><stop offset=".62" stop-color="#0a0d11"/><stop offset=".68" stop-color="#8f989f"/><stop offset=".84" stop-color="#4d565e"/><stop offset="1" stop-color="#cfd5da"/></radialGradient>
-<filter id="np-grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2"/><feColorMatrix type="saturate" values="0"/><feComposite in2="SourceGraphic" operator="in"/></filter></defs>
-<rect x="2" y="2" width="1116" height="736" rx="62" fill="#0b131e"/><rect x="5" y="5" width="1110" height="728" rx="59" fill="url(#np-cast)"/>
-<rect x="5" y="5" width="1110" height="728" rx="59" filter="url(#np-grain)" opacity=".1"/>
-<path d="M66 8H1054" stroke="#a9bdd8" stroke-width="3" stroke-linecap="round" opacity=".55"/>
-<path d="M82 24H1038Q1052 24 1056 38Q1064 62 1086 68Q1096 70 1096 84V656Q1096 670 1086 672Q1064 678 1056 702Q1052 716 1038 716H82Q68 716 64 702Q56 678 34 672Q24 670 24 656V84Q24 70 34 68Q56 62 64 38Q68 24 82 24Z" fill="none" stroke="#04070b" stroke-width="13" stroke-linejoin="round"/>
-<path d="M82 24H1038Q1052 24 1056 38Q1064 62 1086 68Q1096 70 1096 84V656Q1096 670 1086 672Q1064 678 1056 702Q1052 716 1038 716H82Q68 716 64 702Q56 678 34 672Q24 670 24 656V84Q24 70 34 68Q56 62 64 38Q68 24 82 24Z" fill="none" stroke="#2f343b" stroke-width="6" stroke-linejoin="round"/>
-<rect x="44" y="44" width="1032" height="652" rx="54" fill="url(#np-lip)"/><rect x="52" y="52" width="1016" height="636" rx="50" fill="#05080d"/>
-${HOLES.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="21" fill="url(#np-hole)"/><circle cx="${x}" cy="${y}" r="10" fill="none" stroke="#6d757c" stroke-width="1.5" opacity=".5"/>`).join('')}
-</svg>`;
 const markup=()=>`<section id="hmi" class="nPanel" aria-label="Панель позиционера">
 <div class="npBar"><button class="npBack" type="button">← К клапану</button><b>Позиционер</b></div>
-<div class="npStage"><div class="npUnit">${housing()}
+<div class="npStage"><div id="lidIn" class="lidIn" hidden></div><div class="npUnit" id="faceOut">
 <div class="case fpCase asdCase"><div class="fp"><div id="terms"></div>
 <div id="lcd" class="lcdG fpLcd" role="group" aria-label="Экран позиционера"><div id="indicators"></div><div id="reading"><div id="flags"></div><div class="pv"><span id="what">PV</span><strong id="digits">0.0</strong><small>%</small></div><div id="legendLCD" aria-live="polite"></div></div></div>
 <div class="fpKeys asdKeys">${KEYS.map(([k,n])=>`<button type="button" data-key="${k}" aria-label="${n}"></button>`).join('')}</div>
-</div></div></div></div></section>`;
+</div></div></div></div>
+<div class="lidBar"><button id="lidSide" type="button" aria-pressed="false">Крышка изнутри</button><button id="lidZoom" type="button" aria-pressed="false" hidden>Схема крупно</button></div></section>`;
 
 function create(host,{address=0,onExit}={}){
  host.innerHTML=markup();
@@ -68,7 +54,7 @@ function create(host,{address=0,onExit}={}){
  return {
   sync,target,
   show(){shown=true;box.hidden=false;draw()},
-  hide(){shown=false;clearHold();box.hidden=true},
+  hide(){shown=false;clearHold();box.hidden=true;if(find('faceOut').hidden)find('lidSide').onclick()},
   get address(){return config.HARTADD},
   get online(){return online()},            // включён и не перезапускается: только тогда отвечает по HART
   get mode(){return power?H.mode:'off'},    // run, manual, test, cal, install… Не run — задание петли не действует

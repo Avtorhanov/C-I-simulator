@@ -1449,3 +1449,26 @@ body.lesson .block306:has(button[hidden]) {
     flex-basis: calc(45% + 20px);
   }
 }
+
+/* Портрет: левая часть не ниже своего содержимого, иначе корпус Trex закрывает выбор блока 306. */
+@media (max-width: 820px) and (orientation: portrait) {
+  body.split:not(.lesson):not(.fold):not(.big):not(.wide) #left,
+  body.split:not(.lesson):not(.fold):not(.big):not(.wide) #left:has(#blockRow:not([hidden])) {
+    flex: 0 0 auto;
+    min-height: 45%;
+    max-height: none;
+  }
+  body.split:not(.lesson):not(.fold):not(.big):not(.wide) #left > #scene {
+    flex: 1 0 132px;
+  }
+  body.split:not(.lesson):not(.fold):not(.big):not(.wide) #left > :not(#scene) {
+    flex: none;
+  }
+  body.split:not(.lesson):not(.fold):not(.big):not(.wide) #right {
+    min-height: 330px;
+  }
+  /* Сцена низкая: масштаб и фиксация есть на весь экран, здесь они закрывали бы прибор. */
+  body.split:not(.wide) #scene > .viewBar :is([data-view="lock"], [data-view="plus"], [data-view="minus"]) {
+    display: none;
+  }
+}

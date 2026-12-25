@@ -1,7 +1,7 @@
 // Версия меняется вместе с набором файлов. Кэш ограничен текущим каталогом приложения.
 const scope = new URL(self.registration.scope);
 const prefix = 'ci-simulator:' + scope.pathname + ':';
-const version = prefix + '0.35.0';
+const version = prefix + '0.36.0';
 const files = [
   'index.html', 'manifest.webmanifest', 'units/index.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
@@ -15,7 +15,7 @@ const files = [
   ...['castings.js','routes.js','model.js','diagram.js','hmi.js','panels.js','tutor.js','main.js','lab.css'].map(x=>'core/lab/'+x),
   'units/communicators/index.html', 'units/communicators/sg004a.html', 'units/communicators/rzu420.html', 'units/communicators/h375.html',
   ...['style.css','model.js','manifold306.js','block306.js','view.js','loop.js','loop-app.js','pages5300.js','lessons.js','ui.js','lab.css','trainer.js','rzu420.js','rzu420-view.js','h375.js','h375-view.js'].map(x=>'core/communicators/'+x),
-  'units/gas/index.html', 'core/fullscreen.js', 'core/inspect.js', 'core/quick.js', 'core/nest.js', 'core/inspect.css',
+  'units/gas/index.html', 'core/fullscreen.js', 'core/inspect.js', 'core/quick.js', 'core/nest.js', 'core/inspect.css', 'core/dismantle.js', 'core/dismantle.css', 'core/instruments/razbor.js', 'core/level/razbor.js',
   ...['model.js','hmi.js','signals.js','lessons.js','oled.js','diagram.js','view.js','panel.js','ui.js','panel.css'].map(x=>'core/gas/'+x),
   'units/switchbox/index.html', ...['model.js','body.js','view.js','diagram.js','ui.js','style.css'].map(x=>'core/switchbox/'+x),
   'units/naryad/index.html', ...['jobs.js','model.js','scene.js','panel.js','meter.js','ui.js','style.css','devices.css'].map(x=>'core/naryad/'+x),

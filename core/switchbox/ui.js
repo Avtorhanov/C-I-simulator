@@ -33,7 +33,7 @@ const sync=()=>{stamp='';view?.refresh();update(0)};
 function reads(o){
  const rows=o.ch.map((c,k)=>s.id==='by2m11'
   ?['«'+c.name+'»',(1+k*3)+'–'+(2+k*3)+(c.nc?' замкнут':' разомкнут')+' · '+(2+k*3)+'–'+(3+k*3)+(c.no?' замкнут':' разомкнут'),c.no?'on':'']
-  :[k===2?'Датчик 3':'Датчик '+(k+1)+' «'+c.name+'»',ru(c.ma,2)+' мА · '+({off:'нет питания',break:'обрыв',short:'замыкание'}[c.fault]||(c.metal?'металл есть':'металла нет')),c.fault&&c.fault!=='off'?'bad':c.signal?'on':'']);
+  :['Датчик '+(k+1)+' «'+c.name+'»',ru(c.ma,2)+' мА · '+({off:'нет питания',break:'обрыв',short:'замыкание'}[c.fault]||(c.metal?'металл есть':'металла нет')),c.fault&&c.fault!=='off'?'bad':c.signal?'on':'']);
  const box=$('reads');
  while(box.children.length<rows.length){const d=document.createElement('div');d.append(document.createElement('b'),document.createElement('span'));box.append(d)}
  while(box.children.length>rows.length)box.lastChild.remove();

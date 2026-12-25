@@ -8,25 +8,22 @@ function bench(){
 test('ESV · вынутый штекер равен обрыву: 24 В на клеммах, A сброшен',()=>{
  const run=bench();run('s=initial();s.cmd=24;step(8)');
  assert.ok(run('s.pass&&s.pull&&s.p>5.5'));
- run("takeApart(s,'plug',true);step(8)");
+ run("syncApart(s,k=>k==='plug');step(8)");
  assert.ok(run('!s.pass&&!s.pull&&s.p<.05'));
- run("takeApart(s,'plug',false);step(8)");assert.ok(run('s.p>5.5'));
+ run("syncApart(s,()=>false);step(8)");assert.ok(run('s.p>5.5'));
 });
 test('ESV · ручной дублёр подаёт воздух без катушки и сердечник не двигает',()=>{
- const run=bench();run("s=initial();takeApart(s,'plug',true);s.manual=1;step(8)");
+ const run=bench();run("s=initial();syncApart(s,k=>k==='plug');s.manual=1;step(8)");
  assert.ok(run('s.pass&&!s.pull&&s.p>5.5'));
 });
-test('ESV · коробка и катушка снимаются только с вынутым штекером, вставленный штекер собирает их',()=>{
- for(const key of ['head','coil']){
-  const run=bench();run("s=initial();takeApart(s,'"+key+"',true)");assert.ok(run('s.apart.plug&&opened(s)'),key);
-  run("takeApart(s,'plug',false)");assert.ok(run('!opened(s)'),key);
- }
- const run=bench();run("s=initial();takeApart(s,'unit',true)");assert.ok(run('!s.apart.plug&&opened(s)'));
+test('ESV · вынутый штекер ещё не разборка: клапан с воздухом, снятая коробка, катушка или деталь тракта — разборка',()=>{
+ const run=bench();run("s=initial();syncApart(s,k=>['lid','headBolts','plug'].includes(k))");assert.ok(run('s.apart.plug&&!opened(s)'));
+ for(const key of ['head','coil','vent','spool','cover']){run("syncApart(s,k=>k==='"+key+"')");assert.ok(run('opened(s)'),key)}
 });
 test('ESV · разобранный клапан без воздуха и напряжения, после сборки работает',()=>{
- const run=bench();run("s=initial();s.cmd=24;step(8);takeApart(s,'unit',true);s.manual=1;step(8)");
+ const run=bench();run("s=initial();s.cmd=24;step(8);syncApart(s,k=>k==='orifice');s.manual=1;step(8)");
  assert.ok(run('!s.pass&&s.supply===0&&s.p<.05'));
- run("s.manual=0;takeApart(s,'unit',false);step(8)");assert.ok(run('s.pass&&s.p>5.5'));
+ run("s.manual=0;syncApart(s,()=>false);step(8)");assert.ok(run('s.pass&&s.p>5.5'));
 });
 test('ESV · схема рисуется и в сборке, где состояния разборки нет',()=>{
  const read=f=>fs.readFileSync(require.resolve('../core/lab/'+f),'utf8');
