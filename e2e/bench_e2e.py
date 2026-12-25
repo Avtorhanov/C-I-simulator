@@ -4,8 +4,10 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import subprocess
+import sys
 import threading
 import time
 from playwright.sync_api import sync_playwright
@@ -13,10 +15,31 @@ from playwright.sync_api import sync_playwright
 FALLBACK = os.getenv('TEST_2D') == '1'
 ROOT = Path(__file__).resolve().parents[1]
 ITEMS = json.loads((ROOT / 'units/index.json').read_text())
-# E2E_PART=2/4 — вторая из четырёх частей списка стендов, чтобы гонять части параллельно.
-PART = [int(x) for x in os.getenv('E2E_PART','1/1').split('/')]
-TODO = ITEMS[PART[0]-1::PART[1]]
+# Каждый стенд проверяет отдельный процесс (E2E_TASK), их запускает main(). COMMON — каталог, баннер, автономные страницы.
+COMMON='общее'
+TASK=os.getenv('E2E_TASK')
+# Наряд самый долгий, поэтому две его заявки идут двумя проверками: naryad:hart и naryad:coil.
+TODO=[x for x in ITEMS if x['id']==(TASK or '').split(':')[0]]
+CHECKS=[COMMON]+[k for x in ITEMS for k in (['naryad:hart','naryad:coil'] if x['id']=='naryad' else [x['id']])]
+# Примерная длительность в секундах: нужна только для порядка запуска.
+SECONDS={'naryad:coil':300,'naryad:hart':160,'3051CD':121,'trex':120,'5300':112,'esd-ball-rp':86,'tekflex':86,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'3051CFA':64,'advant':63}
 UNITS = ['komoto-lv','komoto-xzv','esd-ball-rp']
+
+# Видеокарты в тестовом браузере нет: кадр 3D рисует процессор, 50–150 мс, и всё остальное ждёт его.
+# Проверки пиксели экрана не читают, поэтому на экран рисуем кадр раз в секунду. Расчёт, анимация и камера идут
+# каждый кадр, рисование в текстуру (по нему наряд узнаёт деталь под пальцем) не трогаем. E2E_FRAMES=all — рисовать всё.
+SPARSE="""(()=>{
+ const P=WebGL2RenderingContext.prototype,state=new WeakMap(),of=g=>{let s=state.get(g);if(!s)state.set(g,s={screen:true,frame:-1,draw:true,last:-1e9});return s};
+ const bind=P.bindFramebuffer;
+ P.bindFramebuffer=function(target,fb){if(target!==this.READ_FRAMEBUFFER)of(this).screen=!fb;return bind.call(this,target,fb)};
+ const skip=g=>{
+  const s=of(g);if(!s.screen)return false;
+  const t=document.timeline.currentTime;
+  if(t!==s.frame){s.frame=t;s.draw=t-s.last>=1000;if(s.draw)s.last=t}
+  return !s.draw};
+ for(const name of ['clear','drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced','drawRangeElements']){
+  const own=P[name];P[name]=function(...a){if(!skip(this))return own.apply(this,a)}}
+})()"""
 
 QUIT='#lessonBar [aria-label="Закончить урок"]'
 def lesson(page,job):
@@ -634,6 +657,7 @@ def mechanism(page,item):
     print('✓ Механизм',unit,flush=True)
 
 POS={'asd':('hart',4),'ts800':('inv',4),'samson':('inv',5),'maxonic':('inv',3)}
+POS_PANEL=set(POS)-{'asd'}
 
 def positioner(page,unit):
     """Панель, учебник и журнал позиционера. Для Maxonic — урок целиком через кнопки."""
@@ -1107,74 +1131,79 @@ def naryad(page,url):
         page.click('#n-fuseGo')
         page.wait_for_selector('#n-fuse',state='hidden')
         page.wait_for_function("document.querySelector('#n-news.on')?.textContent.includes('предохранитель был сгоревший')")
-    # 1. Нет обратной связи: адрес HART в позиционере.
-    job.start('hart',3,False)
-    viewer_tools(page,'job')
-    job.arm()
-    page.wait_for_function("document.querySelector('#n-aLink').textContent==='Нет ответа'")
-    page.click('#n-aDev')
-    info=page.inner_text('#n-aInfo')
-    assert re.search(r'Адрес опроса\s+00',info)
-    assert page.text_content('#n-aPv')=='—' and page.get_attribute('#n-aSteps','aria-disabled')=='true'
-    job.widths()
-    # ПАЗ: после сброса клапан ждёт новой команды.
-    page.click('[data-act="arm.trip"]')
-    page.click('#n-aYes')
-    page.wait_for_function("document.querySelector('#n-aNow').textContent==='ЗАКРЫТ'")
-    page.click('[data-act="arm.reset"]')
-    page.click('#n-aYes')
-    page.wait_for_timeout(1500)
-    assert page.text_content('#n-aNow')=='ЗАКРЫТ' and page.text_content('#n-aCmd')=='ЗАКРЫТЬ'
-    page.click('[data-act="arm.open"]')
-    page.click('#n-aYes')
-    page.wait_for_function("document.querySelector('#n-aNow').textContent==='ОТКРЫТ'")
-    job.off()
-    # Замер на клеммах под напряжением сжигает целую катушку и предохранитель. Их меняют, а связи всё равно нет.
-    assert page.evaluate("Object.values(NaryadUI.job.view.fuse).every(x=>x==='ok')")
-    job.part('sovR','head')
-    job.act('sovR.box.open')
-    job.measure('sovR.term','ohm','OL')
-    window('катушка сгорела')
-    page.click('#n-fuseGo')
-    page.wait_for_function("NaryadUI.job.view.coil.sovR.stage==='out'")
-    job.idle()
-    job.measure('sovR.old','ohm','OL')
-    job.unprobe()
-    job.act('sovR.coil.fit')
-    command('sovR')
-    page.wait_for_function('NaryadUI.job.view.arm.di.open')
-    assert page.evaluate("NaryadUI.job.view.arm.link==='none'&&!NaryadUI.job.view.fixed")
-    for i in range(4):
-        job.screw(i,True)
-    job.part('pos','cover')
-    job.act('pos.cover.off')
-    job.measure('pos.loop','mA','20')
-    page.go_back()
-    page.wait_for_function("!NaryadUI.layers.includes('meter')")
-    job.idle()
-    job.part('pos','lcd')
-    if not FALLBACK:
-        page.wait_for_function("NaryadUI.layers.includes('panel')")
-    else:
-        job.act('pos.panel')
-    page.wait_for_timeout(300)
-    job.widths()
-    page.wait_for_timeout(300)
-    number=job.state('job.address')
-    assert number>0
-    for key in 'MEE'+'D'+'EE'+'D'*8+'E'+'D'*7+'E'+'D'*number+'E':
-        page.click(f'[data-key="{key}"]',delay=20)
-    page.wait_for_selector('#n-news.on')
-    assert 'Связь восстановлена' in page.inner_text('#n-news')
-    page.wait_for_function("NaryadUI.layers.join()==='scene'")
-    page.wait_for_selector('.nMarks .now')
-    job.part('pos','cover')
-    job.act('pos.cover.on')
-    for i in range(4):
-        job.screw(i,False)
-    page.click('.nBack')
-    job.finish(True)
-    print('✓ Наряд: связь HART',flush=True)
+    if TASK=='naryad:hart':
+        # 1. Нет обратной связи: адрес HART в позиционере.
+        job.start('hart',3,False)
+        viewer_tools(page,'job')
+        job.arm()
+        page.wait_for_function("document.querySelector('#n-aLink').textContent==='Нет ответа'")
+        page.click('#n-aDev')
+        info=page.inner_text('#n-aInfo')
+        assert re.search(r'Адрес опроса\s+00',info)
+        assert page.text_content('#n-aPv')=='—' and page.get_attribute('#n-aSteps','aria-disabled')=='true'
+        job.widths()
+        # ПАЗ: после сброса клапан ждёт новой команды.
+        page.click('[data-act="arm.trip"]')
+        page.click('#n-aYes')
+        page.wait_for_function("document.querySelector('#n-aNow').textContent==='ЗАКРЫТ'")
+        page.click('[data-act="arm.reset"]')
+        page.click('#n-aYes')
+        page.wait_for_timeout(1500)
+        assert page.text_content('#n-aNow')=='ЗАКРЫТ' and page.text_content('#n-aCmd')=='ЗАКРЫТЬ'
+        page.click('[data-act="arm.open"]')
+        page.click('#n-aYes')
+        page.wait_for_function("document.querySelector('#n-aNow').textContent==='ОТКРЫТ'")
+        job.off()
+        # Замер на клеммах под напряжением сжигает целую катушку и предохранитель. Их меняют, а связи всё равно нет.
+        assert page.evaluate("Object.values(NaryadUI.job.view.fuse).every(x=>x==='ok')")
+        job.part('sovR','head')
+        job.act('sovR.box.open')
+        job.measure('sovR.term','ohm','OL')
+        window('катушка сгорела')
+        page.click('#n-fuseGo')
+        page.wait_for_function("NaryadUI.job.view.coil.sovR.stage==='out'")
+        job.idle()
+        job.measure('sovR.old','ohm','OL')
+        job.unprobe()
+        job.act('sovR.coil.fit')
+        command('sovR')
+        page.wait_for_function('NaryadUI.job.view.arm.di.open')
+        assert page.evaluate("NaryadUI.job.view.arm.link==='none'&&!NaryadUI.job.view.fixed")
+        for i in range(4):
+            job.screw(i,True)
+        job.part('pos','cover')
+        job.act('pos.cover.off')
+        job.measure('pos.loop','mA','20')
+        page.go_back()
+        page.wait_for_function("!NaryadUI.layers.includes('meter')")
+        job.idle()
+        job.part('pos','lcd')
+        if not FALLBACK:
+            page.wait_for_function("NaryadUI.layers.includes('panel')")
+        else:
+            job.act('pos.panel')
+        page.wait_for_timeout(300)
+        job.widths()
+        page.wait_for_timeout(300)
+        number=job.state('job.address')
+        assert number>0
+        for key in 'MEE'+'D'+'EE'+'D'*8+'E'+'D'*7+'E'+'D'*number+'E':
+            page.click(f'[data-key="{key}"]',delay=20)
+        page.wait_for_selector('#n-news.on')
+        assert 'Связь восстановлена' in page.inner_text('#n-news')
+        page.wait_for_function("NaryadUI.layers.join()==='scene'")
+        page.wait_for_selector('.nMarks .now')
+        job.part('pos','cover')
+        job.act('pos.cover.on')
+        for i in range(4):
+            job.screw(i,False)
+        page.click('.nBack')
+        job.finish(True)
+        print('✓ Наряд: связь HART',flush=True)
+        assert page.locator('.nTicket.done').count()==1 and page.locator('.nLog li').count()==1
+        return
+    # Первая заявка сдана в соседней проверке: здесь её запись в журнале ставим сами.
+    page.evaluate("localStorage.setItem('cis.naryad',JSON.stringify({hart:{date:'05.12.2026',time:300,remarks:0}}))")
     # 2. Катушка: на одной стороне меняем катушку, на другой — весь соленоид.
     for seed,whole in ((1,False),(7,True)):
         # Размер окна в полном экране не сменить, поэтому окно предохранителя меряем без него.
@@ -1405,7 +1434,6 @@ def quick(page):
     page.click('#quick .quickHide')
     assert page.is_visible('#quick .row')
 
-TOOLED=set()
 def no_overlap(page,selector):
     # Соседние вкладки не накладываются, текст не выходит за свою кнопку. Проверка и при крупном шрифте.
     for zoom in ['100%','150%']:
@@ -1419,9 +1447,8 @@ def no_overlap(page,selector):
 
 def viewer_tools(page,kind):
     # Камера на одном стенде каждого типа: свет, фиксация, «+», «Назад», «Общий вид».
-    if FALLBACK or kind in TOOLED:
+    if FALLBACK or not os.getenv('E2E_CAMERA'):
         return
-    TOOLED.add(kind)
     no_overlap(page,'.modeRail button')
     rail=page.locator('#quick [data-q="solid"]')
     was=page.get_attribute('#quick [aria-pressed="true"]:not([data-q="labels"])','data-q') if rail.count() else None
@@ -1501,6 +1528,8 @@ def dock(page):
 
 def run(browser, url):
     ctx = browser.new_context(device_scale_factor=float(os.getenv('TEST_DPR','1')),viewport={'width':390,'height':844}, is_mobile=True, has_touch=True)
+    if os.getenv('E2E_FRAMES')!='all' and not FALLBACK:
+        ctx.add_init_script(SPARSE)
     page = ctx.new_page()
     page.set_default_timeout(90000)
     page.on('console',lambda v: print('Script warning', v.text[:160],flush=True) if v.type=='error' and not FALLBACK else None)
@@ -1526,7 +1555,7 @@ def run(browser, url):
             naryad(page,url)
             page.click('.back')
             page.wait_for_url(url+'index.html')
-            assert page.get_attribute(folder(item),'aria-pressed')=='true' and page.locator('.adStamp').count()==2
+            assert page.get_attribute(folder(item),'aria-pressed')=='true' and page.locator('.adStamp').count()==(1 if TASK=='naryad:hart' else 2)
             continue
         if item['kind']=='communicator':
             hart_or_loop(page,item['id'])
@@ -1599,19 +1628,20 @@ def run(browser, url):
         page.click('.back')
         page.wait_for_url(url+'index.html')
     # Открытые из сборки стенды узлов тоже считаются просмотренными, поэтому в части списка их может быть больше.
-    seen,total=re.search(r'(\d+) из (\d+)',page.inner_text('#progress')).groups()
-    assert int(total)==len(ITEMS) and len(TODO)<=int(seen)<=len(ITEMS)
-    if PART[0]==1:
+    if TODO:
+        seen,total=re.search(r'(\d+) из (\d+)',page.inner_text('#progress')).groups()
+        assert int(total)==len(ITEMS) and len(TODO)<=int(seen)<=len(ITEMS)
+    if TASK==COMMON:
         banner(page,url)
         catalog(page,url)
         names(page,url)
-    for unit in UNITS+['instruments','gas','communicators','level','switchbox','naryad']:
-        page.goto(url+'units/'+unit+'/?offline')
-        target='#view' if unit in ('communicators','level') else '#n-list' if unit=='naryad' else '#stage'
-        page.wait_for_selector(target)
-        page.goto((ROOT/'dist'/(unit+'.html')).as_uri())
-        page.wait_for_selector(target)
-        assert page.locator('.back, script[src],link[rel=stylesheet]').count()==0
+        for unit in UNITS+['instruments','gas','communicators','level','switchbox','naryad']:
+            page.goto(url+'units/'+unit+'/?offline')
+            target='#view' if unit in ('communicators','level') else '#n-list' if unit=='naryad' else '#stage'
+            page.wait_for_selector(target)
+            page.goto((ROOT/'dist'/(unit+'.html')).as_uri())
+            page.wait_for_selector(target)
+            assert page.locator('.back, script[src],link[rel=stylesheet]').count()==0
     page.goto((ROOT/'dist'/'CI-Simulator.html').as_uri())
     for item in TODO:
         print('Стенд',item['id'],flush=True)
@@ -1659,15 +1689,99 @@ def run(browser, url):
         lab.locator('.back').click()
         page.wait_for_selector('iframe',state='detached')
     assert not errors, errors
-    print('✓ Сохранение прогресса, изоляция кэша, автономные сборки:',len(UNITS))
+    print('✓ Сохранение прогресса, изоляция кэша, автономная сборка',flush=True)
     ctx.close()
 
-if __name__=='__main__':
-    if not os.getenv('E2E_NOBUILD'):
-        subprocess.run(['npm','run','build'],cwd=ROOT,check=True)
+def check():
+    """Одна проверка: стенд TASK или общая часть."""
+    shell=Path('/opt/pw-browsers/chromium_headless_shell')
+    path=os.getenv('CHROMIUM_PATH') or (str(shell) if shell.exists() else None)
     with ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=str(ROOT))) as server, sync_playwright() as p:
         threading.Thread(target=server.serve_forever,daemon=True).start()
-        browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--disable-webgl'] if FALLBACK else ['--enable-unsafe-swiftshader'])
+        browser=p.chromium.launch(executable_path=path,args=['--disable-webgl'] if FALLBACK else ['--enable-unsafe-swiftshader'])
         run(browser,f'http://127.0.0.1:{server.server_port}/')
         browser.close()
         server.shutdown()
+
+def page_files(path,seen=None):
+    """Файлы, которые подключает страница. Комплекс открывает стенды узлов поверх себя, поэтому берём и их."""
+    seen=set() if seen is None else seen
+    page=(ROOT/path.split('#')[0]).resolve()
+    if page in seen:
+        return seen
+    seen.add(page)
+    for name in re.findall(r'(?:src|href)="([^"#?:]+\.(?:js|css))"',page.read_text()):
+        seen.add((page.parent/name).resolve())
+    if any(f.name=='nest.js' for f in seen) and page.parent.name!='lab':
+        page_files('units/lab/index.html',seen)
+    return seen
+
+def touched():
+    """Проверки, которых касаются правки ветки относительно main и ещё не закоммиченные."""
+    git=lambda *a:subprocess.run(['git','-c','core.quotePath=false',*a],cwd=ROOT,capture_output=True,text=True)
+    base=git('merge-base','HEAD','origin/main').stdout.strip() or 'HEAD'
+    diff=git('diff','--name-only','--no-renames',base)
+    if diff.returncode:
+        sys.exit('E2E_ONLY=changed: '+diff.stderr)
+    files=set(diff.stdout.split('\n')+git('ls-files','-o','--exclude-standard').stdout.split('\n'))-{''}
+    # Переезд со старых ссылок: сама страница стенда лежит в units/drives.
+    pages={x['id']:page_files(x['path'])|(page_files('units/drives/'+x['id']+'/index.html') if x['id'] in UNITS else set()) for x in ITEMS}
+    found=set()
+    for name in files:
+        if re.match(r'(docs|test|android|\.github|tools)/|[^/]*\.(md|apk)$|\.git',name):
+            continue
+        # Версию и каталог меняет каждая правка: их проверяет общая часть.
+        found.add(COMMON)
+        if name in ('sw.js','package.json','index.html','units/index.json','manifest.webmanifest') or name.startswith('icons/'):
+            continue
+        hit=[k for k,v in pages.items() if (ROOT/name).resolve() in v]
+        if not hit:
+            print('Не знаю, чей файл, проверяю всё:',name,flush=True)
+            return CHECKS[:]
+        found.update(hit)
+    return [k for k in CHECKS if k.split(':')[0] in found]
+
+def plan():
+    only=os.getenv('E2E_ONLY')
+    want=None if not only or only=='changed' else [x.strip() for x in only.split(',')]
+    wrong=[x for x in want or [] if x not in CHECKS and x not in [c.split(':')[0] for c in CHECKS]]
+    if wrong:
+        sys.exit(f'Нет такой проверки: {", ".join(wrong)}. Есть: {", ".join(CHECKS)}')
+    todo=touched() if only=='changed' else [c for c in CHECKS if not want or c in want or c.split(':')[0] in want]
+    # Долгие вперёд: иначе самая длинная останется последней и будет идти одна.
+    todo.sort(key=lambda k:-SECONDS.get(k,40))
+    part,parts=[int(x) for x in os.getenv('E2E_PART','1/1').split('/')]
+    return todo,todo[part-1::parts]
+
+def main():
+    every,todo=plan()
+    if not todo:
+        print('Проверять нечего: правки не касаются стендов.')
+        return
+    if not os.getenv('E2E_NOBUILD'):
+        subprocess.run(['npm','run','build'],cwd=ROOT,check=True,stdout=subprocess.DEVNULL)
+    # Камеру проверяем на одном стенде каждого типа. У позиционеров с одной панелью её нет.
+    camera={}
+    for x in ITEMS:
+        if any(k.split(':')[0]==x['id'] for k in every) and x['id'] not in POS_PANEL:
+            camera.setdefault(x['kind'],'naryad:hart' if x['id']=='naryad' else x['id'])
+    runs=int(os.getenv('E2E_RUNS','1'))
+    jobs=int(os.getenv('E2E_JOBS') or min(4,os.cpu_count() or 2))
+    print(f'Проверок: {len(todo)}, прогонов: {runs}, одновременно: {jobs}',flush=True)
+    start=time.time()
+    def one(job):
+        n,name=job
+        t=time.time()
+        env={**os.environ,'E2E_TASK':name,'E2E_CAMERA':'1' if name in camera.values() else '','PYTHONUNBUFFERED':'1'}
+        r=subprocess.run([sys.executable,__file__],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+        mark='✓' if r.returncode==0 else '✗'
+        print(f'{mark} {name}'+(f' ({n}/{runs})' if runs>1 else '')+f' · {time.time()-t:.0f} с\n'+''.join('    '+l+'\n' for l in r.stdout.splitlines()),end='',flush=True)
+        return None if r.returncode==0 else name
+    with ThreadPoolExecutor(jobs) as pool:
+        failed=[x for x in pool.map(one,[(n,k) for n in range(1,runs+1) for k in todo]) if x]
+    print(f'Всего {time.time()-start:.0f} с')
+    if failed:
+        sys.exit('Не прошли: '+', '.join(failed)+'\nПовторить: E2E_ONLY='+','.join(sorted(set(failed)))+' npm run e2e')
+
+if __name__=='__main__':
+    check() if TASK else main()

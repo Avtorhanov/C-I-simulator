@@ -2,8 +2,21 @@ name: CI
 on:
   push:
   pull_request:
+# Новый коммит в той же ветке отменяет проверку старого.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Юнит-тесты моделей
+        run: npm test
+  e2e:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -14,8 +27,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Юнит-тесты моделей
-        run: npm test
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -23,7 +34,7 @@ jobs:
         run: |
           pip install playwright
           python -m playwright install --with-deps chromium
-      - name: E2E на профиле телефона (CPU×6)
+      - name: E2E на профиле телефона
         env:
           E2E_PART: ${{ matrix.part }}/4
         run: npm run e2e
