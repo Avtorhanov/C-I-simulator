@@ -223,8 +223,11 @@ body.journalOpen{overflow:hidden}
 /* Разделы панели */
 .fr.panelMode .fPane .line:has(>.hero),.fr.panelMode .fPane .bar{display:none}
 .fr.panelMode .fPane #minimal{align-items:center}.fr.panelMode .fPane #minimal input{height:26px}
-.fr .fPane #preflight{display:flex;gap:8px;order:1}.fr .fPane #preflight button{flex:1 1 auto;min-width:0;padding:4px;font-size:13px}
+.fr .fPane #preflight{display:flex;flex-wrap:wrap;gap:8px;order:1}.fr .fPane #preflight button{flex:1 1 auto;min-width:min-content;padding:4px;font-size:13px}
 .fr .fPane #book{order:2;display:grid;gap:10px}
 .fr .fPane :is(#tGoal,#tSteps):empty{display:none}.fr .fPane #recBar{margin:8px 0 0;gap:8px}
 .fr .fPane :is(#guide,#tutor){margin:0;padding:0;min-height:0;background:none;font-size:14px}
 .fr .fPane #stroke{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}.fr .fPane #stroke>div{padding:0;gap:0 5px}.fr .fPane #stroke>div:first-child{padding-right:10px}.fr .fPane #stroke>div+div{padding-left:10px}
+/* Узкий экран и широкий системный шрифт */
+.fr .jHead{flex-wrap:wrap}
+@media(max-width:350px){.fr .fPane #stroke>div{grid-template-columns:auto}.fr .fPane #stroke b{text-align:left}}

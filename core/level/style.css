@@ -49,3 +49,6 @@ body.lesson #valves{display:none}
 /* Плашка выбранной детали не закрывает нижний вентиль камеры */
 [data-mount=chamber] .partPick{margin:0;right:auto;max-width:178px;flex-wrap:wrap;padding:6px}
 [data-mount=chamber] .partPick b{flex:1 0 100%;padding:0 4px}
+/* Доля столбца по содержимому: на широком системном шрифте значения не налезают */
+.fr .reads{grid-template-columns:repeat(4,auto)}
+.fr .reads b{font-size:min(16px,4.1vw)}

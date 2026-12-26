@@ -71,7 +71,7 @@ body.fr{margin:0;padding:0;height:100dvh;max-width:none;overflow:hidden;backgrou
 /* Разделы */
 .fr .fApp>.fTabs{background:none;border-radius:0;border-width:1px 0 0;box-shadow:none;width:auto}
 .fTabs{-webkit-text-size-adjust:100%;text-size-adjust:100%;display:flex;gap:2px;padding:4px 6px 6px;border-top:1px solid var(--line);margin:4px 0 0!important}
-.fr .fTabs button{flex:1 1 0;min-width:0;height:50px;min-height:0;padding:0;display:grid;justify-items:center;align-content:center;gap:4px;border:0;border-radius:12px;background:none;color:var(--muted);font:600 min(11.5px,3.05vw)/1 var(--f-ui);position:relative}
+.fr .fTabs button{flex:1 1 auto;min-width:0;height:50px;min-height:0;padding:0;display:grid;justify-items:center;align-content:center;gap:4px;border:0;border-radius:12px;background:none;color:var(--muted);font:600 min(11.5px,3.05vw)/1 var(--f-ui);position:relative}
 .fr .fTabs button[aria-expanded=true]{background:var(--fluid);color:var(--bg)}
 .fr .fTabs .warn:after{content:"";position:absolute;top:6px;left:calc(50% + 11px);width:9px;height:9px;border-radius:50%;background:var(--warn)}
 .fr .fSheet{max-height:min(37dvh,320px);overflow-y:auto;overscroll-behavior:contain;margin:4px 8px 0;padding:0 12px 12px;border:1px solid var(--line);border-radius:16px;background:var(--panel);animation:fUp .18s ease-out}
