@@ -1,5 +1,7 @@
 // Учебник по операциям позиционеров и журнал выполненных операций.
 // Шаг засчитывается, когда состояние панели совпало с его условием. Шаги идут строго по порядку.
+// У TS800, SAMSON и Maxonic (live) текущий шаг каждый раз выводится из состояния прибора: ушёл из меню — шаг открывается снова.
+// Третье поле шага у них — функция: следующая кнопка {k, code, n, t, back} из любого экрана. back — вернуть на путь.
 // В конце обучаемый сам выполняет проверку и нажимает «Подтвердить». Только тогда операция попадает в журнал.
 // Свои операции: запись нажатий на панели → название → пункт в списке заданий и урок по записанным шагам.
 (function(root){
@@ -63,105 +65,149 @@ const A={
   check:{text:'Подайте 4 мА. Клапан должен открыться не меньше чем на 98 %.',ok:travel(4,.98,1)}})
 };
 // ── TS800 ──
+const nav=(...a)=>P().nav(...a),home=()=>P().home(),mode=()=>E().mode;
+const SAFE=done=>['Разрешите ход.',()=>E().safe||done(),()=>({t:'Нажмите «Разрешить ход».'})];
+const feed=(mA,done,tol=.05)=>['Подайте '+mA+' мА.',()=>near(s.cmd,mA,tol)||done(),()=>({t:'Подайте '+mA+' мА ползунком или кнопками − и +.'})];
+// Прочитанный экран остаётся засчитанным и после выхода из него.
+const seen=(k,on)=>()=>E()['see'+k]||on()&&(E()['see'+k]=true);
+const under=name=>E().stack?.some(z=>z.name===name)&&!['run','cal','pst'].includes(mode());
 const T={
- cal:()=>({title:'Быстрая автокалибровка TS800',goal:'РЭ, п. 6.3: 18 мА и удержание UP 3 с. Шаги STEP1–7.',steps:[
-  ['Разрешите ход.',()=>E().safe],
-  ['Подайте 18 мА ползунком «Ток петли».',()=>near(s.cmd,18,.3)||E().mode==='cal'||E().cals>0],
-  ['Удерживайте UP 3 с.',()=>E().mode==='cal'||E().cals>0,'U'],
-  ['Дождитесь STEP1…STEP7 и возврата в MAIN.',()=>E().cals>0&&E().mode==='run']],
-  check:{text:'Подайте 12 мА. Ход должен быть 50 ± 1 %.',ok:travel(12,.49,.51)}}),
- run1:()=>({title:'Автокалибровка AUTO RN1',goal:'РЭ, п. 6.7.1: меню TUNNING, одинаковый PID на открытие и закрытие.',steps:[
-  ['Разрешите ход.',()=>E().safe],
-  ['Удерживайте ENTER 3 с — меню параметров.',()=>E().stack?.length>0||E().mode==='cal','E'],
-  ['Откройте TUNNING.',()=>E().stack?.some(z=>z.name==='TUNNING')],
-  ['AUTO RN1 → ENTER.',()=>E().mode==='cal'||E().cals>0,'E'],
-  ['Дождитесь STEP7 и возврата в меню.',()=>E().cals>0&&E().calKind==='RN1'&&E().mode!=='cal'],
-  ['ESC до MAIN.',()=>E().mode==='run','X']],
-  check:{text:'Подайте 12 мА. Ход должен быть 50 ± 1 %.',ok:travel(12,.49,.51)}}),
- inv:()=>({title:'Инверсия TS800: ACT REVE',goal:'РЭ, п. 6.7.3: DEVICE P › ACT. После записи при 4 мА клапан откроется.',steps:[
-  ['Разрешите ход.',()=>E().safe],
-  ['Удерживайте ENTER 3 с.',()=>E().stack?.length>0,'E'],
-  ['Откройте DEVICE P.',()=>E().stack?.some(z=>z.name==='DEVICE P')],
-  ['ACT NORM → ENTER.',()=>E().mode==='edit'&&E().field==='ACT'||C().ACT==='REVE'],
-  ['UP или DOWN → ACT REVE, ENTER.',()=>C().ACT==='REVE'&&E().mode!=='edit','E'],
-  ['ESC до MAIN.',()=>E().mode==='run','X']],
-  check:{text:'Подайте 4 мА. Клапан должен открыться не меньше чем на 98 %.',ok:travel(4,.98,1)}}),
- stroke:()=>({title:'Ноль и конец хода вручную',goal:'После перемонтажа ход смещён: при 20 мА шток не доходит до упора, промежуточные точки сбиты. Ориентир — показание «Ход» у панели. При 4 мА FORCE CL 0,3 % сам закрывает клапан.',steps:[
-  ['Разрешите ход.',()=>E().safe],
-  ['Подайте 4 мА.',()=>near(s.cmd,4,.05)||C().vz<.003],
-  ['Удерживайте ENTER 3 с, откройте TUNNING.',()=>E().stack?.some(z=>z.name==='TUNNING')],
-  ['VAL ZERO → ENTER.',()=>E().mode==='vz'||C().vz<.003,'E'],
-  ['DOWN, пока «Ход» не станет 0 %, ENTER.',()=>C().vz<.003],
-  ['Подайте 20 мА.',()=>near(s.cmd,20,.05)||C().ve>.997],
-  ['VAL END → ENTER.',()=>E().mode==='ve'||C().ve>.997,'E'],
-  ['UP, пока «Ход» не станет 100 %, ENTER.',()=>C().ve>.997],
-  ['ESC до MAIN.',()=>E().mode==='run','X']],
-  check:{text:'Подайте 8 мА. Ход должен быть 25 ± 0,8 %.',ok:travel(8,.242,.258)}}),
- pst:()=>({title:'Тест частичного хода PST',goal:'РЭ, п. 6.7.5: исходное 0P 100 %, цели 90 % и 80 %. Клапан должен стоять в 0P ±1 %.',steps:[
-  ['Разрешите ход.',()=>E().safe],
-  ['Подайте 20 мА и дождитесь 100 %.',()=>near(s.cmd,20,.05)&&s.x>.99||E().mode==='pst'||C().PST!=='REDy'],
-  ['Удерживайте ENTER 3 с, откройте DIAGNOST.',()=>E().stack?.some(z=>z.name==='DIAGNOST')],
-  ['PST RUN → ENTER.',()=>E().mode==='pst'||C().PST!=='REDy','E'],
-  ['Дождитесь окончания теста.',()=>C().PST!=='REDy'&&E().mode!=='pst'],
-  ['PST REDy → ENTER — результат.',()=>E().mode==='info'&&E().field==='PST REDy','E']],
-  check:{text:'Прочитайте результат на экране.',ask:['Что показал прибор?','PST SUCS','PST TOUT','PST FIXD','PST EMRG'],ok:a=>a!=='PST '+C().PST?'Ответ не совпал с экраном.':C().PST==='SUCS'||'Тест не пройден. Устраните причину и повторите.'}}),
- hart:()=>({title:'Адрес HART TS800',goal:'По карте контура нужен адрес 00. В РЭ (п. 6.7.4) POLL ADD — только просмотр: проверьте адрес с кнопок, записывайте с HART-мастера.',steps:[
-  ['Удерживайте ENTER 3 с.',()=>E().stack?.length>0,'E'],
-  ['Откройте INFOMATN.',()=>E().stack?.some(z=>z.name==='INFOMATN')],
-  ['POLL ADD → ENTER.',()=>E().mode==='info'&&E().field==='POLL ADD','E']],
+ cal:()=>{
+  const ok=()=>E().cals>0&&E().calKind==='Q',on=()=>mode()==='cal'&&E().kind==='Q',stop=()=>mode()==='cal'&&!on()?{k:'X',back:true,t:'Запущена другая калибровка. ESC — отменить.'}:null;
+  return {title:'Быстрая автокалибровка TS800',goal:'РЭ, п. 6.3: 18 мА и удержание UP 3 с. Шаги STEP1–7.',live:true,steps:[
+  SAFE(()=>ok()||on()),feed(18,()=>ok()||on(),.3),
+  ['Удерживайте UP 3 с.',()=>ok()||on(),()=>stop()||home()||{k:'U',code:'LU',t:'Удерживайте UP 3 с.'}],
+  ['Дождитесь STEP1…STEP7 и возврата в MAIN.',()=>ok()&&mode()==='run',()=>on()?null:stop()||home()]],
+  check:{text:'Подайте 12 мА. Ход должен быть 50 ± 1 %.',ok:travel(12,.49,.51)}}},
+ run1:()=>{
+  const ok=()=>E().cals>0&&E().calKind==='RN1',on=()=>mode()==='cal'&&E().kind==='RN1',go=()=>mode()==='cal'?{k:'X',back:true,t:'Запущена другая калибровка. ESC — отменить.'}:nav(['TUNNING','AUTO RN1']);
+  return {title:'Автокалибровка AUTO RN1',goal:'РЭ, п. 6.7.1: меню TUNNING, одинаковый PID на открытие и закрытие.',live:true,steps:[
+  SAFE(()=>ok()||on()),
+  ['Удерживайте ENTER 3 с — меню параметров.',()=>ok()||on()||E().stack?.length>0&&mode()!=='cal',go],
+  ['Откройте TUNNING.',()=>ok()||on()||under('TUNNING'),go],
+  ['AUTO RN1 → ENTER.',()=>ok()||on(),go],
+  ['Дождитесь STEP7 и возврата в меню.',()=>ok()&&mode()!=='cal',()=>null],
+  ['ESC до MAIN.',()=>mode()==='run',home]],
+  check:{text:'Подайте 12 мА. Ход должен быть 50 ± 1 %.',ok:travel(12,.49,.51)}}},
+ inv:()=>{
+  const ok=()=>C().ACT==='REVE',go=()=>nav(['DEVICE P','ACT'],'REVE');
+  return {title:'Инверсия TS800: ACT REVE',goal:'РЭ, п. 6.7.3: DEVICE P › ACT. После записи при 4 мА клапан откроется.',live:true,allow:['ACT'],steps:[
+  SAFE(ok),
+  ['Удерживайте ENTER 3 с.',()=>ok()||E().stack?.length>0,go],
+  ['Откройте DEVICE P.',()=>ok()||under('DEVICE P'),go],
+  ['ACT NORM → ENTER.',()=>ok()||mode()==='edit'&&E().field==='ACT',go],
+  ['UP или DOWN → ACT REVE, ENTER.',()=>ok()&&mode()!=='edit',go],
+  ['ESC до MAIN.',()=>mode()==='run',home]],
+  check:{text:'Подайте 4 мА. Клапан должен открыться не меньше чем на 98 %.',ok:travel(4,.98,1)}}},
+ stroke:()=>{
+  const z=()=>C().vz<.003,e=()=>C().ve>.997;
+  return {title:'Ноль и конец хода вручную',goal:'После перемонтажа ход смещён: при 20 мА шток не доходит до упора, промежуточные точки сбиты. Ориентир — показание «Ход» у панели. При 4 мА FORCE CL 0,3 % сам закрывает клапан.',live:true,allow:['vz','ve'],steps:[
+  SAFE(()=>z()&&e()),feed(4,z),
+  ['Удерживайте ENTER 3 с, откройте TUNNING.',()=>z()||under('TUNNING'),()=>P().edge(1)],
+  ['VAL ZERO → ENTER.',()=>z()||mode()==='vz',()=>P().edge(1)],
+  ['DOWN, пока «Ход» не станет 0 %, ENTER.',z,()=>P().edge(1)],
+  feed(20,e),
+  ['VAL END → ENTER.',()=>e()||mode()==='ve',()=>P().edge(0)],
+  ['UP, пока «Ход» не станет 100 %, ENTER.',e,()=>P().edge(0)],
+  ['ESC до MAIN.',()=>mode()==='run',home]],
+  check:{text:'Подайте 8 мА. Ход должен быть 25 ± 0,8 %.',ok:travel(8,.242,.258)}}},
+ pst:()=>{
+  const ok=()=>C().PST==='SUCS'&&mode()!=='pst',on=()=>mode()==='pst',go=()=>nav(['DIAGNOST','PST RUN']);
+  return {title:'Тест частичного хода PST',goal:'РЭ, п. 6.7.5: исходное 0P 100 %, цели 90 % и 80 %. Клапан должен стоять в 0P ±1 %.',live:true,steps:[
+  SAFE(()=>ok()||on()),
+  ['Подайте 20 мА и дождитесь 100 %.',()=>near(s.cmd,20,.05)&&s.x>.99||on()||ok(),()=>({t:near(s.cmd,20,.05)?'Клапан открывается. Дождитесь 100 %.':'Подайте 20 мА ползунком или кнопками − и +.'})],
+  ['Удерживайте ENTER 3 с, откройте DIAGNOST.',()=>on()||ok()||under('DIAGNOST'),go],
+  ['PST RUN → ENTER.',()=>on()||ok(),go],
+  ['Дождитесь окончания теста.',ok,()=>null],
+  ['PST SUCS → ENTER — результат.',seen('Pst',()=>ok()&&mode()==='info'&&E().field==='PST REDy'),()=>nav(['DIAGNOST','PST REDy'])]],
+  check:{text:'Прочитайте результат на экране.',ask:['Что показал прибор?','PST SUCS','PST TOUT','PST FIXD','PST EMRG'],ok:a=>a!=='PST '+C().PST?'Ответ не совпал с экраном.':C().PST==='SUCS'||'Тест не пройден. Устраните причину и повторите.'}}},
+ hart:()=>{
+  const see=seen('Poll',()=>mode()==='info'&&E().field==='POLL ADD'),go=()=>nav(['INFOMATN','POLL ADD']);
+  return {title:'Адрес HART TS800',goal:'По карте контура нужен адрес 00. В РЭ (п. 6.7.4) POLL ADD — только просмотр: проверьте адрес с кнопок, записывайте с HART-мастера.',live:true,steps:[
+  ['Удерживайте ENTER 3 с.',()=>see()||E().stack?.length>0,go],
+  ['Откройте INFOMATN.',()=>see()||under('INFOMATN'),go],
+  ['POLL ADD → ENTER.',see,go]],
   check:{text:'Прочитайте адрес на экране.',ask:['Какой адрес опроса показал прибор?','00','05','15','63'],ok:a=>a===String(C().POLL).padStart(2,'0')||'Ответ не совпал с экраном.'},
-  done:'Адрес 05 не совпадает с картой. Запишите 00 с HART-мастера или РСУ.'})
+  done:'Адрес 05 не совпадает с картой. Запишите 00 с HART-мастера или РСУ.'}}
 };
 // ── SAMSON 3730-3 ──
-const sCode=()=>String(P()?.codeNo?.()??'');
+const sCode=()=>String(P()?.codeNo?.()??''),still=()=>mode()==='run'&&!E().edit,to=(n,v)=>P().path(n,v);
 const S={
- init:()=>({title:'Инициализация MAX',goal:'Привод одинарного действия, пружина закрывает. Метод MAX — от ЗАКР до противоположного упора.',steps:[
-  ['Разрешите ход: клапан пройдёт весь ход.',()=>E().safe],
-  ['Переключатель → AIR TO OPEN.',()=>C().sw==='AIR TO OPEN','S'],
-  ['Поверните ручку до кода 6, проверьте MAX.',()=>sCode()==='6'&&C().c6==='MAX'||E().mode==='init'||C().init],
-  ['Нажмите INIT.',()=>E().mode==='init'||C().init,'I'],
-  ['Дождитесь окончания: код 0 = AUTO.',()=>C().init&&E().mode==='run'&&C().c0==='AUTO']],
-  check:{text:'Подайте 20 мА. Ход должен быть не меньше 98 %.',ok:travel(20,.98,1,'Клапан не открылся. Проверьте положение переключателя и код 7.')}}),
- hart:()=>({title:'Адрес HART → 0',goal:'Код 46 (Polling Address), диапазон 0–15. Коды со звёздочкой — после кода 3 = ON.',steps:[
-  ['Отключите обмен HART на стенде.',()=>E().offline],
-  ['Код 3: нажмите, ON, нажмите.',()=>C().c3==='ON'],
-  ['Поверните до кода 46 и нажмите — код мигает.',()=>E().edit&&sCode()==='46'||C().c46===0,'P'],
-  ['Поверните до 0 и нажмите.',()=>C().c46===0&&!E().edit,'P']],
-  check:{text:'Посмотрите код 46 на экране.',ask:['Что показывает код 46?','5','0','15'],ok:a=>a!=='0'?'Посмотрите на экран ещё раз.':C().c46===0||'Адрес не записан.'}}),
- inv:()=>({title:'Направление действия, код 7',goal:'↗↗ — ток растёт, клапан открывается. ↗↘ — ток растёт, клапан закрывается.',steps:[
-  ['Разрешите ход: клапан сменит положение.',()=>E().safe],
-  ['Код 3: нажмите, ON, нажмите.',()=>C().c3==='ON'],
-  ['Поверните до кода 7 и нажмите.',()=>E().edit&&sCode()==='7'||C().c7==='↗↘','P'],
-  ['Выберите ↗↘ и нажмите.',()=>C().c7==='↗↘'&&!E().edit,'P']],
-  check:{text:'Подайте 4 мА. Клапан должен открыться не меньше чем на 98 %.',ok:travel(4,.98,1)}}),
- man:()=>({title:'Ручной режим',goal:'Код 0 = MAN, код 1 — ручное задание w в % номинального диапазона.',steps:[
-  ['Разрешите ход.',()=>E().safe],
-  ['Код 0: нажмите, MAN, нажмите.',()=>C().c0==='MAN'||E().man50],
-  ['Код 1: нажмите, 50.0, нажмите.',()=>near(C().c1,50,.05)&&!E().edit||E().man50],
-  ['Дождитесь хода 50 %.',()=>E().man50],
-  ['Код 0: AUTO — вернуть управление сигналу.',()=>E().man50&&C().c0==='AUTO']],
-  check:{text:'Вспомните ход в ручном режиме.',ask:['Ход при w = 50 %?','0 %','50 %','100 %'],ok:a=>a==='50 %'||'Ответ не совпал с ходом штока.'}})
+ init:()=>{
+  const ok=()=>C().init&&C().c7==='↗↗'&&mode()==='run',on=()=>mode()==='init',ready=()=>ok()||on();
+  return {title:'Инициализация MAX',goal:'Привод одинарного действия, пружина закрывает. Метод MAX — от ЗАКР до противоположного упора.',live:true,allow:['sw','c0','c6','c7'],steps:[
+  SAFE(ready),
+  ['Переключатель → AIR TO OPEN.',()=>C().sw==='AIR TO OPEN'||on(),()=>({k:'S',t:'Сдвиньте переключатель в AIR TO OPEN.'})],
+  ['Поверните ручку до кода 6, проверьте MAX.',()=>ready()||sCode()==='6'&&C().c6==='MAX'&&C().c0!=='SAFE'&&!E().edit,()=>mode()==='stop'?{t:'STOP. Дождитесь перехода в SAFE.'}:C().c0==='SAFE'?to(0,'MAN'):C().c6!=='MAX'||E().edit?to(6,'MAX'):P().nav(6)],
+  ['Нажмите INIT.',ready,()=>({k:'I',t:'Нажмите INIT.'})],
+  ['Дождитесь окончания: код 0 = AUTO.',()=>ok()&&still()&&C().c0==='AUTO',()=>on()?null:to(0,'AUTO')]],
+  check:{text:'Подайте 20 мА. Ход должен быть не меньше 98 %.',ok:travel(20,.98,1,'Клапан не открылся. Проверьте положение переключателя и код 7.')}}},
+ hart:()=>{
+  const ok=()=>C().c46===0;
+  return {title:'Адрес HART → 0',goal:'Код 46 (Polling Address), для связи точка-точка нужен 0. Коды со звёздочкой — после кода 3 = YES.',live:true,allow:['c46'],steps:[
+  ['Отключите обмен HART на стенде.',()=>E().offline||ok(),()=>({t:'Нажмите «Отключить HART».'})],
+  ['Код 3: нажмите, YES, нажмите.',()=>C().c3==='YES'||ok(),()=>to(3,'YES')],
+  ['Поверните до кода 46 и нажмите — код мигает.',()=>ok()||E().edit&&sCode()==='46',()=>to(46,0)],
+  ['Поверните до 0 и нажмите.',()=>ok()&&still(),()=>to(46,0)]],
+  check:{text:'Посмотрите код 46 на экране.',ask:['Что показывает код 46?','5','0','15'],ok:a=>a!=='0'?'Посмотрите на экран ещё раз.':C().c46===0||'Адрес не записан.'}}},
+ inv:()=>{
+  const ok=()=>C().c7==='↗↘';
+  return {title:'Направление действия, код 7',goal:'↗↗ — ток растёт, клапан открывается. ↗↘ — ток растёт, клапан закрывается.',live:true,allow:['c7'],steps:[
+  SAFE(ok),
+  ['Код 3: нажмите, YES, нажмите.',()=>C().c3==='YES'||ok(),()=>to(3,'YES')],
+  ['Поверните до кода 7 и нажмите.',()=>ok()||E().edit&&sCode()==='7',()=>to(7,'↗↘')],
+  ['Выберите ↗↘ и нажмите.',()=>ok()&&still(),()=>to(7,'↗↘')]],
+  check:{text:'Подайте 4 мА. Клапан должен открыться не меньше чем на 98 %.',ok:travel(4,.98,1)}}},
+ man:()=>{
+  const ok=()=>E().man50;
+  return {title:'Ручной режим',goal:'Код 0 = MAN, код 1 — ручное задание w в % номинального диапазона.',live:true,allow:['c0'],steps:[
+  SAFE(ok),
+  ['Код 0: нажмите, MAN, нажмите.',()=>C().c0==='MAN'||ok(),()=>to(0,'MAN')],
+  ['Код 1: нажмите, 50.0, нажмите.',()=>near(C().c1,50,.05)&&!E().edit||ok(),()=>to(1,50)],
+  ['Дождитесь хода 50 %.',ok,()=>null],
+  ['Код 0: AUTO — вернуть управление сигналу.',()=>ok()&&C().c0==='AUTO'&&still(),()=>to(0,'AUTO')]],
+  check:{text:'Вспомните ход в ручном режиме.',ask:['Ход при w = 50 %?','0 %','50 %','100 %'],ok:a=>a==='50 %'||'Ответ не совпал с ходом штока.'}}}
 };
 // ── Maxonic ──
+const mx=(...a)=>P().at(...a),eff=n=>P().eff(n);
+// Общий хвост настройки: ожидание END и выход кнопкой A/M.
+const tail=ok=>[['Дождитесь STEP1…STEP5 и END. На booSt ждите 10 с или нажмите ▼.',ok,()=>['end','err'].includes(mode())?home():null],['A/M — вернуться в рабочий режим.',()=>ok()&&mode()==='run'&&E().sub==='A',home]];
 const M={
- cal:()=>({title:'Калибровка Maxonic',goal:'Параметр 01 INIt: no → Strt. После перемонтажа ход сбит, калибровка заново находит упоры. Последовательность восстановлена по видео.',steps:[
-  ['Разрешите ход: клапан пройдёт от упора до упора.',()=>E().safe],
-  ['Удерживайте A/M 3 с — P1 CONF.',()=>E().mode&&E().mode!=='run'||E().cals>0,'M'],
-  ['▲ — параметр 01 INIt.',()=>['par','edit','cal'].includes(E().mode)&&E().g===1||E().cals>0,'U'],
-  ['A/M — значение no мигает.',()=>E().mode==='edit'&&E().g===1||E().mode==='cal'||E().cals>0,'M'],
-  ['▲ — Strt.',()=>E().draft==='Strt'||E().mode==='cal'||E().cals>0,'U'],
-  ['A/M — запуск, на экране STEP1.',()=>E().mode==='cal'||E().cals>0,'M'],
-  ['Дождитесь окончания и возврата в RUN.',()=>E().cals>0&&E().mode==='run']],
-  check:{text:'Подайте 12 мА. Ход должен быть 50 ± 1 %.',ok:travel(12,.49,.51)}}),
- inv:()=>({title:'Инверсия Maxonic',goal:'Параметр 09 SdIr: FALL → rISE. Последовательность восстановлена по видео.',steps:[
-  ['Разрешите ход: клапан сменит положение.',()=>E().safe],
-  ['Удерживайте A/M 3 с — P1 CONF.',()=>E().mode&&E().mode!=='run'||C().dir==='rISE','M'],
-  ['A/M — P2 CONF.',()=>E().g===2||C().dir==='rISE','M'],
-  ['▲ — параметр 09 SdIr.',()=>['par','edit'].includes(E().mode)||C().dir==='rISE','U'],
-  ['A/M — значение мигает.',()=>E().mode==='edit'||E().keep||C().dir==='rISE','M'],
-  ['▲ — rISE, A/M — принять.',()=>E().keep==='rISE'||C().dir==='rISE'],
-  ['Удерживайте A/M 3 с — сохранить и выйти.',()=>C().dir==='rISE'&&E().mode==='run','M']],
-  check:{text:'Подайте 4 мА. Клапан должен открыться не меньше чем на 98 %.',ok:travel(4,.98,1)}})
+ cal:()=>{
+  const ok=()=>E().cals>0&&E().calKind==='A',on=()=>mode()==='cal'&&E().kind==='A',go=()=>nav('01','StArt');
+  return {title:'Калибровка Maxonic',goal:'РЭ, п. 5.4.2: параметр 01 INIA, удержание ▲ 3 с. После перемонтажа ход сбит, калибровка заново находит упоры.',live:true,allow:['vz','ve'],steps:[
+  SAFE(()=>ok()||on()),
+  ['Удерживайте A/M 3 с — P1 CONFI.',()=>ok()||on()||mode()==='grp'||mx(1),go],
+  ['▲ — параметр 01 INIA.',()=>ok()||on()||mx(1,'01'),go],
+  ['A/M — INIA мигает.',()=>ok()||on()||mode()==='edit'&&mx(1,'01'),go],
+  ['Удерживайте ▲ 3 с: StArt, затем STEP1.',()=>ok()||on(),go],
+  ...tail(ok)],
+  check:{text:'Подайте 12 мА. Ход должен быть 50 ± 1 %.',ok:travel(12,.49,.51)}}},
+ inim:()=>{
+  const ok=()=>E().cals>0&&E().calKind==='M'&&C().vz<.004&&C().ve>.996,on=()=>mode()==='cal'&&E().kind==='M'&&E().z0<.004&&E().z1>.996,inn=()=>['zero','span'].includes(mode()),go=()=>mode()==='cal'?{k:'M',back:true,t:'Настройка запущена с неверными пределами. A/M — прервать.'}:nav('02','StArt');
+  const edge=z=>()=>mode()!==(z?'zero':'span')?z||mode()!=='zero'?go():null:(z?E().man>0:E().man<1)?{k:z?'D':'U',t:'Держите '+(z?'▼, пока «Ход» не станет 0 %.':'▲, пока «Ход» не станет 100 %.')}:Math.abs(s.x-E().man)>.002?{t:'Клапан идёт. Дождитесь '+(z?0:100)+' %.'}:{k:'M',t:'A/M — принять '+(z?'ZERO.':'SPAN.')};
+  const span=()=>mode()==='span'&&E().z0<.004;
+  return {title:'Ручная настройка Maxonic',goal:'РЭ, п. 5.4.3: параметр 02 INIM. Ноль и конец хода задают кнопками, затем идут STEP1–STEP5.',live:true,allow:['vz','ve'],steps:[
+  SAFE(()=>ok()||on()),
+  ['Удерживайте A/M 3 с — P1 CONFI.',()=>ok()||on()||inn()||mode()==='grp'||mx(1),go],
+  ['▲ — до параметра 02 INIM.',()=>ok()||on()||inn()||mx(1,'02'),go],
+  ['A/M — INIM мигает.',()=>ok()||on()||inn()||mode()==='edit'&&mx(1,'02'),go],
+  ['Удерживайте ▲ 3 с: StArt, затем ZERO.',()=>ok()||on()||inn(),go],
+  ['▼, пока «Ход» не станет 0 %, A/M.',()=>ok()||on()||span(),()=>mode()==='span'?{k:'M',code:'LM',back:true,t:'Ноль принят не на упоре. Удерживайте A/M 3 с — выйти и начать INIM заново.'}:edge(1)()],
+  ['▲, пока «Ход» не станет 100 %, A/M.',()=>ok()||on(),edge(0)],
+  ...tail(ok)],
+  check:{text:'Подайте 12 мА. Ход должен быть 50 ± 1 %.',ok:travel(12,.49,.51)}}},
+ inv:()=>{
+  const ok=()=>C().p09==='rISE',set=()=>eff('09')==='rISE',go=()=>nav('09','rISE');
+  return {title:'Инверсия Maxonic',goal:'РЭ, 09 SDIR: FALL → rISE. Сейчас FALL: 4 мА — открыт, 20 мА — закрыт. rISE — наоборот.',live:true,allow:['p09'],steps:[
+  SAFE(ok),
+  ['Удерживайте A/M 3 с — P1 CONFI.',()=>ok()||mode()==='grp'||mx(2),go],
+  ['A/M — P2 CONFI.',()=>ok()||mode()==='grp'&&E().g===2||mx(2),go],
+  ['▲ — параметр 09 SDIR.',()=>ok()||mx(2,'09'),go],
+  ['A/M — SDIR мигает.',()=>ok()||mx(2,'09')&&(mode()==='edit'||set()),go],
+  ['▲ — rISE, A/M — принять.',()=>ok()||set()&&mode()==='par',go],
+  ['Удерживайте A/M 3 с — сохранить и выйти.',()=>ok()&&mode()==='run'&&E().sub==='A',()=>ok()?home():go()]],
+  check:{text:'Подайте 20 мА. Клапан должен открыться не меньше чем на 98 %.',ok:travel(20,.98,1)}}}
 };
 const lessons={asd:A,ts800:T,samson:S,maxonic:M};
 
@@ -286,7 +332,7 @@ function fill(){
  sel.value=job;
 }
 // Нажатие на панели после обработки: запись или проверка шага своей операции.
-function onKey(code,key,label){
+function onKey(code,key,label,want,failed){
  if(rec&&!rec.naming){
   flush();waitFor(rec.seen);
   const sc=screen(),last=rec.steps.at(-1);
@@ -294,6 +340,7 @@ function onKey(code,key,label){
   else rec.steps.push({t:'key',k:code,p:key,label,n:1,screen:sc,skel:skel(sc)});
   rec.seen=sc;render();return;
  }
+ if(L?.live){strayed(code,label,want,failed);return}
  if(!L?.custom||L.byHand||done)return;
  advance();
  const st=L.raw[i],h=panelH(),bad=t=>{msg='× '+t;h.errors=(h.errors||0)+1;render()};
@@ -306,20 +353,41 @@ function onKey(code,key,label){
  else bad('Экран «'+screen()+'» не совпал с записью «'+st.screen+'». Нажмите «Заново».');
 }
 
+// Нажатие не по подсказке. Ошибка — только если оно увело с пути; встречное направление листания ошибкой не считается.
+function strayed(code,label,want,failed){
+ if(done||failed)return;
+ const h=panelH(),now=action();
+ if(now?.back&&!want?.back){h.errors=(h.errors||0)+1;P().log('× '+now.t);return}
+ if(!want?.k||h.message||code===(want.code||want.k))return;
+ const pair={U:'D',D:'U',L:'R',R:'L'};
+ if(pair[code]!==want.k)h.message='Нажато '+label+'.';
+}
+// Следующее действие урока из текущего состояния: лишняя настройка, затем шаг. null — ждать или урока нет.
+function action(){
+ if(rec||done||!L?.live)return null;
+ const n=stepNow(),a=safe(()=>P().drift?.(L.allow||[]))||(n<L.steps.length?safe(()=>L.steps[n][2]()):{t:'Шаги выполнены. Осталась проверка.'})||null;
+ return a&&(a.back||panelH().tips!==false)?a:null;
+}
+function stepNow(){let n=0;while(n<L.steps.length&&safe(L.steps[n][1]))n++;return n}
+// Шаги закончены и ни одна настройка не изменена лишний раз.
+const ready=()=>i>=L.steps.length&&!(L.live&&safe(()=>P().drift?.(L.allow||[])));
+
 // ── Состояние ──
-let src=null,L=null,i=0,t0=0,job='free',done=false,msg='',wired=false,sig='';
+let src=null,L=null,i=0,t0=0,job='free',done=false,msg='',wired=false,sig='',was='';
 function read(){try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a:[]}catch{return []}}
 function write(a){try{localStorage.setItem(KEY,JSON.stringify(a.slice(0,300)))}catch{}}
 function bind(o){src=o;wire();renderJournal()}
 function start(j){
  if(rec)rec=null;
  job=j;const op=isOp(j)?readOps().find(o=>o.id===j):null,f=!op&&src&&lessons[src.dev]?.[j];
- L=op?custom(op):f?f():null;i=0;t0=Date.now();done=false;msg='';sig='';fill();render();
+ L=op?custom(op):f?f():null;i=0;was='';t0=Date.now();done=false;msg='';sig='';fill();render();
  // Во время урока под рукой ток, разрешение хода и связь.
  if(L)root.CIFrame?.open('ctl');
 }
 function safe(fn){try{return fn()}catch{return false}}
-function advance(){let moved=false;while(L&&i<L.steps.length&&safe(L.steps[i][1])){i++;moved=true}return moved}
+function advance(){
+ if(L?.live){const n=stepNow(),r=n+'|'+(n>=L.steps.length&&!!safe(()=>P().drift?.(L.allow||[]))),moved=r!==was;i=n;was=r;return moved}
+ let moved=false;while(L&&i<L.steps.length&&safe(L.steps[i][1])){i++;moved=true}return moved}
 function update(){
  if(rec){if(!rec.naming)rec.seen=screen();return}
  if(!L||done)return;
@@ -327,7 +395,8 @@ function update(){
 }
 function confirm(){
  if(!L||done)return;
- if(i<L.steps.length){msg='Сначала выполните все шаги.';render();return}
+ advance();
+ if(!ready()){msg=action()?.back?action().t:'Сначала выполните все шаги.';render();return}
  const ask=el('tAsk'),ans=L.check.ask?ask.value:'';
  if(L.check.ask&&!ans){msg='Выберите ответ.';render();return}
  const r=safe(()=>L.check.ok(ans));
@@ -366,9 +435,9 @@ function draw(){
  el('tTitle').textContent=L.title;el('tProg').textContent=done?'✓ в журнале':Math.min(i,L.steps.length)+' / '+L.steps.length;
  el('tGoal').textContent=L.goal;
  el('tSteps').replaceChildren(...L.steps.map((st,j)=>{const li=document.createElement('li');li.textContent=st[0];li.className=j<i?'ok':j===i?'now':'';if(j===i)li.setAttribute('aria-current','step');return li}));
- const ready=i>=L.steps.length;
- el('tCheck').hidden=!ready||done;
- if(ready&&!done){
+ const end=ready();
+ el('tCheck').hidden=!end||done;
+ if(end&&!done){
   el('tCheckText').textContent='Проверка. '+L.check.text;
   const ask=el('tAsk');ask.hidden=!L.check.ask;
   if(L.check.ask&&ask.dataset.q!==L.title){ask.dataset.q=L.title;ask.replaceChildren(...['',...L.check.ask.slice(1)].map((v,j)=>{const o=document.createElement('option');o.value=v;o.textContent=j?v:L.check.ask[0];return o}))}
@@ -380,9 +449,9 @@ function draw(){
 }
 function hint(){
  if(rec)return;
- const tips=(P()?.H||asdH()||{}).tips!==false,k=L&&!done&&L.steps[i]?.[2]||'';
- const s2=k+'|'+tips;if(s2===sig)return;sig=s2;
- for(const b of document.querySelectorAll('#hmi [data-key]'))b.classList.toggle('cue',tips&&!!k&&b.dataset.key===k);
+ const tips=(P()?.H||asdH()||{}).tips!==false,k=L?.live?action()?.k||'':L&&!done&&L.steps[i]?.[2]||'';
+ const s2=k+'|'+tips+'|'+!!L?.live;if(s2===sig)return;sig=s2;
+ for(const b of document.querySelectorAll('#hmi [data-key]'))b.classList.toggle('cue',(tips||L?.live)&&!!k&&b.dataset.key===k);
 }
 // ── Журнал ──
 const pad=v=>String(v).padStart(2,'0');
@@ -441,7 +510,7 @@ function wire(){
  addEventListener('storage',e=>{if(e.key===KEY)renderJournal()});
  tab('ops');
 }
-const api={bind,start,update,confirm,read,lessons,onKey,recStart,recStop,recSave,recCancel,remove,addOp,ops:myOps,
+const api={bind,start,update,action,confirm,read,lessons,onKey,recStart,recStop,recSave,recCancel,remove,addOp,ops:myOps,
  state:()=>({job,i,done,total:L?.steps.length||0,title:L?.title||'',rec:rec?{steps:rec.steps.length,naming:rec.naming}:null,msg})};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.Tutor=api;

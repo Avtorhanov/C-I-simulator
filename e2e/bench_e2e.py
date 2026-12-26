@@ -840,6 +840,7 @@ def positioner(page,unit):
         for key,hold in [('M',3300),('M',0),('U',0),('M',0),('U',0),('M',0),('M',3300)]:
             page.click(f'#hmi [data-key="{key}"]',delay=hold)
         page.wait_for_function("document.querySelector('#tProg').textContent.startsWith('7 / 7')")
+        page.fill('#drive','20')
         page.wait_for_function("parseFloat(document.querySelector('#actual').textContent.replace(',','.'))>98",timeout=20000)
         page.click('#tConfirm')
         page.wait_for_selector('#tDone',state='visible')
@@ -848,10 +849,24 @@ def positioner(page,unit):
         assert 'Инверсия Maxonic' in page.inner_text('#ops')
         lesson(page,'cal')
         page.click('#safe')
-        for key,hold in [('M',3300),('U',0),('M',0),('U',0),('M',0)]:
+        # Ошибка обучаемого: группа P2 и чужой параметр. Шаг не засчитан, учебник ведёт обратно.
+        for key,hold in [('M',3300),('M',0),('U',0),('M',0)]:
             page.click(f'#hmi [data-key="{key}"]',delay=hold)
+        assert page.inner_text('#tProg').startswith('1 /'),page.inner_text('#tProg')
+        for w,h in [(320,568),(360,640),(412,915),(430,932),(390,844)]:
+            page.set_viewport_size(dict(width=w,height=h))
+            assert 'A/M' in page.inner_text('#guide'),page.inner_text('#guide')
+            g=page.evaluate("(()=>{const e=document.getElementById('guide');return [e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight]})()")
+            assert max(g)<=1,('подсказка обрезана',w,g)
+        # Дальше только по подсветке кнопки: из любого места до запуска калибровки.
+        for _ in range(20):
+            a=page.evaluate("Tutor.action()")
+            if not a or not a.get('k'): break
+            page.click(f'#hmi [data-key="{a["k"]}"]',delay=3300 if a.get('code','')[:1]=='L' and len(a['code'])==2 else 0)
         assert 'STEP1' in page.get_attribute('#hmi .mxLcd','aria-label')
-        page.wait_for_function("document.querySelector('#tProg').textContent.startsWith('7 / 7')",timeout=30000)
+        page.wait_for_function("document.querySelector('#tProg').textContent.startsWith('6 / 7')",timeout=60000)
+        page.click('#hmi [data-key="M"]')
+        page.wait_for_function("document.querySelector('#tProg').textContent.startsWith('7 / 7')")
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         own_operation(page)
     if page.is_visible(QUIT):

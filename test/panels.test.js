@@ -89,13 +89,13 @@ test('SAMSON: из SAFE инициализация даёт ошибку 54, б�
  let p=rig('samson');p.start('free');p.keys(['P','R','R','P','I']);
  assert.deepEqual([...p.r('Positioners.active.cfg.errs')],[54]);
  p=rig('samson');p.start('init');p.r("s.fault='fail'");p.keys(['S','I']);p.wait(8);
- assert.deepEqual([...p.r('Positioners.active.cfg.errs')],[53]);assert.equal(p.r('Positioners.active.cfg.c0'),'SAFE');
+ assert.deepEqual([...p.r('Positioners.active.cfg.errs')],[53]);assert.equal(p.r('Positioners.active.cfg.c0'),'MAN','прежний режим');
 });
 test('SAMSON: нажатие во время инициализации — STOP и SAFE',()=>{
  const p=rig('samson');p.start('init');p.keys(['S','I']);p.wait(1);p.keys('P');p.wait(4);
  assert.equal(p.r('Positioners.active.cfg.c0'),'SAFE');assert.equal(p.r('Positioners.active.cfg.init'),false);
 });
-test('SAMSON: код 46 меняется только после кода 3 = ON',()=>{
+test('SAMSON: код 46 меняется только после кода 3 = YES',()=>{
  const p=rig('samson');p.start('hart');p.keys([...L(3),'P']);assert.equal(p.r('Positioners.active.H.errors'),1);
  p.r('Positioners.active.H.offline=true');
  p.keys([...R(6),'P','R','P',...L(6),'P',...L(5),'P']);
@@ -111,37 +111,122 @@ test('SAMSON: ручной режим, код 1 = 50 %, возврат в AUTO',
  assert.equal(p.r('Positioners.active.cfg.c0'),'AUTO');finish(p,{answer:'50 %'});
 });
 test('SAMSON: код 3 снимается через 120 с без ввода',()=>{
- const p=rig('samson');p.start('free');p.keys([...R(3),'P','R','P']);assert.equal(p.r('Positioners.active.cfg.c3'),'ON');p.wait(121);
- assert.equal(p.r('Positioners.active.cfg.c3'),'OFF');
+ const p=rig('samson');p.start('free');p.keys([...R(3),'P','R','P']);assert.equal(p.r('Positioners.active.cfg.c3'),'YES');p.wait(121);
+ assert.equal(p.r('Positioners.active.cfg.c3'),'No');assert.equal(p.r('Positioners.active.codeNo()'),0);
 });
-test('Maxonic: 09 SdIr FALL → rISE по видео, при 4 мА клапан открыт',()=>{
- const p=rig('maxonic');p.start('inv');p.keys(['LM','M','U','M','U','M','LM']);
- assert.equal(p.r('Positioners.active.cfg.dir'),'rISE');finish(p,{mA:4});
+const INV=['LM','M','U','M','U','M','LM'],CAL=['LM','U','M','LU'],P1='Positioners.active.';
+test('Maxonic: 09 SDIR FALL → rISE, при 20 мА клапан открыт',()=>{
+ const p=rig('maxonic');p.start('inv');p.mA(20);p.wait(4);assert.ok(p.r('s.x')<.02,'FALL: 20 мА — закрыт');p.keys(INV);
+ assert.equal(p.r(P1+'cfg.p09'),'rISE');finish(p,{mA:20});
 });
-test('Maxonic: калибровка 01 INIt → Strt по видео, ход по сигналу восстановлен',()=>{
+test('Maxonic: калибровка 01 INIA удержанием ▲, STEP1–STEP5, booSt, END, A/M',()=>{
  const p=rig('maxonic');p.start('cal');p.mA(12);p.wait(4);
  assert.ok(Math.abs(p.r('s.x')-.5)>.01,'до калибровки ход сбит');
- p.keys(['LM','U','M','U']);assert.match(p.r('Positioners.active.screenText()'),/Strt 01 INIt/);
- p.keys(['M']);assert.equal(p.r('Positioners.active.H.mode'),'cal');assert.match(p.r('Positioners.active.screenText()'),/STEP1/);
- p.wait(11);assert.equal(p.r('Positioners.active.H.cals'),1);assert.equal(p.r('Positioners.active.H.mode'),'run');
- assert.ok(p.r('Positioners.active.cfg.vz')<.003&&p.r('Positioners.active.cfg.ve')>.997);
- const e=finish(p,{mA:12});assert.match(e.op,/Калибровка Maxonic/);assert.equal(e.err,0);
+ p.keys(['LM','U','M']);assert.match(p.r(P1+'screenText()'),/no 01 INIA/);
+ p.keys(['U']);assert.equal(p.r(P1+'H.mode'),'edit','короткого нажатия мало');p.keys(['LU']);
+ const seen=[];for(let k=0;k<30;k++){seen.push(p.r(P1+'screenText()').split(' ').at(-1));p.wait(1)}
+ assert.deepEqual([...new Set(seen)],['STEP1','STEP2','booSt','STEP3','STEP4','STEP5','END']);
+ assert.equal(p.state().i,6,'END ещё не конец урока');p.keys('M');
+ assert.ok(p.r(P1+'cfg.vz')<.003&&p.r(P1+'cfg.ve')>.997);
+ const e=finish(p,{mA:12});assert.match(e.op,/Калибровка Maxonic/);
 });
-test('Maxonic: без разрешения хода и без воздуха калибровка не проходит',()=>{
- let p=rig('maxonic');p.start('cal');p.r('Positioners.active.H.safe=false');p.keys(['LM','U','M','U','M']);
- assert.equal(p.r('Positioners.active.H.mode'),'par');assert.equal(p.r('Positioners.active.H.errors'),1);
- p=rig('maxonic');p.start('cal');p.r("s.fault='fail'");p.keys(['LM','U','M','U','M']);p.wait(8);
- assert.equal(p.r('Positioners.active.H.mode'),'run');assert.equal(p.r('Positioners.active.H.cals'),0);assert.ok(p.r('Positioners.active.H.calError'));
+test('Maxonic: ▼ на booSt сразу ведёт к STEP3, A/M прерывает настройку',()=>{
+ const p=rig('maxonic');p.start('cal');p.keys(CAL);p.wait(7);assert.match(p.r(P1+'screenText()'),/booSt/);p.keys('D');
+ assert.match(p.r(P1+'screenText()'),/STEP3/);p.keys('M');assert.equal(p.r(P1+'H.mode'),'run');assert.equal(p.r(P1+'H.cals'),0);assert.equal(p.state().i,1,'урок вернулся к входу в меню');
 });
-test('Maxonic: значение no не запускает калибровку',()=>{
- const p=rig('maxonic');p.start('free');p.keys(['LM','U','M','M']);
- assert.equal(p.r('Positioners.active.H.mode'),'par');assert.equal(p.r('Positioners.active.H.cals'),0);
+test('Maxonic: без разрешения хода калибровка не идёт, без воздуха — rErr',()=>{
+ let p=rig('maxonic');p.start('cal');p.r(P1+'H.safe=false');p.keys(CAL);
+ assert.equal(p.r(P1+'H.mode'),'edit');assert.equal(p.r(P1+'H.errors'),1);
+ p=rig('maxonic');p.start('cal');p.r("s.fault='fail'");p.keys(CAL);p.wait(8);
+ assert.equal(p.r(P1+'H.mode'),'err');assert.match(p.r(P1+'screenText()'),/rErr/);assert.equal(p.r(P1+'H.cals'),0);p.keys('M');assert.equal(p.r(P1+'H.mode'),'run');
+});
+test('Maxonic: пять групп, листание параметров, минута без нажатий — выход без сохранения',()=>{
+ const p=rig('maxonic');p.start('free');p.keys(['LM','M','M','M','M']);assert.match(p.r(P1+'screenText()'),/P5 CONFI/);p.keys(['M','U','D']);
+ assert.match(p.r(P1+'screenText()'),/08 PRST/);p.keys(['LM','LM','M','U','M','U','M']);assert.match(p.r(P1+'screenText()'),/FALL 09 SDIR/);
+ p.wait(61);assert.equal(p.r(P1+'H.mode'),'run');assert.equal(p.r(P1+'cfg.p09'),'rISE');
+});
+test('Maxonic: режимы A, M, SENS коротким A/M; в M клапан двигают ▲ и ▼',()=>{
+ const p=rig('maxonic');p.start('free');p.keys(['M',...U(50)]);p.wait(4);assert.ok(Math.abs(p.r('s.x')-.5)<.02);
+ p.keys('M');assert.match(p.r(P1+'screenText()'),/SENS/);p.keys('M');p.wait(4);assert.ok(p.r('s.x')<.02);
 });
 test('Журнал копит записи разных приборов',()=>{
- const p=rig('maxonic');p.start('inv');p.keys(['LM','M','U','M','U','M','LM']);finish(p,{mA:4});
- p.start('inv');p.keys(['LM','M','U','M','U','M','LM']);
- assert.equal(p.r('Positioners.active.cfg.dir'),'rISE');
+ const p=rig('maxonic');p.start('inv');p.keys(INV);finish(p,{mA:20});
+ p.start('inv');p.keys(INV);assert.equal(p.r(P1+'cfg.p09'),'rISE');
 });
+// ── Учебник возвращает на путь ──
+test('Maxonic: чужой параметр не засчитывается за шаг, учебник называет кнопку выхода',()=>{
+ const p=rig('maxonic');p.start('inv');p.keys(['LM','U','M']);// P1 › 01 INIA вместо P2 › 09 SDIR
+ assert.equal(p.state().i,1);assert.equal(p.r(P1+'H.errors'),1);
+ let a=p.r('Tutor.action()');assert.ok(a.back);assert.equal(a.k,'M');assert.match(a.t,/01 INIA, нужен 09 SDIR/);
+ p.keys('M');a=p.r('Tutor.action()');assert.equal(a.code,'LM');assert.match(a.t,/Открыта группа P1, нужна P2/);
+});
+test('TS800: выход из раздела открывает шаг заново, лишняя настройка возвращается',()=>{
+ const p=rig('ts800');p.start('inv');p.r(P1+'keep()');p.keys(['LE','D','D','E']);assert.equal(p.state().i,3);
+ p.keys('X');assert.equal(p.state().i,2);p.keys(['U','E']);assert.ok(p.r('Tutor.action()').back);assert.equal(p.state().i,2);
+ p.keys(['E','U','E']);assert.match(p.r('Tutor.action()').t,/Лишнее изменение: DEAD bND = 0\.4, было 0\.3/);
+});
+test('TS800: другая калибровка не закрывает урок AUTO RN1',()=>{
+ const p=rig('ts800');p.start('run1');p.mA(18);p.keys(['LU']);assert.equal(p.state().i,1);assert.equal(p.r('Tutor.action()').k,'X');p.wait(24);assert.equal(p.state().i,1);
+});
+test('TS800: LOCK снимается из меню EMERGNCy',()=>{
+ const p=rig('ts800');p.start('free');p.keys(['LE','U','E','U','E','D','U','U','E','U','E']);assert.equal(p.r(P1+'cfg.LOCK'),'LOCK');
+ p.keys(['E','U','E']);assert.equal(p.r(P1+'cfg.LOCK'),'UNLOCK');
+});
+test('SAMSON: снятое через 120 с разрешение возвращает урок к коду 3',()=>{
+ const p=rig('samson');p.start('inv');p.keys([...R(3),'P','R','P']);assert.equal(p.state().i,2);p.wait(121);
+ assert.equal(p.state().i,1);assert.match(p.r('Tutor.action()').t,/до кода 3/);
+});
+// Действие учебника выполняется буквально: кнопка, ток, разрешение хода, HART или ожидание.
+function obey(p,max=1500){
+ for(let n=0;n<max;n++){
+  const a=p.r('Tutor.action()'),mA=/Подайте (\d+) мА/.exec(a?.t||'');
+  if(/^Шаги выполнены/.test(a?.t||''))return n;
+  if(a?.k)p.keys([a.code||a.k]);
+  else if(/[Рр]азреш/.test(a?.t||''))p.r(P1+'H.safe=true;Tutor.update()');
+  else if(/HART/.test(a?.t||''))p.r(P1+'H.offline=true;Tutor.update()');
+  else if(mA)p.mA(+mA[1]);
+  p.wait(a?.k?.05:.5);
+ }
+ assert.fail('не дошёл: '+JSON.stringify([p.state(),p.r('Tutor.action()'),p.r(P1+'screenText()')]));
+}
+const KEYS={ts800:['U','D','D','E','E','E','X','LE','LU'],samson:['L','R','R','R','P','P','I','S'],maxonic:['M','M','U','U','D','LM','LU']};
+const DONE={ts800:{cal:{mA:12},run1:{mA:12},inv:{mA:4},stroke:{mA:8},pst:{answer:'PST SUCS'},hart:{answer:'05'}},
+ samson:{init:{mA:20},hart:{answer:'0'},inv:{mA:4},man:{answer:'50 %'}},maxonic:{cal:{mA:12},inim:{mA:12},inv:{mA:20}}};
+for(const dev in DONE)for(const job in DONE[dev]){
+ test(dev+' · '+job+': только по подсказкам, без ошибок и лишних шагов назад',()=>{
+  const p=rig(dev);p.start(job);p.r(P1+'keep()');let top=0;
+  for(let k=0;k<1500&&!/^Шаги/.test(p.r('Tutor.action()')?.t||'');k++){
+   const a=p.r('Tutor.action()');assert.ok(!a?.back,'назад без причины: '+a?.t);
+   obey1(p,a);assert.ok(p.state().i>=top,'шаг открылся заново: '+p.state().i);top=p.state().i;
+  }
+  const e=finish(p,DONE[dev][job]);assert.equal(e.err,0);
+ });
+ test(dev+' · '+job+': после случайных нажатий учебник доводит до конца',()=>{
+  let q=7;const rnd=n=>(q=(q*48271)%2147483647)%n;
+  for(let run=0;run<12;run++){
+   const p=rig(dev);p.start(job);p.r(P1+'keep()');const log=[];
+   for(let k=0;k<30;k++){
+    const x=rnd(12);
+    if(x===0){p.r(P1+'H.safe=!'+P1+'H.safe');log.push('safe')}
+    else if(x===1){const v=[4,12,18,20][rnd(4)];p.mA(v);log.push(v)}
+    else if(x===2){p.wait(4);log.push('wait')}
+    else{
+     const all=KEYS[dev];let c=all[rnd(all.length)];
+     // Удержание доступно не везде: иначе это короткое нажатие.
+     if(c[0]==='L'&&c.length===2){const h=p.r(P1+`hold('${c[1]}')`);c=h?h.code:c[1]}
+     p.keys([c]);p.wait(.1);log.push(c);
+    }
+   }
+   p.r(P1+'H.safe=true');
+   try{obey(p);finish(p,DONE[dev][job])}catch(e){e.message='прогон '+run+' '+log.join(' ')+'\n'+e.message;throw e}
+  }
+ });
+}
+function obey1(p,a){
+ const mA=/Подайте (\d+) мА/.exec(a?.t||'');
+ if(a?.k)p.keys([a.code||a.k]);else if(/HART/.test(a?.t||''))p.r(P1+'H.offline=true;Tutor.update()');else if(mA)p.mA(+mA[1]);
+ p.wait(a?.k?.05:.5);
+}
 // ── Свои операции: запись → название → урок по записи ──
 const ops=p=>JSON.parse(p.store['cis.ops']||'[]');
 function record(p,keys,{safe=true,wait=6}={}){
@@ -152,24 +237,24 @@ function record(p,keys,{safe=true,wait=6}={}){
 }
 test('Своя операция Maxonic: запись инверсии, название, урок по шагам и журнал',()=>{
  const p=rig('maxonic');p.start('free');
- record(p,['LM','M','U','M','U','M','LM']);
+ record(p,INV);
  const id=p.r("Tutor.recSave('Инверсия по записи')");
  const [op]=ops(p);assert.equal(op.id,id);assert.equal(op.name,'Инверсия по записи');assert.equal(op.dev,'maxonic');
  assert.deepEqual(op.steps.map(x=>x.t+(x.k?':'+x.k:'')),['safe','key:LM','key:M','key:U','key:M','key:U','key:M','key:LM']);
  assert.equal(op.check.mA,4);assert.equal(op.check.x,1);
  assert.equal(p.state().job,id);assert.equal(p.state().title,'Инверсия по записи');assert.equal(p.state().total,8);
- assert.equal(p.r('Positioners.active.cfg.dir'),'FALL','урок начинается со свободного режима');
+ assert.equal(p.r('Positioners.active.cfg.p09'),'rISE','урок начинается со свободного режима');
  p.r('Positioners.active.H.safe=true');p.keys(['LM','M','U','M','U','M','LM']);
  const e=finish(p,{mA:4});assert.equal(e.op,'Инверсия по записи');assert.equal(e.err,0);
  assert.deepEqual([...p.r('Tutor.ops()').map(o=>o.name)],['Инверсия по записи']);
 });
 test('Своя операция: повтор одной кнопки и ожидание экрана после калибровки',()=>{
  const p=rig('maxonic');p.start('free');
- record(p,['LM','U','M','U','M'],{wait:11});
+ record(p,CAL,{wait:26});
  p.r("Tutor.recSave('Калибровка по записи')");
  const st=ops(p)[0].steps;assert.equal(st.at(-1).t,'wait');assert.match(st.at(-2).screen,/STEP1/);
- p.r('Positioners.active.H.safe=true');p.keys(['LM','U','M','U','M']);
- assert.ok(p.state().i<p.state().total,'ждём окончания калибровки');p.wait(11);finish(p,{mA:4});
+ p.r('Positioners.active.H.safe=true');p.keys(CAL);
+ assert.ok(p.state().i<p.state().total,'ждём окончания калибровки');p.wait(26);p.keys([]);assert.equal(p.state().i,p.state().total);
 });
 test('Своя операция: не та кнопка — ошибка и подсказка',()=>{
  const p=rig('maxonic');p.start('free');record(p,['LM','M','U','M','U','M','LM']);p.r("Tutor.recSave('Инв')");

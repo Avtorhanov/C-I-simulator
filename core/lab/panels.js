@@ -1,8 +1,8 @@
 // Панели позиционеров TS800, SAMSON 3730-3 и Maxonic. Модель кнопок и ЖК отделена от железа.
 // Источники на Диске пользователя:
 //  TS800 — РЭ TS800RU-11/2024 (п. 6.2–6.7, 7.1–7.2) и PM-TS800EN-12/2022;
-//  SAMSON — перечень кодов EB 8387-3 RU (коды 0–48, ошибки 50–81), карточка 3730-3 по EB 8384-3;
-//  Maxonic — только видео «Инверсия максоник» (28 с) и «Калибровка» (21 с). Остальное меню не восстановлено.
+//  SAMSON — EB 8384-3 EN, ПО 1.5x (п. 7.6, 8.1–8.3, перечень кодов п. 14) и EB 8387-3 RU;
+//  Maxonic — РЭ серии MVP3500 V202506 с сайта производителя и два видео с объекта.
 // Время калибровок сжато. Коэффициенты регулятора учебные.
 (function(root){
 'use strict';
@@ -16,7 +16,15 @@ function base(dev){
  E.note=msg=>{E.H.message=msg};
  E.allow=()=>{if(E.H.safe)return true;E.err('Сначала подтвердите разрешение хода на учебном стенде.');return false};
  E.fresh=job=>({job,safe:false,offline:true,tips:true,errors:0,log:[],message:'',mode:'run',t0:s.t});
- E.press=k=>{E.H.message='';E.log((E.names[k]||k)+' · '+E.screenText());E.key(k);root.Tutor?.onKey?.(k,/^L[A-Z]$/.test(k)?k[1]:k,E.names[k]||k);root.Tutor?.update()};
+ // want — что учебник советовал до нажатия: по нему видно, что нажатие увело с пути.
+ E.press=k=>{const want=root.Tutor?.action?.(),err=E.H.errors;E.H.message='';E.log((E.names[k]||k)+' · '+E.screenText());E.key(k);root.Tutor?.onKey?.(k,/^L[A-Z]$/.test(k)?k[1]:k,E.names[k]||k,want,E.H.errors>err);root.Tutor?.update()};
+ // Строка подсказки: в уроке — следующая кнопка из учебника, иначе пояснение экрана.
+ E.hint=()=>{const a=root.Tutor?.action?.(),m=E.H.message;return a?.t?(m?m+' ':'')+a.t:E.guidance()};
+ // Снимок настроек: по нему учебник находит лишние изменения и возвращает прежние значения.
+ E.keep=()=>{E.was=JSON.parse(JSON.stringify(E.cfg))};
+ // Поворот или листание к нужному месту кольца кратчайшей стороной.
+ E.turn=(from,to,len,up,down)=>{const f=(to-from+len)%len;return f<=len-f?{k:up,n:f}:{k:down,n:len-f}};
+ E.times=a=>E.names[a.k]+(a.n>1?' ×'+a.n:'');
  E.hold=()=>null;E.repeat=()=>false;
  return E;
 }
@@ -300,6 +308,7 @@ function TS800(){
    if(c.AMOD==='FULL'||c.AMOD==='ZEb R'){c.vz=cl(H.min,0,.2);c.ve=cl(H.max,.8,1)}
    if(c.AMOD==='FULL'||c.AMOD==='PIDb'){c.KP=40;c.KI=20;c.KD=15}
    c.OPT=H.opt||c.OPT;c.CLT=H.clt||c.CLT;H.cals=(H.cals||0)+1;H.calKind=H.kind;
+   if(E.was)Object.assign(E.was,{vz:c.vz,ve:c.ve,KP:c.KP,KI:c.KI,KD:c.KD});
    E.log('Автокалибровка '+(H.kind==='Q'?'(быстрая)':'AUTO '+H.kind)+' завершена');
   }else{H.calError=code;E.err('Автокалибровка прервана: '+code+'. См. РЭ, п. 7.1.')}
   if(H.prev){H.stack=H.prev;H.mode='list'}else{H.stack=[];H.mode='run'}
@@ -340,7 +349,7 @@ function TS800(){
   }
  };
  function edit(k){
-  if(locked())return;
+  if(k!=='LOCK'&&locked())return;
   const H=E.H;H.mode='edit';H.field=k;
   H.draft=choice[k]?E.cfg[choice[k][0]]:E.cfg[nums[k][0]];
  }
@@ -399,8 +408,8 @@ function TS800(){
    if(k==='E')return E.note('Вход в меню параметров — удерживайте ENTER 3 с.');
    return;
   }
-  if(m==='cal'){if(k==='X'){E.err('Автокалибровка отменена кнопкой ESC.');H.stage=0;if(H.prev){H.stack=H.prev;H.mode='list'}else{H.mode='run';H.stack=[]}}return}
-  if(m==='pst'){if(k==='X'){H.mode='list';E.err('PST отменён кнопкой ESC.')}return}
+  if(m==='cal'){if(k==='X'){E.note('Автокалибровка отменена кнопкой ESC.');H.stage=0;if(H.prev){H.stack=H.prev;H.mode='list'}else{H.mode='run';H.stack=[]}}return}
+  if(m==='pst'){if(k==='X'){H.mode='list';E.note('PST отменён кнопкой ESC.')}return}
   if(m==='list'){
    if(k==='X'){H.stack.pop();if(!H.stack.length)H.mode='run';return}
    if(k==='E')return enter();
@@ -479,7 +488,7 @@ function TS800(){
  E.screenText=()=>{const v=view();return (v.text+' '+v.val+(v.unit?' '+v.unit:'')).trim()};
  E.crumb=()=>{const H=E.H;return H.stack.length?H.stack.map(z=>tree[z.name][z.i]===undefined?z.name:label(tree[z.name][z.i])).join(' › '):'RUN · вход '+fix(s.cmd,2)+' мА'};
  E.guidance=()=>{
-  const H=E.H,m=H.mode,k=item(),j=H.job;
+  const H=E.H,m=H.mode,j=H.job;
   if(H.message)return H.message;
   if(m==='cal')return ['','Поиск нулевой точки: камера OUT1 сброшена','Поиск конечной точки: камера OUT1 наполнена','Время полного закрытия','Время полного открытия','Low BIAS при 25 %','High BIAS при 75 %','Максимальная ошибка'][H.stage]+'. Время сжато. ESC — отмена.';
   if(m==='pst')return 'PST: '+({wait:'ждём исходное положение 0P ±1 %',s1:'ход к 1S POINT',back1:'возврат и пауза LATENCY',s2:'ход к 2N POINT',back2:'возврат в исходное'}[H.phase])+'. Паузы сжаты в 5 раз. ESC — отмена.';
@@ -494,11 +503,54 @@ function TS800(){
   if(m==='info'){if(H.field==='POLL ADD')return 'Адрес опроса HART только для просмотра. С кнопок TS800 он не меняется (РЭ, п. 6.7.4). ESC — назад.';return 'Только просмотр. ESC — назад.'}
   if(m==='run'){if(j==='free')return 'UP / DOWN — экраны MAIN. ENTER 3 с — меню. При 18 мА UP 3 с — быстрая автокалибровка.';return jobs[j]+(!H.safe&&j!=='hart'?' Разрешите ход.':'')}
   if(m==='list'){
-   const goal=({run1:['TUNNING','AUTO RN1'],inv:['DEVICE P','ACT'],stroke:['TUNNING',near(s.cmd,20,.05)?'VAL END':'VAL ZERO'],pst:['DIAGNOST','PST RUN'],hart:['INFOMATN','POLL ADD']})[j]?.[H.stack.length-1];
-   if(goal&&H.tips){const z=cur(),a=tree[z.name],i=a.indexOf(goal);if(i<0)return 'ESC — на уровень выше.';if(k===goal)return 'ENTER — открыть '+label(k)+'.';return ((i-z.i+a.length)%a.length<=a.length/2?'DOWN':'UP')+' до '+goal+', затем ENTER.'}
    return 'UP / DOWN — выбор. ENTER — войти. ESC — назад.';
   }
   return '';
+ };
+ // ── Путь по меню для учебника: из любого экрана одна следующая кнопка. back — пользователь ушёл не туда. ──
+ const back=t=>({k:'X',back:true,t});
+ E.home=()=>{const m=E.H.mode;return m==='run'?null:m==='edit'?{k:'X',t:'ESC — выйти без записи.'}:{k:'X',n:E.H.stack.length,t:'ESC'+(m==='list'&&E.H.stack.length>1?' ×'+E.H.stack.length:'')+' — вернуться в MAIN.'}};
+ E.nav=(path,want)=>{
+  const H=E.H,m=H.mode,goal=path.at(-1),st=H.stack;
+  if(m==='run')return {k:'E',code:'LE',t:'Удерживайте ENTER 3 с — откроется меню параметров.'};
+  if(m==='pass'){if(path[0]!=='EMERGNCy')return back('Открыт пароль EMERGNCy, он не нужен. Нажмите ESC.');const k='UEDU'[H.code.length];return {k,t:'Пароль: '+E.names[k]+'.'}}
+  // Сошедшийся с пути уровень меню: лишний открытый раздел закрывают ESC.
+  const wrong=st.findIndex((z,j)=>j?z.name!==path[j-1]:false);
+  if(m==='list'){
+   if(wrong>0||st.length>path.length)return back('Открыт раздел '+cur().name+', нужен '+(path[wrong>0?wrong-1:0])+'. Нажмите ESC — на уровень выше.');
+   const z=cur(),a=tree[z.name],to=path[st.length-1];
+   if(item()===to)return {k:'E',t:'ENTER — '+(st.length<path.length?'войти в ':'открыть ')+label(to)+'.'};
+   const n=E.turn(z.i,a.indexOf(to),a.length,'D','U');return {...n,t:E.times(n)+' — до '+label(to)+'.'};
+  }
+  const here=m==='edit'||m==='info'?H.field:item();
+  if(here!==goal||wrong>0)return back('Открыт пункт '+label(here).trim()+', нужен '+label(goal)+'. Нажмите ESC — выйти без записи.');
+  if(m==='edit'){
+   if(H.draft===want)return {k:'E',t:'ENTER — сохранить '+(choice[goal]?choice[goal][2]+want:goal+' = '+want)+'.'};
+   if(choice[goal]){const a=choice[goal][1],n=E.turn(a.indexOf(H.draft),a.indexOf(want),a.length,'U','D');return {...n,t:E.times(n)+' — до '+choice[goal][2]+want+'.'}}
+   const k=H.draft<want?'U':'D';return {k,t:'Держите '+E.names[k]+' до '+want+'.'};
+  }
+  return null;
+ };
+ // Ручной ноль или конец хода: ток, пункт меню, подгонка, запись.
+ E.edge=z=>{
+  const H=E.H,mA=z?4:20,k=z?'VAL ZERO':'VAL END';
+  if(!near(s.cmd,mA,.05))return {t:'Подайте '+mA+' мА ползунком или кнопками − и +.'};
+  if(H.mode!==(z?'vz':'ve'))return E.nav(['TUNNING',k]);
+  if(z?H.man>0:H.man<1)return {k:z?'D':'U',t:'Держите '+(z?'DOWN, пока «Ход» не станет 0 %.':'UP, пока «Ход» не станет 100 %.')};
+  if(Math.abs(s.x-H.man)>.002)return {t:'Клапан идёт. Дождитесь '+(z?'0':'100')+' %.'};
+  return {k:'E',t:'ENTER — записать '+k+'.'};
+ };
+ // Настройка, которой урок не касается, но пользователь её изменил.
+ E.drift=allow=>{
+  const c=E.cfg,w=E.was;if(!w)return null;
+  if(['cal','pst'].includes(E.H.mode))return null;
+  for(const [k,d] of [...Object.entries(choice),...Object.entries(nums)]){
+   const v=d[0];if(c[v]===w[v]||allow.includes(v))continue;
+   const menu=Object.keys(tree).find(q=>q!=='ROOT'&&tree[q].includes(k)),path=menu==='PST CFG'?['DIAGNOST','PST CFG',k]:menu==='USER DEF'?['PARAMETR','USER DEF',k]:[menu,k];
+   const a=E.nav(path,w[v]);return a&&{...a,back:true,t:'Лишнее изменение: '+k+' = '+c[v]+', было '+w[v]+'. Верните. '+a.t};
+  }
+  for(const z of [1,0]){const v=z?'vz':'ve';if(Math.abs(c[v]-w[v])>.003&&!allow.includes(v))return {...E.edge(z),back:true,t:(z?'Ноль':'Конец')+' хода сбит в VAL '+(z?'ZERO':'END')+'. '+E.edge(z).t}}
+  return null;
  };
  const jobs={cal:'Подайте 18 мА и удерживайте UP 3 с.',run1:'Запустите AUTO RN1 из меню TUNNING.',inv:'Смените ACT NORM на ACT REVE.',stroke:'После перемонтажа ход смещён: при 20 мА шток не доходит до упора. Заново задайте VAL ZERO при 4 мА и VAL END при 20 мА.',pst:'Подайте 20 мА и выполните PST RUN.',hart:'Найдите адрес опроса HART в меню INFOMATN.'};
  E.face=`<div class="fp">${tsArt()}<div class="lcdG fpLcd tsLcd"><div class="tsIcons"><i data-i="A1">A1</i><i data-i="A2">A2</i><i data-i="H">HART</i><i data-i="ERR">ERR</i><i data-i="MOD">✎</i><i data-i="LOCK">LOCK</i><i data-i="UNL">UNLOCK</i></div>
@@ -525,21 +577,21 @@ function SAMSON(){
  E.names={L:'⟲',R:'⟳',P:'нажатие',I:'INIT',S:'переключатель'};
  E.title='3730-3';E.cls='fpCase smCase';
  E.jobs=[['free','Свободный режим'],['init','Инициализация MAX'],['hart','Адрес HART → 0'],['inv','Направление действия, код 7'],['man','Ручной режим, коды 0 и 1']];
- const OFF='OFF',ESC='ESC';
+ const OFF='No',ESC='ESC';
  // [код, подпись, тип, значения/диапазон, только с кодом 3]
  const C=[
-  [0,'Режим работы','ch',['AUTO','MAN','SAFE',ESC]],[1,'Ручное w','num',[0,100,.1,'%']],[2,'Направление чтения','ch',['nor','rot',ESC]],[3,'Разрешение конфигурирования','ch',[OFF,'ON',ESC]],
+  [0,'Режим работы','ch',['AUTO','MAN','SAFE',ESC]],[1,'Ручное w','num',[0,100,.1,'%']],[2,'Направление чтения','ch',['nor','rot',ESC]],[3,'Разрешение конфигурирования','ch',[OFF,'YES',ESC]],
   [4,'Позиция штифта','ch',[OFF,'17','25','35','50','70','100','200','90°',ESC],1],[5,'Номинальный диапазон','ro'],[6,'Метод инициализации','ch',['MAX','NOM','MAN','SUb','ZP',ESC],1],[7,'Направление действия w/x','ch',['↗↗','↗↘',ESC],1],
   [8,'x-диапазон начало','num',[0,80,.1,'%'],1],[9,'x-диапазон окончание','num',[20,100,.1,'%'],1],[10,'x-граница снизу','num',[-.1,49.9,.1,'%'],1],[11,'x-граница сверху','num',[50,120.1,.1,'%'],1],
   [12,'w-начало','num',[0,75,.1,'%'],1],[13,'w-окончание','num',[25,100,.1,'%'],1],[14,'Конечное положение w<','num',[-.1,49.9,.1,'%'],1],[15,'Конечное положение w>','num',[49.9,100,.1,'%'],1],
   [16,'Граничное давление','ch',[OFF,'1.4','2.4','3.7',ESC],1],[17,'Kp','num',[0,17,1,''],1],[18,'Tv','ch',['1','2','3','4',OFF,ESC],1],[19,'Диапазон допуска','num',[.1,10,.1,'%'],1],
   [20,'Характеристика','num',[0,9,1,''],1],[21,'w-рампа ОТКР','num',[0,240,1,'s'],1],[22,'w-рампа ЗАКР','num',[0,240,1,'s'],1],[23,'Путевой интеграл','ro'],[24,'Предел путевого интеграла','ro'],
   [25,'Двоичный выход','ro'],[26,'Граничное значение A1','ro'],[27,'Граничное значение A2','ro'],[28,'Проверка сигнализации','ro'],[29,'Сигнализатор положения','ro'],[30,'Сигнализатор неисправности','ro'],[31,'Тест сигнализатора','ro'],
-  [32,'Функциональный контроль','ch',['NO','YES',ESC],1],[33,'Техобслуживание','ch',['NO','YES',ESC],1],[34,'Направление закрывания','ch',['CL','CCL',ESC],1],[35,'Блокированное положение','num',[0,100,.1,'%'],1],[36,'Сброс','ch',[OFF,'RUN',ESC],1],[37,'Датчик положения','ro'],
-  [39,'Рассогласование e','ro'],[40,'Время ОТКР','ro'],[41,'Время ЗАКР','ro'],[42,'Auto-w','ro'],[43,'Firmware','ro'],[44,'Давление y','ro'],[45,'Принудительный сброс','ro'],[46,'Polling Address','num',[0,15,1,''],1],[47,'HART-блокировка записи','ch',['NO','YES',ESC],1],[48,'Диагностика d4','ro']];
+  [32,'Функциональный контроль','ch',[OFF,'YES',ESC],1],[33,'Техобслуживание','ch',[OFF,'YES',ESC],1],[34,'Направление закрывания','ch',['CL','CCL',ESC],1],[35,'Блокированное положение','num',[0,100,.1,'%'],1],[36,'Сброс','ch',[OFF,'Std','diAG',ESC],1],[37,'Датчик положения','ro'],
+  [39,'Рассогласование e','ro'],[40,'Время ОТКР','ro'],[41,'Время ЗАКР','ro'],[42,'Auto-w','ro'],[43,'Firmware','ro'],[44,'Давление y','ro'],[45,'Принудительный сброс','ro'],[46,'Polling address','num',[0,63,1,''],1],[47,'HART-блокировка записи','ch',[OFF,'YES',ESC],1],[48,'Диагностика d4','ro']];
  const errText={53:'Init-Zeit: превышено время инициализации. Нет давления питания или негерметичность.',54:'Попытка инициализации из положения безопасности SAFE. Код 0 → MAN, затем INIT.',56:'Для NOM и SUb введите позицию штифта (код 4) и номинальный ход (код 5).',57:'Контур регулятора: клапан не следует сигналу (код 19).'};
  function defaults(){
-  return {c0:'MAN',c1:0,c2:'nor',c3:OFF,c4:OFF,c6:'MAX',c7:'↗↗',c8:0,c9:100,c10:-.1,c11:100,c12:0,c13:100,c14:1,c15:49.9,c16:OFF,c17:7,c18:'2',c19:5,c20:0,c21:0,c22:0,c32:'YES',c33:'YES',c34:'CCL',c35:0,c36:OFF,c46:0,c47:'NO',
+  return {c0:'MAN',c1:0,c2:'nor',c3:OFF,c4:OFF,c6:'MAX',c7:'↗↗',c8:0,c9:100,c10:-.1,c11:100,c12:0,c13:100,c14:1,c15:49.9,c16:OFF,c17:7,c18:'2',c19:5,c20:0,c21:0,c22:0,c32:'YES',c33:'YES',c34:'CCL',c35:0,c36:OFF,c46:0,c47:OFF,
    init:false,sw:'AIR TO OPEN',t40:0,t41:0,d3:0,d4:0,errs:[]};
  }
  E.start=job=>{
@@ -557,7 +609,7 @@ function SAMSON(){
   if(n===10||n===14)return v<0?OFF:fix(v);if(n===11)return v>120?OFF:fix(v);if(n===15)return v<50?OFF:fix(v);
   if(n===5)return c.init?'100.0':'---';
   if(n===23)return String(Math.round(E.H.travel/200));if(n===24)return '1E6';
-  if(n>=25&&n<=31)return '---';if(n===37||n===45)return 'NO';
+  if(n>=25&&n<=31)return '---';if(n===37||n===45)return OFF;
   if(n===39)return fix((s.target-s.x)*100);if(n===40)return fix(c.t40,0);if(n===41)return fix(c.t41,0);if(n===42)return fix(cl((s.cmd-4)/16)*100);if(n===43)return '1.6';
   if(n===44)return c.init?(s.p<.05?'0P':fix(cl((s.p-1)/3)*100,0)):'---';
   if(n===48)return 'd4 '+c.d4;
@@ -599,16 +651,20 @@ function SAMSON(){
  E.tick=()=>{
   const H=E.H,c=E.cfg;if(!H)return;
   H.travel+=Math.abs(s.x-H.last)*100;H.last=s.x;
-  if(c.c3==='ON'&&s.t-H.act>120){c.c3=OFF;E.log('Код 3 → OFF через 120 с без ввода')}
+  if(s.t-H.act>120&&H.mode==='run'&&(c.c3==='YES'||H.ci)){
+   if(c.c3==='YES')E.log('Код 3 → No через 120 с без ввода');
+   if(H.edit&&code()[0]===1)c.c1=H.orig;
+   c.c3=OFF;H.edit=false;H.ci=0;
+  }
   if(H.mode==='init'){
    const dur=2.6,k=Math.floor((s.t-H.at)/dur),seq=H.zp?[0,.5]:[0,1,0,1,.5];
    H.max=Math.max(H.max,s.x);H.min=Math.min(H.min,s.x);
-   if(!H.zp&&k>=2&&H.max<.9){H.mode='run';c.c0='SAFE';raise(53);return}
+   if(!H.zp&&k>=2&&H.max<.9){H.mode='run';raise(53);return}
    if(k>=seq.length){
     H.mode='run';H.ci=0;
     if(H.zp){c.d3++;E.log('Коррекция нуля завершена')}
     else{c.init=true;c.d4++;c.c7=c.sw==='AIR TO OPEN'?'↗↗':'↗↘';c.t40=2.6;c.t41=2.4;c.c16=OFF;E.log('Инициализация завершена, код 7 = '+c.c7)}
-    c.c0='AUTO';c.errs=c.errs.filter(n=>n!==53&&n!==54);H.inits=(H.inits||0)+1;return
+    c.c0='AUTO';if(E.was)Object.assign(E.was,{init:true,c0:'AUTO',c7:c.c7,c16:c.c16});c.errs=c.errs.filter(n=>n!==53&&n!==54);H.inits=(H.inits||0)+1;return
    }
    H.stage=k;H.goal=seq[k];
   }
@@ -626,9 +682,9 @@ function SAMSON(){
   if(!H.edit){
    if(d){H.ci=(H.ci+d+L.length)%L.length;return}
    if(k!=='P')return;
-   if(z[2]==='err'){c.errs=c.errs.filter(n=>n!==z[0]);H.ci=0;E.log('Ошибка '+z[0]+' подтверждена');return}
+   if(z[2]==='err'){if(c.c3!=='YES')return E.err('Ошибку подтверждают после кода 3 = YES.');c.errs=c.errs.filter(n=>n!==z[0]);H.ci=0;E.log('Ошибка '+z[0]+' подтверждена');return}
    if(z[2]==='ro')return E.note('Код '+z[0]+' — только индикация.');
-   if(z[4]&&c.c3!=='ON')return E.err('Код '+z[0]+'* можно менять только после кода 3 = ON.');
+   if(z[4]&&c.c3!=='YES')return E.err('Код '+z[0]+'* можно менять только после кода 3 = YES.');
    if(z[0]===1&&c.c0!=='MAN')return E.err('Код 1 выбирается только при коде 0 = MAN.');
    if(z[0]===1&&!c.init)return E.err('До инициализации ручное w в % недоступно.');
    if(z[0]===46&&!H.offline)return E.err('Сеанс HART активен. Отключите обмен на стенде до записи адреса.');
@@ -646,13 +702,16 @@ function SAMSON(){
   const n=z[0];
   if(n===0&&H.draft==='AUTO'&&!c.init)return E.err('Без инициализации автоматический режим невозможен.');
   if(n===7&&H.draft!==c.c7&&!E.allow())return;
-  if(n===36&&H.draft==='RUN'){const keep=c.sw;E.cfg=defaults();E.cfg.sw=keep;E.cfg.c3='ON';E.log('Код 36 RUN: сброс на заводские. Требуется инициализация.');return}
+  if(n===36&&H.draft==='Std'){const keep=c.sw;E.cfg=defaults();E.cfg.sw=keep;E.cfg.c3='YES';E.log('Код 36 Std: сброс на заводские. Требуется инициализация.');return}
   if(n===13&&H.draft-c.c12<25)return E.err('Δw должно быть не меньше 25 % (коды 12 и 13).');
+  if(n===0&&H.draft==='MAN'&&c.c0==='AUTO')c.c1=+cl((E.target(s.cmd)*100-c.c8)/Math.max(1,c.c9-c.c8)*100,0,100).toFixed(1);// без рывка: с последнего задания
   c['c'+n]=H.draft;
   E.log('Код '+n+' = '+show(z,H.draft));
  };
  E.hold=()=>null;
  E.repeat=k=>(k==='L'||k==='R')&&E.H.edit&&code()[2]==='num';
+ // Код 1 — 1000 щелчков от упора до упора: после 2 с удержания счёт ускоряется, у цели снова по одному.
+ E.fast=k=>code()[0]===1&&Math.abs(E.H.draft-50)>3?5:1;
  E.codeNo=()=>E.H.mode==='init'||E.H.mode==='stop'?'':(list()[E.H.ci]||C[0])[0];
  function view(){
   const H=E.H,c=E.cfg,L=list(),z=L[H.ci]||L[0];
@@ -669,26 +728,46 @@ function SAMSON(){
  E.screenText=()=>{const v=view();return (v.code?'Code '+v.code+' ':'')+v.val+(v.unit||'')};
  E.crumb=()=>{const H=E.H,c=E.cfg,z=list()[H.ci]||C[0];return 'Code '+z[0]+' · '+z[1]+' · '+(c.init?c.c0:'не инициализирован')};
  E.guidance=()=>{
-  const H=E.H,c=E.cfg,z=list()[H.ci]||C[0],j=H.job;
+  const H=E.H,c=E.cfg,z=list()[H.ci]||C[0];
   if(H.message)return H.message;
   if(H.mode==='init')return (H.zp?'Коррекция нуля':'Инициализация '+c.c6+': ход от упора до упора, измерение времени')+'. Время сжато. Нажатие кнопки прервёт (STOP → SAFE).';
   if(H.mode==='stop')return 'STOP. Позиционер переходит в SAFE. Сбросьте через код 0.';
-  if(z[2]==='err')return 'Код ошибки '+z[0]+'. '+errText[z[0]]+' Нажатие — подтвердить.';
+  if(z[2]==='err')return 'Код ошибки '+z[0]+'. '+errText[z[0]]+' Подтверждение: код 3 = YES, затем нажатие на этом коде.';
   if(H.edit)return 'Код '+z[0]+' мигает. Поверните ручку для выбора значения, нажмите для подтверждения. ESC в списке — отмена.';
-  if(z[4]&&c.c3!=='ON')return 'Код '+z[0]+'* — '+z[1]+'. Изменение после кода 3 = ON (действует 120 с).';
-  if(j==='free'||!H.tips)return 'Код '+z[0]+' — '+z[1]+'. Поверните ручку — другой код. Нажмите — изменить.';
-  if(j==='init'){
-   if(c.init)return 'Инициализация выполнена, код 0 = AUTO. Проверьте ход по сигналу.';
-   if(!H.safe)return 'Во время инициализации клапан пройдёт весь ход. Разрешите ход.';
-   if(c.sw!=='AIR TO OPEN')return 'Привод с пружиной на закрытие: переключатель должен стоять в AIR TO OPEN.';
-   if(z[0]===6)return 'Метод MAX установлен по умолчанию. Нажмите INIT.';
+  if(z[4]&&c.c3!=='YES')return 'Код '+z[0]+'* — '+z[1]+'. Изменение после кода 3 = YES (действует 120 с).';
+  return 'Код '+z[0]+' — '+z[1]+'. Поверните ручку — другой код. Нажмите — изменить.';
+ };
+ // ── Путь по кодам для учебника: из любого экрана одна следующая кнопка. ──
+ const spin=(a,to)=>({...a,t:'Ручку '+E.names[a.k]+' '+(a.n>1?'на '+a.n+' щелч. ':'')+'— до '+to+'.'});
+ E.nav=(n,want)=>{
+  const H=E.H,c=E.cfg,L=list(),z=L[H.ci]||L[0];
+  if(H.mode!=='run')return null;
+  // Код со звёздочкой меняют только после кода 3 = YES. Чтобы посмотреть, разрешение не нужно.
+  if(want!==undefined&&n!==3&&c.c3!=='YES'&&!(H.edit&&z[0]===n)&&L.find(q=>q[0]===n)[4])return E.nav(3,'YES');
+  if(H.edit&&z[0]!==n){
+   if(z[2]==='ch'){const a=z[3],i=a.indexOf(H.draft),to=a.indexOf(ESC);return {...(i===to?{k:'P',t:'Нажмите ручку — выход без изменений.'}:spin(E.turn(i,to,a.length,'R','L'),'ESC')),back:true,why:z[0]}}
+   if(z[0]!==1&&H.draft!==H.orig)return {k:H.draft<H.orig?'R':'L',back:true,why:z[0],t:'Верните ручкой прежнее значение '+show(z,H.orig)+'.'};
+   return {k:'P',back:z[0]!==1,why:z[0]===1?0:z[0],t:'Нажмите ручку — закрыть код '+z[0]+'.'};
   }
-  if(j==='hart'&&!H.offline)return 'Сначала отключите обмен HART на стенде.';
-  const goal={init:6,hart:c.c3!=='ON'?3:46,inv:c.c3!=='ON'?3:7,man:c.c0!=='MAN'&&!H.man50?1e9:!H.man50?1:0}[j];
-  if(goal===1e9)return z[0]===0?'Нажмите ручку и выберите MAN.':'Поверните ручку до кода 0.';
-  if(goal!=null&&z[0]!==goal){const L=list(),gi=L.findIndex(q=>q[0]===goal),dd=(gi-H.ci+L.length)%L.length;return 'Поверните ручку '+(dd<=L.length/2?'⟳':'⟲')+' до кода '+goal+'.'}
-  if(goal!=null)return 'Нажмите ручку — код '+goal+' замигает.';
-  return 'Код '+z[0]+' — '+z[1]+'.';
+  if(H.edit){
+   if(H.draft===want)return {k:'P',t:'Нажмите ручку — записать '+show(z,want)+'.'};
+   if(z[2]==='ch'){const a=z[3];return spin(E.turn(a.indexOf(H.draft),a.indexOf(want),a.length,'R','L'),want)}
+   const k=H.draft<want?'R':'L';return {k,t:'Держите '+E.names[k]+' до '+show(z,want)+'.'};
+  }
+  if(z[0]!==n)return spin(E.turn(H.ci,L.findIndex(q=>q[0]===n),L.length,'R','L'),'кода '+n);
+  return {k:'P',t:'Нажмите ручку — код '+n+' замигает.'};
+ };
+ E.path=(n,want)=>{const a=E.nav(n,want);return a?.why!==undefined&&a.back?{...a,t:'Открыт код '+a.why+', нужен код '+n+'. '+a.t}:a};
+ E.drift=allow=>{
+  const c=E.cfg,w=E.was;if(!w||E.H.mode!=='run')return null;
+  const say=(t,a)=>a&&{...a,back:true,t:t+' '+a.t};
+  if(c.sw!==w.sw&&!allow.includes('sw'))return {k:'S',back:true,t:'Переключатель сдвинут. Верните '+w.sw+'.'};
+  if(w.init&&!c.init)return say('Настройки сброшены, прибор не инициализирован.',!E.H.safe?{t:'Разрешите ход.'}:E.H.edit?E.nav(0,c.c0):{k:'I',t:'Нажмите INIT.'});
+  for(const z of C){
+   const v='c'+z[0];if(!(v in c)||z[0]===1||z[0]===3||c[v]===w[v]||allow.includes(v))continue;
+   return say('Лишнее изменение: код '+z[0]+' = '+show(z,c[v])+', было '+show(z,w[v])+'. Верните.',E.nav(z[0],w[v]));
+  }
+  return null;
  };
  E.face=`<div class="fp">${smArt()}<div class="lcdG fpLcd smLcd"><div class="smIcons"><i data-i="AUTO">⟲ AUTO</i><i data-i="MAN">MAN</i><i data-i="S">S</i><i data-i="CFG">CFG</i><i data-i="ERR">Err</i></div><div class="smRow"><small class="smCode"></small><strong class="smVal"></strong><small class="smUnit"></small></div><div class="smBar"><i></i></div></div>
 <div class="fpKeys smKnob"><button data-key="L" aria-label="Повернуть против часовой"></button><button data-key="P" class="smPress" aria-label="Нажать ручку"></button><button data-key="R" aria-label="Повернуть по часовой"></button></div>
@@ -698,122 +777,226 @@ function SAMSON(){
   put2(q('.smCode'),v.code?'Code '+v.code:'');seg(q('.smVal'),v.val);put2(q('.smUnit'),v.unit);
   q('.smCode').classList.toggle('blink',!!v.blink);q('.smBar i').style.width=v.bar==null?'0':(100*cl(v.bar))+'%';
   q('.smLcd').classList.toggle('rot',c.c2==='rot');
-  const ic={AUTO:c.init&&c.c0==='AUTO'&&E.H.mode==='run',MAN:c.c0==='MAN',S:c.c0==='SAFE'||E.H.mode==='stop',CFG:c.c3==='ON',ERR:c.errs.length>0};
+  const ic={AUTO:c.init&&c.c0==='AUTO'&&E.H.mode==='run',MAN:c.c0==='MAN',S:c.c0==='SAFE'||E.H.mode==='stop',CFG:c.c3==='YES',ERR:c.errs.length>0};
   for(const i of q('.smIcons').children)i.classList.toggle('lit',!!ic[i.dataset.i]);
   q('.smSlide').classList.toggle('atc',c.sw==='AIR TO CLOSE');
  };
- E.about='<p>SAMSON 3730-3 — электропневматический позиционер с HART: вход 4–20 мА, питание 1,4–7 бар, PD-регулятор, i/p-преобразователь и пневмоусилитель (карточка по EB 8384-3, с. 18–32).</p><p>Управление поворотной кнопкой: поворот — выбор кода или значения, нажатие — подтверждение, ESC в списке — отмена. Коды со звёздочкой меняются после кода 3 = ON, разрешение снимается через 120 с без ввода. Перечень кодов и ошибок — EB 8387-3 RU (тип 3731-3 той же серии). Совпадение кодов с 3730-3 сверено только для кодов 0–7.</p><p>Инициализация MAX — кнопкой INIT при положении переключателя AIR TO OPEN или AIR TO CLOSE. Нажатие кнопки во время инициализации — STOP, затем SAFE. Из SAFE инициализация даёт ошибку 54, без воздуха — 53.</p><p>Учебные допущения: инициализация около 13 с вместо нескольких минут. Опции (коды 25–31, 37) показаны как отсутствующие. Значки на ЖК условные. В новых прошивках код 3 может показывать No/YES вместо OFF/ON. Не заменяет РЭ производителя.</p>';
+ E.about='<p>SAMSON 3730-3 — электропневматический позиционер с HART: вход 4–20 мА, питание 1,4–7 бар, PD-регулятор, i/p-преобразователь и пневмоусилитель (EB 8384-3).</p><p>Управление поворотной кнопкой: поворот — выбор кода или значения, нажатие — подтверждение, ESC в списке — отмена. Коды со звёздочкой меняются после кода 3 = YES. Через 120 с без ввода разрешение снимается, прибор возвращается на код 0. Ошибки подтверждаются тоже после кода 3 = YES. Кнопки и коды сверены с EB 8384-3 EN, ПО 1.5x: п. 7.6, 8.1–8.3, 14. В старых прошивках код 3 показывает OFF/ON, коды 25–31 отличаются.</p><p>Инициализация MAX — кнопкой INIT при положении переключателя AIR TO OPEN или AIR TO CLOSE. Метод MAX стоит с завода, поэтому код 3 для него не нужен. Нажатие кнопки во время инициализации — STOP на 3 с, затем SAFE. Из SAFE инициализация даёт ошибку 54, без воздуха — 53. Переход в MAN идёт без рывка: с последнего задания.</p><p>Учебные допущения: инициализация около 13 с вместо нескольких минут. Опции (коды 25–31, 37) показаны как отсутствующие. Значки на ЖК условные. Не заменяет РЭ производителя.</p>';
  return E;
 }
 
-/* ───────────── Maxonic: кнопки A/M, ▼, ▲. Только то, что видно на видео ───────────── */
-// Видео «Инверсия максоник» (28 с): P2 › 09 SdIr. Видео «Калибровка» (21 с): P1 › 01 INIt, no → Strt, затем STEP1.
+/* ───────────── Maxonic: кнопки A/M, ▼, ▲ ───────────── */
+// РЭ «MVP3500 智能阀门定位器», V202506 (китайский и английский текст), п. 5.1–6.2. Видео с объекта «Инверсия» и «Калибровка» с ней совпадают.
 function MAXONIC(){
  const E=base('maxonic');
- E.names={M:'A/M',U:'▲',D:'▼',LM:'A/M 3 с'};
+ E.names={M:'A/M',U:'▲',D:'▼',LM:'A/M 3 с',LU:'▲ 3 с'};
  E.title='Maxonic';E.cls='mxCase';
- E.jobs=[['free','Свободный режим'],['cal','Калибровка, параметр 01'],['inv','Инверсия, параметр 09']];
- // Параметр группы: номер, подпись, ключ конфигурации, значения.
- const par={1:['01','INIt','init',['no','Strt']],2:['09','SdIr','dir',['FALL','rISE']]};
- const DUR=3,goals=[0,1,.5];
+ E.jobs=[['free','Свободный режим'],['cal','Калибровка, 01 INIA'],['inim','Ручная настройка, 02 INIM'],['inv','Направление входа, 09 SDIR']];
+ // Параметры групп по таблице 6.1: номер, подпись, значения или [мин, макс, шаг, слово], заводское значение.
+ // Точки 15–35, меню 61–70 и 72–75 и параметры потенциометрического исполнения 42, 43 на стенде не показаны.
+ const run=['no','StArt'],dir=['rISE','FALL'],par={
+  1:[['01','INIA',run,'no'],['02','INIM',run,'no'],['04','TYPE',['TUrn','LinE1','LinE2','LinE3','LinE4'],'LinE1'],['06','DEBA',[.1,10,.1,'AUtO'],'AUtO'],['07','DEBA1',[.1,10,.1,'AUtO'],'AUtO'],['08','PRST',run,'no']],
+  2:[['09','SDIR',dir,'rISE'],['10','SPRA',[0,100,.1],0],['11','SPRE',[0,100,.1],100],['12','TSUP',[0,400,1,'AUtO'],0],['13','TSDO',[0,400,1,'AUtO'],0],['14','SFCT',['LinE','1:30','30:1','FrEE','3Pot','2CUrV'],'LinE']],
+  3:[['36','YA',[0,100,.1],0],['37','YE',[0,100,.1],100],['38','YDIR',dir,'rISE'],['39','YCDW',[0,49.9,.1,'OFF'],.5],['40','YCUP',[50.1,100,.1,'OFF'],'OFF'],['41','YNRM',['MPoS','FLoW'],'MPoS']],
+  4:[['44','DO1',['FAULt','nA','LSEt','HSEt'],'FAULt'],['45','SW1',[0,100,.1],0],['46','DO2',['nA','LSEt','HSEt'],'nA'],['47','SW2',[0,100,.1],0],['48','AMIN',[4,20,.1],4],['49','AMAX',[4,20,.1],20],['50','ADIR',dir,'rISE'],['51','PROT',['OFF','On'],'OFF'],['52','ADDR',[0,63,1],0],['53','SPSRC',['Ain','dIG'],'Ain']],
+  5:[['60','AOMOD',['OFF','LV1','LV2','LV3','LV4','LV5','LV6','LV7','LV8','LV9','EXPrt'],'OFF'],['71','ALMD',['OFF','tIME','POS'],'OFF']]};
+ const all=Object.values(par).flat(),byNo=n=>all.find(p=>p[0]===n),groupOf=n=>+Object.keys(par).find(g=>par[g].some(p=>p[0]===n));
+ const isNum=p=>typeof p[2][0]==='number',isRun=p=>p[2]===run;
+ const factory=()=>({...Object.fromEntries(all.map(p=>['p'+p[0],p[3]])),vz:0,ve:1});
+ // Движение по шагам и длительность — учебные: в РЭ названы только сами шаги.
+ const DUR=3,BOOST=10,STEPS=[['STEP1',0],['STEP2',1],['booSt',1],['STEP3',.5],['STEP4',.25],['STEP5',.75]];
  E.start=job=>{
-  resetRig(4);E.cfg={dir:'FALL',init:'no',vz:0,ve:1};
-  E.H=Object.assign(E.fresh(job),{g:1,draft:null,keep:null,saved:0,cals:0});
-  if(job==='cal'){E.cfg.vz=.05;E.cfg.ve=.92}
+  resetRig(4);E.cfg=factory();
+  E.H=Object.assign(E.fresh(job),{sub:'A',g:1,i:0,draft:null,orig:null,pend:{},saved:0,cals:0,act:s.t,man:0});
+  if(job==='cal'||job==='inim'){E.cfg.vz=.05;E.cfg.ve=.92}
+  if(job==='inv')E.cfg.p09='FALL';
  };
- const P=()=>par[E.H.g];
+ const P=()=>par[E.H.g][E.H.i];
+ const eff=n=>E.H.pend[n]??E.cfg['p'+n];
+ E.at=(g,n)=>['par','edit'].includes(E.H.mode)&&E.H.g===g&&(!n||P()[0]===n);
+ E.eff=eff;
+ const txt=(p,v)=>typeof v==='number'?fix(v,p[2][2]<1?1:0):v;
  const pv=()=>(s.x-E.cfg.vz)/Math.max(.05,E.cfg.ve-E.cfg.vz)*100;
+ function setpoint(i){
+  const c=E.cfg,w=cl((i-4)/16),d=c.p09==='FALL'?1-w:w;
+  return cl((d*100-c.p10)/Math.max(1,c.p11-c.p10));
+ }
  E.target=i=>{
   const H=E.H,c=E.cfg;if(!H)return 0;
   if(H.mode==='cal')return H.goal;
-  let w=cl((i-4)/16);if(c.dir==='rISE')w=1-w;
+  if(['zero','span'].includes(H.mode)||H.mode==='run'&&H.sub!=='A')return H.man;
+  if(H.mode==='end'||H.mode==='err')return H.hold;
+  let w=setpoint(i);
+  if(c.p39!=='OFF'&&w*100<=c.p39)return 0;
+  if(c.p40!=='OFF'&&w*100>=c.p40)return 1;
+  if(c.p14==='1:30')w=(30**w-1)/29;else if(c.p14==='30:1')w=Math.log(1+29*w)/Math.log(30);
+  w=Math.min(Math.max(w,c.p36/100),Math.max(c.p36,c.p37)/100);
   return c.vz+(c.ve-c.vz)*w;
  };
- E.ctl=()=>({db:.003,gain:8,ki:.5,d1:1.6,d2:1.6});
+ E.ctl=()=>({db:typeof E.cfg.p06==='number'?E.cfg.p06/100:.003,gain:8,ki:.5,d1:1.6,d2:1.6});
  E.outMA=null;
- function startCal(){
-  if(!E.allow())return false;
-  Object.assign(E.H,{mode:'cal',at:s.t,stage:1,goal:goals[0],min:1,max:0,keep:null});
-  E.log('01 INIt = Strt: калибровка запущена');return true;
+ function startCal(kind){
+  Object.assign(E.H,{mode:'cal',kind,at:s.t,stage:0,goal:kind==='M'?E.H.z0:0,min:1,max:0,pend:{},amp:0});
+  E.log((kind==='M'?'02 INIM':'01 INIA')+': настройка запущена');
  }
- function calEnd(ok){
-  const H=E.H,c=E.cfg;H.mode='run';H.g=1;c.init='no';
-  if(!ok){H.calError=true;E.err('Калибровка не завершена: клапан не прошёл ход. Проверьте воздух и механику.');return}
-  c.vz=+cl(H.min,0,.2).toFixed(4);c.ve=+cl(H.max,.8,1).toFixed(4);H.cals++;H.calError=false;
-  E.log('Калибровка завершена: ноль '+fix(c.vz*100)+' %, конец '+fix(c.ve*100)+' % по датчику');
+ const stop=(mode,code)=>{Object.assign(E.H,{mode,hold:s.x,code})};
+ function calEnd(bad){
+  const H=E.H,c=E.cfg;
+  if(bad){stop('err',bad);H.calError=true;E.err(bad==='rErr'?'rErr на STEP1. Проверьте воздух, выход и ход клапана в ручном режиме (РЭ, п. 5.6.3).':'UPdn: ход обратной связи меньше 20. Проверьте рычаг (РЭ, п. 5.6.4).');return}
+  if(H.kind==='M'){c.vz=H.z0;c.ve=H.z1}else{c.vz=+cl(H.min,0,.2).toFixed(4);c.ve=+cl(H.max,.8,1).toFixed(4)}
+  H.cals++;H.calKind=H.kind;H.calError=false;stop('end');if(E.was)Object.assign(E.was,{vz:c.vz,ve:c.ve});
+  E.log('END: ноль '+fix(c.vz*100)+' %, конец '+fix(c.ve*100)+' % по датчику');
  }
  E.tick=()=>{
-  const H=E.H;if(!H||H.mode!=='cal')return;
+  const H=E.H;if(!H)return;
+  if(['grp','par','edit'].includes(H.mode)&&s.t-H.act>60){H.mode='run';H.sub='A';H.pend={};E.log('1 минута без нажатий: выход из меню без сохранения');E.note('Минута без нажатий: прибор вышел из меню, изменения не сохранены.');return}
+  if(H.mode!=='cal')return;
   H.min=Math.min(H.min,s.x);H.max=Math.max(H.max,s.x);
-  const k=Math.floor((s.t-H.at)/DUR)+1;
-  if(k!==H.stage){
-   if(H.stage===2&&H.max-H.min<.4)return calEnd(false);
-   if(k>goals.length)return calEnd(true);
-   H.stage=k;H.goal=goals[k-1];
-  }
+  const boost=STEPS[H.stage][0]==='booSt';
+  if(s.t-H.at<(H.amp?6:boost?BOOST:DUR))return;
+  if(H.stage===0&&s.fault==='fail')return calEnd('rErr');
+  if(H.stage===1&&H.max-H.min<.2)return calEnd('UPdn');
+  nextStep();
  };
+ function nextStep(){
+  const H=E.H;H.amp=0;H.at=s.t;
+  if(++H.stage>=STEPS.length)return calEnd();
+  H.goal=STEPS[H.stage][1];
+ }
+ function leave(){
+  const H=E.H,c=E.cfg;
+  if(H.mode==='edit')H.pend[P()[0]]=H.draft;
+  for(const [n,v] of Object.entries(H.pend))if(isRun(byNo(n)))delete H.pend[n];
+  if((H.pend['09']??c.p09)!==c.p09&&!E.allow()){H.mode='par';return}
+  for(const [n,v] of Object.entries(H.pend))if(v!==c['p'+n]){c['p'+n]=v;H.saved++;E.log('Сохранено '+n+' '+byNo(n)[1]+' = '+txt(byNo(n),v))}
+  H.mode='run';H.sub='A';H.pend={};
+ }
  E.key=k=>{
-  const H=E.H,m=H.mode;
-  if(m==='cal')return E.note('Кнопки во время калибровки в видео не показаны. Дождитесь окончания.');
-  if(k==='LM'){
-   if(m==='run'){H.mode='grp';H.g=1;return}
-   const [,,key]=P(),v=m==='edit'?H.draft:(H.keep||E.cfg[key]);
-   if(key==='dir'&&v!==E.cfg.dir){if(!E.allow())return;E.cfg.dir=v;H.saved++;E.log('Сохранено 09 SdIr = '+v)}
-   H.mode='run';H.keep=null;return
+  const H=E.H,m=H.mode,d=k==='U'?1:k==='D'?-1:0;H.act=s.t;
+  if(m==='cal'){
+   if(k==='M'||k==='LM'){H.mode='run';H.sub='A';return E.note('A/M прервал настройку. Прибор в рабочем режиме, прежние пределы сохранены.')}
+   if(STEPS[H.stage][0]==='booSt'&&!H.amp){if(d<0)return nextStep();if(d>0){H.amp=1;H.at=s.t;E.log('booSt: настройка усилителя')}}
+   return;
   }
-  if(m==='run'){if(k==='M')return E.note('Короткое нажатие A/M в видео не показано. Удерживайте A/M 3 с — вход в конфигурацию.');return E.note('▲ / ▼ в рабочем режиме в видео не показаны.')}
-  if(m==='grp'){if(k==='M'){H.g=H.g===1?2:1;return}H.mode='par';H.keep=null;return}
+  if(m==='end'||m==='err'){if(k==='M'||k==='LM'){H.mode='run';H.sub='A'}return}
+  if(m==='zero'||m==='span'){
+   if(k==='LM'){H.mode='run';H.sub='A';return}
+   if(d){H.man=cl(H.man+.005*d);return}
+   if(m==='zero'){H.z0=+s.x.toFixed(4);H.mode='span';return}
+   if(s.x-H.z0<.2)return E.err('Конец хода слишком близко к нулю. Откройте клапан кнопкой ▲.');
+   H.z1=+s.x.toFixed(4);return startCal('M');
+  }
+  if(m==='run'){
+   if(k==='LM'){Object.assign(H,{mode:'grp',g:1,i:0,pend:{},sub:'A'});return}
+   if(k==='M'){
+    const nx={A:'M',M:'SENS',SENS:'A'}[H.sub];if(H.sub==='A')H.man=s.x;H.sub=nx;return;
+   }
+   if(!d)return;
+   if(H.sub==='A')return E.note('▲ и ▼ двигают клапан только в ручном режиме M. Короткое A/M — смена режима.');
+   if(E.allow())H.man=cl(H.man+.01*d);return;
+  }
+  if(k==='LM')return leave();
+  if(m==='grp'){
+   if(k==='M'){H.g=H.g%5+1;return}
+   if(d){H.mode='par';H.i=d>0?0:par[H.g].length-1}return;
+  }
+  const p=P();
   if(m==='par'){
-   if(k==='M'){H.mode='edit';H.draft=H.keep||E.cfg[P()[2]];return}
-   return E.note('Другие параметры группы P'+H.g+' в видео не показаны.');
+   if(k==='M'){H.mode='edit';H.draft=H.orig=eff(p[0]);return}
+   if(d)H.i=(H.i+d+par[H.g].length)%par[H.g].length;return;
   }
   if(m==='edit'){
-   const vals=P()[3];
-   if(k==='U'||k==='D'){H.draft=vals[(vals.indexOf(H.draft)+1)%2];return}
-   if(k==='M'){
-    if(P()[2]==='init'){
-     if(H.draft==='Strt'){E.cfg.init='Strt';if(!startCal()){E.cfg.init='no';H.mode='par'}return}
-     H.mode='par';return E.note('no — калибровка не запускается.');
-    }
-    H.keep=H.draft;H.mode='par';E.note('Значение принято. Удерживайте A/M 3 с — сохранить и выйти.');
+   if(k==='M'){H.pend[p[0]]=H.draft;H.mode='par';if(H.draft!==E.cfg['p'+p[0]])E.note('Значение принято. Удерживайте A/M 3 с — сохранить и выйти.');return}
+   if(isRun(p)){
+    if(k!=='LU')return E.note(k==='U'?'Короткого нажатия мало: удерживайте ▲ 3 с.':'');
+    if(!E.allow())return;
+    if(p[0]==='01')return startCal('A');
+    if(p[0]==='02'){Object.assign(H,{mode:'zero',man:s.x,pend:{}});return}
+    E.cfg=factory();E.cfg.vz=.05;E.cfg.ve=.92;Object.assign(H,{mode:'run',sub:'A',pend:{}});E.log('08 PRST: заводские настройки');return E.note('Заводские настройки. Нужна новая инициализация.');
    }
+   if(!d)return;
+   if(!isNum(p)){const a=p[2];H.draft=a[(a.indexOf(H.draft)+d+a.length)%a.length];return}
+   const [lo,hi,st,word]=p[2];
+   H.draft=typeof H.draft!=='number'?(d>0?lo:H.draft):d<0&&H.draft<=lo&&word?word:+cl(H.draft+st*d,lo,hi).toFixed(1);
   }
  };
- E.hold=k=>k==='M'?{ms:3000,code:'LM'}:null;
+ const starts=()=>E.H.mode==='edit'&&isRun(P());
+ E.hold=k=>k==='M'&&!['cal','end','err'].includes(E.H.mode)?{ms:3000,code:'LM'}:k==='U'&&starts()?{ms:3000,code:'LU'}:null;
+ E.repeat=k=>k!=='M'&&(['zero','span'].includes(E.H.mode)||E.H.mode==='run'&&E.H.sub!=='A'||E.H.mode==='edit'&&isNum(P()));
+ // Пока ▲ удерживают, первая строка показывает StArt.
+ E.down=k=>{E.H.arm=k==='U'&&starts()};E.up=()=>{E.H.arm=false};
+ // ── Путь по меню для учебника: из любого экрана одна следующая кнопка. ──
+ E.home=()=>{const m=E.H.mode;return m==='run'?(E.H.sub==='A'?null:{k:'M',n:E.H.sub==='M'?2:1,t:'A/M'+(E.H.sub==='M'?' ×2':'')+' — вернуться в автоматический режим A.'}):m==='end'||m==='err'?{k:'M',t:'A/M — вернуться в рабочий режим.'}:m==='cal'?null:{k:'M',code:'LM',t:'Удерживайте A/M 3 с — сохранить и выйти.'}};
+ E.nav=(n,want)=>{
+  const H=E.H,m=H.mode,g=groupOf(n),p=byNo(n),name=n+' '+p[1];
+  if(m==='run')return {k:'M',code:'LM',t:'Удерживайте A/M 3 с — появится P1 CONFI.'};
+  if(m==='cal')return null;
+  if(m==='end'||m==='err')return E.home();
+  if(m==='zero'||m==='span')return {k:'M',code:'LM',back:true,t:'Открыта ручная настройка INIM, она не нужна. Удерживайте A/M 3 с — выйти.'};
+  if(m==='grp'){
+   if(H.g===g)return {k:'U',t:'▲ — войти в P'+g+', первый параметр '+par[g][0][0]+' '+par[g][0][1]+'.'};
+   const a={k:'M',n:(g-H.g+5)%5};return {...a,t:E.times(a)+' — до группы P'+g+'.'};
+  }
+  const q=P();
+  if(m==='edit'&&q[0]!==n){
+   if(H.draft===H.orig)return {k:'M',back:true,t:'Открыт '+q[0]+' '+q[1]+', нужен '+name+'. Нажмите A/M — закрыть его без изменений.'};
+   return {...step(q,H.orig),back:true,t:'Открыт '+q[0]+' '+q[1]+', нужен '+name+'. Верните '+txt(q,H.orig)+': '+step(q,H.orig).t};
+  }
+  if(H.g!==g)return {k:'M',code:'LM',back:true,t:'Открыта группа P'+H.g+', нужна P'+g+'. Удерживайте A/M 3 с — выйти в рабочий режим.'};
+  if(m==='par'){
+   if(q[0]!==n){const a=E.turn(H.i,par[g].indexOf(p),par[g].length,'U','D');return {...a,t:E.times(a)+' — до '+name+'.'}}
+   if(!isRun(p)&&eff(n)===want)return {k:'M',code:'LM',t:'Удерживайте A/M 3 с — сохранить и выйти.'};
+   return {k:'M',t:'A/M — '+name+' замигает.'};
+  }
+  if(isRun(p))return {k:'U',code:'LU',t:'Удерживайте ▲ 3 с: StArt, затем '+(n==='02'?'ZERO':'STEP1')+'.'};
+  return H.draft===want?{k:'M',t:'A/M — принять '+txt(p,want)+'.'}:step(p,want);
+ };
+ function step(p,want){
+  const v=E.H.draft;
+  if(!isNum(p)){const a=E.turn(p[2].indexOf(v),p[2].indexOf(want),p[2].length,'U','D');return {...a,t:E.times(a)+' — до '+want+'.'}}
+  const k=typeof want!=='number'?'D':typeof v!=='number'||v<want?'U':'D';return {k,t:'Держите '+E.names[k]+' до '+txt(p,want)+'.'};
+ }
+ E.drift=allow=>{
+  const c=E.cfg,w=E.was,H=E.H;if(!w||['cal','zero','span','end','err'].includes(H.mode))return null;
+  for(const p of all){
+   const k='p'+p[0];if(isRun(p)||eff(p[0])===w[k]&&c[k]===w[k]||allow.includes(k))continue;
+   return {...E.nav(p[0],w[k]),back:true,t:'Лишнее изменение: '+p[0]+' '+p[1]+' = '+txt(p,eff(p[0]))+', было '+txt(p,w[k])+'. Верните. '+E.nav(p[0],w[k]).t};
+  }
+  if(!allow.includes('vz')&&(Math.abs(c.vz-w.vz)>.003||Math.abs(c.ve-w.ve)>.003))return {...(H.safe?E.nav('01','StArt'):{}),back:true,t:'Пределы хода сбиты. Нужна калибровка 01 INIA. '+(H.safe?E.nav('01','StArt').t:'Разрешите ход.')};
+  return null;
+ };
  function view(){
-  const H=E.H,m=H.mode;
-  if(m==='run')return {big:fix(cl(pv(),0,100)),small:'A',right:String(Math.round(cl((s.cmd-4)/16)*100))};
-  if(m==='cal')return {big:'P '+fix(cl(s.x*100,0,100)),small:'',right:'STEP'+H.stage};
-  if(m==='grp')return {big:'P'+H.g,small:'CONF',right:''};
-  const [n,name,key]=P();
-  if(m==='par')return {big:H.keep||E.cfg[key],small:n,right:name};
-  if(m==='edit')return {big:H.draft,small:n,right:name,blink:true};
-  return {big:'',small:'',right:''};
+  const H=E.H,m=H.mode,x=fix(cl(s.x*100,0,100));
+  if(m==='run'){
+   if(H.sub==='SENS')return {big:fix((s.x-.5)*60)+'°',small:'',right:'SENS'};
+   return {big:fix(cl(pv(),-10,110)),small:H.sub,right:String(Math.round((H.sub==='M'?(H.man-E.cfg.vz)/(E.cfg.ve-E.cfg.vz):setpoint(s.cmd))*100))};
+  }
+  if(m==='cal'){
+   const n=STEPS[H.stage][0];
+   if(H.amp){const t=s.t-H.at;return t<2.5?{big:'OPoK',small:'',right:'OSOP'}:t<5?{big:'CLoK',small:'',right:'OSCL'}:{big:'OK',small:'',right:'booSt'}}
+   return {big:n==='booSt'?String(Math.max(0,Math.ceil(BOOST-(s.t-H.at)))):x,small:'',right:n};
+  }
+  if(m==='end')return {big:x,small:'',right:'END'};
+  if(m==='err')return {big:H.code,small:'',right:'STEP'+(H.stage+1)};
+  if(m==='zero'||m==='span')return {big:x,small:'',right:m.toUpperCase()};
+  if(m==='grp')return {big:'P'+H.g,small:'',right:'CONFI'};
+  const p=P(),v=m==='edit'?H.arm?'StArt':H.draft:eff(p[0]);
+  return {big:txt(p,v),small:p[0],right:p[1],blink:m==='edit'};
  }
  E.screenText=()=>{const v=view();return [v.big,v.small,v.right].filter(Boolean).join(' ')};
- E.crumb=()=>{const H=E.H,m=H.mode;if(m==='run')return 'RUN · A';if(m==='cal')return 'Калибровка · STEP'+H.stage;if(m==='grp')return 'CONF › P'+H.g;const [n]=P();return 'CONF › P'+H.g+' › '+n+(m==='edit'?' › правка':'')};
+ E.crumb=()=>{const H=E.H,m=H.mode;if(m==='run')return 'RUN · '+H.sub;if(m==='cal')return 'Настройка · '+STEPS[H.stage][0];if(m==='end'||m==='err')return 'Настройка · '+view().right;if(m==='zero'||m==='span')return '02 INIM › '+m.toUpperCase();if(m==='grp')return 'CONFI › P'+H.g;return 'CONFI › P'+H.g+' › '+P()[0]+(m==='edit'?' › правка':'')};
  E.guidance=()=>{
-  const H=E.H,m=H.mode,c=E.cfg;
+  const H=E.H,m=H.mode;
   if(H.message)return H.message;
-  if(m==='cal')return 'Калибровка: клапан проходит ход до упоров. Время сжато. Кнопки не нажимайте.';
-  if(m==='run'&&H.job==='inv'&&c.dir==='rISE')return 'Направление rISE сохранено. Подайте 4 мА и проверьте ход.';
-  if(m==='run'&&H.job==='cal'&&H.cals)return 'Калибровка выполнена. Подайте 12 мА и проверьте ход 50 %.';
-  if(m==='run'){
-   if(H.job==='inv')return 'Смените направление 09 SdIr: FALL → rISE.'+(H.safe?' Удерживайте A/M 3 с.':' Разрешите ход.');
-   if(H.job==='cal')return 'После перемонтажа ход сбит: при 20 мА клапан не доходит до упора. Запустите калибровку 01 INIt.'+(H.safe?' Удерживайте A/M 3 с.':' Разрешите ход.');
-   return 'Удерживайте A/M 3 с — вход в конфигурацию (по видео).';
-  }
-  const want=H.job==='inv'?2:H.job==='cal'?1:0;
-  if(m==='grp'){
-   if(want&&H.g!==want)return 'A/M — следующая группа P'+want+'.';
-   return '▲ — открыть группу P'+H.g+', параметр '+P()[0]+'.';
-  }
-  if(m==='par'){
-   if(want&&H.g!==want)return 'Удерживайте A/M 3 с — выход. Нужен параметр группы P'+want+'.';
-   return H.keep&&H.keep!==c[P()[2]]?'Удерживайте A/M 3 с — сохранить и выйти.':'A/M — изменить значение (мигает).';
-  }
-  if(m==='edit')return P()[2]==='init'?'▲ / ▼ — no или Strt. A/M — принять (Strt запускает калибровку).':'▲ / ▼ — FALL или rISE. A/M — принять.';
-  return '';
+  if(m==='cal')return STEPS[H.stage][0]==='booSt'?(H.amp?'Идёт настройка усилителя.':'Отсчёт 10 с. Усилителя нет — ждите или нажмите ▼. ▲ — настроить усилитель.'):'Идёт настройка, клапан ходит до упоров. A/M не нажимайте: прервёт.';
+  if(m==='end')return 'Настройка закончена. A/M — вернуться в рабочий режим.';
+  if(m==='err')return 'Ошибка настройки. A/M — выйти.';
+  if(m==='zero')return '▲ / ▼ — положение нуля. A/M — принять.';
+  if(m==='span')return '▲ / ▼ — конец хода. A/M — принять и запустить STEP1–STEP5.';
+  if(m==='run')return H.sub==='A'?'A — автоматический режим. A/M — режимы M и SENS. A/M 3 с — меню.':(H.sub==='M'?'M — ручной режим. ':'SENS — угол рычага. ')+'▲ / ▼ двигают клапан. A/M — следующий режим.';
+  if(m==='grp')return 'A/M — следующая группа. ▲ — войти в P'+H.g+'. A/M 3 с — выйти.';
+  if(m==='par')return '▲ / ▼ — параметр. A/M — изменить. A/M 3 с — сохранить и выйти.';
+  return isRun(P())?'▲ 3 с — StArt. A/M — выйти без запуска.':'▲ / ▼ — значение. A/M — принять.';
  };
 const keys=['am','down','up'];
  E.face=`<svg class="mxFace" font-family="Arial,sans-serif" viewBox="185 21 861 572" xmlns="http://www.w3.org/2000/svg" aria-label="Лицевая панель Maxonic">
@@ -886,12 +1069,12 @@ return '<g transform="translate('+(671-sx*(k*48-10)/2)+' '+y+') scale('+sx+' '+h
    if(lcd.dataset.value!==str){
      lcd.dataset.value=str;
      const lower=v.small.padEnd(Math.max(v.small.length,8-v.right.length),' ')+v.right;
-     lcd.innerHTML='<g class="mxBig">'+line(v.big,123,74,5)+'</g>'+line(lower,210,41,8);
+     lcd.innerHTML='<g>'+line(v.big,123,74,5)+'</g><g>'+line(lower,210,41,8)+'</g>';
      lcd.setAttribute('aria-label',E.screenText());
    }
-   lcd.firstElementChild.classList.toggle('blink',!!v.blink);
+   lcd.lastElementChild.classList.toggle('blink',!!v.blink);// мигает имя параметра
  };
- E.about='<p>Maxonic — смарт-позиционер с кнопками A/M, ▼, ▲ и ЖК: крупная строка — положение или значение, малая — режим и задание или номер параметра.</p><p>РЭ Maxonic на Диске нет. Панель восстановлена по двум видео с объекта.</p><p>«Инверсия максоник» (28 с): удержание A/M → P1 CONF, A/M → P2 CONF, ▲ → параметр 09 SdIr, значение FALL меняется на rISE, удержание A/M — выход. После rISE при 4 мА клапан открылся на 100 %.</p><p>«Калибровка» (21 с): удержание A/M около 5 с → P1 CONF, ▲ → параметр 01 INIt со значением no, A/M, ▲ → Strt. Примерно через 2,5 с на экране «P 84.1» и STEP1, клапан пошёл. На STEP1 видео заканчивается.</p><p>Не подтверждено: какой кнопкой Strt запускает калибровку (на стенде — A/M, как при принятии значения в инверсии), шаги после STEP1, их число и экран окончания, коды ошибок. На стенде после STEP1 условно идут STEP2 и STEP3: ход до упоров и середина, время сжато до 9 с. Назначение короткого нажатия A/M в рабочем режиме и другие параметры групп не установлены. Сверьте с РЭ или экспертом. Не заменяет РЭ производителя.</p>';
+ E.about='<p>Maxonic — смарт-позиционер с кнопками A/M, ▼, ▲ и ЖК. Крупная строка — положение или значение, малая — режим и задание или номер и имя параметра.</p><p>Кнопки и меню — по РЭ производителя на серию MVP3500 (V202506, п. 5.1–6.2). Короткое A/M: режимы A, M, SENS. A/M 3 с: меню P1–P5 и выход с сохранением. ▲ и ▼ листают параметры и значения. INIA, INIM и PRST запускает удержание ▲ 3 с. Минута без нажатий — выход без сохранения.</p><p>09 SDIR: rISE — 4 мА = 0 %, 20 мА = 100 %; FALL — наоборот. На видео с объекта «Инверсия максоник» после FALL → rISE задание сменилось с 0 на 100 %.</p><p>Калибровка: STEP1, STEP2, отсчёт booSt 10 с, STEP3–STEP5, END, затем A/M. Ошибки rErr и UPdn — по п. 5.6.</p><p>Учебные допущения: длительность шагов и движение клапана в STEP1–STEP5, угол в SENS. Точки характеристики 15–35, меню диагностики и настройки модулей на ход не влияют или не показаны. Модель на вашем приборе может отличаться: сверьте шильдик. Не заменяет РЭ производителя.</p>';
  return E;
 }
 
@@ -912,7 +1095,7 @@ function mount(dev){
  const lid=document.getElementById('lidBar');if(lid)lid.hidden=true;// крышка со схемой есть только у ASD-5000
  const sel=document.getElementById('mission');sel.replaceChildren(...E.jobs.map(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o}));
  // Своя операция (u:…) начинается со свободного режима.
- const begin=job=>{E.task=job;E.start(String(job).startsWith('u:')?'free':job);sel.value=job;const ol=document.getElementById('log');if(ol)ol.replaceChildren();root.Tutor?.start(job);E.draw()};
+ const begin=job=>{E.task=job;E.start(String(job).startsWith('u:')?'free':job);E.keep();sel.value=job;const ol=document.getElementById('log');if(ol)ol.replaceChildren();root.Tutor?.start(job);E.draw()};
  E.begin=begin;
  sel.onchange=()=>begin(sel.value);document.getElementById('restart').onclick=()=>begin(E.task||E.H.job);
  for(const [i,k] of [['safe','safe'],['link','offline'],['hint','tips']])document.getElementById(i).onclick=()=>{E.H.message='';E.H[k]=!E.H[k];root.Tutor?.update();E.draw()};
@@ -921,7 +1104,7 @@ function mount(dev){
   document.getElementById('stemBar').firstChild.style.width=(s.x*100)+'%';
   put('travel',E.outMA?'OUT '+num(E.outMA(),2)+' мА':'');
   put('crumb',E.crumb());put('score','Ошибок '+H.errors);
-  put('guide',E.guidance());document.getElementById('guide').style.color=H.message?'var(--wire)':'var(--ink)';
+  put('guide',E.hint());document.getElementById('guide').style.color=H.message||root.Tutor?.action?.()?.back?'var(--wire)':'var(--ink)';
   press(document.getElementById('link'),H.offline);put('link',H.offline?'HART отключён':'Отключить HART');
   press(document.getElementById('safe'),H.safe);put('safe',H.safe?'Ход разрешён':'Разрешить ход');press(document.getElementById('hint'),H.tips);
   E.drawFace(box);root.Tutor?.update();
@@ -933,7 +1116,7 @@ function mount(dev){
 function wireKeys(E,box){
  let pressed=null,timer,down=0,held=false;
  const bar=document.getElementById('held');
- const clear=()=>{clearTimeout(timer);if(pressed)pressed.classList.remove('down');pressed=null;held=false;bar.style.width='0'};
+ const clear=()=>{clearTimeout(timer);if(pressed)pressed.classList.remove('down');pressed=null;held=false;bar.style.width='0';E.up?.()};
  for(const b of box.querySelectorAll('[data-key]')){
   const k=b.dataset.key;
   b.oncontextmenu=e=>e.preventDefault();
@@ -941,9 +1124,10 @@ function wireKeys(E,box){
    if(e.button||pressed)return;
    try{b.setPointerCapture(e.pointerId)}catch{}
    pressed=b;down=performance.now();b.classList.add('down');held=false;
+   E.down?.(k);if(E.H.arm)E.draw();
    const h=E.hold(k);
    if(h){const track=()=>{if(pressed!==b)return;const r=cl((performance.now()-down)/h.ms);bar.style.width=100*r+'%';if(r===1){held=true;E.press(h.code);E.draw()}else timer=setTimeout(track,25)};track()}
-   else if(E.repeat(k))timer=setTimeout(function rep(){if(pressed!==b)return;held=true;E.press(k);E.draw();timer=setTimeout(rep,95)},450);
+   else if(E.repeat(k))timer=setTimeout(function rep(){if(pressed!==b)return;held=true;for(let j=performance.now()-down>2000&&E.fast?.(k)||1;j--;)E.press(k);E.draw();timer=setTimeout(rep,95)},450);
   };
   b.onpointerup=()=>{if(pressed!==b)return;const act=!held;clear();if(act)E.press(k);E.draw()};
   b.onlostpointercapture=b.onpointercancel=()=>{if(pressed===b)clear()};
