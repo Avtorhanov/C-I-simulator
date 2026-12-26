@@ -1735,14 +1735,16 @@ def viewer_tools(page,kind):
     # Камера на одном стенде каждого типа: свет, фиксация, «+», «Назад», «Общий вид».
     if FALLBACK or not os.getenv('E2E_CAMERA'):
         return
+    rail=page.locator('[data-q="solid"]')
     if page.query_selector('.fCam'):
         page.evaluate("CIFrame.open('view')")
-        if page.get_attribute('.fCam','aria-pressed')=='false':
-            page.click('.fCam')
-    rail=page.locator('[data-q="solid"]')
     was=page.get_attribute('.fRail [aria-pressed="true"]:not([data-q="labels"])','data-q') if rail.count() else None
     if rail.count():
         rail.click()
+    # Кнопки камеры спрятаны под значком, на плоской схеме значка нет.
+    if page.query_selector('.fCam'):
+        if page.get_attribute('.fCam','aria-pressed')=='false':
+            page.click('.fCam')
     tool=lambda k: page.click(f'.viewBar [data-view="{k}"]')
     pose=lambda: page.evaluate('(()=>{const h=MachineKit.viewer,p=h.rig.get();return {...p,grown:h.grown,steps:h.steps.length}})()')
     still=lambda: page.wait_for_function('!MachineKit.viewer.moving&&!MachineKit.viewer.held')
@@ -1778,11 +1780,11 @@ def viewer_tools(page,kind):
     if wide:
         tool('back');page.wait_for_function("!document.body.classList.contains('wide')")
     assert page.is_disabled('.viewBar [data-view="back"]')
+    if page.query_selector('.fCam[aria-pressed="true"]'):
+        page.click('.fCam')
     if was and was!='solid':
         page.click(f'[data-q="{was}"]')
     page.evaluate('MachineKit.viewer.clear()')
-    if page.query_selector('.fCam[aria-pressed="true"]'):
-        page.click('.fCam')
     print('✓ Камера',kind,flush=True)
 
 def run(browser, url):

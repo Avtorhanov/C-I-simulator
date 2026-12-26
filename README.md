@@ -23,7 +23,7 @@ npm test                  # модели
 npm run e2e               # каталог, стенды, офлайн, автономные сборки
 E2E_ONLY=changed npm run e2e  # только стенды, которых касаются правки ветки
 E2E_ONLY=ball,fr npm run e2e  # выбранные стенды; «общее» — каталог и автономные страницы
-E2E_RUNS=3 npm run e2e    # три прогона подряд
+E2E_RUNS=2 npm run e2e    # два прогона подряд
 TEST_2D=1 npm run e2e     # то же без WebGL
 E2E_PART=2/4 npm run e2e  # одна часть из четырёх
 node tools/version.js     # поднять версию во всех файлах сразу
