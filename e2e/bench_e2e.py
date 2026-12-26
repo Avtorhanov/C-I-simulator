@@ -1427,9 +1427,9 @@ def naryad(page,url):
             assert page.locator('#n-sheet [data-act]').count()==0
             job.part(side,'coil')
             job.act(side+'.coil.check')
-            assert page.locator('#n-sheet [data-act]').all_inner_texts()==['Заменить катушку','Вернуть на место']
+            page.wait_for_function("[...document.querySelectorAll('#n-sheet [data-act]')].map(b=>b.innerText).join()==='Заменить катушку,Вернуть на место'")
             job.act(side+'.coil.back')
-            assert page.evaluate(f"NaryadUI.job.view.coil.{side}.stage==='in'")
+            page.wait_for_function(f"NaryadUI.job.view.coil.{side}.stage==='in'")
             window('Соленоид собран')
             page.click('#n-fuseNo')
             job.part(side,'coil')
