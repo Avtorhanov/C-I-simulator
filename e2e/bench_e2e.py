@@ -1428,7 +1428,6 @@ def naryad(page,url):
             job.part(side,'coil')
             job.act(side+'.coil.check')
             assert page.locator('#n-sheet [data-act]').all_inner_texts()==['Заменить катушку','Вернуть на место']
-            job.widths()
             job.act(side+'.coil.back')
             assert page.evaluate(f"NaryadUI.job.view.coil.{side}.stage==='in'")
             window('Соленоид собран')
@@ -1445,6 +1444,7 @@ def naryad(page,url):
             job.part(side,'coil')
             assert page.locator('#n-sheet [data-act]').all_inner_texts()==['Проверить катушку']
             job.act(side+'.coil.check')
+            job.widths()
             job.measure(side+'.old','ohm','OL')
             job.measure(side+'.new','ohm','169')
             job.unprobe()
