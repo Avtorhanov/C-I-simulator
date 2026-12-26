@@ -707,6 +707,7 @@ def sov_parts(page):
     page.click('[data-node="mag"]')
     page.click('[data-apart="coil"]')
     page.wait_for_function("document.querySelector('#phase').textContent==='Разобран'")
+    assert page.locator('#swapBtn').count()==0
     for w in (320,360,390,412,430):
         page.set_viewport_size(dict(width=w,height=844))
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),w
@@ -721,21 +722,6 @@ def sov_parts(page):
     page.click('#splitAll')
     page.wait_for_function("document.querySelector('#splitAll').textContent==='Разобрать'",timeout=60000)
     page.wait_for_function("document.querySelector('#phase').textContent.includes('P → A')")
-    # Замена катушки: обрыв, одиннадцать шагов, проверка под напряжением.
-    page.click('#swapBtn')
-    assert page.input_value('#fault')=='fail'
-    for w in (320,360,390,412,430):
-        page.set_viewport_size(dict(width=w,height=844))
-        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),w
-    page.set_viewport_size(dict(width=390,height=844))
-    for n in range(11):
-        page.wait_for_function(f"document.querySelector('#swapHead').textContent==='Шаг {n+1} из 11'",timeout=60000)
-        page.click('#swapDo')
-    page.wait_for_function("document.querySelector('#swapHead').textContent==='Замена выполнена'",timeout=60000)
-    assert page.input_value('#fault')=='ok' and page.input_value('#drive')=='24'
-    assert page.evaluate('__dismantle.taken.length')==0
-    page.click('#swapBtn')
-    assert page.is_hidden('#swap')
     page.click('[data-q="two"]')
     assert page.is_hidden('#split')
     page.click('#reset')
@@ -1431,15 +1417,25 @@ def naryad(page,url):
         return
     # Первая заявка сдана в соседней проверке: здесь её запись в журнале ставим сами.
     page.evaluate("localStorage.setItem('cis.naryad',JSON.stringify({hart:{date:'05.12.2026',time:300,remarks:0}}))")
-    # 2. Катушка: на одной стороне меняем катушку, на другой — весь соленоид.
+    # 2. Катушка: на одной стороне сгоревшую сначала возвращают на место, на другой меняют сразу.
     for seed,whole in ((1,False),(7,True)):
         # Размер окна в полном экране не сменить, поэтому окно предохранителя меряем без него.
         job.start('coil',seed,whole)
         side=page.evaluate("['sovR','sovP'].find(k=>NaryadUI.job.view.cfg[k].coilBurnt)")
         if whole:
             job.part(side,'body')
-            assert page.locator('#n-sheet [data-act]').count()==1
-            job.act(side+'.swap')
+            assert page.locator('#n-sheet [data-act]').count()==0
+            job.part(side,'coil')
+            job.act(side+'.coil.check')
+            assert page.locator('#n-sheet [data-act]').all_inner_texts()==['Заменить катушку','Вернуть на место']
+            job.widths()
+            job.act(side+'.coil.back')
+            assert page.evaluate(f"NaryadUI.job.view.coil.{side}.stage==='in'")
+            window('Соленоид собран')
+            page.click('#n-fuseNo')
+            job.part(side,'coil')
+            job.act(side+'.coil.check')
+            job.act(side+'.coil.fit')
             command(side)
         else:
             job.part(side,'head')
@@ -1447,8 +1443,8 @@ def naryad(page,url):
             job.measure(side+'.term','V','24')
             job.unprobe()
             job.part(side,'coil')
-            assert page.locator('#n-sheet [data-act]').all_inner_texts()==['Заменить катушку']
-            job.act(side+'.coil.replace')
+            assert page.locator('#n-sheet [data-act]').all_inner_texts()==['Проверить катушку']
+            job.act(side+'.coil.check')
             job.measure(side+'.old','ohm','OL')
             job.measure(side+'.new','ohm','169')
             job.unprobe()
@@ -1468,7 +1464,7 @@ def naryad(page,url):
             job.unprobe()
             assert page.is_hidden('#n-fuse')
             job.part(side,'coil')
-            job.act(side+'.coil.replace')
+            job.act(side+'.coil.check')
             job.measure(side+'.old','ohm','OL')
             job.unprobe()
             job.act(side+'.coil.fit')
@@ -1491,7 +1487,7 @@ def naryad(page,url):
             command(side,True)
         page.wait_for_selector('#n-news.on')
         page.wait_for_function("NaryadUI.layers.join()==='scene'")
-        # Замечание: коробка осталась открытой либо соленоид заменён целиком без нужды.
+        # Замечание: коробка осталась открытой либо катушку меняли без замера.
         job.finish(True)
         print('✓ Наряд: катушка',side,flush=True)
     assert page.locator('.nTicket.done').count()==2 and page.locator('.nLog li').count()==2

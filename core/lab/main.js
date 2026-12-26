@@ -2,7 +2,7 @@ const src='https://powergenex.com/files/',doc=src+'manuals/ASD-standard-paramete
 const about={
  fr:'FR21 и FR31. Для исполнений на фото выбран диапазон 0–8 бар. Сетка 5 мкм, самосброс. Учебная сеть 8 бар. Пропускные коэффициенты 0,7 и 1,15 условны. При постоянном расходе возможна просадка. '+link('https://www.power-genex.fr/en/air-filter-regulator/fr20','FR21')+' · '+link('https://power-genex.fr/filtre-detendeur/fr30','FR31')+'. Внутренние детали — по взрыв-схемам: '+link(src+'manuals/FR20-instruction-manual-English.pdf#page=4','РЭ FR20, стр. 4')+', '+link(src+'manuals/FR30-instruction-manual-English.pdf#page=5','РЭ FR30, стр. 5'),
  booster:'AVB-2113-N. По шильдику SIG до 8 бар, SUP до 10 бар. Стенд ограничен 6 бар. Равновесие при SIG ≈ OUT. Учебная зона ±0,05 бар, объём 3 л. Байпас пропускает воздух в обе стороны. '+link(src+'PG_Catalog_2026_AVB.pdf','Каталог AVB')+' · '+link('https://www.askalon.com/uploads/downloads/instruction_manual_fisher_2625_volume_booster.pdf#page=5','Типовой двухмембранный механизм, аналог Fisher 2625'),
- sov:'ESV-31C-D24K-FH50. По шильдику 24 В DC. Функция 3/2 НЗ. Учебный выходной объём 0,65 л. Клапан с пилотным управлением: сердечник катушки открывает сопло, воздух от P давит на поршень и двигает золотник. Состав и работа — по РЭ MESV-31-32, с. 5 и 7. Размеры каналов, ход золотника и плата клемм условные. Деление на три узла — по взрыв-схеме, с. 7. Штекер между платой и катушкой в РЭ не обозначен, его форма условная. Порядок разборки и замены катушки учебный: в РЭ его нет. '+link(src+'manuals/ESV-31-32-instruction-manual-English.pdf','РЭ ESV-31')+' · '+''+link(src+'PG_Catalog_2026_ESV.pdf#page=3','Каталог ESV, стр. 3'),
+ sov:'ESV-31C-D24K-FH50. По шильдику 24 В DC. Функция 3/2 НЗ. Учебный выходной объём 0,65 л. Клапан с пилотным управлением: сердечник катушки открывает сопло, воздух от P давит на поршень и двигает золотник. Состав и работа — по РЭ MESV-31-32, с. 5 и 7. Размеры каналов, ход золотника и плата клемм условные. Деление на три узла — по взрыв-схеме, с. 7. Штекер между платой и катушкой в РЭ не обозначен, его форма условная. Порядок разборки учебный: в РЭ его нет. '+link(src+'manuals/ESV-31-32-instruction-manual-English.pdf','РЭ ESV-31')+' · '+''+link(src+'PG_Catalog_2026_ESV.pdf#page=3','Каталог ESV, стр. 3'),
  asd:'ASD-5000, вход 4–20 мА, питание 1,4–7 бар по шильдику. См. приложенное РЭ, с. 12–13 и 26–29. Схематический разрез по функциональной схеме на с. 12. Показаны моментный двигатель, пилотный клапан с мембраной, платы и магнитный датчик положения. Расположение узлов — по РЭ, с. 9, 12, 33 и 34. Внутренние каналы и сёдла показаны условно. Позиционер сравнивает задание с положением и управляет I/P. Учебный привод одинарного действия. Пружина 1–4 бар экв., объём 0,38–0,93 л, демпфирование 0,55 бар·с. Команда от ошибки и скорости. Форсирование на краях.<p>'+link(src+'manuals/ASD-5000-instruction-manual-English.pdf#page=33','РЭ ASD-5000')+'. Панель Standard по фото. '+link(doc+'#page=4','Быстрый старт')+' · '+link(doc+'#page=9','Блокировка')+' · '+link(doc+'#page=14','TUNE')+' · '+link(doc+'#page=16','Тесты')+' · '+link(doc+'#page=42','HARTADD')+'.</p><p>Названия и переходы зависят от прошивки. Автокалибровка обычно занимает 3–5 мин, здесь около 19 с. Паузы перезапуска, команды движения и значения датчика учебные. Сервисные диапазоны и коэффициенты ПИД учебные. T-OFSET представлен справочно. Параметры компенсации и диагностики сохраняются только в текущем упражнении. Параметры настройки регулятора, выходного преобразователя и диагностики не воспроизводят алгоритм прошивки. Проверка оценивает действия в заданиях и достижение цели.</p><p>«Разрешить ход» и «Отключить HART» — условия упражнения вне клавиатуры. Реальный клапан во время калибровки перемещается. Смена адреса вызывает перезапуск, перед изменением требуется прекратить обмен. Не открывайте корпус при возможном присутствии взрывоопасной атмосферы.</p>'
 };
 const explain={
@@ -23,27 +23,17 @@ let node='',splitKey='';
 function drawSplit(){
  const box=$('split');if(!box)return;
  box.hidden=id!=='sov'||failed||['diagram','explode','hmi'].includes(mode);if(box.hidden)return;
- const dm=steps(),off=dm?.taken||[];if(s.job!==null)swapStep(s,off);
- const key=[node,s.job,off].join();if(key===splitKey)return;splitKey=key;
+ const dm=steps(),off=dm?.taken||[];
+ const key=[node,off].join();if(key===splitKey)return;splitKey=key;
  for(const b of box.querySelectorAll('[data-node]'))press(b,b.dataset.node===node);
  put('splitAll',dm?.taken.length?'Собрать':'Разобрать');
- const job=s.job!==null,done=job&&s.job>=SWAP.length;
- press($('swapBtn'),job);put('swapBtn',job?'Закрыть':'Замена катушки');box.querySelector('small').textContent=job?'Замена катушки':'Три узла';$('swap').hidden=!job;$('splitAll').hidden=box.querySelector('.splitNodes').hidden=job;
- if(job){put('swapHead',done?'Замена выполнена':'Шаг '+(s.job+1)+' из '+SWAP.length);put('swapText',done?'Новая катушка переключает клапан.':SWAP[s.job][0]);$('swapDo').hidden=done}
- $('splitInfo').hidden=job||!node;if(job||!node)return;
+ $('splitInfo').hidden=!node;if(!node)return;
  const [name,text,acts]=NODES[node];put('splitName',name);put('splitText',text);
  $('splitActs').replaceChildren(...acts.map(([k,off,on])=>{const b=document.createElement('button');b.textContent=dm?.off(k)?on:off;b.dataset.apart=k;b.onclick=()=>apart(k,!steps()?.off(k));return b}));
 }
 const steps=()=>lab?.inspector.dismantle;
 function apart(k,on){steps()?.[on?'take':'put'](k);if(focused)focusView(false);refresh(true);$('splitActs').querySelector('[data-apart="'+k+'"]')?.focus({preventScroll:true})}
-// Шаги замены меняют команду и отказ: ползунок и список идут следом.
-function swapped(){
- $('drive').value=s.cmd;const f=$('fault');if(f.value!==s.fault){f.value=s.fault;f.dispatchEvent(new Event('change',{bubbles:true}))}
- if(focused)focusView(false);solve(s,0);refresh(true)
-}
 function wireSplit(){
- $('swapBtn').onclick=()=>{const dm=steps();if(!dm)return;lab.inspector.clear();if(s.job===null)startSwap(s);else{s.job=null;s.airOff=false}dm.all();swapped()};
- $('swapDo').onclick=()=>{const dm=steps(),i=s.job===null||!dm?SWAP.length:swapStep(s,dm.taken);if(i<SWAP.length)SWAP[i][2](s,dm);swapped()};
  for(const b of $('split').querySelectorAll('[data-node]'))b.onclick=()=>{node=node===b.dataset.node?'':b.dataset.node;lab?.inspector.clear();refresh(true)};
  $('splitAll').onclick=()=>{const dm=steps();if(dm?.taken.length)dm.all();else for(const k of ['box','spool','ret'])dm?.take(k);if(focused)focusView(false);refresh(true)};
  $('splitOpen').onclick=()=>lab?.inspector.open({head:'Клеммная коробка · узел',mag:'Электромагнитный узел',body:'Золотниковый узел'}[node]);
@@ -90,7 +80,6 @@ function refresh(force=false){
  else if(id==='fr'){ph=vent?'Самосброс':feed?'Впуск открыт':'Равновесие';txt=vent?'Давление поднимает мембрану. Избыток воздуха уходит через разгрузочный канал.':feed?'Пружина отжимает клапан от седла. Воздух проходит через фильтр к выходу.':'Выходное давление уравновешивает пружину. Добавьте расход или измените уставку.'}
  else if(id==='booster'){ph=feed?'SUP → OUT':vent?'OUT → EXH':Math.abs(s.qBy)>.01?'Работает байпас':'Сёдла закрыты';txt=feed?'SIG выше OUT. Мембраны опускаются, и привод заполняется из линии питания.':vent?'OUT выше SIG. Мембраны поднимаются, и воздух из привода уходит через выхлоп.':'При малой разнице давлений работает байпас. Усилитель увеличивает расход при смене задания.'}
  else if(id==='sov'&&opened(s)){ph='Разобран';txt='Узлы разъединены: воздух и напряжение на стенде сняты. Соберите клапан, чтобы продолжить работу.'}
- else if(id==='sov'&&s.airOff){ph='Воздух перекрыт';txt='Давление на P сброшено: клапан не подаёт воздух ни от катушки, ни от ручного дублёра.'}
  else if(id==='sov'&&s.manual>.5){ph='Ручной дублёр: P → A';txt='Винт дублёра повёрнут в положение 1: сопло открыто вручную, воздух проходит P → A без напряжения на катушке. Двойное касание винта возвращает его в 0.'}
  else if(id==='sov'&&s.apart.plug){ph='A → R · сброс';txt='Штекер катушки вынут: '+(s.cmd?'24 В есть на клеммах, но до обмотки не доходит. ':'')+'Пружина прижимает сердечник к соплу, выход A сообщается с атмосферой через R.'}
  else if(id==='sov'){ph=s.pass?'P → A · подача':'A → R · сброс';txt=s.pass?'Катушка притянула сердечник: сопло открыто, выпуск закрыт штифтом. Пилотный воздух давит на поршень золотника, P соединён с A.':'Пружина прижала сердечник к соплу. Воздух из-под поршня ушёл вдоль сердечника в выпуск, золотник вернулся. Вход P перекрыт, выход A сообщается с атмосферой через R.'}
@@ -99,7 +88,7 @@ function refresh(force=false){
   txt=(feed?'Мембрана опускается. Нижнее седло открывает подачу SUP → OUT.':vent?'Мембрана поднимается. Воздух выходит через полый толкатель OUT → EXH.':'Пилот перекрыл подачу и сброс. Датчик считывает угол магнита на валу.')+' Давление OUT '+bar(s.p)+'.'
  }else if(valve&&id==='ball'&&!s.rel&&pc>.01)txt='Шар поворачивается, но кромка ещё перекрывает проход. При дальнейшем открытии появится поток.';
  if(s.paused)ph='Пауза';
- if(fail&&!(id==='sov'&&(opened(s)||s.airOff||s.apart.plug))){txt=({fr:'Сечение фильтра уменьшено. Откройте расход и сравните OUT с уставкой.',asd:'Подача перекрыта. Пружина возвращает привод к 0 %.',sov:'При 24 В обрыв не даёт току пройти через обмотку. Пружина удерживает A → R.',booster:'Основной выхлоп перекрыт. Снизьте сигнал и проверьте, как влияет байпас.'})[id]||'Измените задание. Запорный орган остаётся на месте.'}
+ if(fail&&!(id==='sov'&&(opened(s)||s.apart.plug))){txt=({fr:'Сечение фильтра уменьшено. Откройте расход и сравните OUT с уставкой.',asd:'Подача перекрыта. Пружина возвращает привод к 0 %.',sov:'При 24 В обрыв не даёт току пройти через обмотку. Пружина удерживает A → R.',booster:'Основной выхлоп перекрыт. Снизьте сигнал и проверьте, как влияет байпас.'})[id]||'Измените задание. Запорный орган остаётся на месте.'}
  put('phase',ph);put('pvmini',num(v,unit==='бар'?2:1)+' '+unit);put('explainNow',txt);
  put('actual',num(v,unit==='бар'?2:1));put('out',input);put('param',id==='asd'?'Ток петли':m[2]);put('unit',unit);
  put('secondary',valve?num(pc)+' %':id==='asd'?bar(s.p):num(s.q+s.qBy,2)+' нл/с');
@@ -157,7 +146,7 @@ function init(){
  put('otherName',id==='fr'?'Открытие потребителя':'Открытие байпаса');$('other').oninput=e=>{s[id==='fr'?'load':'bypass']=e.target.value/100;refresh()};
  $('typ').hidden=id!=='fr';for(const z of [21,31])$('fr'+z).onclick=()=>{s.frType=z;refresh(true)};
  if(id==='sov')wireSplit();
- $('fault').onchange=e=>{if(s.fault!==e.target.value)s.job=null,s.airOff=false;s.fault=e.target.value;refresh(true)};
+ $('fault').onchange=e=>{s.fault=e.target.value;refresh(true)};
  $('slow').onclick=()=>{s.slow=!s.slow;press($('slow'),s.slow)};
  $('pause').onclick=()=>{s.paused=!s.paused;refresh(true)};
  $('reset').onclick=()=>{s=initial();steps()?.reset();if(id==='asd'){const P=engine();if(P)P.begin(P.task||P.H.job);else startJob(H.task||H.job)}$('fault').value='ok';$('other').value=id==='fr'?0:35;press($('slow'),false);change(m[7])};

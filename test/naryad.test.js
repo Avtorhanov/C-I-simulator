@@ -16,7 +16,7 @@ const ids = (a) => a.map((x) => x.id);
 const openCover = (j) => { for (let n = 0; n < 4; n++) go(j, 'pos.screw.' + n, 0.2); go(j, 'pos.cover.off', 0.5); };
 const closeCover = (j) => { go(j, 'pos.cover.on', 0.5); for (let n = 0; n < 4; n++) go(j, 'pos.screw.' + n, 0.2); };
 function changeCoil(j, k) {
-  go(j, k + '.coil.replace', 2);
+  go(j, k + '.coil.check', 2);
   assert.equal(j.measure(k + '.old', 'ohm').text, 'OL');
   assert.equal(j.measure(k + '.new', 'ohm').text, '169,4 Ом');
   go(j, k + '.coil.fit', 2);
@@ -193,28 +193,19 @@ for (const k of ['sovR', 'sovP']) {
 
   test(`coil, ${k}: заменена не та катушка — клапан стоит, в отчёте замечание`, () => {
     const j = M.create('coil', { seed: seedFor(k) }), x = other(k);
-    go(j, x + '.coil.replace'); assert.equal(j.measure(x + '.old', 'ohm').text, '169,4 Ом'); j.measure(x + '.new', 'ohm'); go(j, x + '.coil.fit');
+    go(j, x + '.coil.check'); assert.equal(j.measure(x + '.old', 'ohm').text, '169,4 Ом'); j.measure(x + '.new', 'ohm'); go(j, x + '.coil.fit');
     let v = run(j, 40); assert.ok(v.arm.di.closed && !v.fixed && v.arm.alarms.includes('Клапан не открылся за 15 с'));
     assert.deepEqual(v.remarks, []); assert.deepEqual(j.report().remarks, [], 'до сдачи замечаний не видно');
     go(j, 'test.ask', 0); run(j, 7); assert.equal(j.view.test, 'fail'); assert.deepEqual(j.actions('fuse'), [], 'цепь этой катушки цела');
     changeCoil(j, k); testAndFuse(j, k); until(j, (y) => y.done);
     const r = j.finish(); assert.equal(r.remarks.length, 1); assert.match(r.remarks[0], /заменена исправная катушка/);
   });
-
-  test(`coil, ${k}: соленоид заменён целиком — работает, в отчёте замечание`, () => {
-    const j = M.create('coil', { seed: seedFor(k) });
-    assert.ok(j.do(k + '.swap').ok);
-    let v = run(j, 2); assert.equal(v.o.pSup, 0, 'на время работ воздух снят'); assert.equal(v.o[k].u, 0, 'питание снято');
-    j.after(k + '.swap'); testAndFuse(j, k); until(j, (x) => x.done);
-    assert.ok(j.view.o.pSup > 4.3);
-    const r = j.finish(); assert.equal(r.remarks.length, 1); assert.match(r.remarks[0], /достаточно было заменить её/);
-  });
 }
 
 test('катушка без замеров: работает, замеры отмечены в отчёте; снятая остаётся доступной для замера', () => {
   const k = 'sovR', j = M.create('coil', { seed: seedFor(k) });
-  go(j, k + '.coil.replace');
-  assert.deepEqual(ids(j.points(k)), [k + '.old', k + '.new']); assert.deepEqual(ids(j.actions(k, 'coil')), [k + '.coil.fit']);
+  go(j, k + '.coil.check');
+  assert.deepEqual(ids(j.points(k)), [k + '.old', k + '.new']); assert.deepEqual(ids(j.actions(k, 'coil')), [k + '.coil.fit', k + '.coil.back']);
   go(j, k + '.coil.fit'); assert.deepEqual(ids(j.points(k)), [k + '.old']);
   testAndFuse(j, k); until(j, (v) => v.done);
   const r = j.finish(); assert.equal(r.remarks.length, 2); assert.match(r.remarks[0], /замером не подтверждён/); assert.match(r.remarks[1], /без замера сопротивления/);
@@ -222,7 +213,7 @@ test('катушка без замеров: работает, замеры от�
 
 test('снятая исправная катушка обесточивает SOV: открытый клапан закрывается', () => {
   for (const k of ['sovR', 'sovP']) {
-    const j = M.create('hart', { seed: 2 }); go(j, k + '.coil.replace');
+    const j = M.create('hart', { seed: 2 }); go(j, k + '.coil.check');
     let v = run(j, 12); assert.equal(v.o[k].pass, false); assert.equal(v.o.deg, 0); assert.equal(v.o[k].u, 0);
     assert.ok(seen(j, 'ОТКР пропал без команды'));
     go(j, k + '.coil.fit'); v = run(j, 12); assert.ok(v.arm.di.open);
@@ -304,9 +295,9 @@ test('омметр в цепи БКВ: клапан открыт, АРМ не в
   refuse5(j, 'bkv'); until(j, (x) => x.done); assert.ok(j.finish().ok);
 });
 
-for (const way of ['coil', 'swap']) test('сожжённую катушку заменили без замера (' + way + '): питания нет, пока не сменят предохранитель', () => {
+test('сожжённую катушку заменили без замера: питания нет, пока не сменят предохранитель', () => {
   const j = M.create('hart', { seed: 2 }), k = 'sovR'; go(j, k + '.box.open'); j.measure(k + '.term', 'ohm');
-  if (way === 'swap') go(j, k + '.swap', 2); else { go(j, k + '.coil.replace', 2); go(j, k + '.coil.fit', 2); }
+  go(j, k + '.coil.check', 2); go(j, k + '.coil.fit', 2);
   let v = run(j, 15); assert.equal(v.o[k].u, 0); assert.ok(v.arm.di.closed);
   testAndFuse(j, k); v = run(j, 12); assert.ok(v.o[k].energized && v.arm.di.open);
 });
@@ -316,13 +307,15 @@ test('омметр без напряжения предохранитель не
   for (const k of ['sovR', 'sovP']) { go(j, k + '.box.open'); assert.equal(j.measure(k + '.term', 'ohm').text, '169,4 Ом'); assert.equal(j.view.fuse[k], 'ok'); }
 });
 
-test('действия по месту касания: у катушки и у корпуса ровно по одной кнопке', () => {
+test('действия по месту касания: катушку проверяют, снятую меняют или возвращают, соленоид целиком не меняют', () => {
   for (const id of ['hart', 'coil']) for (const k of ['sovR', 'sovP']) {
     const j = M.create(id, { seed: 2 });
-    assert.deepEqual(j.actions(k, 'coil'), [{ id: k + '.coil.replace', label: 'Заменить катушку' }]);
-    assert.deepEqual(j.actions(k, 'body'), [{ id: k + '.swap', label: 'Заменить соленоид' }]);
+    assert.deepEqual(j.actions(k, 'coil'), [{ id: k + '.coil.check', label: 'Проверить катушку' }]);
+    assert.deepEqual(j.actions(k, 'body'), []); assert.equal(j.do(k + '.swap').ok, false);
     assert.deepEqual(ids(j.actions(k, 'head')), [k + '.box.open']);
     for (const n of ['fr', 'booster', 'act', 'valve']) assert.deepEqual(j.actions(n, 'body'), []);
+    go(j, k + '.coil.check');
+    assert.deepEqual(j.actions(k, 'coil').map((a) => a.label), ['Заменить катушку', 'Вернуть на место']);
   }
 });
 
@@ -342,7 +335,7 @@ test('позиционер: крышка снимается после четы�
 test('детерминизм: один seed и любой шаг кадра дают одну историю', () => {
   const play = (dt) => {
     const j = M.create('coil', { seed: 7 }), k = burnt(j), adv = (sec) => { for (let n = Math.round(sec / dt); n > 0; n--) j.step(dt); };
-    adv(1); j.do(k + '.coil.replace'); adv(1); j.after(k + '.coil.replace'); j.do(k + '.coil.fit'); adv(1); j.after(k + '.coil.fit'); adv(60);
+    adv(1); j.do(k + '.coil.check'); adv(1); j.after(k + '.coil.check'); j.do(k + '.coil.fit'); adv(1); j.after(k + '.coil.fit'); adv(60);
     const { o, arm, t } = j.view; return JSON.stringify([t, o.a, o.pAct, arm]);
   };
   assert.equal(play(0.02), play(0.02)); assert.equal(play(0.02), play(0.05));
@@ -365,9 +358,9 @@ test('coil: команда снята во время проверки — пр�
   assert.deepEqual(j.finish().remarks, []);
 });
 
-test('hart: чинит только адрес 00, ни замена катушек, ни соленоидов связь не возвращает', () => {
+test('hart: чинит только адрес 00, замена катушек связь не возвращает', () => {
   const j = M.create('hart', { seed: 2 });
-  for (const k of ['sovR', 'sovP']) { go(j, k + '.coil.replace'); go(j, k + '.coil.fit'); go(j, k + '.swap', 5); }
+  for (const k of ['sovR', 'sovP']) { go(j, k + '.coil.check'); go(j, k + '.coil.fit'); run(j, 5); }
   const v = run(j, 40); assert.ok(v.arm.di.open && v.arm.link === 'none' && !v.fixed && v.test === null);
   j.setPanel({ address: 0 }); until(j, (x) => x.done);
 });
@@ -381,4 +374,32 @@ test('hart: сначала всё цело; сожгли катушку и пр�
     assert.ok(v.arm.link === 'none' && !v.fixed && !v.done && !v.arm.program); assert.equal(j.finish().ok, false);
     j.setPanel({ address: 0 }); until(j, (x) => x.done); assert.ok(j.finish().ok);
   }
+});
+
+test('проверка исправной катушки: замер 169,4 Ом, вернули на место, клапан снова открыт, лишней замены в отчёте нет', () => {
+  for (const k of ['sovR', 'sovP']) {
+    const j = M.create('hart', { seed: 2 }); run(j, 2); go(j, k + '.coil.check');
+    assert.equal(j.measure(k + '.old', 'ohm').text, '169,4 Ом'); go(j, k + '.coil.back');
+    assert.equal(j.view.coil[k].stage, 'in'); assert.deepEqual(j.points(k), []); assert.deepEqual(ids(j.actions(k, 'coil')), [k + '.coil.check']);
+    const v = run(j, 12); assert.ok(v.arm.di.open && v.test === null);
+    j.setPanel({ address: 0 }); until(j, (x) => x.done);
+    assert.ok(!j.finish().remarks.some((x) => /заменена исправная/.test(x)));
+  }
+});
+
+test('сгоревшую катушку вернули: на клеммах 24 В, клапан не отвечает, замена после этого проходит', () => {
+  for (const id of ['hart', 'coil']) for (const k of ['sovR', 'sovP']) {
+    const j = M.create(id, { seed: id === 'coil' ? seedFor(k) : 2 }); run(j, 2); go(j, k + '.box.open');
+    if (id === 'hart') j.measure(k + '.term', 'ohm');
+    go(j, k + '.coil.check'); assert.equal(j.measure(k + '.old', 'ohm').text, 'OL'); go(j, k + '.coil.back'); run(j, 0.1);
+    assert.equal(j.measure(k + '.term', 'V').text, '24,0 В'); assert.equal(j.view.test, 'ask');
+    go(j, 'test.ask', 0); const v = run(j, 7); assert.equal(v.test, 'fail'); assert.ok(v.arm.di.closed); assert.deepEqual(j.actions('fuse'), []);
+    changeCoil(j, k); testAndFuse(j, k); j.setPanel({ address: 0 }); until(j, (x) => x.done); assert.ok(j.finish().ok);
+  }
+});
+
+test('новую катушку тоже можно проверить и вернуть', () => {
+  const k = 'sovR', j = M.create('coil', { seed: seedFor(k) }); changeCoil(j, k); testAndFuse(j, k); until(j, (v) => v.done);
+  go(j, k + '.coil.check'); assert.equal(j.measure(k + '.old', 'ohm').text, '169,4 Ом'); go(j, k + '.coil.back');
+  go(j, 'test.ask', 0); until(j, (v) => v.done); assert.ok(j.finish().ok);
 });

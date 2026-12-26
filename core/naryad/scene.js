@@ -89,8 +89,6 @@ function create(canvas,{onPick,onReady}={}){
  const sov={};
  for(const id of SOV){
   const u=id==='sovR'?B.sovR:B.sovP,holder=id==='sovR'?B.srG:B.spG,b=u.bits,c=holder.position.clone(),lead=B.leads[id==='sovR'?1:0];
-  // Гайки штуцеров остаются на трубках, при замене соленоида отходят по ним в стороны.
-  const nuts=b.hexes.map(o=>{const at=B.panel.worldToLocal(o.getWorldPosition(V()));return {g:pivot(B.panel,at.toArray(),[o]),x:at.x,s:Math.sign(at.x-c.x)}});
   const rig=K.live(K.group(B.panel,...c.toArray()));rig.updateMatrixWorld(true);rig.attach(holder);
   for(const m of b.topCap.children)if(m.geometry?.type==='PlaneGeometry')m.rotateZ(-PI/2);// надпись на крышке читается с места
   const P=(at,list)=>pivot(rig,at,list);
@@ -112,7 +110,7 @@ function create(canvas,{onPick,onReady}={}){
   const spot={cap:[-34,FLOOR+6.6,-6],nut:[5,FLOOR+5.1,-14],tin:[43,FLOOR+14.2,-8],lid:[3,FLOOR+9.5,49],old:[-46,FLOOR+17,50],fresh:[52,FLOOR+17,50]};
   const dark={cap:shade(tray,66,66,spot.cap[0],FLOOR+.1,spot.cap[2]),nut:shade(tray,32,32,spot.nut[0],FLOOR+.15,spot.nut[2]),tin:shade(tray,56,56,spot.tin[0],FLOOR+.2,spot.tin[2]),lid:shade(tray,64,64,3,FLOOR+.25,49),old:shade(tray,46,46,-46,FLOOR+.3,50),fresh:shade(tray,46,46,52,FLOOR+.3,50)};
   const roll=(a)=>TURN(X,a).multiply(TURN(Z,PI/2));
-  const A={id,u,b,c,rig,holder,box,lid,cap,nut,tin,term,tray,dark,spot,lead,nuts,plug,
+  const A={id,u,b,c,rig,holder,box,lid,cap,nut,tin,term,tray,dark,spot,lead,plug,
    parts:{
     lid:piece(lid,{axis:X,h:12,n:3,lift:20,rest:spot.lid,turn:TURN(Z,PI/2),via:[[108,30,62],[34,-50,82]]}),
     cap:piece(cap,{h:9,n:2,lift:15,rest:spot.cap,via:[[-8,118,66],[-26,-20,86],[-34,FLOOR+34,46]]}),
@@ -134,9 +132,9 @@ function create(canvas,{onPick,onReady}={}){
   lead.geometry.dispose();lead.geometry=new T.TubeGeometry(way.follow(way.stations),way.stations.length-1,6,14);delete lead.userData.curve;
   for(const m of [...B.wires.children])if(m.geometry?.type==='CircleGeometry'&&Math.hypot(m.position.x-x0,m.position.y-238)<2)m.removeFromParent();
   const flex=K.live(new T.Mesh(new T.BufferGeometry(),lead.material));B.panel.add(flex);
-  A.free=0;A.cable=()=>{
-   const s=A.swapK>0?V(x0,238,228):B.panel.worldToLocal(gland.getWorldPosition(V())),f=A.free,key=[s.x,s.y,s.z,f].map(v=>v.toFixed(1)).join();if(A.key===key)return;A.key=key;
-   const e=V(x0,238,228).lerp(s,1-f).add(V(8*f,-14*f,16*f)),q=new T.CubicBezierCurve3(e.clone().add(V(0,3,0)),e.clone().add(V(0,-36,8*f)),V(x0,232,181),V(x0,186,181));
+  A.cable=()=>{
+   const s=B.panel.worldToLocal(gland.getWorldPosition(V())),key=[s.x,s.y,s.z].map(v=>v.toFixed(1)).join();if(A.key===key)return;A.key=key;
+   const q=new T.CubicBezierCurve3(s.clone().add(V(0,3,0)),s.clone().add(V(0,-36,0)),V(x0,232,181),V(x0,186,181));
    flex.geometry.dispose();flex.geometry=new T.TubeGeometry(q,34,6,14)};
   sov[id]=A;
  }
@@ -206,15 +204,14 @@ function create(canvas,{onPick,onReady}={}){
  for(const id of SOV){
   const A=sov[id],stage=v=>v.coil?.[id]?.stage||'in';
   track(id+'.box',2.2,v=>2*!!v.open?.[id],u=>A.lidK=u);
-  track(id+'.swap',4.6,()=>0,u=>A.swapK=u);
   // 0 собран со старой катушкой, 1 разобран, 2 собран с новой.
   track(id+'.coil',7.6,v=>({in:0,out:1,new:2})[stage(v)],u=>A.coilK=u);
  }
  function start(tr,to,{from=tr.u,dur=tr.dur}={}){tr.from=from;tr.to=to;tr.t=0;tr.len=dur;tr.on=true;tr.u=from}
- const linear=/coil|swap/;// у длинных последовательностей своя раскадровка внутри
+ const linear=/coil/;// у длинных последовательностей своя раскадровка внутри
  function advance(dt){
   let moving=false;
-  for(const n in tracks){const tr=tracks[n];if(!tr.on)continue;moving=true;tr.t+=dt;const k=clamp(tr.t/tr.len);tr.u=lerp(tr.from,tr.to,linear.test(n)?k:/box|bkv/.test(n)?k:soft(k));if(k>=1){tr.u=tr.to;tr.on=false;if(n.endsWith('.swap'))tr.u=0}}
+  for(const n in tracks){const tr=tracks[n];if(!tr.on)continue;moving=true;tr.t+=dt;const k=clamp(tr.t/tr.len);tr.u=lerp(tr.from,tr.to,linear.test(n)?k:/box|bkv/.test(n)?k:soft(k));if(k>=1){tr.u=tr.to;tr.on=false}}
   return moving;
  }
  // Если состояние сменилось без анимации (загрузка, пропуск), деталь сама приходит на место.
@@ -228,7 +225,7 @@ function create(canvas,{onPick,onReady}={}){
 
  // Положение частей соленоида по трём дорожкам.
  function poseSov(A){
-  const u=A.coilK,T0=7.6,lid=A.lidK,p=A.parts,v=A.swapK;
+  const u=A.coilK,T0=7.6,lid=A.lidK,p=A.parts;
   // Замена: разборка 0…1 идёт 7,6 с, сборка 1…2 — столько же времени дорожки, моменты в секундах.
   const t=clamp(u)*T0,f=clamp(u-1)*T0;
   const io=(a,b,c,d)=>S(t,a,b)*(1-S(f,c,d));
@@ -251,22 +248,7 @@ function create(canvas,{onPick,onReady}={}){
   const need=Math.max(S(lid,0,.35),u?Math.max(S(t,0,.75),0):0);A.tray.visible=need>0;A.tray.position.set(A.c.x,A.c.y-150*(1-need),A.c.z+150*(1-need));
   const lay=(m,k)=>{m.visible=k>.6;m.material.opacity=S(k,.6,1)};
   lay(A.dark.lid,lid-1);lay(A.dark.cap,p.cap.k-1);lay(A.dark.nut,p.nut.k-1);lay(A.dark.tin,p.tin.k-1);lay(A.dark.old,u?S(t,5.4,6.95):0);lay(A.dark.fresh,u?S(t,6.6,7.6)*(1-S(f,.15,1.1)):0);
-  // Замена целиком: гайки штуцеров, кабель, старый уходит, новый приходит.
-  const s=v*4.6,loose=S(s,.15,.85)*(1-S(s,3.7,4.45));
-  for(const n of A.nuts){n.g.position.x=n.x+n.s*7*loose;n.g.rotation.x=n.s*2*PI*3*loose}
-  A.free=S(s,.35,.9)*(1-S(s,3.35,3.95));
-  if(v>0){
-   if(!A.ghost){A.ghost=twin(A.rig,A.lidK>1?[A.lid]:[]);A.rig.parent.add(A.ghost)}
-   const g=S(s,.95,2.8),n=1-S(s,1.35,3.45);
-   A.ghost.position.copy(A.c).add(curveAt(leave,g));A.ghost.rotation.set(.35*S(g,.45,1),-.3*S(g,.3,1),0);A.ghost.visible=g<1;
-   A.rig.position.copy(A.c).add(curveAt(arrive,n));A.rig.rotation.set(.12*S(n,.3,1),.35*S(n,.25,1),0);A.rig.visible=n<1;
-  }else if(A.ghost){A.ghost.removeFromParent();A.ghost=null;A.rig.position.copy(A.c);A.rig.rotation.set(0,0,0);A.rig.visible=true}
  }
- const leave=new T.CatmullRomCurve3([V(),V(0,0,60),V(-6,2,130),V(-90,-70,260),V(-230,-330,420)],false,'centripetal'),arrive=new T.CatmullRomCurve3([V(),V(0,0,60),V(4,4,130),V(80,-40,260),V(230,-300,420)],false,'centripetal');
- const tmp=V(),curveAt=(c,k)=>c.getPointAt(clamp(k),tmp);
- // Точная копия видимого узла без повторения геометрии.
- function twin(o,skip){const g=o.isMesh?new T.Mesh(o.geometry,o.material):new T.Group();g.position.copy(o.position);g.quaternion.copy(o.quaternion);g.scale.copy(o.scale);g.visible=o.visible;g.userData.ghost=1;for(const c of o.children)if(!skip.includes(c)&&!c.isInstancedMesh)g.add(twin(c,skip));return g}
-
  // ---------- очередь анимаций ----------
  const queue=[],busy=[];
  function plan(anim,node){
@@ -277,8 +259,7 @@ function create(canvas,{onPick,onReady}={}){
    case 'bkv.open':return [['bkv',2]];case 'bkv.close':return [['bkv',0]];
    case 'air.on':return [['air',1]];case 'air.off':return [['air',0]];
    case 'box.open':return [[node+'.box',2]];case 'box.close':return [[node+'.box',0]];
-   case 'coil.replace':return [[node+'.coil',1]];case 'coil.fit':return [[node+'.coil',2]];
-   case 'swap':return [[node+'.swap',1],[node+'.box',0],[node+'.coil',0]];// новый приходит собранным
+   case 'coil.check':return [[node+'.coil',1]];case 'coil.fit':return [[node+'.coil',2]];case 'coil.back':return [[node+'.coil',0]];
   }
   return [];
  }
@@ -293,13 +274,12 @@ function create(canvas,{onPick,onReady}={}){
    if(busy.length&&!(/^screw/.test(q.anim)&&busy.every(b=>/^screw/.test(b.anim)&&!b.names.some(n=>names.includes(n)))))return;
    queue.shift();
    if(!goals.length){q.done();continue}
-   if(q.anim==='coil.replace'){const A=sov[q.node],tr=tracks[q.node+'.coil'];// Повторная замена: снимается та катушка, что стоит сейчас.
+   if(q.anim==='coil.check'){const A=sov[q.node],tr=tracks[q.node+'.coil'];// Повторная проверка: снимается та катушка, что стоит сейчас.
     if(tr.u>=2){drop(A.coils.old);A.coils.old=A.coils.fresh;A.coils.fresh=null;tr.u=0}}
-   if(q.anim==='swap'){const A=sov[q.node];tracks[q.node+'.box'].u=0;tracks[q.node+'.coil'].u=0;A.reset=true}
    const job={...q,names,goals};busy.push(job);probe(null);
    for(const [n,to] of goals){const tr=tracks[n];if(tr.u===to){tr.on=false;continue}
-    if(calm.matches){tr.u=to===1&&n.endsWith('.swap')?0:to;tr.on=false}
-    else start(tr,to,{dur:tr.dur*(/coil|swap/.test(n)?1:Math.max(.35,Math.abs(to-tr.u)/Math.max(1,to,tr.u)))})}
+    if(calm.matches){tr.u=to;tr.on=false}
+    else start(tr,to,{dur:tr.dur*(/coil/.test(n)?1:Math.max(.35,Math.abs(to-tr.u)/Math.max(1,to,tr.u)))})}
    if(!/^screw/.test(q.anim))frame();// винт кадра не двигает: следом могут коснуться другого
   }
  }
@@ -331,8 +311,7 @@ function create(canvas,{onPick,onReady}={}){
    case 'pos':return tracks.cover.u>.5||goal('cover')>0?[cube(184,700,-10,396,832,92),-.1,.42]:[cube(181,724,-40,358,826,16),-.3,.3];
    case 'sovR':case 'sovP':{
     const k=goal(node+'.coil')??tracks[node+'.coil'].u,b=goal(node+'.box')??tracks[node+'.box'].u;
-    if(goal(node+'.swap'))return [rel(node,-90,-90,-30,120,150,60),.3,.24];
-    if(k>=.5&&k<1.5||busy.some(q=>q.anim==='coil.fit'))return [rel(node,-76,-112,-20,116,150,60),.3,.42];
+    if(k>=.5&&k<1.5||busy.some(q=>/^coil\.(fit|back)$/.test(q.anim)))return [rel(node,-76,-112,-20,116,150,60),.3,.42];
     if(b>1||k>=2)return [rel(node,-70,-112,-10,96,130,40),.72,.36];
     return [rel(node,-32,-54,-26,86,130,26),.55,.24];}
   }

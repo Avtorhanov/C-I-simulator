@@ -296,7 +296,7 @@ function test(){
 }
 function check(c){
  asked.add(c);hideAsk();
- after(()=>{if(node!==c)pick({node:c,part:'coil',kind:'tap'});part='coil';sheetKey='';act(c+'.coil.replace')});
+ after(()=>{if(node!==c)pick({node:c,part:'coil',kind:'tap'});part='coil';sheetKey='';act(c+'.coil.check')});
 }
 
 // ── Нижний лист ──

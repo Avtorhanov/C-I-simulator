@@ -91,14 +91,13 @@
     const intact = (c) => s.fuse[c].state === 'ok';
     const latent = (c) => s.fuse[c].state === 'hidden' || s.fuse[c].state === 'coil';
     const dead = (c) => !intact(c) && !latent(c);
-    // Соленоид собран: питание подано на новую катушку, негодный предохранитель цепь не держит.
+    // Соленоид собран. Под нагрузкой целой катушки негодный предохранитель цепь не держит; со сгоревшей на клеммах те же 24 В.
     function assembled(c) {
-      if (latent(c)) s.fuse[c].state = 'out';
-      if (id === 'coil' || !intact(c)) s.test = 'ask';
+      if (s.sov[c].ok && latent(c)) s.fuse[c].state = 'out';
+      if (id === 'coil' || !SOV.every(intact)) s.test = 'ask';
     }
     function apply() {
-      const swap = SOV.some((k) => s.pending.has(k + '.swap'));
-      esd.cfg.fr.blocked = s.air < 0.15 || swap;
+      esd.cfg.fr.blocked = s.air < 0.15;
       for (const k of SOV) {
         const q = s.sov[k];
         esd.cfg[k].coilBurnt = q.stage === 'out' || !q.ok;   // снята — цепь разомкнута, сердечник отпущен, золотник в сбросе
@@ -308,9 +307,8 @@
       if (s.sov[node]) {
         if (busy(node)) return [];
         const q = s.sov[node];
-        if (part === 'coil') return [q.stage === 'out' ? act(node + '.coil.fit', 'Установить новую катушку') : act(node + '.coil.replace', 'Заменить катушку')];
+        if (part === 'coil') return q.stage === 'out' ? [act(node + '.coil.fit', 'Заменить катушку'), act(node + '.coil.back', 'Вернуть на место')] : [act(node + '.coil.check', 'Проверить катушку')];
         if (q.stage === 'out') return [];
-        if (part === 'body') return [act(node + '.swap', 'Заменить соленоид')];
         if (part === 'head') return [s.open[node] ? act(node + '.box.close', 'Закрыть коробку') : act(node + '.box.open', 'Открыть коробку')];
         return [];
       }
@@ -333,7 +331,7 @@
       const a = id.split('.');
       if (a[0] === 'arm' || a[0] === 'fuse' || a[0] === 'test' || a[0] === 'air' || a[0] === 'bkv') return [a[0], 'body'];
       if (a[0] === 'pos') return ['pos', a[1] === 'screw' ? 'screw' + a[2] : a[1] === 'panel' ? 'lcd' : 'cover'];
-      return [a[0], a[1] === 'coil' ? 'coil' : a[1] === 'swap' ? 'body' : 'head'];
+      return [a[0], a[1] === 'coil' ? 'coil' : 'head'];
     }
     const refuse = (msg) => ({ ok: false, anim: null, node: null, msg });
     function whyNot(id) {
@@ -358,19 +356,19 @@
       work[k + '.box.open'] = [k, 'box.open', () => log('Открыта коробка ' + N), () => { s.open[k] = true; }];
       work[k + '.box.close'] = [k, 'box.close', () => log('Закрыта коробка ' + N), () => { s.open[k] = false; }];
       // Порядок «снять питание → разобрать → собрать → подать питание» действие выполняет само. Условно: в РЭ ESV его нет.
-      work[k + '.coil.replace'] = [k, 'coil.replace', () => { off(); log('Снята катушка ' + N); }, () => {
-        if (q.ok) note(k + '.good', 'На ' + N + ' заменена исправная катушка.');
+      work[k + '.coil.check'] = [k, 'coil.check', () => { off(); log('Снята для проверки катушка ' + N); }, () => {
         q.stage = 'out'; q.oldOk = q.ok; q.measOld = q.ok || !!q.known; q.measNew = false; invalidate();
       }];
+      // Прежняя катушка возвращается какой была: сгоревшая остаётся сгоревшей.
+      work[k + '.coil.back'] = [k, 'coil.back', () => log('Возвращена прежняя катушка ' + N), () => {
+        q.known = !q.ok && q.measOld; q.stage = 'in'; q.oldOk = null; q.work = false; assembled(k);
+      }];
       work[k + '.coil.fit'] = [k, 'coil.fit', () => {
+        if (q.ok) note(k + '.good', 'На ' + N + ' заменена исправная катушка.');
         if (!q.measOld) note(k + '.old', 'Обрыв снятой катушки ' + N + ' замером не подтверждён.');
         if (!q.measNew) note(k + '.new', 'Новая катушка ' + N + ' установлена без замера сопротивления.');
         log('Установлена новая катушка ' + N);
       }, () => { q.stage = 'new'; q.ok = true; q.work = false; q.known = false; assembled(k); }];
-      work[k + '.swap'] = [k, 'swap', () => { off(); log('Воздух и питание сняты, заменён ' + N + ' в сборе'); }, () => {
-        note(k + '.swap', q.ok ? 'Заменён исправный ' + N + ' в сборе.' : N + ' заменён в сборе. Неисправна была только катушка, достаточно было заменить её.');
-        q.stage = 'in'; q.ok = true; q.oldOk = null; q.work = false; q.known = false; s.open[k] = false; assembled(k); invalidate();
-      }];
     }
     work['bkv.open'] = ['bkv', 'bkv.open', () => log('Открыта крышка БКВ'), () => { s.open.bkv = true; }];
     work['bkv.close'] = ['bkv', 'bkv.close', () => log('Закрыта крышка БКВ'), () => { s.open.bkv = false; }];
