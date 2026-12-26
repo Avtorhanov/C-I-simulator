@@ -1747,9 +1747,12 @@ def viewer_tools(page,kind):
             page.click('.fCam')
     tool=lambda k: page.click(f'.viewBar [data-view="{k}"]')
     pose=lambda: page.evaluate('(()=>{const h=MachineKit.viewer,p=h.rig.get();return {...p,grown:h.grown,steps:h.steps.length}})()')
-    still=lambda: page.wait_for_function('!MachineKit.viewer.moving&&!MachineKit.viewer.held')
+    # Покой: нет перелёта и масштаб не меняется несколько кадров подряд. На медленной машине «+» доезжает уже после нажатия.
+    still=lambda: page.evaluate("""async()=>{const h=MachineKit.viewer;let was=0,n=0;
+      for(const end=performance.now()+20000;performance.now()<end&&n<8;await new Promise(r=>requestAnimationFrame(r))){
+        const g=h.grown;n=!h.moving&&!h.held&&Math.abs(g-was)<1e-5?n+1:0;was=g}}""")
     page.wait_for_function('!!MachineKit.viewer&&MachineKit.viewer.grown>0')
-    page.wait_for_timeout(1300)
+    page.wait_for_timeout(1300);still()
     page.evaluate('MachineKit.viewer.clear()')
     # Trex в портрете: на низкой сцене фиксации и масштаба нет, они доступны на весь экран.
     wide=not page.is_visible('.viewBar [data-view="lock"]')
@@ -1763,7 +1766,7 @@ def viewer_tools(page,kind):
     assert page.get_attribute('.viewBar [data-view="light"]','data-level')!=level and page.evaluate("localStorage.getItem('cis.light')")!=level
     tool('light');tool('light')
     tool('plus')
-    page.wait_for_function('n=>MachineKit.viewer.grown>1.25&&MachineKit.viewer.steps.length===n',arg=base+1)
+    page.wait_for_function('n=>MachineKit.viewer.grown>1.25&&MachineKit.viewer.steps.length===n',arg=base+1);still()
     tool('lock')
     a=pose()
     box=page.locator('canvas:visible').first.bounding_box()
