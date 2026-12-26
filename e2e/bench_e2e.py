@@ -1825,7 +1825,9 @@ def run(browser, url):
     tabs(page)
     page.on('console',lambda v: print('Script warning', v.text[:160],flush=True) if v.type=='error' and not FALLBACK else None)
     errors = []
-    page.on('pageerror',lambda e:errors.append(e.stack or str(e)))
+    # Тест меняет размер окна во время перехода между страницами, и браузер отменяет анимацию (@view-transition).
+    resized='Transition was aborted because of invalid state. Viewport size changed'
+    page.on('pageerror',lambda e:None if resized in str(e) else errors.append(e.stack or str(e)))
     page.goto(url+'units/index.json')
     page.evaluate("async()=>{await caches.open('other-app');await caches.open('ci-simulator:/:older')}")
     page.goto(url)
