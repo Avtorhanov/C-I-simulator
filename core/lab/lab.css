@@ -179,7 +179,9 @@ body.journalOpen{overflow:hidden}
 /* Соленоид: три узла и штекер катушки */
 #split{margin:8px 0 0;border-top:1px solid var(--line);padding-top:7px}#split[hidden],#splitInfo[hidden]{display:none}
 #split button{min-height:44px;width:auto;font-size:13px;padding:6px 8px}
-#split .line small{flex:1}#split #splitAll{flex:none;min-width:110px}
+#split [hidden]{display:none!important}#split .line small{flex:1}#split .line button{flex:none}
+#swap{margin-top:8px;padding:9px 10px;border:1px solid var(--fluid);border-radius:10px}#swapText{margin:4px 0 8px;font-size:14px;line-height:1.4}#split #swapDo{width:100%;background:var(--fluid);color:var(--bg);border-color:transparent;font-weight:700}
+#split #splitAll{flex:none;min-width:110px}
 .splitNodes,#splitActs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-top:6px}
 #splitInfo{margin-top:8px}#splitText{margin:4px 0 0;font-size:13px;line-height:1.4}#splitInfo #splitOpen{width:100%;margin-top:6px}
 

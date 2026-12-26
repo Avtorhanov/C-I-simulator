@@ -34,3 +34,32 @@ test('ESV · схема рисуется и в сборке, где состоя
   assert.doesNotMatch(html,/NaN|undefined/);
  }
 });
+// Разборка без 3D: порядок шагов — core/dismantle.js, план повторяет зависимости из core/komoto/view3d.js.
+const {order}=require('../core/dismantle.js');
+function swapBench(){
+ const src=fs.readFileSync(require.resolve('../core/komoto/view3d.js'),'utf8'),plan=src.slice(src.indexOf("{id:'sov',source"));
+ const steps=[...plan.slice(0,plan.indexOf("{id:'ret'")).matchAll(/\{id:'(\w+)',name:[^\n]*/g)].map(m=>({id:m[1],needs:[...(m[0].match(/needs:\[([^\]]*)\]/)?.[1]||'').matchAll(/'(\w+)'/g)].map(x=>x[1])}));
+ const ord=order(steps),ctx=vm.createContext({CISim,document:{body:{dataset:{initial:'sov'}}},dm:{
+  take:k=>{for(const i of ord.toTake(k))ord.take(i)},put:k=>{for(const i of ord.toPut(k))ord.put(i)},all:()=>{for(const i of [...ord.off].reverse())ord.put(i)}}});
+ vm.runInContext(code,ctx);
+ const run=x=>{ctx.off=[...ord.off];vm.runInContext('if(globalThis.ready)syncApart(s,k=>off.includes(k))',ctx);return vm.runInContext(x,ctx)};
+ run('s=initial();globalThis.ready=true');return {run,off:ord.off};
+}
+test('ESV · замена катушки проходит по шагам и устраняет обрыв',()=>{
+ const {run,off}=swapBench();run('startSwap(s);step(3)');
+ assert.ok(run('!s.pass&&s.cmd===24&&swapStep(s,off)===0'),'24 В есть, клапан не переключается');
+ for(let i=0;i<11;i++){
+  assert.equal(run('swapStep(s,off)'),i);
+  if(i===6)assert.ok(run("s.apart.coil&&s.supply===0&&s.cmd===0&&s.fault==='fail'"));
+  run('SWAP[s.job][2](s,dm)');run('step(8)');
+ }
+ assert.equal(run('swapStep(s,off)'),11);assert.equal(off.length,0);
+ assert.ok(run("s.fault==='ok'&&s.pass&&s.p>5.5"));
+});
+test('ESV · возврат старой катушки обрыв не устраняет, новую без снятия не поставить',()=>{
+ const {run}=swapBench();run("startSwap(s);for(let i=0;i<2;i++)SWAP[i][2](s,dm);dm.take('coil')");
+ assert.equal(run('swapStep(s,off)'),6);
+ run('dm.all()');assert.ok(run("s.fault==='fail'&&!fitNewCoil(s)&&swapStep(s,off)===6"));
+ run('SWAP[6][2](s,dm)');assert.ok(run("s.apart.coil&&s.fault==='fail'"),'сначала катушку снимают снова');
+ run('SWAP[6][2](s,dm)');assert.equal(run('swapStep(s,off)'),7);
+});

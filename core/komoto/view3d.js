@@ -844,7 +844,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     const g=group(p,solo?-38:0,0,0);if(!solo)g.rotation.z=pi/2;
     const G0=()=>group(g),cover=G0(),ret=G0(),spool=G0(),orifice=G0(),core=G0(),box=G0(),tube=G0(),vent=G0(),coil=G0(),jacket=G0(),plug=G0(),nut=G0(),lead=group(coil),
       head=group(g,84,0,0),topCap=group(g,84,0,0),front=solo?1:-1,end=solo?62:43,part=inox;
-    if(solo)tag(g,'Корпус золотника',cover,'Крышка золотника',[spool,ret],'Золотник с пружиной',orifice,'Корпус дросселя',core,'Сердечник с пружинами',tube,'Седло и трубка сердечника',vent,'Выпускной канал',coil,'Катушка',jacket,'Кожух катушки',box,'Коробка катушки',[plug,nut],'Крышка катушки',head,'Клеммная коробка',topCap,'Крышка клеммной коробки',lead,'Розетка с выводами катушки');
+    if(solo)tag(g,'Корпус золотника',cover,'Крышка золотника',[spool,ret],'Золотник с пружиной',orifice,'Корпус дросселя',core,'Сердечник с пружинами',tube,'Седло и трубка сердечника',vent,'Выпускной канал',coil,'Катушка',jacket,'Кожух катушки',box,'Коробка катушки',[plug,nut],'Крышка катушки',head,'Клеммная коробка',topCap,'Крышка клеммной коробки',lead,'Штекер с выводами катушки');
     if(!solo)head.rotation.y=pi;
     // 1 · Корпус золотника, 2 · крышка
     casting(g,'esv',part);
@@ -911,13 +911,14 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     for(let i=0;i<8;i++){const a=i*pi/4+.39,b=block(topCap,part,5,9,9,Math.sin(a)*21.6,81.5,Math.cos(a)*21.6,1.4,true);b.rotation.y=a}
     decal(topCap,26,26,0,81.4,0,(c,w)=>{c.fillStyle='#9fb0bb';c.font='700 '+w*.15+'px Arial,sans-serif';c.fillText('НЕ ОТКРЫВАТЬ',w/2,w*.42,w);c.fillText('ПОД НАПРЯЖ.',w/2,w*.6,w)},{px:256}).rotation.x=-pi/2;
     bake(topCap);bake(head);
-    // Разъём катушки: вилка висит на проводах платы, розетка остаётся на выводах обмотки. В РЭ он отдельно не обозначен, форма условная.
-    const male=group(tray),cord=group(male,0,46.5,0);male.userData.part='Штекер платы';
+    // Разъём катушки: розетка на проводах платы, штыри на стороне катушки — после разъединения нет открытых контактов под 24 В.
+    // В РЭ разъём отдельно не обозначен, форма условная.
+    const male=group(tray),cord=group(male,0,46.5,0);male.userData.part='Розетка платы';
     block(male,ptfe,12,6,7,0,33.2,0,.8);block(male,ptfe,4,4,1.2,0,32,4,.4);
-    for(const x of [-3,3])cylinder(male,brass,.8,4.6,x,28.2,0);
+    for(const x of [-3,3])mesh(male,G.disc(1.2,.3,.05,20),ink,x,30.1,0);
     for(const [m,x] of [[red,-3],[ink,3]])hose(cord,m,.9,[[x*1.4,0,0],[x*1.7,-4,1],[x,-10.6,0]]);
     block(lead,black,13.4,6.4,8.4,84,26.8,0,.8);block(lead,black,6,2,1.4,84,29,4.7,.3);
-    for(const x of [-3,3])mesh(lead,G.disc(1.2,.3,.05,20),metal,84+x,30.1,0);
+    for(const x of [-3,3])cylinder(lead,brass,.8,4.6,84+x,32.2,0);
     for(const [m,z] of [[red,-2],[ink,2]])hose(lead,m,.9,[[80,24.4,z],[76.8,23,z],[74.9,20.6,z],[74.9,17,z]]);
     const feed=trail(g,IN,13,1.2,3.4),out=trail(g,OUT,14,1.2,3.4),ex=trail(g,EX,12,1.1,3.2),pil=trail(g,SIG,22,.85,2.6),bleed=trail(g,EX,14,.7,2.4);
     let pos=null;
@@ -938,7 +939,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
         {id:'nut',name:'Гайка выпуска',kind:'thread',objs:[nut],axis:X1,turns:5,out:14,away:put(nut,150,-75,0),text:'Отверните выпускную гайку, поз. 27.'},
         {id:'cap',name:'Крышка катушки',kind:'thread',objs:[plug],axis:X1,turns:4,out:16,away:put(plug,115,-75,0),needs:['nut'],text:'Отверните крышку коробки катушки, поз. 5.'},
         {id:'jacket',name:'Кожух катушки',kind:'slide',objs:[jacket],move:[56,0,0],away:put(jacket,70,-75,0),needs:['cap'],text:'Выдвиньте стальной кожух, поз. 23.'},
-        {id:'lead',name:'Выводы катушки',kind:'slide',objs:[lead],move:[0,-7.6,0],ride:true,needs:['plug'],text:'Заправьте выводы с розеткой в коробку, чтобы не оборвать их.'},
+        {id:'lead',name:'Выводы катушки',kind:'slide',objs:[lead],move:[0,-7.6,0],ride:true,needs:['plug'],text:'Заправьте выводы со штекером в коробку, чтобы не оборвать их.'},
         {id:'coil',name:'Катушка',kind:'slide',objs:[coil],move:[60,0,0],away:put(coil,15,-78,0),needs:['jacket','lead'],text:'Снимите катушку с трубки сердечника, поз. 21, 22. Без сердечника под током она перегревается.'},
         {id:'vent',name:'Выпускной канал',kind:'thread',objs:[vent],axis:X1,turns:5,out:30,away:put(vent,150,-105,0),needs:['nut'],text:'Выверните выпускной канал, поз. 20. Внутри седло выпуска.'},
         {id:'tube',name:'Седло и трубка сердечника',kind:'slide',objs:[tube],move:[52,0,0],away:put(tube,-35,-75,0),needs:['coil','vent'],text:'Выдвиньте трубку с седлом, поз. 18, 19.'},

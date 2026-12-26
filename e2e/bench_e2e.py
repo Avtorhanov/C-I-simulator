@@ -721,6 +721,21 @@ def sov_parts(page):
     page.click('#splitAll')
     page.wait_for_function("document.querySelector('#splitAll').textContent==='Разобрать'",timeout=60000)
     page.wait_for_function("document.querySelector('#phase').textContent.includes('P → A')")
+    # Замена катушки: обрыв, одиннадцать шагов, проверка под напряжением.
+    page.click('#swapBtn')
+    assert page.input_value('#fault')=='fail'
+    for w in (320,360,390,412,430):
+        page.set_viewport_size(dict(width=w,height=844))
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),w
+    page.set_viewport_size(dict(width=390,height=844))
+    for n in range(11):
+        page.wait_for_function(f"document.querySelector('#swapHead').textContent==='Шаг {n+1} из 11'",timeout=60000)
+        page.click('#swapDo')
+    page.wait_for_function("document.querySelector('#swapHead').textContent==='Замена выполнена'",timeout=60000)
+    assert page.input_value('#fault')=='ok' and page.input_value('#drive')=='24'
+    assert page.evaluate('__dismantle.taken.length')==0
+    page.click('#swapBtn')
+    assert page.is_hidden('#swap')
     page.click('[data-q="two"]')
     assert page.is_hidden('#split')
     page.click('#reset')
