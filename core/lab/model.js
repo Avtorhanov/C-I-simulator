@@ -25,7 +25,7 @@ let id=codes[firstDevice]||'fr',valve=['plug','disc','ball'].includes(id),m=meta
 const dev=id==='asd'?firstDevice:id,engine=()=>dev!=='asd'&&globalThis.Positioners?.active||null;
 if(id==='asd'&&dev!=='asd'){m=[...m];m[1]=({ts800:'TS800',samson:'SAMSON 3730-3',maxonic:'Maxonic'})[dev]}
 function initial(){
- return {viewID:id,t:0,cmd:m[7],p:0,x:valve?m[7]/m[5]:0,q:0,rel:0,frType:21,sup:id==='fr'?8:id==='asd'?5:6,load:0,bypass:.35,manual:0,pull:false,apart:{plug:false,head:false,coil:false,unit:false},slow:false,paused:false,fault:'ok',sim:{cfg:{supply:{p:m[7]}}},hist:[],o:{},target:0,err:0,qBy:0};
+ return {viewID:id,t:0,cmd:m[7],p:0,x:valve?m[7]/m[5]:0,q:0,rel:0,frType:31,sup:id==='fr'?8:id==='asd'?5:6,load:0,bypass:.35,manual:0,pull:false,apart:{plug:false,head:false,coil:false,unit:false},slow:false,paused:false,fault:'ok',sim:{cfg:{supply:{p:m[7]}}},hist:[],o:{},target:0,err:0,qBy:0};
 }
 // Соленоид по частям: шаги разборки (план в core/komoto/view3d.js) говорят, где цепь или воздушный тракт разомкнуты. off(id) — шаг снят.
 function syncApart(s,off){

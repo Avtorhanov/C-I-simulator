@@ -29,6 +29,15 @@ def slab(x1,x2,y1,y2,d,r,axis='|Y'):
     return cq.Workplane('XY').box(x2-x1,y2-y1,2*d).edges(axis).fillet(r).val().translate(((x1+x2)/2,(y1+y2)/2,0))
 def turned(*pts):
     return cq.Workplane('XY').polyline(list(pts)).close().revolve(360,(0,0),(0,1)).val()
+def smooth(*pts):
+    # Точка из четырёх чисел (mx, my, x, y) — дуга через середину: одна грань, гладкие нормали.
+    w=cq.Workplane('XY').moveTo(*pts[0])
+    for q in pts[1:]: w=w.threePointArc(q[:2],q[2:]) if len(q)==4 else w.lineTo(*q)
+    return w.close().revolve(360,(0,0),(0,1)).val()
+def round_out(cx,cy,r,a,b):
+    # Дуга с центром (cx, cy) от угла a к b, градусы.
+    c=lambda d:(cx+r*math.cos(math.radians(d)),cy+r*math.sin(math.radians(d)))
+    return (*c((a+b)/2),*c(b))
 def save(name,m,tol=.24):
     if only and name not in only and name in old:
         parts[name]=json.loads(old[name]);return
@@ -67,21 +76,47 @@ save('ball',full.intersect(box(-112,300,-300,300,300)).cut(X(139,-113,-96)))
 save('ballCap',full.intersect(box(-300,-112,-300,300,300)).fuse(X(139,-112,-97).cut(X(114,-113,-96))))
 save('rack',X(140,-300,300).fuse(box(-130,130,110,157,75),box(-130,130,-157,-110,75),Y(20,-160,-120,-140)).clean().cut(X(122,-310,310),Y(24,-174,174),Y(10,-172,-105,-140)))
 save('yoke',rounded(204,182,192,22).cut(rounded(170,148,160,14),Y(24,-110,110),X(23,-122,122)))
-save('diaphragm',Y(145,405,469).fuse(cq.Solid.makeCone(106,145,34,(0,371,0),(0,1,0)),X(19,116,161,426)).cut(Y(137,409,480),cq.Solid.makeCone(101,137,28,(0,381,0),(0,1,0)),Y(12,357,396),X(10,110,175,426)))
-# FR: supply goes down outside filter. Central return enters the lower seat.
-# Outside after the catalogue drawing FR30/31: square flanges on four bolts, round waist, port bosses.
+def pan(d,top):
+    # Straight wall, round shoulder of 34 mm, flat bottom on the yoke.
+    r=145-d;q=34-d
+    return smooth((0,371+d),(r-q,371+d),round_out(r-q,371+d+q,q,-90,0),(r,top),(0,top))
+save('diaphragm',pan(0,469).fuse(X(19,116,161,426)).cut(pan(8,480),Y(12,357,396),X(10,110,175,426)))
+# Cast yoke: wide legs lean in to a small ring on the bonnet neck, round window between them.
+def lvYoke():
+    out=cq.Workplane('XY').polyline([(-104,372),(-110,352),(-110,236),(-58,163),(58,163),(110,236),(110,352),(104,372)]).close().extrude(29,both=True).edges('|Z').fillet(9).val()
+    win=cq.Workplane('XY').polyline([(-82,343),(-82,240),(-42,184),(42,184),(82,240),(82,343)]).close().extrude(40,both=True).edges('|Z').fillet(14).val()
+    side=cq.Workplane('ZY').polyline([(-29,372),(-29,250),(-22,163),(22,163),(29,250),(29,372)]).close().extrude(120,both=True).val()
+    m=out.cut(win).intersect(side)
+    return m.fuse(Y(104,350,374),Y(57,161,177)).clean().cut(Y(20,340,380),Y(17,150,190))
+save('lvYoke',lvYoke)
+# FR31 after photos of the real part: SUP and OUT on one axis (y = 0), square lower block with pads for the
+# gauge port and two mounting holes, round waist between four bolt columns. 86 x 254 mm with the knob.
+# Inside, SUP drops past the web to the filter bowl, OUT climbs to the chamber under the diaphragm.
+def Z(r,x,y,a,b):
+    return cq.Solid.makeCylinder(r,b-a,(x,y,a),(0,0,1))
+def both(r,x,y,a,b):
+    return [Z(r,x,y,a,b),Z(r,x,y,-b,-a)]
+def ears(y1,y2,r=7.5,at=33.5):
+    return [Y(r,y1,y2).translate((x,0,z)) for x in (-at,at) for z in (-at,at)]
 def fr():
-    m=slab(-38,38,-29,-20,38,10).fuse(slab(-38,38,20,29,38,10),Y(36,-22,22),X(15,-38,0,-14),X(15,0,38,12),
-      cq.Solid.makeCylinder(10,78,(0,4,-39),(0,0,1))).clean()
-    return m.cut(Y(26,-38,-5),Y(26,3,36),Y(7,-8,7),X(5,-45,-16,-16),X(5,16,45,13))
-save('fr',fr)
+    m=slab(-43,43,-25,-3,39,5).fuse(slab(-43,43,-25,-19,43,6),Y(37.5,-5,24),slab(-38,38,20,24,38,7),*ears(-4,24),
+      *[box(a,b,-25,-8.5,43) for a,b in ((-43,-21),(21,43))],*[Z(7.5,k*28.5,-8.5,-43,43) for k in (-1,1)],
+      box(0,19,-25,-2.5,43.6),Z(9.5,9.5,-2.5,-43.6,43.6),
+      cq.Workplane('XY').box(88,43,38).edges('|X').fillet(5).val().translate((0,-3.5,0))).clean()
+    # Vertical corners of the lower block.
+    m=m.intersect(slab(-44,44,-25,24,44,6))
+    return m.cut(Y(26,-34,-5),Y(26,3,32),Y(7,-8,7),X(9,-50,-29.5),X(9,29.5,50),pipe(4.5,(-31,0,0),(-21,-14,0))[0],pipe(4.5,(31,0,0),(19,11,0))[0],
+      *[c for k in (-1,1) for c in both(3.4,k*28.5,-8.5,30,46)],*both(4.6,9.5,-2.5,32,46))
+save('fr',fr,.1)
 def rib(k,n,r1,r2,y1,y2,w):
     return box(r1,r2,y1,y2,w).rotate((0,0,0),(0,1,0),360*k/n)
 def bowl():
-    m=turned((0,-29),(33,-29),(32,-80),(26,-99),(12,-107),(12,-113),(0,-113)).fuse(slab(-38,38,-37,-29,38,10))
-    m=m.fuse(*[rib(k+.5,12,24,34.5,-82,-36,1.6) for k in range(12)]).clean()
-    return m.cut(turned((0,-28),(26,-28),(25,-79),(20,-94),(6,-101),(0,-101)),Y(3,-115,-99))
-save('frBowl',bowl)
+    # Eight flat raised panels run down the cup and end above its rounded bottom.
+    cup=[(0,-26),(33,-26),(33,-36),(31.8,-76),round_out(19.8,-76,12,0,-90),(0,-88)]
+    skin=turned((0,-26),(35.6,-26),(35.4,-36),(34,-75),(33,-80),(30,-82),(0,-82))
+    m=smooth(*cup).fuse(slab(-43,43,-33,-25,43,6),*ears(-35.5,-25),Y(7,-96,-86),*[rib(k+.5,8,10,40,-82,-30,6.2).intersect(skin) for k in range(8)]).clean()
+    return m.cut(turned((0,-24),(27,-24),(26.6,-73),(24,-79),(17,-83),(0,-83)),Y(3,-100,-80))
+save('frBowl',bowl,.1)
 # AVB: narrow bar-shaped body under a round flange, SUP and OUT on one axis (photos of the real part).
 # SUP feeds the chamber under the spring-loaded poppet, OUT climbs to the chamber above the seat.
 # The bypass drilling joins OUT from above.
@@ -108,25 +143,34 @@ save('elbow',lambda:slab(-7,8,-8,7,7,2.5,'|Z').fuse(Y(6,-14,0),X(6,0,14)).clean(
 # Diaphragm stack, outlet to atmosphere via hollow pusher between diaphragms.
 # The relief valve vents from the centre hole into the spring housing.
 def frCap():
-    m=turned((0,29),(36,29),(34.5,88),(28,107),(14,114),(11,114),(11,121),(0,121)).fuse(slab(-38,38,29,37,38,10))
-    m=m.fuse(*[rib(k+.5,4,28,38.5,36,60,2.2) for k in range(4)]).clean()
-    return m.cut(turned((0,28),(29,28),(29,89),(23,101),(8,107),(0,107)),X(3.6,-46,-20,46),Y(4.9,100,125))
-save('frCap',frCap)
+    # Deep drawn-looking dome with a rounded shoulder, step ring and four raised bolt ears.
+    dome=[(0,26),(34.5,26),(34.5,34),(33.5,35),(29.6,35.6),(29,38),(27.4,86)]+[round_out(18.4,86,9,0,90)]+[(10,95),(10,99.8),(9.3,100.5),(0,100.5)]
+    m=smooth(*dome).fuse(slab(-38,38,26,31,38,7),*ears(26,37)).clean()
+    return m.cut(turned((0,25),(28,25),(28,32),(25.2,34),(23.8,84),(17,91),(0,91)),X(2,15,45,46),Y(4.9,85,105))
+save('frCap',frCap,.1)
 save('stack',Y(54,31,59).cut(Y(48,27,65),X(4,-63,-41,44.5),Y(1.7,27,65,50.6)))
 # ESV-31, 3/2 NC spool valve after the section on p. 6 and parts list on p. 8 of the PDF. Horizontal axis.
 # Galleries P -17, A 0, R +17 mm. The pilot drilling leaves P, passes behind port A and returns to the section plane.
+# Outside after photos of the cast body: two square end blocks, slim waist, round port bosses, lugs with side holes.
+def endblock(x1,x2):
+    return cq.Workplane('XY').box(x2-x1,42,48).edges('|X').fillet(2.5).faces('<X or >X').edges().chamfer(.45).val().translate(((x1+x2)/2,0,0))
+def lugs(r,a,b):
+    return [c for x,y in ((20,14),(-23,14)) for c in both(r,x,y,a,b)]
 def esv():
-    m=slab(-42,36,-21,21,24,2.5,'|X')
-    return m.cut(X(8.2,-44,37),X(12,-21,-13),X(12,-4,4),X(12,13,21),X(13.5,31,38),
+    m=endblock(23,36).fuse(endblock(-42,-28),slab(-30,25,-15.5,15.5,17,3,'|X'),slab(-14,25,-19.6,-8,12,2,'|X'),
+      box(-30,25,-6,6,20.5),Y(10.5,0,21.6,-17),Y(10.5,0,21.6,17),Y(10.5,-21.6,0),*lugs(5.6,8,24)).clean()
+    return m.cut(*lugs(2.6,15,26),X(8.2,-44,37),X(12,-21,-13),X(12,-4,4),X(12,13,21),X(13.5,31,38),
       Y(4.5,8,23,-17),Y(4.5,8,23,17),Y(4.5,-23,-8),Y(6.3,14,23,-17),Y(6.3,14,23,17),Y(6.3,-23,-14),
       *pipe(1.4,(37,-17,0),(10,-17,0),(6,-17,-8.5),(-17,-8,-8.5)))
-save('esv',esv)
-save('esvPilot',lambda:slab(36,56,-21,21,24,2.5,'|X').fuse(X(4,55,60)).cut(X(13.5,34,50),X(1.4,35,52.7,-17),Y(1.4,-18.4,0,52.7),X(1.4,51.5,62),X(2,49,57,7)))
-save('esvBox',lambda:X(24.5,56,108).fuse(Y(19,0,34,84),slab(61,107,32,37,23,5)).clean().cut(X(22,62,110),X(10,54,64),Y(16,0,40,84)))
+save('esv',esv,.1)
+save('esvPilot',lambda:endblock(36,56).fuse(X(4,55,60)).cut(X(13.5,34,50),X(1.4,35,52.7,-17),Y(1.4,-18.4,0,52.7),X(1.4,51.5,62),X(2,49,57,7)))
+def lobes(y1,y2):
+    return slab(64,104,y1,y2,20,3).fuse(*[Y(5.6,y1,y2,84+a).translate((0,0,b)) for a in (-17.5,17.5) for b in (-17.5,17.5)],Y(21.5,y1,y2,84)).clean()
+save('esvBox',lambda:X(24.5,56,108).fuse(Y(20.5,0,34,84),lobes(32,36.7)).clean().cut(X(22,62,110),X(10,54,64),Y(16,0,40,84)),.12)
 def term():
-    m=slab(61,107,37,42,23,5).fuse(Y(21.5,37,74,84),X(13,84,123,57),*[Y(5.5,37,47,84+a).translate((0,0,b)) for a in (-17.5,17.5) for b in (-17.5,17.5)]).clean()
+    m=lobes(37,42).fuse(Y(21.5,37,74,84),X(13,84,123,57),*[Y(5.5,37,47,84+a).translate((0,0,b)) for a in (-17.5,17.5) for b in (-17.5,17.5)]).clean()
     return m.cut(Y(18,44,76,84),Y(12,35,46,84),X(9,92,125,57))
-save('esvTerm',term)
+save('esvTerm',term,.12)
 # Pilot block: two opposed valve seats with a common stem. SUP and OUT drilled from right.
 save('pilot',rounded(59,71,44,5,-12.5).cut(Y(16,-44,-28),Y(17,-24,-7),Y(16,-5,9),Y(6,-33,30),Y(24,11,26),X(4,10,35,-36),X(4,10,35,-16),X(4,-36,-8,2)))
 save('pilotCover',Y(29,23,43).cut(Y(24,16,38),X(3,-34,-13,32)))
