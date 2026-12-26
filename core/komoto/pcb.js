@@ -150,7 +150,7 @@
   // Сцена сейчас сменит размер: приближенная деталь остаётся на том же месте экрана и того же размера.
   let held=null;
   function hold(){
-   if(!rig||!drawn||grown()<1.15)return;const r=canvas.getBoundingClientRect();
+   if(!rig||!drawn||!canvas.clientHeight||grown()<1.15)return;const r=canvas.getBoundingClientRect();
    held={h:canvas.clientHeight,d:far(rig.get()),y:r.top+r.height/2+drop1(),t:performance.now()};
   }
   const boxOf=objs=>{const b=new T.Box3(),q=new T.Box3();for(const o of objs)(function walk(o){if(!o.visible||o.userData.flow||o.isInstancedMesh)return;
@@ -220,7 +220,7 @@
     const c=rig.camera,p=rig.get(),b=basis(p.az+yaw,p.el,p.ro),w=canvas.clientWidth,h=canvas.clientHeight;
     if(held&&(h!==held.h||performance.now()-held.t>400)){
      const k=held,r=canvas.getBoundingClientRect();held=null;
-     if(h!==k.h){const total=k.d*h/k.h,f=total/(d*spare()),m=2*total*tan()/h,lift=(k.y-(r.top+r.height/2+drop1()))*m;
+     if(h&&h!==k.h){const total=k.d*h/k.h,f=total/(d*spare()),m=2*total*tan()/h,lift=(k.y-(r.top+r.height/2+drop1()))*m;
       d*=f;p.zoom/=f;shift(p,0,lift);x+=b.u[0]*lift;y+=b.u[1]*lift;zz+=b.u[2]*lift;rig.set({...p})}
     }
     d*=spare();drawn={p:{...p},to:[x,y,zz],yaw};

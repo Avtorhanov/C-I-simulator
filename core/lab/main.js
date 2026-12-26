@@ -10,7 +10,7 @@ const explain={
  disc:'Диск пересекает поток. Относительная открытая площадь в проекции равна 1 − cos θ для тонкого диска без учёта вала.',
  ball:'При повороте шара проход совмещается с осью трубы. Для индикации использована условная доля просвета max(0, 1 − 128 sin((90° − θ)/2) / 76). Она не определяет расход.'
 };
-let mode='solid',lab,labels=false,big=false,oldTime,lastSample=-1,failed=false;
+let mode='solid',lab,labels=false,oldTime,lastSample=-1,failed=false;
 s=initial();
 function change(v){s.cmd=+cl(v,m[4],m[5]).toFixed(2);$('drive').value=s.cmd;solve(s,0);refresh(true)}
 // Соленоид из трёх узлов: взрыв-схема РЭ, с. 7. Номера позиций — оттуда же. Кнопки снимают те же шаги, что «Разобрать» (core/dismantle.js).
@@ -22,7 +22,7 @@ const NODES={
 let node='',splitKey='';
 function drawSplit(){
  const box=$('split');if(!box)return;
- box.hidden=id!=='sov'||big||failed||['diagram','explode','hmi'].includes(mode);if(box.hidden)return;
+ box.hidden=id!=='sov'||failed||['diagram','explode','hmi'].includes(mode);if(box.hidden)return;
  const dm=steps(),key=node+(dm?.taken.join()||'');if(key===splitKey)return;splitKey=key;
  for(const b of box.querySelectorAll('[data-node]'))press(b,b.dataset.node===node);
  put('splitAll',dm?.taken.length?'Собрать':'Разобрать');
@@ -62,9 +62,6 @@ function toView(v){
  $('stage').hidden=$('options').hidden=panel;
  $('hmi').hidden=$('meter').hidden=$('journal').hidden=$('book').hidden=$('preflight').hidden=!panel;
  document.body.classList.toggle('panelMode',panel);
- if(panel&&!big)$('jobs').insertBefore($('pause'),$('restart'));else $('minimal').append($('pause'));
- // На весь экран «Свернуть» остаётся рядом с регулятором при любом режиме.
- (big?$('minimal'):panel?$('jobs'):$('views')).append($('full'));
  $('scheme').toggleAttribute('hidden',three||panel);$('gl').hidden=!three;
  $('feedback').hidden=$('explainNow').hidden=panel;
  for(const b of document.querySelectorAll('[data-v]'))press(b,b.dataset.v===v);
@@ -73,12 +70,6 @@ function toView(v){
  if(three)lab.invalidate();$('options').classList.toggle('flat',!three);refresh(true)
 }
 function fallback(e){console.warn(e);failed=true;for(const b of document.querySelectorAll('[data-v]'))if(!['diagram','hmi'].includes(b.dataset.v))b.disabled=true;toView('diagram')}
-function full(){big=!big;CILayers.full(big,()=>big&&full());document.body.classList.toggle('big',big);$('scene').classList.toggle('full',big);$(big?'minimal':mode==='hmi'?'jobs':'views').append($('full'));put('full',big?'✕':'⛶');press($('full'),big);
- if(mode==='hmi'){
-  if(big)$('minimal').insertBefore($('pause'),$('full'));else $('jobs').insertBefore($('pause'),$('restart'));
- }
- for(const n of document.querySelectorAll(':is(header,nav,aside):not(.partView *)'))n.inert=big;
- $('full').focus({preventScroll:true});$('full').ariaLabel=big?'Свернуть':'На весь экран';refresh(true)}
 function refresh(force=false){
  if(id==='sov'&&steps())syncApart(s,steps().off);
  const pc=s.x*100,q=s.q,vent=q<-.012,feed=q>.012,fail=s.fault==='fail',bar=v=>num(v,2)+' бар';
@@ -98,7 +89,7 @@ function refresh(force=false){
  if(s.paused)ph='Пауза';
  if(fail&&!(id==='sov'&&(opened(s)||s.apart.plug))){txt=({fr:'Сечение фильтра уменьшено. Откройте расход и сравните OUT с уставкой.',asd:'Подача перекрыта. Пружина возвращает привод к 0 %.',sov:'При 24 В обрыв не даёт току пройти через обмотку. Пружина удерживает A → R.',booster:'Основной выхлоп перекрыт. Снизьте сигнал и проверьте, как влияет байпас.'})[id]||'Измените задание. Запорный орган остаётся на месте.'}
  put('phase',ph);put('pvmini',num(v,unit==='бар'?2:1)+' '+unit);put('explainNow',txt);
- put('actual',num(v,unit==='бар'?2:1));put('out',input);put('param',big?'Факт '+num(v,1):id==='asd'?'Ток петли':m[2]);put('unit',unit);
+ put('actual',num(v,unit==='бар'?2:1));put('out',input);put('param',id==='asd'?'Ток петли':m[2]);put('unit',unit);
  put('secondary',valve?num(pc)+' %':id==='asd'?bar(s.p):num(s.q+s.qBy,2)+' нл/с');
  put('caption',valve?'Доля хода':id==='asd'?'На приводе':'Поток к нагрузке');
  $('fill').style.width=100*v/end+'%';put('faultMsg',fail?txt:failed?'WebGL недоступен. Активна схема.':'');
@@ -110,7 +101,7 @@ function refresh(force=false){
  if(mode==='diagram')drawPneumatic($('scheme'),id,s,labels);
  else if(mode==='hmi'){
   (engine()?.draw||drawPanel)();
-  put('stemValue',num(pc)+' %');put('airValue',bar(s.p));
+  put('stemValue',num(pc)+' %');put('airValue',bar(s.p));put('faceStroke',num(pc)+' %');put('faceAir',bar(s.p));
  }
  else if(lab)try{lab.render(s,{fraction:s.x,o:s.o,supply:s.supply,open:s.x>=.999,shut:s.x<=.001},mode,labels,force)}catch(e){fallback(e)}
  if(s.t-lastSample>=.09||lastSample>s.t||force){
@@ -160,7 +151,6 @@ function init(){
  $('reset').onclick=()=>{s=initial();steps()?.reset();if(id==='asd'){const P=engine();if(P)P.begin(P.task||P.H.job);else startJob(H.task||H.job)}$('fault').value='ok';$('other').value=id==='fr'?0:35;press($('slow'),false);change(m[7])};
  $('labels').onclick=()=>{labels=!labels;refresh(true)};$('home').onclick=()=>{focusView(false);refresh(true)};
  $('focus').onclick=()=>{if(mode==='solid')toView('cut');focusView(!focused);refresh(true)};
- $('full').onclick=full;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&big)full()});
  $('info').onclick=()=>$('help').showModal();$('complex').onclick=()=>navigate('esd-ball-rp');
  $('csv').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeffВремя с;'+m[2]+' '+m[3]+';Отклик '+$('unit').textContent+'\n'+s.hist.map(r=>r.map(z=>num(z,3)).join(';')).join('\n')],{type:'text/csv'}));a.download=id+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
  $('drive').ariaLabel=m[2]+', '+m[3];

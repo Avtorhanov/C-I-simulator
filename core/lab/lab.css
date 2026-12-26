@@ -1,11 +1,11 @@
 button{touch-action:manipulation;cursor:pointer}button:disabled{opacity:.42}
 #views button,#options button{min-width:0;flex:1;padding:6px 4px;font-size:clamp(11px,3vw,14px)}
-#views #full,#options #home{flex:0 0 36px;font-size:18px;padding:4px}
+#options #home{flex:0 0 36px;font-size:18px;padding:4px}
 #stage{height:clamp(340px,calc(100dvh - 380px),610px);overflow:hidden}
 #scheme{height:100%;width:100%;inset:0}
 #marks span{position:absolute;background:var(--chip);border:1px solid var(--line);padding:4px;border-radius:6px;z-index:2;font:600 11px var(--f-ui)}
 #marks i{position:absolute;height:1px;background:var(--fluid);transform-origin:left center}
-#minimal,.big .full #minimal{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding:7px 0;width:100%;max-width:680px;margin:auto}
+#minimal{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding:7px 0;width:100%;max-width:680px;margin:auto}
 #minimal button{min-height:44px;min-width:44px;font-size:20px;touch-action:none;user-select:none;-webkit-user-select:none}
 #minimal #out{font:650 13px var(--f-mono);color:var(--fluid)}
 .slider{flex:1;min-width:80px;padding:0 6px}
@@ -60,7 +60,6 @@ button{touch-action:manipulation;cursor:pointer}button:disabled{opacity:.42}
 @media(max-width:780px){#stage{height:clamp(254px,40dvh,410px)}#tabs{margin-bottom:8px}header{margin-bottom:7px}main{padding:8px}#scene{padding:8px}#explainNow{font-size:13px}#preflight button{font-size:11px}}
 @media(max-height:500px) and (orientation:landscape){#stage{height:245px}#scene{position:relative}}
 @media(max-width:355px){#minimal button{min-width:36px;padding:3px}#minimal small{font-size:10px}#views{gap:3px}#views button{font-size:10px}}
-.big .full #stage{height:auto;flex:1;min-height:0}
 #stroke{display:flex;align-items:center;gap:12px;margin:9px 0;color:var(--fluid);font:600 12px var(--f-mono)}
 #stemBar{flex:1;height:8px;background:var(--line);border-radius:8px;overflow:hidden}
 #stemBar i{height:100%;display:block;background:var(--fluid);border-right:2px solid var(--ink)}
@@ -84,9 +83,6 @@ button{touch-action:manipulation;cursor:pointer}button:disabled{opacity:.42}
 @media(max-width:354px){#options #home{flex-basis:28px}#options{gap:3px}#minimal #out{font-size:11px}}
 @media(max-height:500px){#stage{height:234px}}
 @media(min-width:781px){#stage{height:clamp(345px,calc(100dvh - 394px),680px)}}
-.big .full #minimal input{display:block;width:100%}
-.big .full #minimal .line{font-size:11px}
-@media(max-width:360px){.big .full #minimal #param{display:none}.big .full #minimal .line{justify-content:center}}
 
 /* Вкладки: семь приводов в две строки */
 #tabs.many{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
@@ -170,7 +166,7 @@ button{touch-action:manipulation;cursor:pointer}button:disabled{opacity:.42}
 #ops li b{font-size:13px;color:var(--fluid)}#ops li span{font:11px var(--f-mono);opacity:.85}#ops li small{opacity:.75;line-height:1.35}
 #ops li.empty{opacity:.7;font-size:12px}
 #jOpsBox .tools{margin-top:6px}
-#journal.open{position:fixed;inset:0;z-index:60;margin:0;border-radius:0;overflow:auto;visibility:visible;padding:14px max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+#journal.open{background:var(--bg);position:fixed;inset:0;z-index:60;margin:0;border-radius:0;overflow:auto;visibility:visible;padding:14px max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
 #journal.open #ops,#journal.open #log{max-height:none}
 #journal.open #ops li{font-size:13px}#journal.open #ops li b{font-size:15px}
 body.journalOpen{overflow:hidden}
@@ -186,3 +182,49 @@ body.journalOpen{overflow:hidden}
 #split .line small{flex:1}#split #splitAll{flex:none;min-width:110px}
 .splitNodes,#splitActs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-top:6px}
 #splitInfo{margin-top:8px}#splitText{margin:4px 0 0;font-size:13px;line-height:1.4}#splitInfo #splitOpen{width:100%;margin-top:6px}
+
+/* Разделы единого экрана (core/frame.css): значение и единица в одной строке */
+.fr .fPane .hero{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.fr .fPane .hero #actual{margin:0}
+.fr .fPane .bar{margin:0;height:6px}
+.fr .fPane #feedback #pvmini{display:none}
+.fr .fPane #split{border:0;padding:0;display:grid;gap:8px}
+.fr .fPane #split>*,.fr .fPane #splitInfo>*{margin:0}
+.fr .fPane #splitInfo{display:grid;gap:8px}
+.fr .fPane .splitNodes,.fr .fPane #splitActs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;gap:8px}
+
+/* На панели ракурса нет: кнопки камеры не накрывают список заданий */
+/* Панель позиционера на месте сцены: рисунок по центру и по доступному размеру. --r — ширина к высоте корпуса, --used — высота строк вокруг него */
+.fr .fScene>#hmi{container-type:size;display:flex;flex-direction:column;--used:112px}
+.fr .fScene:has(.fBad:not(:empty))>#hmi{padding-bottom:46px}
+.fr #jobs{flex:none;flex-wrap:nowrap;gap:6px;padding-right:50px;margin:0}
+.fr #jobs #mission{min-height:44px;border-radius:11px}
+.fr #jobs #restart{flex:none;width:44px;height:44px;min-height:0;padding:0;border-radius:11px}
+.fr #hmi>.lidBar{flex:none;width:100%;margin:8px 0 0}
+.fr #hmi:has(>.lidBar:not([hidden])){--used:164px}
+.fr #hmi>.case{flex:none;--r:1.5;width:min(100cqw,(100cqh - var(--used))*var(--r));max-width:none;margin:auto auto 0}
+.fr #hmi>.asdCase{--r:1.61}.fr #hmi>.tsCase{--r:1.46}.fr #hmi>.smCase{--r:1.53}
+.fr #hmi>.bar{flex:none;width:min(100%,610px);height:3px;margin:8px auto 0}
+.fr #hmi>.lidIn{margin:auto}.fr #hmi>.lidIn .fpArt{max-height:calc(100cqh - 160px)}
+.fr #hmi:has(>.lidIn:not([hidden]))>:is(.bar,#faceRead){display:none}
+#faceRead{flex:none;display:flex;justify-content:center;gap:22px;margin:0 0 auto;padding-top:8px;font:500 13px/28px var(--f-ui);color:var(--muted);white-space:nowrap}
+#faceRead b{font:700 17px/1 var(--f-ui);color:var(--ink);font-variant-numeric:tabular-nums}
+/* В уроке список заданий убран: в верхней строке остаются показания, у ASD-5000 — кнопка крышки */
+.fr.lesson #hmi>.lidBar{margin:0;padding-right:50px}
+@container (min-height:290.1px){.fr.lesson #hmi:has(>.lidBar[hidden])>#faceRead{order:-1;height:44px;align-items:center;justify-content:flex-start;margin:0;padding:0 50px 0 4px}}
+.fr.lesson #hmi>.case{margin-bottom:0}.fr.lesson #hmi>.bar{margin-bottom:auto}
+.fr.lesson #hmi{--used:62px}.fr.lesson #hmi:has(>.lidBar:not([hidden])){--used:100px}
+/* Мало места: предупреждение TS800 остаётся в рисунке платы, строка под ним убирается */
+@container (max-height:300px){.fr #hmi>.tsCase{--r:1.61}.fr .tsWarn{display:none}}
+@container (max-height:230px){.fr:not(.lesson) #hmi>.lidBar:not(:has([aria-pressed=true])){display:none}.fr:not(.lesson) #hmi>.asdCase{--used:94px}}
+@container (max-height:300px){.fr:not(.lesson) #faceRead{display:none}.fr:not(.lesson) #hmi>.case{width:min(100cqw,(100cqh - var(--used) + 36px)*var(--r))}}
+/* Урок на низком экране: рисунок встаёт рядом с кнопкой «На весь экран» и занимает всю высоту. Строка крышки вернётся, если свернуть раздел */
+@container (max-height:290px){.fr.lesson #hmi>.lidBar:not(:has([aria-pressed=true])){display:none}.fr.lesson #hmi>.case{width:min(100cqw - 50px,(100cqh - 29px)*var(--r));margin:0 auto 0 0}.fr.lesson #hmi>.bar{margin:auto auto 0}.fr.lesson #hmi>#faceRead{padding:0;margin:0;line-height:20px}}
+/* Разделы панели */
+.fr.panelMode .fPane .line:has(>.hero),.fr.panelMode .fPane .bar{display:none}
+.fr.panelMode .fPane #minimal{align-items:center}.fr.panelMode .fPane #minimal input{height:26px}
+.fr .fPane #preflight{display:flex;gap:8px;order:1}.fr .fPane #preflight button{flex:1 1 auto;min-width:0;padding:4px;font-size:13px}
+.fr .fPane #book{order:2;display:grid;gap:10px}
+.fr .fPane :is(#tGoal,#tSteps):empty{display:none}.fr .fPane #recBar{margin:8px 0 0;gap:8px}
+.fr .fPane :is(#guide,#tutor){margin:0;padding:0;min-height:0;background:none;font-size:14px}
+.fr .fPane #stroke{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}.fr .fPane #stroke>div{padding:0;gap:0 5px}.fr .fPane #stroke>div:first-child{padding-right:10px}.fr .fPane #stroke>div+div{padding-left:10px}

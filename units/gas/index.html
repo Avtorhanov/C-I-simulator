@@ -8,31 +8,19 @@
 <link rel="stylesheet" href="../../core/theme.css">
 <link rel="stylesheet" href="../../core/instruments/style.css">
 <style>
-#stage{height:clamp(345px,calc(100dvh - 298px),655px)}
 #scheme{pointer-events:none}
 #marks b{font-size:clamp(10px,1vw,12px);max-width:35%}
 #status{font-weight:700;color:var(--fluid)}
 [data-alarm] #status{color:var(--alarm)}
 [data-fault] #status{color:var(--wire)}
-#modelName{color:var(--muted);font:500 12px var(--f-mono)}
-#channels{margin:12px 0}
-#channels button{white-space:pre-line;line-height:1.55;font:600 13px/1.6 var(--f-mono)}
-#channels [aria-pressed=true]{color:var(--fluid);background:color-mix(in srgb,var(--fluid) 10%,var(--panel));border-color:var(--fluid)}
+#channels button{white-space:pre-line;font:600 13px/1.5 var(--f-mono)}
 #channels .trip{box-shadow:inset 0 -3px var(--alarm)}
-#readout{margin:10px 0}
-#driveName{font-weight:600}
-#task{margin-top:10px}
-#practice{width:100%;margin-top:8px}
 #plot{width:100%;display:block}
-#strip{display:flex;padding-top:8px;gap:8px;border-top:1px solid var(--line);font-size:12px}
-#state{font-weight:600;color:var(--ink);text-align:right}
-#strip strong{color:var(--fluid)}
-#desc{margin:8px 0 0;font-size:12px}
-#methods p{color:var(--ink)}
+#strip{display:grid;gap:2px;font-size:13px;color:var(--muted)}
+#state{font-weight:600;font-size:14px;color:var(--ink)}
 #diagram2d{width:100%;height:100%;position:absolute;inset:0}
 #gl{background:radial-gradient(ellipse 29% 3% at 50% 95%,#0003,transparent)}
-@media(max-width:780px){#stage{height:clamp(270px,37dvh,415px)}header strong{font-size:12px}#strip{font-size:11px}}
-@media(max-width:360px){header strong{font-size:11px}header{gap:2px}.panel{padding:10px}#channels button{font-size:12px}}
+@media(max-width:360px){#channels button{font-size:12px}}
 </style>
 <link rel="stylesheet" href="../../core/dock.css">
 <link rel="stylesheet" href="../../core/compact.css">
@@ -72,12 +60,11 @@
 <div id="relays"></div>
 </div>
 <div id="modes" class="tools"><button data-mode="solid">Сборка</button><button data-mode="cut">Разрез</button><button data-mode="xray">Рентген</button><button data-mode="explode">Разнести</button></div>
-<div id="strip"><span id="modelName"></span><span id="state"></span></div>
+<div id="strip"><span id="state"></span><span id="kind"></span><span id="modelName"></span></div>
 <p id="desc"></p>
 </section>
 <aside>
 <section class="panel">
-<div class="line"><small id="kind"></small><button id="hold">Пауза</button></div>
 <h1 id="title"></h1>
 <div id="channels" class="tools"><button data-channel="0"></button><button data-channel="1"></button></div>
 <div class="line" id="readout"><div class="hero"><span id="amps"></span> <i>мА</i></div><div class="read"><b id="pv"></b><small id="status"></small></div></div>
@@ -85,9 +72,10 @@
 <div class="line values"><small id="limits"></small><small id="t90"></small></div>
 <div class="line"><label for="drive" id="driveName"></label><output id="out"></output></div>
 <input type="range" min="0" max="120" step="1" id="drive">
-<div class="line"><label for="fault">Отказ</label><select id="fault"><option value="ok">Исправно</option><option value="sensor">Нет связи с сенсором</option><option value="loop">Обрыв петли</option><option value="drift">Дрейф сенсора</option><option value="dac">Погрешность токового выхода</option></select></div>
+<div id="faultOf" class="tools"><button data-fault-of="0"></button><button data-fault-of="1"></button></div>
+<div class="line"><select id="fault" aria-label="Отказ"><option value="ok">Исправно</option><option value="sensor">Нет связи с сенсором</option><option value="loop">Обрыв петли</option><option value="drift">Дрейф сенсора</option><option value="dac">Погрешность токового выхода</option></select></div>
 <p id="note"></p>
-<div class="tools"><button id="slow">×0,25</button><button id="reset">Сброс</button><button id="csv">CSV ↓</button></div>
+<div id="setup" class="tools"><button id="hold">Пауза</button><button id="slow">×0,25</button><button id="reset">Сброс</button><button id="csv">CSV ↓</button></div>
 <button id="practice">Начать практику →</button><p id="task" hidden></p>
 </section>
 <section class="panel trend"><div class="line"><b>Отклик за 30 с</b><small id="clock"></small></div>
@@ -130,6 +118,28 @@
 <script src="../../core/compact.js"></script>
 <script src="../../core/quick.js"></script>
 <script src="../../core/frame.js"></script>
+<script>
+{
+ const $=id=>document.getElementById(id),t=id=>$(id).textContent.trim();
+ CIFrame({
+  face:['#gasPanel'],
+  sections:{ctl:['#channels'],see:['#scene .measure','#note','#strip','#desc'],set:['#setup'],bad:['#faultOf',$('fault').closest('.line')],plot:['.trend']},
+  read:()=>[__gas.state.dual?'Ток, канал '+__gas.state.channels[__gas.state.chosen].gas:'Токовый выход',t('amps')+' мА',t('pv')+(t('status')==='Ниже П1'?'':' · '+t('status'))],
+  faults:id=>{
+   const s=__gas.state,co=s.chosen===1,name=co?'EC':'IR',c=s.channels[s.chosen];
+   // В уроке отказ называет сам урок: подсказка выдала бы ответ.
+   if(s.lesson)return null;
+   const mA=(v,e4,e20)=>(v+e4*(20-v)/16+e20*(v-4)/16).toFixed(2).replace('.',',');
+   return {
+    sensor:{part:name+'-сенсор',text:'Нет связи с '+name+'-сенсором: 1,5 мА',mode:'xray',pad:2.6},
+    loop:{part:s.id==='atom'?'Провода питания':'Провода кабеля',text:'Обрыв петли'+(s.dual?' '+c.gas:'')+': у приёмника 0 мА',mode:'xray',pad:2},
+    drift:{part:name+'-сенсор',text:'Дрейф '+name+'-сенсора: сбиты ноль и шкала',mode:'xray',pad:2.6},
+    dac:{part:'Основная плата',text:'Токовый выход'+(s.dual?' '+c.gas:'')+': '+mA(4,c.dac.e4,c.dac.e20)+' и '+mA(20,c.dac.e4,c.dac.e20)+' мА',mode:'xray',pad:1.8}
+   }[id];
+  }
+ });
+}
+</script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(()=>{})</script>
 </body>
 </html>

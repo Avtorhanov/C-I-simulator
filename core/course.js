@@ -140,8 +140,8 @@ function Course({ id, lessons, ctx, title, onstart, onstop }) {
     } else if (s.ok) slot.append(button('Показать', act));
     else slot.append(button('Дальше', next, 'main'));
   }
-  // Кнопка может лежать в закрытом разделе экрана (core/frame.js): она тоже годится, раздел откроется сам.
-  const visible = (e) => e && (e.offsetWidth > 0 || e.closest('.fPane,.fRail')) && !e.hidden && !e.disabled && e.getAttribute('aria-disabled') !== 'true';
+  // Кнопка может лежать в закрытом разделе экрана (core/frame.js) или быть убранной на время урока (Trex, #left): подсветка её вернёт.
+  const visible = (e) => e && (e.offsetWidth > 0 || e.closest('.fPane,.fRail,#left')) && !e.hidden && !e.disabled && e.getAttribute('aria-disabled') !== 'true';
   // Куда смотреть сейчас: незаполненное поле важнее кнопки отправки
   function find() {
     const s = cur?.steps[n];
@@ -186,7 +186,7 @@ function Course({ id, lessons, ctx, title, onstart, onstop }) {
     if (key !== lastHint) {
       lastHint = key;
       // Прокручиваем только внутренний список, страница остаётся на месте
-      const box = e?.closest('[data-scroll]');
+      const box = e?.closest('[data-scroll],.fSheet');
       if (box) {
         const a = e.getBoundingClientRect(),
           b = box.getBoundingClientRect();

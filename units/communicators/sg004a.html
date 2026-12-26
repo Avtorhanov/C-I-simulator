@@ -507,5 +507,6 @@ document.addEventListener('keydown',e=>{
 start(0)
 let lastTick=performance.now();setInterval(()=>{const t=performance.now();if(!document.hidden)tick(Math.min((t-lastTick)/1000,1));lastTick=t},250)
 </script>
+<script src="../../core/communicators/study.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(()=>{});</script>
 </body></html>

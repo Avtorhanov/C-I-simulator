@@ -188,11 +188,11 @@
   function place(){
    if(!bad)return;const box=canvas.ciHand?.boxOf(bad.objs);if(!box||box.isEmpty()){tag.style.visibility='hidden';return}
    box.getCenter(centre).project(camera);const w=host.clientWidth,h=host.clientHeight,x=(centre.x+1)/2*w,y=(1-centre.y)/2*h,out=centre.z>1||x<0||x>w||y<0||y>h;
-   tag.style.visibility=out?'hidden':'';tag.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)';tag.classList.toggle('left',x>w*.55);
+   tag.style.visibility=out?'hidden':'';tag.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)';tag.classList.toggle('left',x>w/2);tag.lastChild.style.maxWidth=Math.min(210,Math.max(x,w-x)-30)+'px';
   }
   function pulse(){
    if(!bad)return;const k=matchMedia('(prefers-reduced-motion:reduce)').matches?.7:.5+.5*Math.sin(performance.now()/260);
-   for(const m of red)m.opacity=m.userData.through?.1+.22*k:.25+.45*k;
+   for(const m of red)m.opacity=m.userData.through?.3+.35*k:.25+.45*k;
    place();redraw();beat=setTimeout(()=>requestAnimationFrame(pulse),60);
   }
   function fault(f){

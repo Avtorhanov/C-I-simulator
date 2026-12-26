@@ -19,8 +19,9 @@ server.listen(0,'127.0.0.1',async()=>{
    const page=await browser.newPage({viewport:{width:430,height:932},deviceScaleFactor:2,serviceWorkers:'block'});
    await page.goto('http://127.0.0.1:'+server.address().port+'/'+u.path);await page.waitForTimeout(700);
    if(u.id==='asd')await page.evaluate(()=>document.querySelector('[data-v="hmi"]').click());
-   else if(u.kind==='pneumatic'&&!panels.includes(u.id)){await page.click('#quick [data-q="solid"]');if(await page.getAttribute('#labels','aria-pressed')==='true')await page.click('#quick [data-q="labels"]')}
-   await page.addStyleTag({content:'html,body,main,.layout,#scene,#studio,#stage,#rig,#plate{background:transparent!important;border-color:transparent!important}#stage:before,#pad,#expand,#full,.zoom,#zoom,#quick,#wide,.viewBar,.partsBtn{display:none!important}#minimal,#view~*{visibility:hidden!important}'});
+   // Прибор во весь экран, без раздела под ним.
+   await page.evaluate(()=>window.CIFrame?.open(''));
+   await page.addStyleTag({content:'html,body,main,.fScene,.layout,#scene,#studio,#stage,#rig,#plate{background:transparent!important;border-color:transparent!important}#stage:before,#pad,#expand,#full,.zoom,#zoom,.fRight,.fRead,.fLevel,.fBad,#wide,.viewBar,.partsBtn{display:none!important}#minimal,#view~*{visibility:hidden!important}'});
    await page.waitForTimeout(1500);
    const png=await page.locator(target(u)).screenshot({omitBackground:true});
    // Обрезаем прозрачные поля и вписываем в карточку 480 × 400.

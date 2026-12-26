@@ -565,8 +565,10 @@ nav button:last-child {
   border-radius: 6px;
   padding: 8px 14px;
 }
+/* Экран Trex светлый в любой теме стенда */
 .form .row button {
   color: #165889;
+  background: #f4f8fb;
   border-color: #91abc1;
   min-height: 43px;
 }
@@ -1461,5 +1463,22 @@ body.lesson .block306:has(button[hidden]) {
   /* Сцена низкая: масштаб и фиксация есть на весь экран, здесь они закрывали бы прибор. */
   body.split:not(.wide) #scene > .viewBar :is([data-view="lock"], [data-view="plus"], [data-view="minus"]) {
     display: none;
+  }
+}
+
+/* Урок Trex на телефоне: шаг, прибор и экран Trex видны вместе. Из органов под моделью остаётся тот, который подсветил шаг. */
+@media (max-width: 820px) and (orientation: portrait) {
+  body.lesson:not(.fr) main {
+    min-height: 0;
+  }
+  body.lesson:not(.fr):not(.fold):not(.big):not(.wide) #left > :not(#scene):not(:has(.courseHint)) {
+    display: none;
+  }
+  body.lesson:not(.fr):not(.fold):not(.wide) #left > #scene {
+    height: clamp(96px, 17dvh, 150px);
+  }
+  body.lesson:not(.fr) #right {
+    flex: 1 1 0;
+    min-height: 0;
   }
 }

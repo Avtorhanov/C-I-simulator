@@ -11,7 +11,7 @@ const at=n=>(asdH()?.stack||[]).some(z=>z.name===n);
 const io=()=>'вход '+fmt(s.cmd,2)+' мА, ход '+fmt(s.x*100,1)+' %';
 const fmt=(v,d)=>(+v).toFixed(d).replace('.',',');
 function travel(mA,lo,hi,msg){
- return ()=>{if(!near(s.cmd,mA,.05))return 'Подайте '+mA+' мА кнопкой под панелью или ползунком.';if(s.x<lo||s.x>hi)return msg||'Ход ещё не установился. Дождитесь и подтвердите снова.';return true};
+ return ()=>{if(!near(s.cmd,mA,.05))return 'Подайте '+mA+' мА ползунком или кнопками − и +.';if(s.x<lo||s.x>hi)return msg||'Ход ещё не установился. Дождитесь и подтвердите снова.';return true};
 }
 // ── Уроки ASD-5000 (глобальные H, config из hmi.js) ──
 const A={
@@ -32,7 +32,7 @@ const A={
   ['Откройте HARTADD.',()=>H.mode==='edit'&&H.field==='HARTADD'||config.HARTADD===0],
   ['▼ до 00, Ent — запись и перезапуск.',()=>config.HARTADD===0],
   ['Дождитесь RUN.',()=>H.mode==='run'&&config.HARTADD===0]],
-  check:{text:'Посмотрите строку состояния под панелью.',ask:['Какой адрес теперь показан?','HART 05','HART 00','HART 63'],ok:a=>a!=='HART 00'?'Посмотрите строку под экраном ещё раз.':config.HARTADD===0||'Адрес не записан.'}}),
+  check:{text:'Откройте раздел «Показания»: строка состояния над ходом штока.',ask:['Какой адрес теперь показан?','HART 05','HART 00','HART 63'],ok:a=>a!=='HART 00'?'Посмотрите строку состояния ещё раз.':config.HARTADD===0||'Адрес не записан.'}}),
  test:()=>({title:'Ступенчатый тест',goal:'Ступень 10 %, интервал 10 с. Две автоматические ступени.',steps:[
   ['Разрешите ход.',()=>H.safe],
   ['Mo, Ent, LOCK → OFF, Ent.',()=>!H.locked],
@@ -66,7 +66,7 @@ const A={
 const T={
  cal:()=>({title:'Быстрая автокалибровка TS800',goal:'РЭ, п. 6.3: 18 мА и удержание UP 3 с. Шаги STEP1–7.',steps:[
   ['Разрешите ход.',()=>E().safe],
-  ['Подайте 18 мА: пресет 18 мА под панелью.',()=>near(s.cmd,18,.3)||E().mode==='cal'||E().cals>0],
+  ['Подайте 18 мА ползунком «Ток петли».',()=>near(s.cmd,18,.3)||E().mode==='cal'||E().cals>0],
   ['Удерживайте UP 3 с.',()=>E().mode==='cal'||E().cals>0,'U'],
   ['Дождитесь STEP1…STEP7 и возврата в MAIN.',()=>E().cals>0&&E().mode==='run']],
   check:{text:'Подайте 12 мА. Ход должен быть 50 ± 1 %.',ok:travel(12,.49,.51)}}),
@@ -86,17 +86,17 @@ const T={
   ['UP или DOWN → ACT REVE, ENTER.',()=>C().ACT==='REVE'&&E().mode!=='edit','E'],
   ['ESC до MAIN.',()=>E().mode==='run','X']],
   check:{text:'Подайте 4 мА. Клапан должен открыться не меньше чем на 98 %.',ok:travel(4,.98,1)}}),
- stroke:()=>({title:'Ноль и конец хода вручную',goal:'После перемонтажа ход смещён: при 20 мА шток не доходит до упора, промежуточные точки сбиты. Ориентир — линейка «Шток» под панелью. При 4 мА FORCE CL 0,3 % сам закрывает клапан.',steps:[
+ stroke:()=>({title:'Ноль и конец хода вручную',goal:'После перемонтажа ход смещён: при 20 мА шток не доходит до упора, промежуточные точки сбиты. Ориентир — показание «Ход» у панели. При 4 мА FORCE CL 0,3 % сам закрывает клапан.',steps:[
   ['Разрешите ход.',()=>E().safe],
   ['Подайте 4 мА.',()=>near(s.cmd,4,.05)||C().vz<.003],
   ['Удерживайте ENTER 3 с, откройте TUNNING.',()=>E().stack?.some(z=>z.name==='TUNNING')],
   ['VAL ZERO → ENTER.',()=>E().mode==='vz'||C().vz<.003,'E'],
-  ['DOWN до 0 % по линейке, ENTER.',()=>C().vz<.003],
+  ['DOWN, пока «Ход» не станет 0 %, ENTER.',()=>C().vz<.003],
   ['Подайте 20 мА.',()=>near(s.cmd,20,.05)||C().ve>.997],
   ['VAL END → ENTER.',()=>E().mode==='ve'||C().ve>.997,'E'],
-  ['UP до 100 % по линейке, ENTER.',()=>C().ve>.997],
+  ['UP, пока «Ход» не станет 100 %, ENTER.',()=>C().ve>.997],
   ['ESC до MAIN.',()=>E().mode==='run','X']],
-  check:{text:'Подайте 8 мА. Шток по линейке — 25 ± 0,8 %.',ok:travel(8,.242,.258)}}),
+  check:{text:'Подайте 8 мА. Ход должен быть 25 ± 0,8 %.',ok:travel(8,.242,.258)}}),
  pst:()=>({title:'Тест частичного хода PST',goal:'РЭ, п. 6.7.5: исходное 0P 100 %, цели 90 % и 80 %. Клапан должен стоять в 0P ±1 %.',steps:[
   ['Разрешите ход.',()=>E().safe],
   ['Подайте 20 мА и дождитесь 100 %.',()=>near(s.cmd,20,.05)&&s.x>.99||E().mode==='pst'||C().PST!=='REDy'],
@@ -315,6 +315,8 @@ function start(j){
  if(rec)rec=null;
  job=j;const op=isOp(j)?readOps().find(o=>o.id===j):null,f=!op&&src&&lessons[src.dev]?.[j];
  L=op?custom(op):f?f():null;i=0;t0=Date.now();done=false;msg='';sig='';fill();render();
+ // Во время урока под рукой ток, разрешение хода и связь.
+ if(L)root.CIFrame?.open('ctl');
 }
 function safe(fn){try{return fn()}catch{return false}}
 function advance(){let moved=false;while(L&&i<L.steps.length&&safe(L.steps[i][1])){i++;moved=true}return moved}
@@ -358,7 +360,7 @@ function draw(){
  }
  if(!L){
   el('tTitle').textContent='Свои операции';el('tProg').textContent='';
-  el('tGoal').textContent=job==='free'?'Уроки — за значком книги вверху. Здесь можно записать свою операцию нажатиями на панели или добавить её текстом.':'Для этого задания учебник не подготовлен.';
+  el('tGoal').textContent=job==='free'?'':'Для этого задания учебник не подготовлен.';
   el('tSteps').replaceChildren();el('tCheck').hidden=true;el('tDone').hidden=true;hint();return;
  }
  el('tTitle').textContent=L.title;el('tProg').textContent=done?'✓ в журнале':Math.min(i,L.steps.length)+' / '+L.steps.length;
@@ -403,7 +405,7 @@ function tab(v){view=v;press(el('jOps'),v==='ops');press(el('jKeys'),v==='keys')
 function full(on){
  const j=el('journal');j.classList.toggle('open',on);document.body.classList.toggle('journalOpen',on);
  el('jFull').textContent=on?'✕':'⛶';el('jFull').setAttribute('aria-label',on?'Свернуть журнал':'Журнал на весь экран');press(el('jFull'),on);
- for(const n of document.querySelectorAll('header,nav,#scene,aside>details:not(:has(#journal)),aside>details:has(#journal)>summary'))n.inert=on;
+ for(const n of document.querySelectorAll('.fApp>:not(:has(#journal)),.fSheet>:not(:has(#journal)),.fPane:has(#journal)>:not(#journal)'))n.inert=on;
  el('jFull').focus({preventScroll:true});
 }
 function csv(){

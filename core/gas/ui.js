@@ -34,7 +34,7 @@ let shownChannel=0;
 function choose(index){
  s.chosen=shownChannel=index;
  const c=s.channels[index];$('drive').value=c.input;$('fault').value=c.fault;
- put('driveName',c.gas+' у сенсора');put('limits','П1 · '+c.p1+'     П2 · '+c.p2+' '+c.unit);
+ put('driveName',c.gas+' у сенсора');put('limits','П1 '+c.p1+' · П2 '+c.p2+' '+c.unit);
  put('t90','T₉₀ = '+c.t90+' с');
  traceTime=-1;stamp='';update(0);
 }
@@ -47,7 +47,7 @@ function select(id,reset=false,practice=false){
  put('title',s.led?'ДГС ЭРИС-210':s.dual?'ЭРИС Advant 2':'АТОМ');
  put('kind',s.led?'ОДИН КАНАЛ  /  IR  /  БЕЗ ЭКРАНА':s.dual?'ДВА КАНАЛА  /  IR + EC':'ОДИН КАНАЛ  /  IR');
  put('modelName',s.led?'145 × 230,5 × 110 мм':s.dual?'145 × 232,5 × 111 мм':'120 × 152 × 105 мм');
- $('channels').hidden=!s.dual;display(stand?'panel':three);choose(s.chosen);
+ $('channels').hidden=$('faultOf').hidden=!s.dual;display(stand?'panel':three);choose(s.chosen);
 }
 function setMode(m){mode=m;for(const b of all('[data-mode]'))press(b,b.dataset.mode===mode);describe();view?.refresh()}
 function trend(){
@@ -75,7 +75,7 @@ function update(dt){
  stamp=key;panel.draw(r,stand);
  if($('drive').value!==String(c.input))$('drive').value=c.input;
  if($('fault').value!==c.fault){$('fault').value=c.fault;$('fault').dispatchEvent(new Event('change',{bubbles:true}))}
- put('limits','П1 · '+c.p1+'     П2 · '+c.p2+' '+c.unit);
+ put('limits','П1 '+c.p1+' · П2 '+c.p2+' '+c.unit);
  put('amps',fmt(o.current,2));put('out',c.input+' '+c.unit);
  put('pv',o.lost||o.off||o.warm?'—':(o.over?'>100':fmt(c.pv))+' '+c.unit);
  put('status',c.fault==='loop'?'Обрыв петли':o.status);
@@ -89,6 +89,10 @@ function update(dt){
  if(s.dual)all('[data-channel]').forEach((b,i)=>{
   const a=s.channels[i],x=r.results[i],t=a.gas+' · '+(i?'EC':'IR')+'\n'+(x.lost?'—':fmt(a.pv))+'  /  '+fmt(x.current,2)+' мА';
   if(b.textContent!==t)b.textContent=t;press(b,i===s.chosen);b.classList.toggle('trip',!!x.alarm);
+ });
+ if(s.dual)all('[data-fault-of]').forEach((b,i)=>{
+  const a=s.channels[i],t=a.gas+' · '+(i?'EC':'IR')+(a.fault==='ok'?'':' · отказ');
+  if(b.textContent!==t)b.textContent=t;press(b,i===s.chosen);
  });
  press($('hold'),s.paused);press($('slow'),s.slow);put('hold',s.paused?'Пуск':'Пауза');
  $('task').hidden=!s.task;put('task',tasks[s.task]);
@@ -105,7 +109,8 @@ for(const b of all('[data-id]'))b.onclick=()=>{
  select(b.dataset.id);
 };
 addEventListener('hashchange',()=>{if(!document.body.dataset.initial&&s.id!==location.hash.slice(1))select(location.hash.slice(1))});
-for(const b of all('[data-channel]'))b.onclick=()=>choose(+b.dataset.channel);
+// Отказ принадлежит каналу: при смене канала метка переходит на его деталь.
+for(const b of all('[data-channel],[data-fault-of]'))b.onclick=()=>{choose(+(b.dataset.channel??b.dataset.faultOf));CIFrame.showFault()};
 for(const b of all('[data-mode]'))b.onclick=()=>setMode(b.dataset.mode);
 $('info').onclick=()=>$('methods').showModal();
 $('board').onclick=()=>{display('panel');update(0)};$('three').onclick=()=>display(true);$('two').onclick=()=>display(false);
@@ -116,12 +121,13 @@ $('fault').onchange=()=>{const c=s.channels[s.chosen];if(c.fault!==$('fault').va
 $('hold').onclick=()=>{s.paused=!s.paused;update(0)};
 $('slow').onclick=()=>s.slow=!s.slow;
 $('reset').onclick=()=>select(s.id,true);
-$('practice').onclick=()=>{if(s.task>0&&s.task<5)s.task=0;else select(s.id,true,true)};
+$('practice').onclick=()=>{if(s.task>0&&s.task<5)s.task=0;else{select(s.id,true,true);display(true);CIFrame.open('ctl')}};
 $('csv').onclick=()=>{
  const rows=[['time_s',...s.channels.flatMap((c,i)=>['input','pv','mA'].map(name=>(i?'CO_mg_m3':'CH4_pct_LEL')+'_'+name))],...s.trace];
  const a=document.createElement('a');a.download=s.id+'.csv';a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(a=>a.join(';')).join('\n')],{type:'text/csv;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 };
 panel=gasPanel({get:()=>s,update,show:()=>display('panel'),restart(){traceTime=-1;choose(s.chosen)}});
+window.__gas={get state(){return s}};
 select(document.body.dataset.initial||location.hash.slice(1));setMode('solid');
 function tick(now){
  const dt=lastTime?Math.min(.5,(now-lastTime)/1000):0;lastTime=now;

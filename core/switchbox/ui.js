@@ -2,7 +2,6 @@
 const B=SwitchBox,$=id=>document.getElementById(id),all=q=>document.querySelectorAll(q);
 const put=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t},press=(b,v)=>{if(b.getAttribute('aria-pressed')!==String(v))b.setAttribute('aria-pressed',String(v))},ru=(x,n=0)=>x.toFixed(n).replace('.',',');
 const TITLE={lsb3060:'LSB-3060',by2m11:'Ямал BY-2M11'};
-const FIX={coupling:'Соединить вал с приводом',disc:'Посадить диск индикатора',wire:{by2m11:'Восстановить провод «Закрыто»',lsb3060:'Восстановить цепь датчика 1'},sw:'Заменить выключатель «Открыто»',short:'Устранить замыкание датчика 2'};
 let s,view,three=true,labels=false,mode='solid',old=0,stamp='',traced=-1;
 function fallback(e){console.warn('2D',e);view=null;three=false;$('three').disabled=true;$('three').title='WebGL 2 недоступен'}
 try{view=switchboxView($('gl'))}catch(e){fallback(e)}
@@ -14,19 +13,16 @@ function display(on){
 function setMode(m){mode=m;for(const b of all('[data-mode]'))press(b,b.dataset.mode===m);stamp='';view?.refresh()}
 function select(id){
  s=B.init(id);id=s.id;
+ try{localStorage.setItem('cis.viewed.'+id,'1')}catch{}
  for(const b of all('[data-id]'))press(b,b.dataset.id===id);
  put('title',TITLE[id]);$('gapRow').hidden=id!=='lsb3060';
- $('fault').replaceChildren(new Option('Исправно','ok'),...Object.entries(B.FAULTS[id]).map(([k,t])=>new Option(t,k)),Object.assign(new Option('Скрыта','hidden'),{hidden:true}));
- $('repairs').replaceChildren(...Object.keys(s.bad).filter(k=>k in B.FAULTS[id]).map(k=>{const b=document.createElement('button');b.type='button';b.dataset.fix=k;b.textContent=FIX[k][id]||FIX[k];b.onclick=()=>act(B.repair(s,k),true);return b}));
+ $('fault').replaceChildren(new Option('Исправно','ok'),...Object.entries(B.FAULTS[id]).map(([k,t])=>new Option(t,k)));
  $('drive').value=0;traced=-1;say('');display(three);update(0);
 }
 const say=t=>put('msg',t||'');
-// Результат действия: текст отказа или пусто. После ремонта сразу проверяем, исправен ли блок.
-function act(text){
- say(text);
- if(!B.healthy(s))return sync();
- if($('fault').value!=='ok'){$('fault').value='ok';$('fault').dispatchEvent(new Event('change',{bubbles:true}))}
- if(s.hunt){s.hunt=false;s.solved=true;try{localStorage.setItem('cis.passed.'+s.id,'1')}catch{}navigator.vibrate?.(40)}
+// Кулачок или зазор вернули в допуск — отказ снят.
+function tuned(){
+ if(B.healthy(s)&&$('fault').value!=='ok'){$('fault').value='ok';$('fault').dispatchEvent(new Event('change',{bubbles:true}))}
  sync();
 }
 const sync=()=>{stamp='';view?.refresh();update(0)};
@@ -45,15 +41,13 @@ function trend(){
 }
 function update(ms){
  if(ms)B.step(s,ms);
- const o=B.observe(s),key=[s.angle,s.power,s.open,s.hunt,s.camC,s.camO,s.gap,Object.values(s.bad)].join();
+ const o=B.observe(s),key=[s.angle,s.power,s.open,s.camC,s.camO,s.gap,Object.values(s.bad)].join();
  if(three)try{view.draw(s,mode,labels)}catch(e){fallback(e);display(false)}
  if(!three&&key!==stamp)switchboxDiagram($('scheme'),s,o);
  stamp=key;reads(o);
  put('state','Сигнал: '+o.state);put('flag','Индикатор: '+o.disc);
  put('power',s.power?'Снять питание':'Подать питание');put('cover',s.open?'Закрыть крышку':'Открыть крышку');
  for(const [k,out,u,n] of [['camC','camCOut','°',0],['camO','camOOut','°',0],['gap','gapOut',' мм',1]]){if(+$(k).value!==s[k])$(k).value=s[k];if($(k).disabled===s.open)$(k).disabled=!s.open;put(out,ru(s[k],n)+u)}
- $('task').hidden=!s.hunt&&!s.solved;$('task').classList.toggle('done',s.solved);put('task',s.solved?'Неисправность устранена':'В блоке одна неисправность. Найдите и устраните её.');
- put('practice',s.hunt?'Закончить поиск':'Найти неисправность');$('fault').disabled=s.hunt;
  $('tune').hidden=!s.open;
  put('note',s.id==='by2m11'?'Контакты показаны на клеммах, как при прозвонке.':'Ток показан в цепи каждого датчика.');
  put('hold',s.paused?'Пуск':'Пауза');put('clock',ru(s.time/1000,1)+' с');syncDock();trend();
@@ -66,14 +60,13 @@ for(const b of all('[data-mode]'))b.onclick=()=>setMode(b.dataset.mode);
 $('three').onclick=()=>{display(true);update(0)};$('two').onclick=()=>{display(false);update(0)};
 $('labels').onclick=()=>{labels=!labels;display(three)};$('home').onclick=()=>view.reset();$('plus').onclick=()=>view.scale(1.2);$('minus').onclick=()=>view.scale(1/1.2);
 $('drive').oninput=()=>aimAt(+$('drive').value);
-$('power').onclick=()=>{say(B.power(s,!s.power));sync()};$('cover').onclick=()=>{say(B.cover(s,!s.open));sync()};
-for(const k of ['camC','camO','gap']){$(k).oninput=()=>{B.tune(s,k,+$(k).value);s.hunt?sync():act('')};$(k).onchange=()=>act('')}
-$('fault').onchange=()=>{const k=$('fault').value;if(k==='hidden'||k==='ok'&&B.healthy(s))return;s.solved=false;B.fault(s,k);say('');sync()};
-$('practice').onclick=()=>{
- const id=s.id;if(s.hunt){select(id);return}
- const list=Object.keys(B.FAULTS[id]),k=list[Math.floor(Math.random()*list.length)];
- select(id);B.fault(s,k);s.hunt=true;$('fault').value='hidden';$('fault').dispatchEvent(new Event('change',{bubbles:true}));sync();
+$('power').onclick=()=>{say(B.power(s,!s.power));sync()};$('cover').onclick=()=>{
+ const was=s.open;say(B.cover(s,!was));sync();
+ // Под крышкой ракурс другой: возвращаем отказ в кадр.
+ if(s.open!==was&&$('fault').value!=='ok')CIFrame.showFault();
 };
+for(const k of ['camC','camO','gap']){$(k).oninput=()=>{say(B.tune(s,k,+$(k).value));tuned()}}
+$('fault').onchange=()=>{const k=$('fault').value;if(k==='ok'&&B.healthy(s))return;B.fault(s,k);say('');sync()};
 $('hold').onclick=()=>{s.paused=!s.paused;update(0)};$('reset').onclick=()=>select(s.id);$('info').onclick=()=>$('methods').showModal();
 $('csv').onclick=()=>{
  const rows=[['time_s','angle_deg',...B.observe(s).ch.map((c,i)=>s.id==='by2m11'?['closed','open'][i]:'sensor'+(i+1)+'_mA')],...s.trace.map(r=>r.map(x=>+x.toFixed(3)))];

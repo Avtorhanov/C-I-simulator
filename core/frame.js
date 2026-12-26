@@ -5,7 +5,8 @@
 //     rail:'#quick .row',                  строка режимов: кнопки стенда с подписями
 //     drive:'#minimal',                    главный регулятор — первым в «Управлении»
 //     face:['#hmi'],                       лицевая панель: занимает место сцены, когда стенд её показывает
-//     sections:{ctl:[],see:[],set:[],bad:[],plot:[]},  что в какой раздел; селектор, элемент или null
+//     sections:{ctl:[],see:[],set:[],bad:[],plot:[],take:[]},  что в какой раздел; селектор, элемент или null.
+//       take — свои кнопки разборки под строкой «Разбор»
 //     names:{plot:'Эхограмма'},            своё название раздела
 //     read:()=>['Ток петли','12,00 мА','Δp 20 кПа'],   главное показание в углу сцены
 //     fault:'#fault',                      список отказов, первый пункт — «исправно»
@@ -13,7 +14,7 @@
 //       part — имя из окна «Детали» или список имён, вместо него objs:[Object3D]; mode: solid, cut, xray; pad: 1.2 — вплотную, 3 — с соседями
 //   })
 // Методы: open(раздел), reveal(элемент) — открыть раздел, где он лежит (уроки, проверки), showFault().
-const CIFrame=(()=>{
+window.CIFrame=(()=>{
  const q=s=>typeof s==='string'?document.querySelector(s):s,body=document.body;
  const make=(tag,cls,html='')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;if(tag==='button')e.type='button';return e};
  const svg=d=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>';
@@ -25,7 +26,8 @@ const CIFrame=(()=>{
   ['set','Настройка'],['bad','Отказ'],['plot','График'],
   ['more','Ещё','M5 12h.1M12 12h.1M19 12h.1']];
  const MORE=['set','bad','plot'],BAR=['view','take','ctl','see','more'];
- const ORDER=['3D','Разрез','Рентген','Подписи','Принцип','Панель','Разобрать','Разнести','Детали','Узел'];
+ // Подписи кнопок пользователь может сменить, поэтому узнаём их по ключу: data-q из core/quick.js или id на уровнемерах.
+ const ORDER=['solid','cut','xray','labels','two','panel','dismantle','explode','parts','details','focus'],TAKE=/^(dismantle|explode|parts|details|focus)$/,modeOf=b=>b.dataset.q||b.id;
  const EXPAND='M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',SHRINK='M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5';
  const api={open(){},reveal(){return false},showFault(){}};
 
@@ -37,11 +39,13 @@ const CIFrame=(()=>{
   scene.classList.add('fScene');rail.classList.add('fRail');rail.classList.remove('row');drive?.classList.add('fDrive');
   sheet.append(grip,sub);strip.append(rail);
   // Элементы собираем до переноса: у вынутых из страницы селектор уже не найдёт.
-  const found=Object.fromEntries(['ctl','see',...MORE].map(k=>[k,(sections[k]||[]).map(q).filter(Boolean)]));
+  const found=Object.fromEntries(['take','ctl','see',...MORE].map(k=>[k,(sections[k]||[]).map(q).filter(Boolean)]));
   if(drive)found.ctl.unshift(drive);
   for(const k in found){const p=panes[k]=make('div','fPane');p.dataset.p=k;p.hidden=true;p.append(...found[k]);sheet.append(p)}
   // У прибора без своего 3D-корпуса строки режимов нет: на месте сцены стоит его панель.
   const has=k=>k==='view'||k==='take'?rail.childElementCount>0:panes[k].childElementCount>0;
+  // Свои кнопки разборки стоят под строкой инструментов, пока не открыта пошаговая разборка.
+  const extra=k=>k==='take'&&(!dm||dm.hidden)&&[...panes.take.children].some(e=>!e.hidden);
   const old=q('main'),header=q('header'),lesson=[...document.querySelectorAll('#lessonBar,body>.coach,main>.coach')];
   for(const f of o.face||[]){const e=q(f);if(e){e.classList.add('fFace');scene.append(e)}}
   old.before(app);app.append(header,...lesson,scene,strip,sheet,bar);
@@ -52,7 +56,7 @@ const CIFrame=(()=>{
   // Инструменты: общий порядок, особые кнопки прибора следом за общими.
   function sort(){
    for(const b of rail.children){
-    const n=b.textContent.trim(),i=ORDER.indexOf(n),g=/Разнести|Разобрать|Детали|Узел/.test(n)?'take':'view';
+    const n=modeOf(b),i=ORDER.indexOf(n),g=TAKE.test(n)?'take':'view';
     if(b.dataset.g!==g){b.style.order=i<0?20:i;b.dataset.g=g}
    }
   }
@@ -89,7 +93,7 @@ const CIFrame=(()=>{
    keep(()=>{
     now=k;const tools=k==='view'||k==='take';
     if(tools){rail.dataset.only=k;rail.scrollLeft=0}
-    strip.hidden=!tools;sheet.hidden=!k||tools;sheet.scrollTop=0;
+    strip.hidden=!tools;sheet.hidden=!k||tools&&!extra(k);sheet.scrollTop=0;
     for(const n in panes)panes[n].hidden=n!==k;
     sub.hidden=!MORE.includes(k);
     for(const b of sub.children)b.setAttribute('aria-pressed',String(b.dataset.t===k));
@@ -107,7 +111,7 @@ const CIFrame=(()=>{
   let dm=null;
   function adopt(){
    if(dm||!(dm=q('.dmPanel')))return;sheet.after(dm);
-   const sync=()=>{if(!dm.hidden){leave();if(now!=='take')open('take')}};
+   const sync=()=>{if(!dm.hidden){leave();if(now!=='take')open('take')}if(now==='take')sheet.hidden=!extra(now)};
    new MutationObserver(sync).observe(dm,{attributes:true,attributeFilter:['hidden']});sync();
   }
 
@@ -155,7 +159,8 @@ const CIFrame=(()=>{
    // На панели и схеме метки на детали нет, поэтому отказ назван строкой внизу сцены.
    const f=broken()&&find(),text=f&&(show||flat)?f.text:'';if(note.textContent!==text)note.textContent=text;
    body.classList.toggle('fFaceOn',show);body.classList.toggle('fFlat',flat);
-   adopt();zoomed();if(key()!==shown)showFault();
+   adopt();if(now==='take'&&sheet.hidden===extra(now))keep(()=>sheet.hidden=!extra(now));
+   zoomed();if(key()!==shown)showFault();
   }
   setInterval(tick,120);
   // Выбранный отказ показываем на самом приборе: нужный вид, красная деталь, метка и подлёт камеры.
@@ -163,7 +168,7 @@ const CIFrame=(()=>{
    const id=key(),f=id&&find();
    const spot=canvas()?.ciInspector;
    if(!f||!f.part&&!f.objs){if(shown&&spot?.fault(null))viewer()?.home();shown=id;return}
-   const names={solid:'3D',cut:'Разрез',xray:'Рентген'},want=names[f.mode||'solid'],mode=[...rail.children].find(b=>b.textContent.trim()===want);
+   const mode=[...rail.children].find(b=>modeOf(b)===(f.mode||'solid'));
    if(mode&&mode.ariaPressed!=='true'&&!mode.disabled)mode.click();
    shown=id;leave();
    // Стенд меняет режим в следующем кадре, 3D может строиться впервые.

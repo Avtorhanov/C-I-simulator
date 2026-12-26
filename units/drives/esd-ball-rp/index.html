@@ -78,7 +78,7 @@
   <svg id="plot" viewBox="0 0 610 94" preserveAspectRatio="none" aria-label="Последние 30 секунд"><path d="M0 6H610M0 47H610M0 88H610" stroke="var(--line)"/><polyline id="plan" stroke="var(--wire)" stroke-dasharray="6 4"/><polyline id="real" stroke="var(--fluid)"/></svg>
   <div class="line"><span>−30 с</span><span>−15 с</span><span id="clock"></span></div>
  </section>
- <section class="note"><b>Разбор сигнала</b><p id="reason"></p><div id="finfo"></div><small id="limits"></small></section>
+ <section class="note"><b>Разбор сигнала</b><p id="reason"></p><div id="finfo"></div><div id="pinfo"></div><small id="limits"></small></section>
 </footer>
 </main>
 <dialog id="help"><form method="dialog"><button aria-label="Закрыть">×</button></form>
@@ -113,6 +113,42 @@
 <script src="../../../core/compact.js"></script>
 <script src="../../../core/quick.js"></script>
 <script src="../../../core/frame.js"></script>
+<script>
+{
+ const $=id=>document.getElementById(id),t=id=>$(id).textContent.trim(),slow=document.createElement('div'),rail=document.querySelector('#quick .row');
+ slow.className='line';slow.innerHTML='<span>Замедлить модель</span>';$('slow').before(slow);slow.append($('slow'));
+ // «Показать механику» — вид схемы «Принцип», стоит в той же строке.
+ rail.append($('kin'));
+ $('parts').append($('openNode'));
+ // На корпусе три датчика, отказ касается второго, «Открыто».
+ const sensor=()=>$('gl').ciInspector?.items().find(i=>i.name==='Датчики NAMUR')?.objs.filter(o=>o.name==='Датчик 2');
+ const F={
+  noAir:{part:'Фильтр-редуктор',text:'Нет воздуха: после ФР 0 бар',pad:2.6},
+  lowSupply:{part:'Фильтр-редуктор',text:'После ФР 2,9 бар вместо 4,5',pad:2.6},
+  posSupBlocked:{part:'Тройник',text:'Отвод на позиционер перекрыт',pad:4},
+  loopBreak:{part:'Позиционер',text:'Обрыв петли 4–20 мА: ток 0',pad:2.2},
+  sovRNoPower:{part:'SOV РСУ',text:'SOV РСУ: на катушке 0 В',pad:2.6},
+  sovRCoilBurnt:{part:'SOV РСУ',text:'Катушка SOV РСУ: 24 В есть, не включается',pad:2.6},
+  sovPNoPower:{part:'SOV ПАЗ',text:'SOV ПАЗ: на катушке 0 В',pad:2.6},
+  sovPStuck:{part:'SOV ПАЗ',text:'SOV ПАЗ залип: сигнал не сбрасывает',pad:2.6},
+  sovRStuck:{part:'SOV РСУ',text:'SOV РСУ залип: сигнал не сбрасывает',pad:2.6},
+  boosterExhClogged:{part:'Бустер',text:'Выхлоп бустера забит',pad:2.6},
+  ballStuck:{part:'Шар со штоком',text:'Шар «прикипел»: не поворачивается',mode:'cut',pad:1.8},
+  springBroken:{part:['Пружины левые','Пружины правые'],text:'Пружины сломаны: кран не закрывают',mode:'cut',pad:1.2},
+  actLeak:{part:'Поршни с рейками',text:'Утечка воздуха в приводе',mode:'cut',pad:1.6},
+  camShift:{part:'Кулачковый вал БКВ',text:'Кулачок «Открыто» сбит на 8°',mode:'xray',pad:3},
+  namurOpenBreak:{part:'Датчики NAMUR',objs:sensor,text:'Обрыв датчика «Открыто»: 0 мА',mode:'xray',pad:4}};
+ CIFrame({
+  scene:'#studio',
+  sections:{ctl:['.esdcmd','#pilot','#parts','#side'],
+   see:['.metric','.track',$('status').closest('.line'),'#alarms','#contacts','#esdData','#routeInfo','#pinfo'],
+   set:['#inChainBox',slow,'#reset','#limits'],bad:[$('fault').closest('label'),'#reason','#finfo'],plot:['.trend']},
+  read:()=>['Угол крана',t('actual')+' '+t('unit'),t('status')+' · привод '+t('pressure').replace(/^Привод\s*/,'')],
+  // Отдельно показанный узел (#inChain) деталей всей сборки не содержит: отметка остаётся на сборке.
+  faults:k=>{const f=F[k];return f&&($('inChain').value?{text:f.text}:{...f,objs:f.objs?.()})}
+ });
+}
+</script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../../sw.js').catch(()=>{});</script>
 </body>
 </html>

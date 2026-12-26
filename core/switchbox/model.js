@@ -16,7 +16,7 @@
   };
   // Настройка и допуск. Для LSB: (far + RAMP / 2) / 2 = 24° — флажок по оси датчика.
   const SET = { by2m11: { camC: 5, camO: 85, camP: 83 }, lsb3060: { camC: 24, camO: 66, camP: 83 } };
-  const GOOD = { by2m11: [3, 12], lsb3060: [19, 29] }, LOST = { by2m11: 28, lsb3060: 44 };
+  const GOOD = { by2m11: [3, 12], lsb3060: [19, 29] }, BAD = { by2m11: { camC: 28, camO: 62 }, lsb3060: { camC: 44, camO: 46, gap: 5.5 } };
   const smooth = u => (u = Math.max(0, Math.min(1, u)), u * u * (3 - 2 * u));
   const wrap = a => ((a + 180) % 360 + 360) % 360 - 180;
 
@@ -25,7 +25,7 @@
     return { id, time: 0, angle: 0, target: 0, shaft: 0, disc: 0, paused: false, power: true, open: false,
       ...SET[id], gap: GAP,
       bad: { wire: false, sw: false, short: false, disc: false, coupling: false },
-      hold: [true, false], trace: [], hunt: false, solved: false };
+      hold: [true, false], trace: [] };
   }
   // Радиус кулачка напротив датчика при угле вала a. Середина ската — ровно на угле настройки.
   // k = 2 — третий датчик, он есть только в исполнении комплекса 31-XZV-700: по этой функции body.js строит его флажок.
@@ -78,7 +78,7 @@
   }
   function fault(s, key) {
     clear(s);
-    if (key === 'camC') s.camC = LOST[s.id]; else if (key === 'camO') s.camO = 90 - LOST[s.id]; else if (key === 'gap') s.gap = 5.5; else if (key in s.bad) s.bad[key] = true;
+    if (key in BAD[s.id]) s[key] = BAD[s.id][key]; else if (key in s.bad) s.bad[key] = true;
     if (key === 'coupling' || key === 'disc') { s.shaft = key === 'coupling' ? 40 : s.shaft; s.disc = key === 'coupling' ? 40 : 40; }
     sense(s);
     return s;
@@ -91,19 +91,10 @@
     for (const k in s.bad) s.bad[k] = false;
     s.shaft = s.disc = s.angle; sense(s);
   }
-  // Ремонт: вал соединяют снаружи, остальное — при снятом питании и открытой крышке.
-  function access(s, key) { return key === 'coupling' ? '' : !s.open ? 'Сначала снимите питание и откройте крышку.' : ''; }
-  function repair(s, key) {
-    const no = access(s, key); if (no) return no;
-    if (!s.bad[key]) return 'Здесь исправно.';
-    s.bad[key] = false;
-    if (key === 'coupling') s.shaft = s.angle;
-    if (key === 'coupling' || key === 'disc') if (!s.bad.disc) s.disc = s.shaft;
-    sense(s); return '';
-  }
-  function tune(s, key, v) { const no = access(s, key); if (no) return no; s[key] = v; sense(s); return ''; }
+  // Кулачки и зазор настраивают при снятом питании и открытой крышке.
+  function tune(s, key, v) { if (!s.open) return 'Сначала снимите питание и откройте крышку.'; s[key] = v; sense(s); return ''; }
   function cover(s, on) { if (on && s.power) return 'Крышку открывают только при снятом питании.'; s.open = on; return ''; }
   function power(s, on) { if (on && s.open) return 'Сначала закройте крышку.'; s.power = on; return ''; }
-  const api = { init, step, observe, radius, current, curve, fault, healthy, repair, tune, cover, power, FAULTS, CAM, SET, SAFE, GAP, RAMP };
+  const api = { init, step, observe, radius, current, curve, fault, healthy, tune, cover, power, FAULTS, CAM, SET, BAD, SAFE, GAP, RAMP };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.SwitchBox = api;
 })(typeof window === 'object' ? window : globalThis);

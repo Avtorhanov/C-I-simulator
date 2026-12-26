@@ -1,13 +1,17 @@
 /* Вкладка «Панель»: лицевая панель прибора, подсказка урока, подача газа, ПК */
-#gasPanel{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:2px 0 6px;min-width:0}
+/* Высоту сцены делят урок, лицевая сторона и кнопки: лицевая сторона занимает остаток. */
+.fr #gasPanel{display:flex;flex-direction:column;justify-content:safe center;gap:8px;container-type:size}
+#gasPanel>*{flex:none;width:100%;max-width:560px;margin-inline:auto}
+.fr #gasPanel:has(~.fBad:not(:empty)){padding-bottom:46px}
 #gasPanel button{min-height:44px}
-#guide{position:static;margin:0;display:flex;flex-direction:column;gap:4px;min-height:172px}
+#guide{position:static;margin:0 auto;display:flex;flex-direction:column;gap:4px;min-height:min(172px,34cqh)}
 #guide small{line-height:1.35;color:var(--muted);font-size:13px}
-#guide .coachHead{gap:5px}
+#guide .coachHead{gap:5px;padding-right:46px}
 #guidePrev{font-size:20px!important}
 #guide .coachText{margin:0;font-size:18px;line-height:1.3}
 #guide .coachWhy{margin:0;font-size:14px}
 #guide.ok{min-height:0}
+#guide .coachHead button{padding-inline:8px}
 #guideNext{background:var(--fluid)!important;border-color:transparent!important;color:var(--bg)!important}
 #guideTip:empty{display:none}#guide #guideTip{color:var(--fluid);font-weight:600;font-size:15px}
 #guideAfter:not([hidden]){margin-top:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -23,10 +27,7 @@
 #guideSeq .ok{background:var(--fluid);color:var(--bg);border-color:transparent}
 #now{text-align:center;font:600 14px/1.35 var(--f-ui);color:var(--ink)}
 #faultRow button{flex:1;min-width:0;padding:4px;font-size:13px}
-/* Идёт урок: только прибор, шаг и нужные шагу кнопки */
-.lesson.showPanel:not(.big) :is(#quick,#strip,#desc,aside,#channels,#scene .measure,#scene>.tools:first-child),.lesson.showPanel:not(.big):not(.needInput) #minimal{display:none!important}
-body.lesson:not(.big) #gasPanel #face{width:min(100%,360px,46dvh)}
-#face{position:relative;width:min(100%,400px,56dvh);aspect-ratio:1;margin:auto;border-radius:50%;box-shadow:0 0 0 7px var(--shell,#ffbd00),0 0 0 9px #0006;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;margin-block:9px}
+#face{position:relative;flex:0 1 min(100cqw - 20px,420px);width:auto;min-height:170px;aspect-ratio:1;margin:9px auto;border-radius:50%;box-shadow:0 0 0 7px var(--shell,#ffbd00),0 0 0 9px #0006;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #face canvas{width:100%;height:100%;display:block}
 #face[data-id=atom]{--shell:#0072ce}
 #face button{position:absolute;background:none;border:0;padding:0;border-radius:18%;touch-action:none;color:transparent;font-size:0;outline-offset:-3px}
@@ -44,20 +45,19 @@ body.lesson:not(.big) #gasPanel #face{width:min(100%,360px,46dvh)}
 #face button.held{background:conic-gradient(color-mix(in srgb,var(--fluid) 55%,transparent) calc(var(--p,0)*1turn),#fff2 0)}
 @keyframes gasnext{to{box-shadow:inset 0 0 0 3px var(--fluid),inset 0 0 22px var(--fluid)}}
 @media(prefers-reduced-motion:reduce){#face button.next{animation:none}}
-@media(max-width:430px){#scene>.tools:first-child :is(#board,#labels){font-size:11px;padding-inline:3px;flex:0 0 auto}#scene>.tools:first-child :is(#three,#two){min-width:38px;padding-inline:4px}#scene>.tools:first-child{gap:3px}#scene>.tools:first-child :is(.zoom button,#home,#full){min-width:0;width:33px;padding-inline:0}#scene>.tools:first-child .zoom{gap:3px}#scene>.tools:first-child>span{display:none}}
 #supply{gap:5px}#supply button{flex:1;padding:4px;min-width:0;white-space:nowrap;font-size:clamp(11px,3.1vw,13px)}
 .next:not(#face *){outline:2px solid var(--fluid);outline-offset:1px}
 #relays{display:flex;gap:5px;font:600 12px var(--f-ui);justify-content:space-between}
 #relays span{flex:1;text-align:center;padding:4px 2px;border:1px solid var(--line);border-radius:7px;color:var(--muted);white-space:nowrap}
 #relays span.on{background:color-mix(in srgb,var(--alarm) 22%,var(--panel));color:var(--ink);border-color:var(--alarm)}
 #relays i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;background:var(--lamp,#183137)}
-#pc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:9px;font-size:13px}
-#pc h2{font-size:15px;margin:0}
+#pc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:9px;font-size:13px}
+#pc>*{grid-column:1/-1}#pc>h2{grid-column:1;font-size:15px;margin:0}
 #pc .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px;align-items:end}
 #pc label{display:grid;gap:3px;color:var(--muted);font-size:12px;min-width:0}
 #pc :is(input,select){width:100%;max-width:none;min-height:44px;height:44px;margin:0;font:600 16px var(--f-mono);background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:6px 9px}
 #pc button{min-width:0;padding:5px}
-#pcValue{font:700 26px var(--f-mono);text-align:center;color:var(--fluid)}
+#pc>#pcValue{grid-column:2;font:700 22px var(--f-mono);text-align:right;color:var(--fluid)}
 #pcMsg{margin:0;text-align:center;color:var(--ink);padding:6px;background:var(--chip);border-radius:8px}
 #pc svg{width:100%;height:62px;display:block;border:1px solid var(--line);border-radius:8px}
 #lessons{display:grid;gap:8px}
@@ -79,27 +79,22 @@ body.lesson:not(.big) #gasPanel #face{width:min(100%,360px,46dvh)}
 #lessonList [aria-pressed=true]{background:color-mix(in srgb,var(--fluid) 12%,var(--panel));color:var(--ink);border-color:var(--fluid)}
 #steps{margin:10px 0 4px;padding:0 4px 0 30px;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
 #steps li{margin:5px 0;color:var(--muted)}#steps li.done{color:var(--fluid)}#steps li.now{color:var(--ink);font-weight:600}
-.showPanel #modes,.showPanel #stage,.showPanel #labels,.showPanel #home,.showPanel .zoom,.showPanel #scene .measure .bar,.showPanel #scene .measure .values,.showPanel #strip{display:none!important}
-.showPanel #scene:not(.full){position:relative;top:0}
-.big.showPanel #scene{overflow:auto}
-@media(min-width:781px){#gasPanel{max-width:560px;margin:auto}}
-@media(max-height:500px) and (orientation:landscape){#face{width:min(100%,86dvh)}}
-.showPanel #scene{display:flex;flex-direction:column}
-.showPanel #scene>*{order:2}.showPanel #scene>.tools:first-child{order:0}.showPanel #scene>#gasPanel{order:1}
-.showPanel #scene>*{width:100%;margin-inline:0!important}
-/* Панель на весь экран: лицевая сторона крупно, урок и кнопки под рукой */
-.big.showPanel #scene.full{overflow:hidden}
-.big.showPanel .full>#gasPanel{display:flex!important;flex-direction:column;justify-content:safe center;flex:1 1 0;min-height:0;overflow:auto;max-width:none;margin:0 auto!important}
-.big.showPanel #gasPanel>*{width:100%;max-width:680px;margin-inline:auto;flex:none}
-.big.showPanel #face{width:min(100%,calc(100dvh - 330px))}
-.big.showPanel #stage{display:none!important}
-.big.showPanel #scene>#gasPanel{order:0}.big.showPanel #scene>#quick{order:2}.big.showPanel #scene>#minimal{order:4}
-.big.showPanel #scene>#quick{margin-inline:auto!important;width:100%;max-width:680px}
-.big.showPanel #scene>#minimal{margin-inline:auto!important;width:min(100%,520px)}
-@media(max-height:500px) and (orientation:landscape){
- .big.showPanel .full>#gasPanel{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-content:safe center;width:100%;max-width:760px}
- .big.showPanel #gasPanel>*{grid-column:1}
- .big.showPanel #gasPanel>#face{grid-column:2;grid-row:1/span 5;width:calc(100dvh - 160px);align-self:center}
- .big.showPanel.quickOff #gasPanel>#face{width:calc(100dvh - 72px)}
- .big.showPanel #guide{padding:6px 9px;font-size:13px}
+.showPanel #stage{display:none!important}
+/* Кнопки камеры панели не нужны, «на весь экран» остаётся поверх урока */
+.fr.showPanel .fScene .viewBar{display:none}.fr.showPanel .fRight{z-index:7}
+/* Урок ведёт один канал, выбор канала в нём не нужен */
+.fr.lesson.showPanel #channels{display:none}
+/* Низкий экран: шаг, лицевая сторона и кнопки помещаются вместе, без прокрутки */
+@container (max-height:580px){
+ #guide{min-height:0}#guide .coachText{font-size:16px}#guide .coachWhy{font-size:13px}#guideSig .lamp{width:26px;height:26px}#guideSeq span{height:28px}
+ #face{min-height:150px}
+ #pc{gap:6px;padding:8px 10px}#pc svg{display:none}#pcMsg{padding:3px}
+}
+@container (max-height:470px){#guideAfter:not([hidden]){display:none}}
+/* Телефон боком: лицевая сторона справа, урок и кнопки слева */
+@media(max-height:560px) and (orientation:landscape){
+ .fr #gasPanel{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-auto-rows:max-content;gap:6px 18px;align-content:safe center}
+ #gasPanel>*{grid-column:1}
+ #gasPanel>#face{grid-column:2;grid-row:1/span 6;height:calc(100cqh - 20px);min-height:150px;margin:9px 54px 9px 9px;align-self:center}
+ #gasPanel>#pc{grid-column:1/-1}
 }

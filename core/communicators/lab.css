@@ -52,3 +52,14 @@ body>header.shell{width:min(1128px,calc(100% - 48px));margin:8px auto}
 #ru{font-size:13px;color:var(--muted)}#ru:empty{display:none}#ru b{color:var(--ink);font-weight:600}
 #content ul{margin:6px 0 14px;padding-left:20px;color:var(--muted)}#content li{margin:5px 0}#content table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0 14px}#content :is(td,th){padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}#content th{color:var(--muted);font-weight:600}
 @media(max-width:850px){body.tall #stage{height:min(172vw,clamp(440px,72dvh,765px))}body.tall.zoom #stage{height:calc(100dvh - 12px)}}
+
+/* Урок на телефоне (core/communicators/study.js): шаг над прибором, прибор по высоте остатка экрана */
+#study{display:grid;gap:6px}
+#study #coach{min-height:0;padding:7px 11px;background:var(--panel);border-color:var(--edge)}
+#study #coach .cap{font-size:10.5px}#study #coach b{font-size:15.5px;line-height:1.25;margin:2px 0}#study #coach p{font-size:13px;line-height:1.32}
+#study #coach button{margin-top:6px;min-height:44px}
+#study #feedback:empty{display:none}#study #feedback{font-size:13px;margin:0}
+#study #slider{padding:4px 11px}#study #fault{min-height:44px}
+@media(max-width:850px){body.study:not(.zoom) #stage{height:max(250px,calc(100dvh - var(--study,190px) - 8px))!important}}
+body.study.zoom #study{position:fixed;z-index:5;left:6px;right:6px;top:max(6px,env(safe-area-inset-top))}
+body.study.zoom #stage{inset:calc(var(--studyBar,110px) + 12px) 6px 6px;height:auto}

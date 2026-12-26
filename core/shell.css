@@ -132,7 +132,7 @@ body:not(.big) #quick .quickHide{display:none!important}
 .camRail :is(#scene,#studio) .camTools #full,#wide{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important}
 @media(max-width:350px){.viewBar button[data-view],.camRail :is(#scene,#studio) .camTools #full{width:38px!important;min-width:38px!important}}
 /* С подписями кнопки стоят отдельной строкой, чтобы не закрывать выноски */
-.quickRail:not(.quickOnly):has(#labels[aria-pressed=true]) :is(#scene,#studio)>.tools.tools:first-child{position:static!important;flex:none;justify-content:flex-end;margin-bottom:4px}
+.quickRail:not(.quickOnly,.fr):has(#labels[aria-pressed=true]) :is(#scene,#studio)>.tools.tools:first-child{position:static!important;flex:none;justify-content:flex-end;margin-bottom:4px}
 #wide{position:absolute;right:6px;top:6px;z-index:6;border-radius:var(--r-btn);color:var(--ink)}
 #left>.modeRail{flex:none;margin:6px 0;max-width:680px}
 body.wide{overflow:hidden}

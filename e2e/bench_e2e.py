@@ -80,14 +80,14 @@ def nested(page):
         lab.locator('.modelPicker summary').wait_for()
         page.wait_for_function("t=>document.querySelector('#nest iframe').contentDocument.querySelector('#device').textContent===t",arg=name)
         assert page.evaluate("document.querySelector('#nest iframe').contentDocument.documentElement.scrollWidth<=innerWidth"),name
-    address,before=page.url,page.inner_text('#actual')
+    address,before=page.url,page.text_content('#actual')
     for part,name in (('fr','Фильтр-редуктор'),('booster','Усилитель расхода'),('asd','Позиционер'),('sov','Соленоид 3/2 НЗ')):
         page.click(f'[data-part="{part}"]')
         ready(name)
         if part=='asd':
             assert lab.locator('#model').text_content()=='ASD-5000'
         if part=='fr':
-            assert lab.locator('#out').inner_text()=='4,5 бар'
+            assert lab.locator('#out').text_content()=='4,5 бар'
             assert lab.locator('#gl').is_visible() != FALLBACK
             clock=page.evaluate("document.querySelector('#clock').textContent")
             page.wait_for_timeout(500)
@@ -99,7 +99,7 @@ def nested(page):
         else:
             lab.locator('.back').click()
         page.wait_for_selector('#nest',state='detached')
-        assert page.url==address and page.inner_text('#actual')==before
+        assert page.url==address and page.text_content('#actual')==before
         page.wait_for_function('!history.state')
     page.click('[data-q="two"]')
     for node,name in (('booster','Усилитель расхода'),('act','Шаровой кран')):
@@ -113,8 +113,8 @@ def nested(page):
 def komoto(page, unit):
     tag={'komoto-lv':'lv','komoto-xzv':'xzv','esd-ball-rp':'esd'}[unit]
     assert page.is_disabled('#three') == FALLBACK
-    page.click('#hold')
-    before=page.inner_text('#actual')
+    page.click('#miniPause')
+    before=page.text_content('#actual')
     page.click('[data-q="two"]')
     if tag=='esd':
         assert page.is_visible('#scheme')
@@ -125,7 +125,7 @@ def komoto(page, unit):
         assert page.is_visible('#scheme') and page.is_visible({'lv':'#rod','xzv':'#disc'}[tag])
     if not FALLBACK:
         page.click('[data-q="solid"]')
-        assert page.is_visible('#gl') and before==page.inner_text('#actual')
+        assert page.is_visible('#gl') and before==page.text_content('#actual')
         for mode in ('cut','xray','explode','solid'):
             page.click(f'[data-q="{mode}"]')
         details(page,{'lv':'Шток с плунжером','xzv':'Диск с валом','esd':'Шар со штоком'}[tag])
@@ -133,7 +133,7 @@ def komoto(page, unit):
             for part in ('Муфта с прорезью','Индикатор БКВ','Позиционер'):
                 details(page,part)
         dismantle(page)
-    page.click('#hold')
+    page.click('#miniPause')
     if tag=='esd' and not FALLBACK:
         nested(page)
         for part in ('fr','booster','asd','sov','lsb'):
@@ -150,9 +150,6 @@ def komoto(page, unit):
             page.click('#capNext')
         page.click(QUIT)
         assert page.is_hidden('#cap')
-    page.click('#full')
-    assert page.is_visible('#minimal')
-    page.click('#full')
     page.click('[data-q="two"]')
     lesson(page,'practice')
     def send(v):
@@ -171,20 +168,20 @@ def komoto(page, unit):
         wait('3 / 4')
         page.click('#paz')
         wait('4 / 4')
-        assert 'ПАЗ сработала' in page.inner_text('#alarms')
+        assert 'ПАЗ сработала' in page.text_content('#alarms')
         page.select_option('#fault','camShift')
         page.wait_for_function("document.querySelector('#finfo').textContent.includes('Признаки')")
         page.select_option('#fault','ok')
         # Сброс ПАЗ снимает команду РСУ: кран закрыт до новой команды «Открыть».
         page.click('#paz')
         page.wait_for_function("document.querySelector('[data-set=\"0\"]').getAttribute('aria-pressed')==='true'&&document.querySelector('#requested').textContent==='Закрыть'")
-        assert page.text_content('#pstBtn')=='PST 15 %' and page.text_content('#pst')=='PST 15 %'
+        assert page.text_content('#pst')=='PST 15 %'
     elif tag=='xzv':
         send(1)
         wait('2 / 4')
         page.select_option('#fault','limit')
         wait('3 / 4')
-        assert page.inner_text('#actual')=='90,0' and page.inner_text('#opened').endswith('0')
+        assert page.text_content('#actual')=='90,0' and page.text_content('#opened').endswith('0')
         page.select_option('#fault','ok')
         send(0)
         wait('4 / 4')
@@ -196,10 +193,10 @@ def komoto(page, unit):
             wait(str(i+2)+' / 4')
         page.select_option('#fault','air')
     wait('пройдена')
-    page.click('#hold')
-    t=page.inner_text('#clock')
+    page.click('#miniPause')
+    t=page.text_content('#clock')
     page.wait_for_timeout(300)
-    assert t==page.inner_text('#clock')
+    assert t==page.text_content('#clock')
     with page.expect_download() as data:
         page.click('#csv')
     rows=data.value.path().read_text(encoding='utf-8-sig').splitlines()
@@ -207,6 +204,23 @@ def komoto(page, unit):
     page.click(QUIT)
     page.wait_for_selector('#lessonBar',state='hidden')
     assert page.is_hidden('#task')
+
+def beside(page,*work):
+    """Шаг урока на трёх телефонах: инструкция целиком и то, с чем работают, видны вместе и ничем не накрыты."""
+    was=page.viewport_size
+    for w,h in [(390,844),(390,780),(360,640)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        page.wait_for_timeout(250)
+        bad=page.evaluate("""work=>{
+          const box=e=>e.getBoundingClientRect(),coach=document.querySelector('.coach:not([hidden])'),sheet=document.querySelector('.fSheet'),bad=[];
+          const seen=(e,p)=>{const a=box(e),b=box(p),h=document.elementFromPoint(a.x+a.width/2,a.y+a.height/2);
+            return a.width>0&&a.top>=Math.max(0,b.top)-1&&a.left>=Math.max(0,b.left)-1&&a.bottom<=Math.min(innerHeight,b.bottom)+1&&a.right<=Math.min(innerWidth,b.right)+1&&!!h&&(e.contains(h)||h.contains(e)||getComputedStyle(e).pointerEvents==='none'&&p.contains(h))};
+          if(coach.scrollHeight>coach.clientHeight+1)bad.push('инструкция прокручивается');
+          for(const e of coach.querySelectorAll('p,button,select'))if(e.offsetWidth&&!seen(e,coach))bad.push('инструкция: '+e.textContent.slice(0,40));
+          for(const e of [...document.querySelectorAll('.courseHint'),...work.map(q=>document.querySelector(q))])if(!seen(e,sheet.contains(e)?sheet:e.closest('.fScene')||document.body))bad.push('не видно: '+(e.id||e.dataset.a||e.className));
+          return bad}""",list(work))
+        assert not bad,(w,h,page.inner_text('.coach'),bad)
+    page.set_viewport_size(was)
 
 def instrument(page,unit):
     page.wait_for_selector('#title')
@@ -225,15 +239,19 @@ def instrument(page,unit):
                 # Свои плоскости разреза у каждого прибора.
                 cuts=page.locator('#cuts button')
                 assert cuts.count()>=6,unit
+                page.evaluate("CIFrame.open('ctl')")
                 for i in range(cuts.count()):
                     cuts.nth(i).click()
                     assert cuts.nth(i).get_attribute('aria-pressed')=='true'
                     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(unit,'cuts')
-    page.click('#full')
+    # На весь экран открытый раздел с регулятором остаётся под рукой.
+    page.evaluate("CIFrame.open('ctl')")
+    page.click('.fFull')
     assert page.is_visible('#increase') and page.is_visible('#drive')
-    page.click('#full')
+    page.click('.fFull')
     page.click('[data-q="two"]')
     assert page.is_visible('#scheme') and page.is_visible('#diagram')
+    page.evaluate("CIFrame.open('ctl')")
     assert page.is_visible('#v0') == (unit!='3051L')
     assert page.is_visible('#b0') == (unit!='3051L')
     if unit!='3051L':
@@ -268,13 +286,18 @@ def instrument(page,unit):
     def task(n):
         page.wait_for_function("n=>document.querySelector('#task').innerText.includes(n)",arg=n,timeout=45000)
     share=lambda p: feed(page,100+.4*p if unit=='3051CD' else .03*p if unit=='3051L' else p)
+    live=['#drive','#scheme']   # на схеме ток подписан вверху
+    beside(page,*live)
     share(0)
     task('2 / 4')
+    beside(page,*live)
     share(50)
     task('3 / 4')
+    beside(page,'#fault',*live)
     page.select_option('#fault','hp')
     share(100)
     task('4 / 4')
+    beside(page,'#fault',*live)
     page.select_option('#fault','ok')
     task('пройдена')
     if unit!='3051L':
@@ -282,6 +305,7 @@ def instrument(page,unit):
         lesson(page,'zero')
         for step,button in [('1 / 5','#b1'),('2 / 5','#eq'),('3 / 5','#zero'),('4 / 5','#eq'),('5 / 5','#b1')]:
             task(step)
+            beside(page,button,'#scheme')
             page.click(button)
         task('Ноль подстроен')
     page.click(QUIT)
@@ -303,6 +327,8 @@ def manifolds(page,unit):
     # Выбор вентильного блока: штатный первый, у каждого исполнения свои вентили на схеме и в 3D.
     ids=page.evaluate("[...document.querySelectorAll('#mf option')].map(o=>o.value)")
     assert ids==(['','t3','g5'] if unit=='3051CD' else ['','t3']),ids
+    # Показ отказа включает 3D: возвращаемся к схеме.
+    page.click('[data-q="two"]')
     for id in ids[1:]:
         page.select_option('#mf',id)
         valves=['b0','b1','eq','v0','v1']+(['eq2','vm'] if id=='g5' else [])
@@ -311,6 +337,7 @@ def manifolds(page,unit):
                 before=page.locator('#'+v).get_attribute('aria-pressed')
                 page.locator(f'#scheme [data-valve="{v}"]').click()
                 assert page.locator('#'+v).get_attribute('aria-pressed')!=before,(unit,id,v)
+        page.evaluate("CIFrame.open('ctl')")
         assert page.is_visible('#gasRow')==(id=='g5')
         for w,h in [(360,780),(412,915),(430,932),(390,844)]:
             page.set_viewport_size(dict(width=w,height=h))
@@ -319,6 +346,7 @@ def manifolds(page,unit):
             for mode in ('solid','xray','explode','cut'):
                 page.click(f'[data-q="{mode}"]')
             cuts=page.locator('#cuts button')
+            page.evaluate("CIFrame.open('ctl')")
             for i in range(cuts.count()):
                 cuts.nth(i).click()
                 assert cuts.nth(i).get_attribute('aria-pressed')=='true'
@@ -403,7 +431,7 @@ def feed(page,v):
     page.evaluate("v=>{const d=document.querySelector('#drive');d.value=v;d.dispatchEvent(new Event('input'))}",v)
 
 def switchbox(page,item):
-    """БКВ: сигналы на ходе, блокировка крышки, поиск и ремонт каждой неисправности."""
+    """БКВ: сигналы на ходе, блокировка крышки, каждый отказ меняет сигнал, настройка кулачков и зазора его снимает."""
     unit=item['id']
     assert page.inner_text('#title')==item['title']
     assert page.is_disabled('#three')==FALLBACK
@@ -417,35 +445,36 @@ def switchbox(page,item):
     page.wait_for_function("document.querySelector('#state').textContent==='Сигнал: Открыто'")
     feed(page,0)
     page.wait_for_function("document.querySelector('#state').textContent==='Сигнал: Закрыто'")
+    if not FALLBACK:
+        page.click('[data-q="solid"]')
     page.click('#cover')
-    assert 'питании' in page.inner_text('#msg')
-    if not page.is_visible('#fault'):
-        keys=page.locator('#fault option').evaluate_all("x=>x.map(o=>o.value).filter(v=>v!='ok'&&v!='hidden')")
+    assert 'питании' in page.inner_text('#msg') and page.is_hidden('#tune')
+    keys=page.locator('#fault option').evaluate_all("x=>x.map(o=>o.value).filter(v=>v!='ok')")
+    # Поиска неисправности и кнопок ремонта на стенде нет.
+    assert page.locator('#practice,#task,#repairs,[data-fix]').count()==0
+    # Что видно снаружи на полном ходе: сигнал, индикатор и показания каналов.
+    look="(()=>{const s=structuredClone(__switchbox.state);return JSON.stringify([0,20,40,50,70,90].map(a=>{s.target=a;SwitchBox.step(s,4000);const o=SwitchBox.observe(s);return [o.state,o.disc,...o.ch.map(c=>c.fault||c.signal)]}))})()"
+    good_look=page.evaluate(look)
     assert len(keys)==6
     good={'camC':24,'camO':66,'gap':2} if unit=='lsb3060' else {'camC':5,'camO':85,'gap':2}
     for k in keys:
         page.click('#reset')
         page.select_option('#fault',k)
+        assert page.evaluate(look)!=good_look,(unit,k)
         page.click('#power')
         page.click('#cover')
+        assert page.is_visible('#tune')
         if k in ('camC','camO','gap'):
             page.evaluate("([k,v])=>{const d=document.getElementById(k);d.value=v;d.dispatchEvent(new Event('input'));d.dispatchEvent(new Event('change'))}",[k,good[k]])
         else:
-            page.click(f'[data-fix="{k}"]')
+            page.select_option('#fault','ok')
         assert page.input_value('#fault')=='ok',(unit,k)
+        # Со снятой крышкой питание не подать.
+        page.click('#power')
+        assert 'крышку' in page.inner_text('#msg')
         page.click('#cover')
         page.click('#power')
-    # Поиск: причина скрыта, итог появляется сразу после ремонта.
-    page.click('#practice')
-    assert page.is_visible('#task') and page.is_disabled('#fault') and page.input_value('#fault')=='hidden'
-    page.click('#power')
-    page.click('#cover')
-    for k in keys:
-        if page.locator(f'[data-fix="{k}"]').count():
-            page.click(f'[data-fix="{k}"]')
-        else:
-            page.evaluate("([k,v])=>{const d=document.getElementById(k);d.value=v;d.dispatchEvent(new Event('input'));d.dispatchEvent(new Event('change'))}",[k,good[k]])
-    assert page.inner_text('#task')=='Неисправность устранена'
+        assert page.evaluate(look)==good_look,(unit,k)
     widths(page,unit)
     print('✓ БКВ',unit,flush=True)
 
@@ -465,6 +494,15 @@ def gas(page,item):
         page.click('[data-channel="0"]')
         page.click('[data-channel="1"]')
         assert page.input_value('#drive')=='60'
+        # Отказ канала CO виден на EC-сенсоре, канала CH₄ — на IR-сенсоре.
+        for ch,name in (('0','IR'),('1','EC')):
+            page.click(f'[data-fault-of="{ch}"]')
+            page.select_option('#fault','sensor')
+            if not FALLBACK:
+                page.wait_for_function("n=>document.querySelector('.faultTag:not([hidden])')?.textContent.includes(n+'-сенсор')",arg=name)
+        if not FALLBACK:
+            page.click('[data-fault-of="0"]')
+            page.wait_for_function("document.querySelector('.faultTag:not([hidden])')?.textContent.includes('IR-сенсор')")
     page.click('#bookBtn')
     page.click('#practiceRow')
     feed(page,15)
@@ -488,9 +526,9 @@ def gas_panel(page,item):
         assert page.is_visible('#face')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(item['id'],w)
     # На весь экран лицевая панель тоже видна.
-    page.click('#full')
-    assert page.is_visible('#face') and page.is_visible('#quick .row')
-    page.click('#full')
+    page.click('.fFull')
+    assert page.is_visible('#face') and page.is_hidden('.fTabs')
+    page.click('.fFull')
     if item['id']!='dgs':
         # Ключ у зоны ✓ дольше 5 с открывает меню.
         page.wait_for_function("document.querySelector('#faceInk').ariaLabel.length>0")
@@ -506,19 +544,73 @@ def gas_panel(page,item):
         lamp_lessons(page)
         page.click('#bookBtn')
     page.click('[data-lesson="start"]')
-    assert page.is_hidden('#quick') and page.is_hidden('aside') and page.is_visible('#face')
+    assert page.is_hidden('.fRail') and page.is_visible('#face')
     for _ in range(80):
         if 'Урок пройден' in page.inner_text('#guideText'):
             break
         page.click('#guideNext')
         page.wait_for_timeout(700)
     assert 'Урок пройден' in page.inner_text('#guideText'),(item['id'],page.inner_text('#guideText'))
+    for job in dict(atom=['span'],advant=['both'],dgs=['mfull','pcspan'])[item['id']]:
+        long_lesson(page,item['id'],job)
     page.click('#guideStop')
     gas_ops(page,item)
 
+# Шаг урока на панели: инструкция, экран прибора и нужные клавиши видны вместе, без прокрутки и наложений. null — урок пройден.
+STEP=r"""()=>{
+ const q=s=>document.querySelector(s),on=e=>e&&e.offsetWidth>0,box=e=>e.getBoundingClientRect(),bad=[];
+ const scene=box(q('.fScene')),panel=q('#gasPanel'),guide=q('#guide'),text=q('#guideText').textContent;
+ if(text==='Урок пройден.')return null;
+ const name=e=>e.id||e.dataset.act||e.dataset.key||e.dataset.pc||e.dataset.set||e.dataset.fault||e.tagName;
+ const inside=(e,r)=>{const b=box(e);return b.top>=r.top-1&&b.bottom<=r.bottom+1&&b.left>=r.left-1&&b.right<=r.right+1};
+ const screen={top:0,left:0,right:innerWidth,bottom:innerHeight},tool=on(q('#face'))?q('#face'):q('#pc');
+ if(panel.scrollTop>0)bad.push('панель прокручена');
+ if(document.documentElement.scrollWidth>innerWidth)bad.push('прокрутка вбок');
+ if(!on(guide))bad.push('нет шага');if(!on(tool))bad.push('нет экрана прибора');
+ // Шаг, экран прибора и всё, что шаг просит нажать, — целиком в сцене.
+ const next=[...panel.querySelectorAll('.next')].filter(on),blocks=[guide,tool,q('#supply'),q('#faultRow')].filter(on);
+ for(const e of [...blocks,q('#guideText'),...next])if(!inside(e,scene))bad.push('не видно '+name(e));
+ if(guide.scrollHeight>guide.clientHeight+1)bad.push('шаг обрезан');
+ if(on(q('#face'))&&box(q('#face')).width<148)bad.push('экран мелкий');
+ if(q('#minimal').offsetWidth&&!inside(q('#minimal'),screen))bad.push('не видно ползунка');
+ for(let i=0;i<blocks.length;i++)for(let j=i+1;j<blocks.length;j++){const a=box(blocks[i]),b=box(blocks[j]);if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)bad.push(name(blocks[i])+' накрывает '+name(blocks[j]))}
+ // Ничего постороннего не лежит поверх текста шага, экрана и нужных клавиш.
+ for(const e of [q('#guideText'),tool,...next]){const b=box(e),t=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);if(t&&!e.contains(t)&&!t.contains(e))bad.push(name(e)+' закрыт: '+name(t))}
+ return {step:q('#guideCount').textContent,text,bad};
+}"""
+PHONES=[(390,844),(390,780),(360,640)]
+
+def step_seen(page,unit):
+    """Текущий шаг на трёх телефонах. False — урок пройден."""
+    for w,h in PHONES:
+        page.set_viewport_size(dict(width=w,height=h))
+        page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+        seen=page.evaluate(STEP)
+        if not seen:
+            break
+        assert not seen['bad'],(unit,w,h,seen)
+    page.set_viewport_size(dict(width=390,height=844))
+    return bool(seen)
+
+def long_lesson(page,unit,job):
+    """Длинный урок целиком кнопкой «Показать», каждый шаг проверен."""
+    page.click('#bookBtn')
+    page.click(f'[data-lesson="{job}"]')
+    steps=set()
+    for _ in range(120):
+        page.wait_for_function("!document.querySelector('#face .held')")
+        if not step_seen(page,unit):
+            break
+        steps.add(page.inner_text('#guideCount'))
+        # Между проверкой и нажатием шаг мог закончиться сам: «Следующий урок» не нажимаем.
+        page.evaluate("()=>{if(document.querySelector('#guideText').textContent!=='Урок пройден.')document.querySelector('#guideNext').click()}")
+        page.wait_for_timeout(250)
+    assert page.inner_text('#guideText')=='Урок пройден.',(unit,job,page.inner_text('#guideText'))
+    assert len(steps)>=6,(unit,job,steps)
+    print('✓ Шаг и экран прибора видны вместе:',unit,job,len(steps),flush=True)
+
 def lamp_lessons(page):
     """ДГС ЭРИС-210: проверка по лампе и нуль ключом руками, без «Показать»."""
-    fits="[...document.querySelectorAll('#guide,#face,#supply,#minimal')].filter(e=>e.offsetWidth).every(e=>e.getBoundingClientRect().bottom<=innerHeight)&&document.documentElement.scrollWidth<=innerWidth"
     page.click('#bookBtn')
     page.click('[data-lesson="quiz"]')
     page.locator('#guideAsk [data-answer="no"]').first.click()
@@ -528,15 +620,12 @@ def lamp_lessons(page):
     page.wait_for_function("document.querySelector('#guideText').textContent==='Урок пройден.'")
     page.click('#bookBtn')
     page.click('[data-lesson="gas"]')
-    page.wait_for_function('scrollY===0')
-    for w,h in [(360,780),(412,915),(430,932),(390,844)]:
-        page.set_viewport_size(dict(width=w,height=h))
-        assert page.evaluate(fits),('лампа',w)
+    assert page.is_visible('#minimal')
+    assert step_seen(page,'dgs')
     page.click('#bookBtn')
     page.click('[data-lesson="mzero"]')
     step=lambda n:page.wait_for_function("n=>document.querySelector('#guideCount').textContent.startsWith(n+' ')",arg=n)
-    page.wait_for_function('scrollY===0')
-    assert page.evaluate(fits)
+    assert step_seen(page,'dgs')
     page.click('[data-key="D"]',delay=2300)
     step(2)
     page.click('[data-act="png"]')
@@ -575,8 +664,7 @@ def gas_ops(page,item):
     page.locator('.own [data-lesson]').nth(1).click()
     page.wait_for_function("document.querySelector('#guideCount').textContent==='1 / 2'")
     assert page.is_hidden('#guidePrev') and page.is_visible('#guideAfter')
-    page.wait_for_function("scrollY===0")
-    assert page.evaluate("[...document.querySelectorAll('#guide,#face,#supply')].every(e=>e.getBoundingClientRect().bottom<=innerHeight)"),item['id']
+    assert step_seen(page,item['id'])
     page.click('#guideNext')
     page.wait_for_function("document.querySelector('#guideCount').textContent==='2 / 2'")
     page.click('#guidePrev')
@@ -662,6 +750,19 @@ def mechanism(page,item):
     page.click('#pause')
     page.select_option('#fault','fail')
     page.wait_for_function("document.querySelector('#faultMsg').textContent.length>0")
+    if not FALLBACK:
+        # Раздел сменили, пока холст скрыт схемой, а камера приближена к отказу: 3D возвращается, кадр не портится.
+        page.click('[data-q="solid"]')
+        page.wait_for_function("document.querySelector('#gl').ciHand.grown>1.15",timeout=60000)
+        page.click('[data-q="two"]')
+        page.wait_for_selector('#gl',state='hidden')
+        page.click('.fTabs [data-t="see"]')
+        page.click('.fTabs [data-t="view"]')
+        page.click('[data-q="solid"]')
+        page.wait_for_selector('#gl',state='visible')
+        page.wait_for_timeout(1200)
+        assert page.is_visible('#gl') and page.is_enabled('[data-q="solid"]'),unit
+        assert page.evaluate("Number.isFinite(document.querySelector('#gl').ciHand.grown)"),unit
     page.click('#reset')
     if unit=='sov' and not FALLBACK:
         sov_parts(page)
@@ -672,6 +773,13 @@ def mechanism(page,item):
 POS={'asd':('hart',4),'ts800':('inv',4),'samson':('inv',5),'maxonic':('inv',3)}
 POS_PANEL=set(POS)-{'asd'}
 
+def face_fits(page):
+    page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+    bad=page.evaluate("""()=>{const r=e=>document.querySelector(e).getBoundingClientRect(),s=r('.fScene'),c=r('#hmi .case'),f=r('.fFull'),j=r('#restart'),
+      over=a=>a.width&&Math.min(a.right,f.right)-Math.max(a.left,f.left)>1&&Math.min(a.bottom,f.bottom)-Math.max(a.top,f.top)>1;
+      return [c.top<s.top-1||c.bottom>s.bottom+1||c.left<s.left||c.right>s.right?'рисунок вышел из сцены':'',over(c)?'кнопка на рисунке':'',over(j)?'кнопка на заданиях':'',c.width<90?'рисунок мелкий':''].filter(Boolean)}""")
+    assert not bad,(page.viewport_size,bad)
+
 def positioner(page,unit):
     """Панель, учебник и журнал позиционера. Для Maxonic — урок целиком через кнопки."""
     job,keys=POS[unit]
@@ -681,25 +789,33 @@ def positioner(page,unit):
         assert page.is_hidden('#views') and page.is_hidden('#stage') and page.is_visible('#hmi')
     assert page.is_hidden('#tutor')
     assert page.locator('#tabs button').all_text_contents()[-4:]==['PG','Tissin','Samson','Maxonic'],page.locator('#tabs button').all_text_contents()
-    assert page.evaluate("document.querySelector('#meter').getBoundingClientRect().top>=document.querySelector('#minimal').getBoundingClientRect().bottom-1")
-    assert page.evaluate("document.querySelector('#minimal').getBoundingClientRect().top >= document.querySelector('#hmi .case').getBoundingClientRect().bottom")
+    # Рисунок целиком в сцене, рядом ход и давление; кнопка «На весь экран» не лежит ни на строке заданий, ни на рисунке.
+    page.evaluate("CIFrame.open('ctl')")
+    face_fits(page)
+    assert page.is_visible('#faceRead') and page.is_visible('#recBtn') and page.is_visible('#pause')
+    page.evaluate("CIFrame.open('see')")
+    assert page.is_visible('#meter') and page.is_visible('#crumb')
     assert page.locator('#presets').count()==0
     page.fill('#drive','12')
     assert page.input_value('#drive')=='12'
-    page.click('#full')
-    assert page.is_visible('#hmi .case') and page.is_visible('#increase') and page.is_visible('#meter')
+    page.click('.fFull')
+    assert page.is_visible('#hmi .case') and page.is_visible('#increase') and page.is_visible('#faceRead')
+    face_fits(page)
     page.fill('#drive','4')
     assert page.input_value('#drive')=='4'
     if unit!='asd':
         assert page.locator('.quickHide').count()==0
-    page.click('#full')
+    page.click('.fFull')
     lesson(page,job)
     assert page.is_hidden('aside') and page.is_visible('#safe')
     assert page.locator('#hmi [data-key]').count()==keys and page.is_visible('#tutor')
     assert page.locator('#tSteps li').count()>2 and page.inner_text('#tProg').startswith('0 /')
-    for w,h in [(360,780),(430,932),(390,844)]:
+    for w,h in [(320,568),(360,640),(360,780),(430,932),(844,390),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(unit,w)
+        # Шаг урока, рисунок с клавишами, ток и разрешение хода видны одновременно.
+        face_fits(page)
+        assert all(page.is_visible(x) for x in ('#tSteps .now','#drive','#safe')),(unit,w,h)
     if unit=='asd':
         assert page.is_visible('#lcd')
         page.click('[data-key="M"]')
@@ -713,7 +829,7 @@ def positioner(page,unit):
         page.click('#tConfirm')
         page.wait_for_selector('#tDone',state='visible')
         assert page.locator('#ops li:not(.empty)').count()==before+1
-        page.click('#journalDrawer summary')
+        page.evaluate("CIFrame.open('plot')")
         assert 'Инверсия Maxonic' in page.inner_text('#ops')
         lesson(page,'cal')
         page.click('#safe')
@@ -725,13 +841,13 @@ def positioner(page,unit):
         own_operation(page)
     if page.is_visible(QUIT):
         page.click(QUIT)
-    if not page.is_visible('#jKeys'):
-        page.click('#journalDrawer summary')
     page.click('#jKeys')
     assert page.evaluate("!document.getElementById('log').hidden") and page.is_hidden('#jOpsBox')
     page.click('#jOps')
     page.click('#jFull')
     assert page.evaluate("document.getElementById('journal').classList.contains('open')")
+    # Журнал закрывает весь экран и не просвечивает.
+    page.wait_for_function("(()=>{const j=document.getElementById('journal'),r=j.getBoundingClientRect();return r.top<=0&&r.left<=0&&r.bottom>=innerHeight&&getComputedStyle(j).backgroundColor!=='rgba(0, 0, 0, 0)'})()")
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.keyboard.press('Escape')
     assert not page.evaluate("document.getElementById('journal').classList.contains('open')")
@@ -742,7 +858,6 @@ MX=[('M',3300),('M',0),('U',0),('M',0),('U',0),('M',0),('M',3300)]
 def own_operation(page):
     """Своя операция: запись нажатий, название, пункт в списке заданий, прохождение, журнал, удаление."""
     page.click(QUIT)
-    page.click('#bookDrawer summary')
     page.click('#recBtn')
     assert page.get_attribute('#recBtn','aria-pressed')=='true' and page.is_visible('#recAbort')
     page.click('#safe')
@@ -791,11 +906,33 @@ def own_operation(page):
     page.click('#recDel');page.click('#recDel')
     assert page.locator('#mission optgroup').count()==0 and page.evaluate('document.documentElement.scrollWidth<=innerWidth')
 
+STUDY="""()=>{
+  // Шаг целиком и рабочий экран видны вместе, ничего не прокручено и не накрыто.
+  const box=e=>document.querySelector(e).getBoundingClientRect(),c=box('#coach,.coach'),s=box('#rig,#screen'),r=[];
+  if(c.top<0||c.bottom>innerHeight+1)r.push('шаг '+[c.top,c.bottom].map(Math.round));
+  if(s.top<c.bottom-1)r.push('экран под шагом');
+  if(document.querySelector('#rig')?s.bottom>innerHeight+1:innerHeight-s.top<200)r.push('экран '+[s.top,s.bottom].map(Math.round));
+  if(document.querySelector('#rig')&&s.height<240)r.push('прибор мелкий');
+  return r.length?innerWidth+'×'+innerHeight+' '+r.join('; '):''}"""
+PHONES=[(360,640),(390,780),(390,844)]
+def together(lab):
+    """Инструкция и экран видны вместе на телефонах. Во вложенной автономной странице размер окна не меняем."""
+    if not hasattr(lab,'set_viewport_size'):
+        return
+    for w,h in PHONES:
+        lab.set_viewport_size(dict(width=w,height=h))
+        lab.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+        bad=lab.evaluate(STUDY)
+        assert not bad,(bad,lab.locator('#coach').inner_text())
+
 def calibrator(lab):
     """SG-004A: первый урок по подсказкам на кнопках прибора, ток в цепи и обрыв."""
     lab.locator('#face').wait_for()
-    for _ in range(17):
+    for n in range(17):
+        if n%4==0:
+            together(lab)
         lab.locator('#pad .hint').click()
+    together(lab)
     assert lab.locator('#pad .hint').count()==0 and 'done' in lab.locator('#coach').get_attribute('class')
     assert lab.locator('#read').inner_text().startswith('12,00')
     lab.locator('#fault').click()
@@ -810,6 +947,14 @@ def handheld(lab,unit):
     """РЗУ-420 и SIC-H375: урок по подсказкам на панели, итог, обрыв, полный экран и практика."""
     lab.locator('#face').wait_for()
     lesson,start,end=(6,'12,00','0,00') if unit=='rzu420' else (9,'9,000','0,000')
+    if hasattr(lab,'set_viewport_size'):
+        lab.locator('#book').click()
+        ids=lab.locator('[data-i]').evaluate_all('x=>x.map(b=>b.dataset.i)')
+        lab.locator('#shut').click()
+        for i in ids:
+            lab.locator('#book').click()
+            lab.locator(f'[data-i="{i}"]').click()
+            together(lab)
     lab.locator('#book').click()
     lab.locator(f'[data-i="{lesson}"]').click()
     while lab.locator('#pad .hint').count():
@@ -864,35 +1009,46 @@ def widths(page,unit):
 
 def level(lab,item):
     """Уровнемер: модель следует за продуктом, отказ меняет ток. У ТЭКФЛЕКС работает меню."""
-    lab.locator('#vLevel',has_text='1,400').wait_for()
+    lab.locator('#vLevel',has_text='1,400').wait_for(state='attached')
     assert lab.locator('#title').inner_text()==item['title']
     assert lab.locator('#view canvas').count()==int(not FALLBACK)
-    lab.locator('#slider').fill('2')
-    lab.locator('#vLevel',has_text='2,000').wait_for()
-    lab.locator('#failure').select_option('probe')
+    openin(lab,'#slider').fill('2')
+    lab.locator('#vLevel',has_text='2,000').wait_for(state='attached')
+    openin(lab,'#failure').select_option('probe')
     tek=item['id']=='tekflex'
-    lab.locator('#vAmp',has_text='22,50' if tek else '21,75').wait_for()
-    lab.locator('#failure').select_option('ok')
+    lab.locator('#vAmp',has_text='22,50' if tek else '21,75').wait_for(state='attached')
+    # Показания читаются в своём разделе и в углу сцены.
+    openin(lab,'#vAmp')
+    assert lab.locator('#vAmp').is_visible()
+    lab.locator('.fRead b',has_text='22,50' if tek else '21,75').wait_for(state='attached')
+    openin(lab,'#failure').select_option('ok')
     if tek:
+        # Экран, клавиши и ползунок уровня стоят в одном разделе.
+        openin(lab,'[data-a="keyP"]')
+        assert lab.locator('#slider').is_visible() and lab.locator('#lcd').is_visible()
         for key,text in [('P',''),('M','Уровень'),('ENT','Индикация'),('M','Настройка'),('ENT','L ЧЭ'),('ESC','Настройка'),('ESC','Уровень')]:
             lab.locator(f'[data-a="key{key}"]').click()
             lab.locator('#lcd',has_text=text).wait_for()
     else:
         for key,note in [('chamber','UNZ 350'),('rope','Гибкий'),('coax','HTHP'),('rod','Жёсткий')]:
-            lab.locator(f'[data-a="mount:{key}"]').click()
+            openin(lab,f'[data-a="mount:{key}"]').click()
             lab.locator('#mountNote',has_text=note).wait_for()
             lab.locator(f'[data-a="mount:{key}"][aria-pressed="true"]').wait_for()
-    # Миниатюры и полный экран сцены.
+            assert lab.locator('#valves').is_visible()==(key=='chamber')
+        openin(lab,'#sThr').wait_for()
+    # Режимы просмотра и полный экран сцены.
     if not FALLBACK:
-        for key in ('cut','xray','explode','solid'):
-            lab.locator('#tools #'+key).click()
+        # Отказ мог оставить свой вид, повторное нажатие его выключит: начинаем с «3D».
+        for key in ('solid','cut','xray','explode','solid'):
+            openin(lab,'#tools #'+key).click()
             assert lab.locator('#tools [aria-pressed="true"]').evaluate_all('x=>x.map(b=>b.id)')==[key]
+        openin(lab,'#slider')
         before=lab.locator('#scene').evaluate('x=>x.offsetHeight')
-        lab.locator('#wide').click()
+        lab.locator('.fFull').click()
         assert lab.locator('#scene').evaluate('x=>x.offsetHeight')>before+60 and lab.locator('#slider').is_visible()
-        lab.locator('#wide').click()
-    lab.locator('#reset').click()
-    lab.locator('#vLevel',has_text='1,400').wait_for()
+        lab.locator('.fFull').click()
+    openin(lab,'#reset').click()
+    lab.locator('#vLevel',has_text='1,400').wait_for(state='attached')
 
 def loop_app(page):
     """Приложение петли: ток на клеммах мА и отказ подать питание в запитанную петлю."""
@@ -908,6 +1064,23 @@ def loop_app(page):
     page.wait_for_function("document.querySelector('#content').innerText.includes('уже')")
     tap('lwhart')
 
+def steps(page,unit):
+    """Урок уровнемера по шагам: на каждом видны инструкция и подсвеченный элемент, у ТЭКФЛЕКС — экран с клавишами."""
+    lcd=['#lcd']+[f'[data-a="key{k}"]' for k in ('ESC','P','M','ENT')]
+    while not page.locator('.coach.ok').count():
+        name=page.inner_text('.coach .coachHead b')
+        page.wait_for_timeout(200)
+        hint=page.evaluate("(e=>e?e.dataset.a||e.id:'')(document.querySelector('.courseHint'))")
+        # Шаг с ползунком или списком отказа делают на стенде, а не клавишами прибора. Эхограмма и «Показания» сами показывают нужное, угол сцены там не проверяем.
+        beside(page,*(lcd if unit=='tekflex' and (not hint or hint.startswith('key')) else [] if unit=='tekflex' or hint in ('echo','state') else ['.fRead b']))
+        page.evaluate("""async name=>{
+          for(const end=performance.now()+60000;performance.now()<end;await new Promise(r=>setTimeout(r,60))){
+            const c=document.querySelector('.coach');
+            if(c.querySelector('.coachHead b').innerText!==name)return;
+            (c.querySelector('[data-answer=yes]')||c.querySelector('.coachGo button'))?.click();
+          }
+          throw Error('шаг не пройден: '+name)}""",name)
+
 def course(page,unit=None):
     """Каждый урок проходится до конца кнопкой «Показать», «Дальше» и верными ответами."""
     page.click('#lessons')
@@ -916,14 +1089,26 @@ def course(page,unit=None):
     if unit:
         ids=[x for x in ids if x[0]==('t' if unit=='tekflex' else 'r')]
     assert len(ids)>=(4 if unit else 28)
-    for key in ids:
+    for n,key in enumerate(ids):
+        if not unit:
+            page.set_viewport_size(dict(zip(('width','height'),PHONES[n%3])))
         page.click('#lessons')
         page.click(f'[data-lesson="{key}"]')
+        if unit:
+            steps(page,unit)
         passed=page.evaluate("""async()=>{
+          let shown='';
           for(const end=performance.now()+90000;performance.now()<end;await new Promise(r=>setTimeout(r,60))){
             const c=document.querySelector('.coach');
             if(c.classList.contains('ok'))return true;
             if(document.documentElement.scrollWidth>innerWidth)return 'ширина: '+c.innerText;
+            // Trex: шаг, экран и подсвеченная кнопка видны вместе, без прокрутки страницы.
+            const t=document.querySelector('#trex #screen'),k=c.getBoundingClientRect(),h=document.querySelector('.courseHint')?.getBoundingClientRect();
+            if(t&&!document.body.matches('.fold,.big,.wide')){const q=t.getBoundingClientRect();
+              if(k.top<0||k.bottom>innerHeight||q.top<k.bottom-1||innerHeight-q.top<180)return 'не видно вместе: '+[k.top,k.bottom,q.top].map(Math.round)+' '+c.innerText;
+              // Кнопку проверяем, когда шаг только появился: после нажатия список экрана может уйти.
+              const step=c.querySelector('.coachHead')?.innerText;
+              if(h&&h.height&&step!==shown){shown=step;if(h.top<k.bottom-1||h.top>innerHeight-20)return 'кнопка вне экрана: '+c.innerText}}
             (c.querySelector('[data-answer=yes]')||c.querySelector('.coachGo button'))?.click();
           }
           return document.querySelector('.coach').innerText;
@@ -1401,22 +1586,24 @@ def names(page,url):
     pick(page,'Изменить название прибора')
     fill(page,'Позиционер печи')
     assert page.text_content('#model')=='PV-12 · Позиционер печи'
-    hold(page,'#chartDrawer summary')
+    page.evaluate("CIFrame.open('plot')")
+    hold(page,'.fSub [data-t=plot]')
     pick(page,'Изменить название')
     fill(page,'Тренд',True)
     page.goto('about:blank')
     page.goto(url+'units/lab/index.html#samson')
     page.wait_for_load_state('load')
     assert page.locator('#commandsBtn').count()==0
-    assert page.locator('summary',has_text='Тренд').count()==1
+    assert page.locator('.fSub button',has_text='Тренд').count()==1
     for w,h in [(360,780),(412,915),(430,932),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),('names',w)
-    hold(page,'#chartDrawer summary')
+    page.evaluate("CIFrame.open('plot')")
+    hold(page,'.fSub [data-t=plot]')
     pick(page,'Сбросить все подписи')
     page.click('.ciForm[open] .bad')
     page.wait_for_selector('.ciForm',state='detached')
-    assert page.locator('summary',has_text='Тренд').count()==0
+    assert page.locator('.fSub button',has_text='Тренд').count()==0
     page.goto(url+'index.html')
     page.click('[data-dir="all"]')
     hold(page,'a[data-id="ts800"]')
@@ -1548,6 +1735,10 @@ def viewer_tools(page,kind):
     # Камера на одном стенде каждого типа: свет, фиксация, «+», «Назад», «Общий вид».
     if FALLBACK or not os.getenv('E2E_CAMERA'):
         return
+    if page.query_selector('.fCam'):
+        page.evaluate("CIFrame.open('view')")
+        if page.get_attribute('.fCam','aria-pressed')=='false':
+            page.click('.fCam')
     rail=page.locator('[data-q="solid"]')
     was=page.get_attribute('.fRail [aria-pressed="true"]:not([data-q="labels"])','data-q') if rail.count() else None
     if rail.count():
@@ -1590,6 +1781,8 @@ def viewer_tools(page,kind):
     if was and was!='solid':
         page.click(f'[data-q="{was}"]')
     page.evaluate('MachineKit.viewer.clear()')
+    if page.query_selector('.fCam[aria-pressed="true"]'):
+        page.click('.fCam')
     print('✓ Камера',kind,flush=True)
 
 def run(browser, url):
@@ -1748,7 +1941,7 @@ def run(browser, url):
                 lab.locator('[data-k="CFA"]').click()
                 assert lab.locator('#title').inner_text()=='Rosemount 3051CFA'
         if item['id']=='esd-ball-rp':
-            lab.locator('[data-part="fr"]').click()
+            openin(lab,'[data-part="fr"]').click()
             inner=lab.frame_locator('#nest iframe')
             inner.locator('#device',has_text='Фильтр-редуктор').wait_for(state='attached')
             inner.locator('.modelPicker summary').click()

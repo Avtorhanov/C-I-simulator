@@ -26,7 +26,7 @@
 <header><a class="back" href="../../index.html">← Каталог</a><strong id="family"></strong><button id="info">О модели</button></header>
 <nav id="tabs"></nav>
 <div class="layout"><section id="scene">
-<div class="tools" id="views"><button data-v="diagram">Принцип</button><button data-v="solid">3D</button><button data-v="cut">Разрез</button><button data-v="hmi" hidden>Панель</button><button id="full" aria-label="На весь экран">⛶</button></div>
+<div class="tools" id="views"><button data-v="diagram">Принцип</button><button data-v="solid">3D</button><button data-v="cut">Разрез</button><button data-v="hmi" hidden>Панель</button></div>
 <div id="stage"><canvas id="gl" hidden></canvas><svg id="scheme" viewBox="0 0 440 380" role="img"></svg><div id="marks" hidden></div></div>
 <div id="hmi" hidden>
 <div class="line" id="jobs"><select id="mission" aria-label="Задание"><option value="free">Свободный режим</option><option value="cal">Автокалибровка</option><option value="hart">Адрес HART → 00</option><option value="test">Ступенчатый тест</option><option value="install">Проверка монтажа</option><option value="inv">Инверсия входа 20-4mA</option></select><button id="restart" aria-label="Начать задание заново">↻</button></div>
@@ -36,6 +36,7 @@
 <div class="fpKeys asdKeys"><button data-key="U" aria-label="Вверх"></button><button data-key="D" aria-label="Вниз"></button><button data-key="M" aria-label="Mo"></button><button data-key="E" aria-label="Ent"></button></div>
 </div></div>
 <div class="bar"><div id="held"></div></div>
+<div id="faceRead"><span>Ход <b id="faceStroke"></b></span><span>Давление <b id="faceAir"></b></span></div>
 </div>
 <div id="minimal"><button id="decrease" aria-label="Уменьшить">−</button><div class="slider"><div class="line"><small id="param"></small><output id="out"></output></div><input aria-label="Задание стенда" id="drive" type="range"></div><button id="increase" aria-label="Увеличить">+</button><button id="pause" aria-label="Пауза">Ⅱ</button></div>
 
@@ -92,13 +93,23 @@
 <script>
 {
  const $=id=>document.getElementById(id),t=id=>$(id).textContent.trim(),slow=document.createElement('div');
+ // Из двух манометров ASD-5000 (сверху OUT1, снизу SUP) отказ показывает нижний: без питания он на нуле.
+ const sup=()=>$('gl').ciInspector?.items().find(i=>i.name==='Манометры')?.objs[0].children.slice(-1);
  slow.className='line';slow.innerHTML='<span>Замедлить модель</span>';$('slow').before(slow);slow.append($('slow'));
  CIFrame({
   face:['#hmi'],
-  sections:{ctl:['#split','#typ','#extra','#other','#preflight'],see:['#feedback','#explainNow',$('actual').closest('.line'),'#meter'],set:[slow,'#complex','#reset'],
+  sections:{take:['#split'],ctl:['#typ','#extra','#other','#preflight','#book'],see:[$('actual').closest('.line'),$('fill').parentElement,'#feedback','#explainNow','#meter'],set:[slow,'#complex','#reset'],
    bad:[$('fault').closest('.line'),'#faultMsg'],plot:['.trend:not(#journal)','#journal']},
-  read:()=>[t('param'),t('pvmini'),t('phase')],
-  faults:{}
+  // id — вид стенда из core/lab/model.js: plug, disc, ball, fr, booster, sov; asd — позиционеры, у них свои показание и отказы.
+  read:()=>id==='asd'?[t('param'),t('out'),'Ход '+t('pvmini')+' · '+t('phase')]:[valve?t('param'):id==='sov'?'Давление на выходе A':'Давление OUT',t('pvmini'),t('phase')],
+  faults:k=>k!=='fail'?null:({
+   asd:{part:'Манометры',objs:sup(),text:panelOnly?'Нет воздуха питания: клапан уходит к 0 %':'Нет воздуха: SUP на нуле',mode:'solid',pad:5},
+   plug:{part:'Шток с плунжером',text:'Шток заело: ход не меняется',mode:'cut',pad:1.8},
+   disc:{part:'Диск с валом',text:'Диск заклинило: угол не меняется',mode:'cut',pad:1.4},
+   ball:{part:'Шар со штоком',text:'Шар заклинило: угол не меняется',mode:'cut',pad:1.8},
+   fr:{part:'Фильтр 5 мкм',text:'Фильтр забит: воздуха проходит мало',mode:'cut',pad:3},
+   booster:{part:'Кольцо с выхлопом',text:'Выхлоп EXH перекрыт',mode:'cut',pad:1.6},
+   sov:{part:'Катушка',text:'Обрыв обмотки: катушка не тянет',mode:'cut',pad:2.6}})[id]
  });
 }
 </script>

@@ -21,7 +21,7 @@ const drop=x=>{const f=t=>t*t*(3-2*t),u=(a,b)=>f(Math.max(0,Math.min(1,(x-a)/(b-
 const flat=c=>c==='top'||c==='plate',blocked=(s,i)=>s.block[i]||s.fault===['hp','lp'][i],back=s=>s.fault==='swap';
 let ink=null;
 const unit={
- frame:{top:214,bottom:-92,width:452,center:-46,az:.44,el:.24},
+ frame:{top:214,bottom:-92,width:490,center:-22,az:.44,el:.24},
  cuts:[
   {id:'main',name:'Отсечки',hint:'Вертикально через отсечные вентили',note:'block',az:.2,el:.12,zoom:2.05,dy:-48,px:46},
   {id:'top',name:'Весь путь',hint:'Сверху: труба, пластина, отборы, блок',note:'process',n:[0,1,0],at:[0,Y+.07,0],bare:true,az:0,el:1.28,zoom:1.12,dy:-56,px:0,pz:-58},

@@ -71,7 +71,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  shadow.m.transparent=true;shadow.m.depthWrite=false;
  let pausedBefore,k,U=null,cut=null,ticks=[],nodes={},parts=[],points,flex,water,arrows,pulses,last=null,mode='solid',explode=0;
  face.m.clippingPlanes=rimText.m.clippingPlanes=tagPlate.m.clippingPlanes=headPlanes;
- const spread=MachineKit.tween(),swing=MachineKit.glide(),pivot=MachineKit.tween();
+ const spread=MachineKit.tween(),swing=MachineKit.glide(),pivot=MachineKit.tween(),snug=MachineKit.tween();
  let az=.42,el=.17,ro=0,reach=1,zoom=1,dy=0,px=0,pz=0,seen=null,dirty=true,W,H,D,top,bottom,width,center;
  function part(name,geo,mat,x,y,z,offset=[0,0,0],shell=false,axis='y'){
   const obj=new T.Mesh(geo,mat);obj.name=name;obj.position.set(x,y,z);
@@ -582,7 +582,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   inspector.clear();if(k)hand.clear();
   root.traverse(o=>{if(!o.geometry)return;o.geometry.dispose();if(o.parent?.isGroup&&!parts.some(p=>p.obj===o))for(const m of [].concat(o.material)){if(m.map){m.map.dispose();m.dispose()}}});pulses?.mesh.dispose();for(const t of ticks)t.dispose?.();for(const n of Object.values(nodes))n.dispose();root.clear();
   k=key;U=unit||globalThis.RoseUnits?.[k]||null;cut=null;ticks=[];nodes={};parts=[];points=[];pulses=null;water=null;last=null;explode=0;spread.set(0);pivot.set(0);home=root;
-  ({top,bottom,width,center=0}=U?U.frame:{top:255,bottom:-120,width:465,center:-120});
+  ({top,bottom,width,center=0}=U?U.frame:{top:290,bottom:-120,width:465,center:-120});
   arrows=[];flex=[];lastBow=undefined;lastStamp='';
   head();lower();flex.forEach(f=>f(0));lastBow=0;
   cutFace=part('Сечение камер',new T.PlaneGeometry(192,96),cap.m,0,22,U?.5:2.3);
@@ -646,6 +646,8 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   if(sharp.step(led||!!moved||hand.moving||hand.held||spread.active,1.75))dirty=true;
   if(mode==='cell')spread.set(0);
   explode=spread.step(mode==='explode');if(spread.active)dirty=true;
+  // На узком экране прибор стоит во всю ширину, а у близких разрезов кадр с запасом под рукоятки.
+  const tight=snug.step(!!cut?.zoom);if(snug.active)dirty=true;
   const turned=cutYaw()*pivot.step(mode==='cut'&&!cut?.n);if(pivot.active||turned!==yaw)dirty=true;
   yaw=turned;
   if(mode==='cut'&&!cut?.n){const flat=explode<.001&&!taken('module');if(cutFace.visible!==flat){cutFace.visible=flat;dirty=true}}
@@ -704,7 +706,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   for(const t of ticks)t(s,r,dt||0,{live,mode,cut:cut?.id||null});
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
   if(w!==W||h!==H||D!==sharp.ratio){W=w;H=h;D=sharp.ratio;renderer.setPixelRatio(D);renderer.setSize(w,h,false)}
-  const close=mode==='cell',span=close?Math.max(108,161/(w/h)):Math.max(top-bottom+160*explode,(width+155*explode)/(w/h));
+  const close=mode==='cell',span=close?Math.max(108,161/(w/h)):Math.max(top-bottom+160*explode,(width*(.84+.16*tight)+155*explode)/(w/h));
   reach=.001*span*2.35;const tx=close?0:(center+px)*.001,ty=((close?22:(top+bottom)/2+16*explode)+dy)*.001,tz=pz*.001;
   camera.aspect=w/h;seen={...pose(),span};hand.aim(tx,ty,tz,reach/zoom);camera.updateProjectionMatrix();renderer.render(scene,camera);
   const lines=document.getElementById('leaders'),tags=document.getElementById('marks');

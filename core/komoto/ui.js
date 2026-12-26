@@ -142,13 +142,16 @@ function esdPanel(o){
   for(const b of $('parts').children)if(b.dataset.part!=null)pressed(b,b.dataset.part===s.part);
 }
 function faultInfo(){
-  let html='';
+  let html='',node='';
   if(s.kind==='esd' && s.fault!=='ok'){
     const f=B.FI[s.fault];
     html=`<div class="fi"><b>Признаки</b>${list(f.sym)}<b>Возможные причины</b>${list(f.cause)}<b>Что проверить</b>${list(f.chk)}<b>Устранение</b>${list(f.fix)}<small>Действия типовые. Конкретные операции — по РЭ и регламентам предприятия.</small></div>`;
-  }else if(s.kind==='esd' && s.part){
-    const p=B.PARTS[s.part];html=`<div class="fi"><b>${esc(p.t)}</b><p>${esc(p.plate)}</p><p>${esc(p.note)}</p></div>`;
   }
+  if(s.kind==='esd' && s.part){
+    const p=B.PARTS[s.part];node=`<div class="fi"><b>${esc(p.t)}</b><p>${esc(p.plate)}</p><p>${esc(p.note)}</p></div>`;
+  }
+  // Справка по узлу стоит в «Показаниях», на старых страницах — на месте разбора отказа.
+  if(!$('pinfo'))html=html||node;else if($('pinfo').dataset.v!==node){$('pinfo').dataset.v=node;$('pinfo').innerHTML=node}
   if($('finfo').dataset.v!==html){$('finfo').dataset.v=html;$('finfo').innerHTML=html}
 }
 function render(force=false){
@@ -255,7 +258,7 @@ function openStand(name){
   CINest.open(STAND[name],{cmd,bypass:s.sim.cfg.booster.bypass,view:!three?'diagram':mode==='cut'||mode==='xray'?mode:'solid'});
 }
 const nodeOf=part=>({asd:'pos',sov:s?.sovSide==='R'?'sovR':'sovP'})[part]||part;
-function pickPart(part){s.part=part;s.kin=false;if(seq)stopSeq();render(true);if(lab)lab.home()}
+function pickPart(part){s.part=part;s.kin=false;if(seq)stopSeq();render(true);if(lab)lab.home();if(typeof CIFrame!=='undefined')CIFrame.showFault()}
 for(const b of $('parts').children)if(b.dataset.part!=null){
   const full=!!STAND[nodeOf(b.dataset.part)]&&CINest.ready;
   b.classList.toggle('toStand',full);if(full)b.title='Открыть полный стенд';
@@ -278,8 +281,7 @@ function chainState(s){
  q:s.part==='fr'?r.frFlow:s.part==='sov'?(a?r.q1-r.ex1:r.q2-r.ex2):s.part==='asd'?r.qRelay:r.qB,
  target:r.sp,pass:sv.pass,qBy:r.qBy,supply:s.part==='sov'?(a?r.pPos:r.pMid):s.part==='fr'?8:s.part==='asd'?r.pSupPos:r.pSup}
 }
-$('chain').innerHTML='<button id="trip">ПАЗ</button><button id="pstBtn">PST 15 %</button><button id="side">ESV · ПАЗ</button><button id="openNode">К узлу ↗</button>';
-$('trip').onclick=()=>$('paz').click();$('pstBtn').onclick=()=>$('pst').click();
+$('chain').innerHTML='<button id="side">ESV · ПАЗ</button><button id="openNode">К узлу ↗</button>';
 $('side').onclick=()=>{s.sovSide=s.sovSide==='R'?'P':'R';render(true)};
 $('openNode').onclick=()=>openStand(nodeOf(s.part||'valve'));
 function chainSync(s,three){
@@ -288,7 +290,6 @@ function chainSync(s,three){
  $('side').hidden=s.part!=='sov';put('side',s.sovSide==='R'?'ESV · РСУ':'ESV · ПАЗ');
  $('openNode').hidden=['angle','lsb'].includes(s.part)||!CINest.ready;put('openNode',s.part?'Стенд ↗':'Кран ↗');
  if($('inChain').value!==s.part)$('inChain').value=s.part;
- put('trip',s.paz?'Снять ПАЗ':'ПАЗ');pressed($('trip'),s.paz);
  put('routeInfo',({fr:'ФР → тройник → SUP позиционера и усилителя. После ФР '+fmt(r.pSup,2)+' бар.',booster:'SIG '+fmt(r.pSig,2)+' → OUT '+fmt(r.pAct,2)+' бар · '+(r.qB>.02?'подача':r.qB<-.02?'выхлоп':'основные сёдла закрыты'),sov:(s.sovSide==='R'?'РСУ':'ПАЗ')+' · '+sv.u+' В · '+(sv.pass?'P → A':'A → R')+' · после клапана '+fmt(s.sovSide==='R'?r.pMid:r.pSig,2)+' бар',asd:fmt(r.i)+' мА → OUT '+fmt(r.pPos,2)+' бар · ход '+fmt(r.a*100)+' %',lsb:'ЗАКР / ОТКР / №3 · '+r.sensors.map(x=>fmt(x.i)).join(' / ')+' мА',angle:'Дополнительный стенд DN25. Связь с обвязкой не подтверждена.'})[s.part]||('ФР '+fmt(r.pSup)+' → ASD '+fmt(r.pPos)+' → РСУ '+fmt(r.pMid)+' → ПАЗ '+fmt(r.pSig)+' → привод '+fmt(r.pAct)+' бар'));
 }
 
@@ -306,7 +307,8 @@ const syncDock=sceneDock({
  pause:()=>$('hold').click()
 });
 $('demand').oninput=e=>set(+e.target.value);
-$('fault').onchange=e=>{if(s.kind==='esd')B.setFault(s,e.target.value);else s.fault=e.target.value;render()};
+// Отказ показываем на всей сборке: отдельный узел других деталей не содержит.
+$('fault').onchange=e=>{if(s.part&&e.target.value!=='ok')pickPart('');if(s.kind==='esd')B.setFault(s,e.target.value);else s.fault=e.target.value;render()};
 $('info').onclick=()=>$('help').showModal();
 $('hold').onclick=()=>{s.paused=!s.paused;prev=null;render()};
 $('slow').onclick=()=>{s.slow=!s.slow;render()};

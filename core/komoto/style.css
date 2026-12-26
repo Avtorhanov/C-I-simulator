@@ -40,7 +40,7 @@ aside,footer section,#studio{border-radius:19px;background:var(--panel);border:1
 .eyebrow{font:600 12px var(--f-mono);letter-spacing:.065em}
 h1{font-size:clamp(21px,2vw,26px);line-height:1.16;letter-spacing:-.7px;margin:6px 0 12px}
 .metric{align-items:baseline;color:var(--muted);font-size:20px;font-variant-numeric:tabular-nums}
-strong{font:500 60px/1.1 Georgia,serif;color:var(--ink);letter-spacing:-2px}
+strong{font:500 60px/1.1 Georgia,serif;color:var(--ink)}
 #percent{color:var(--fluid);font:600 22px var(--f-mono)}
 .track{margin:10px 0 8px;height:5px;border-radius:4px;background:var(--line)}
 #travel{height:100%;border-radius:inherit;background:var(--fluid)}
@@ -135,3 +135,20 @@ dialog ul{padding-left:18px;color:var(--muted)}
 #scheme .label path{stroke:var(--muted)}
 #scheme .label text{fill:var(--ink)}
 #scheme #ma{fill:#153455}
+
+/* Единый экран 31-XZV-700 (core/frame.css) */
+.fr #minimal.fDrive.binary{grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr) 44px;grid-template-rows:44px}
+.fr #minimal.binary button{grid-row:1;font:600 min(14px,3.8vw) var(--f-ui)}
+.fr #minimal.binary :is(#decrease,#increase){width:100%!important}
+.fr #minimal.binary #miniValue{grid-row:1;justify-content:center;font:700 17px/1 var(--f-ui)!important}
+.fr .fPane .esdcmd{gap:8px}
+.fr .fPane #parts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0;border:0;background:none;width:auto}
+.fr .fPane #parts button{min-height:44px;padding:4px 2px;font-size:13px;border:1px solid var(--line)!important;background:var(--chip)!important;color:var(--ink);white-space:nowrap}
+.fr .fPane #parts button[aria-pressed=true]{color:var(--fluid);border-color:var(--fluid)!important;background:color-mix(in srgb,var(--fluid) 12%,var(--panel))!important}
+.fr .fPane .metric{font-size:14px;align-items:baseline}
+.fr .fPane .metric :is(strong,#percent){font:700 22px/1.2 var(--f-ui);letter-spacing:0}
+.fr .fPane .track{height:6px}
+.fr .fPane #contacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:4px 8px;font:600 12.5px var(--f-ui);white-space:nowrap}
+.fr .fPane #limits{line-height:1.4}
+.fr .fPane .fi{margin:0}.fr .fPane .fi b:first-child{margin-top:0}
+.fr .fPane :is(#finfo,#pinfo):empty{display:none}

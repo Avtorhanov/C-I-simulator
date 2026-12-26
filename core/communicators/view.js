@@ -841,7 +841,7 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
         },
       },
     });
-  let rest = { x: 0, y: 0, z: 0, rad: 1 };
+  let rest = { x: 0, y: 0, z: 0, rad: 1, az: 0 };
   let down = 0;
   canvas.addEventListener('pointerdown', (e) => {
     if (e.isPrimary) down = 0;
@@ -913,6 +913,7 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     center.set(0, ctr, 0);
     rest = { x: 0, y: ctr, z: 0, rad: dist };
     orbit = { az: info.azimuth(states), el: 0.137, ro: 0, rad: dist };
+    rest.az = orbit.az;
     near = 0;
     turn();
     if (smooth) {
@@ -925,8 +926,8 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     cam.aspect = host.clientWidth / host.clientHeight;
     cam.updateProjectionMatrix();
     r.setSize(host.clientWidth, host.clientHeight, false);
-    // Ракурс, выбранный пользователем, при смене размера сцены остаётся.
-    hand.steps.length ? turn() : camera();
+    // Ракурс, выбранный пользователем, при смене размера сцены остаётся. Шаг записывается не сразу, поэтому сравниваем и сам ракурс.
+    hand.steps.length || Math.abs(orbit.rad / rest.rad - 1) > 0.02 || Math.abs(orbit.az - rest.az) > 0.02 ? turn() : camera();
   }
   new ResizeObserver(() => {
     resize();

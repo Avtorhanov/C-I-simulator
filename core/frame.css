@@ -121,6 +121,8 @@ body.fr{margin:0;padding:0;height:100dvh;max-width:none;overflow:hidden;backgrou
 .fr .fScene .fLevel{position:absolute;right:8px;bottom:10px;z-index:4;width:44px;height:44px;min-height:0;padding:0;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--panel) 82%,transparent);color:var(--ink);place-items:center}
 .fr.fZoomed .fScene .fLevel{display:grid}
 .fLevel svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+/* Плашка детали лежит внутри сцены и уходит вместе с кнопками; показание не закрывает приближенный прибор */
+.fr:is(.fClean,.fPinch) .partPick,.fr.fZoomed .fRead{display:none!important}
 /* «Выровнять» стоит на сцене, в строке камеры второй кнопки нет */
 .fr .fScene .viewBar [data-view=level]{display:none!important}
 /* Плашка детали не заходит под «Выровнять» */
@@ -132,6 +134,7 @@ body.fr{margin:0;padding:0;height:100dvh;max-width:none;overflow:hidden;backgrou
 .fBad{position:absolute;left:10px;right:10px;bottom:8px;z-index:4;width:fit-content;margin:auto;padding:6px 11px;border-radius:10px;background:#b3231bf2;color:#fff;font:650 12.5px/1.25 var(--f-ui);pointer-events:none}
 .fBad:empty{display:none!important}
 .fr.fFaceOn .fRead,.fr.fFlat .fRead,.fr.fFaceOn .fCam,.fr.fFlat .fCam{display:none!important}
+.fr.fFaceOn .fScene>.camTools.camTools.camTools,.fr.fFaceOn .fScene .fLevel{display:none!important}
 /* Полоса урока */
 .fr .fApp>.coach{position:relative;top:0;margin:0 8px 6px;max-height:34dvh;overflow:auto}
 /* Широкий экран и телефон боком: раздел стоит справа от прибора */
@@ -160,3 +163,7 @@ body.fr{margin:0;padding:0;height:100dvh;max-width:none;overflow:hidden;backgrou
 .fFold p{font-size:15px;line-height:1.5;margin:0 0 12px}
 /* Низкий экран: главные кнопки разборки не уходят под край */
 .fr .dmPanel .act:not(.more){position:sticky;bottom:0;z-index:1;background:var(--panel);padding:4px 0}
+
+/* Низкая сцена при длинной инструкции: показание встаёт между кнопками камеры */
+.fr .fScene{container:scene/size}
+@container scene (max-height:150px){.fr .fScene .fRead{top:8px;left:62px;right:112px}}

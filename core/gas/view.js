@@ -433,12 +433,20 @@ function gasView(canvas){
  const sharp=MachineKit.sharp(),hand=MachineKit.hand(canvas,{
   grab(){swing.stop()},
   // Сдвиг цели — мм в осях прибора от середины кадра fit.
-  rig:{camera,unit:.001,root:()=>models[current]?.body,base:()=>reach,home:reset,
+  rig:{camera,unit:.001,free(){if(start){({az,el,ro}=start);zoom=start.zoom*reach;ox=start.x-fit.cx;oy=start.y-fit.cy;oz=start.z-fit.cz}},root:()=>models[current]?.body,base:()=>reach,home:reset,
    get:()=>({az,el,ro,zoom,x:ox,y:oy,z:oz}),set(p){({az,el,ro,zoom,x:ox,y:oy,z:oz}=p);dirty=true}}
  });
+ // Деталь показывают сразу после смены режима: кадр считаем по конечному ракурсу, летим из текущего.
+ let again=()=>{},start=null;const near=hand.focus;
+ hand.focus=(objs,pad)=>{
+  if(!swing.active&&!aim.active&&!spread.active)return near(objs,pad);
+  const from={az,el,ro,zoom:zoom/reach,x:fit.cx+ox,y:fit.cy+oy,z:fit.cz+oz};
+  spread.set(+(mode==='explode'));reset();again();start=from;near(objs,pad);start=null;again();
+ };
  new ResizeObserver(()=>dirty=true).observe(canvas);
  MachineKit.guard(canvas,{renderer,scene,light:'night',redraw(){dirty=true}});
  function draw(s,r,m,labels,dt,key){
+  again=()=>draw(s,r,m,labels,0,key);
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||MachineKit.inspecting)return;
   models[s.id]??=build(s.id);
   if(current!==s.id){if(current)hand.clear();current=s.id;inspector.clear();mode=m;spread.set(+(m==='explode'));reset()}

@@ -128,8 +128,7 @@ function gasPanel({get,update,show,restart}){
   $('steps').replaceChildren(...(L?.steps||[]).map((x,i)=>Object.assign(document.createElement('li'),{textContent:x.t,className:i<s.lesson.i?'done':i===s.lesson.i?'now':''})));
  }
  function start(id){
-  stopDemo();pcOpen=false;book.dlg.close();const s=get();GasLessons.begin(s,id);restart();show();update(0);
-  scrollTo({top:0,behavior:'smooth'});
+  stopDemo();pcOpen=false;book.dlg.close();const s=get();GasLessons.begin(s,id);feeding=null;restart();show();update(0);
  }
  $('guideNext').onclick=()=>{
   const s=get(),list=GasLessons.of(s.id);
@@ -144,7 +143,7 @@ function gasPanel({get,update,show,restart}){
  $('guidePrev').onclick=()=>{GasLessons.mark(get(),-1);update(0)};
  $('guideStop').onclick=()=>{stopDemo();const s=get();if(s.lesson){
   // Отказ, заданный уроком, в свободный режим не переносится.
-  s.lesson=null;steps='';for(const c of s.channels)Gas.fault(c,'ok');GasLessons.step(s);restart();update(0)}};
+  s.lesson=null;steps='';for(const c of s.channels)Gas.fault(c,'ok');GasLessons.step(s);restart();update(0);CIFrame.open('view')}};
  const hint=s=>{const a=s.lesson;if(!a||a.done||s.h.key)return null;const L=GasLessons.of(s.id).find(l=>l.id===a.id);return L.steps[a.i]?GasLessons.next(s,L.steps[a.i]):null};
  // ---------- Сигналы ДГС ЭРИС-210: кольцо и «Статус» значком, в шагах урока и в таблице
  const NS='http://www.w3.org/2000/svg';
@@ -175,11 +174,13 @@ function gasPanel({get,update,show,restart}){
   const b=document.createElement('button');b.textContent=name;b.dataset.fault=k;b.onclick=()=>{Gas.fault(get().channels[0],k);update(0)};$('faultRow').append(b);
  }
  // Подробности шага перестраиваются только при смене шага.
- let drawn='';
+ let drawn='',feeding=null;
  function drawStep(s,L){
   const st=L&&!s.lesson.done?L.steps[s.lesson.i]:null,key=L?[s.id,L.id,s.lesson.i,s.lesson.done].join():'';
   if(st?.seq){const n=s.h.svc?5:GasLessons.seqDone(s);[...$('guideSeq').children].forEach((e,i)=>e.classList.toggle('ok',i<n))}
   if(drawn===key)return;drawn=key;
+  // Место отдано прибору; «Управление» с ползунком открыто, пока шаг просит менять концентрацию.
+  if(L){const need=!!st&&'input' in st;if(feeding!==need){feeding=need;CIFrame.open(need?'ctl':'')}}
   $('guideWhy').textContent=st?.u||'';
   $('guideSeq').hidden=!st?.seq;$('guideSeq').replaceChildren(...(st?.seq?[...GasLessons.SEQ]:[]).map(k=>Object.assign(document.createElement('span'),{textContent:ZONE[k]})));
   if(st?.seq){const n=GasLessons.seqDone(s);[...$('guideSeq').children].forEach((e,i)=>e.classList.toggle('ok',i<n))}
@@ -233,9 +234,9 @@ function gasPanel({get,update,show,restart}){
   const st=L&&!s.lesson.done?L.steps[s.lesson.i]:null,done=!!s.lesson?.done,has=f=>!!L&&L.steps.some(f);
   $('guide').hidden=!L;$('guide').classList.toggle('ok',done);
   // Урок: на экране прибор, шаг и только нужные ему органы стенда.
-  CIBook.flag('lesson',!!L);CIBook.flag('needInput',!!L&&(L.own||has(x=>'input' in x)));
+  CIBook.flag('lesson',!!L);
   $('faultRow').hidden=!has(x=>'fault' in x);
-  $('supply').hidden=!!L&&!L.own&&L.steps.every(x=>x.pose||'fault' in x||'input' in x);
+  $('supply').hidden=!!L&&!L.own&&('input' in (st||{})||L.steps.every(x=>x.pose||'fault' in x||'input' in x));
   $('relays').hidden=!!L&&L.id!=='relay';
   for(const b of $('faultRow').children){mark(b,s.channels[0].fault===b.dataset.fault);b.classList.toggle('next',a?.fault===b.dataset.fault)}
   if(L){
@@ -253,7 +254,7 @@ function gasPanel({get,update,show,restart}){
   drawStep(s,L);paint();
   const o=r.results[s.chosen],c=s.channels[s.chosen],mA=num(o.current)+' мА',sig=s.led&&!st?.ask?GasSignals.of(s):null;
   $('now').hidden=!!st?.ask||pcOpen;
-  put($('now'),sig?'Сейчас: '+sig.name.toLowerCase()+' · '+mA:L?'Выход '+mA:'Нажмите и держите ✓ ▼ ▲ — это магнитный ключ');
+  put($('now'),sig?'Сейчас: '+sig.name.toLowerCase()+' · '+mA:L?'Выход '+mA:'Нажатие на ✓ ▼ ▲ — магнитный ключ');
   $('now').title=sig?.see||'';
   for(const b of keys){
    b.classList.toggle('next',!!a&&a.k===b.dataset.key&&!demo);

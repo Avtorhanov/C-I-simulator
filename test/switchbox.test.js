@@ -20,15 +20,18 @@ test('Ход 90° занимает 3 с, результат не зависит 
   assert(Math.abs(a.angle - 45) < 0.1); assert.deepEqual(a, b);
   a.paused = true; const t = a.time; B.step(a, 500); assert.equal(a.time, t);
 });
-test('Каждый отказ виден снаружи и устраняется ремонтом', () => {
+test('Каждый отказ виден снаружи, «исправно» и настройка возвращают блок', () => {
   for (const id of ['by2m11', 'lsb3060']) for (const key of Object.keys(B.FAULTS[id])) {
     const seen = s => [0, 20, 40, 50, 70, 90].map(a => { const o = go(s, a); return [o.state, o.disc, ...o.ch.map(c => c.fault || c.signal)].join(); }).join('|');
     const s = B.init(id), good = seen(s);
     go(s, 0); B.fault(s, key); assert(!B.healthy(s), id + key); assert.notEqual(seen(s), good, id + ' ' + key);
-    if (key !== 'coupling') assert(B.repair(s, 'wire')); // крышка закрыта
-    assert.equal(B.power(s, false), ''); assert.equal(B.cover(s, true), '');
-    if (key.startsWith('cam')) B.tune(s, key, B.SET[id][key]); else if (key === 'gap') B.tune(s, 'gap', 2); else assert.equal(B.repair(s, key), '');
-    assert(B.healthy(s), id + key); B.cover(s, false); B.power(s, true); assert.equal(seen(s), good, id + ' ' + key);
+    if (key.startsWith('cam') || key === 'gap') {
+      const right = key === 'gap' ? B.GAP : B.SET[id][key];
+      assert(B.tune(s, key, right)); assert(!B.healthy(s)); // крышка закрыта
+      assert.equal(B.power(s, false), ''); assert.equal(B.cover(s, true), '');
+      assert.equal(B.tune(s, key, right), ''); assert(B.healthy(s), id + key); B.cover(s, false); B.power(s, true);
+    } else B.fault(s, 'ok');
+    assert(B.healthy(s), id + key); assert.equal(seen(s), good, id + ' ' + key);
   }
 });
 test('Токи отказов: обрыв 0, замыкание 8,2 мА', () => {
@@ -39,7 +42,6 @@ test('Токи отказов: обрыв 0, замыкание 8,2 мА', () =>
 test('Блокировка: питание и крышка', () => {
   const s = B.init('by2m11');
   assert(B.cover(s, true)); assert(!s.open); B.power(s, false); B.cover(s, true); assert(B.power(s, true)); assert(!s.power);
-  assert(B.repair(s, 'wire').includes('исправно'));
 });
 test('LSB-3060 · металл против датчика ровно тогда, когда флажок рядом', () => {
   const s = B.init('lsb3060'), { base, lobe } = B.CAM.lsb3060;

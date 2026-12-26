@@ -292,7 +292,7 @@ $('home').onclick=()=>view?.reset();
 $('plus').onclick=()=>view.scale(1.23);$('minus').onclick=()=>view.scale(1/1.23);
 const syncDock=sceneDock({
  scene:$('scene'),
- read:()=>({value:($('driveName').textContent.split(' ')[0]+' '+$('out').textContent)+'\n'+$('mini').textContent,paused:s.paused,low:s.input<=+$('drive').min,high:s.input>=+$('drive').max}),
+ read:()=>({value:((s.k==='CD'?'HP':$('driveName').textContent.split(' ')[0])+' '+$('out').textContent)+'\n'+$('mini').textContent,paused:s.paused,low:s.input<=+$('drive').min,high:s.input>=+$('drive').max}),
  // Ползунок идёт мелким шагом, кнопки — заметным.
  adjust(d){const input=$('drive'),step=s.k==='L'?.05:s.k==='CD'?.5:1;input.value=+(Math.round(s.input/step+d)*step).toFixed(2);input.oninput({target:input});update(0)},
  pause(){s.paused=!s.paused;update(0)}
