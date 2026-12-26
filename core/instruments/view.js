@@ -38,13 +38,13 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  grey=M.satin({color:0x84898d,metalness:.35,roughness:.74,cap:castCut}),
  black=M.rubber(),dark=M.steelDark({roughness:.72,cap:castCut}),brass=M.brass(),shine=M.steel({color:[.8,.81,.82],metalness:.8,roughness:.27,finish:null,cap:steelCut}),
  zinc=M.brass({color:[.72,.6,.34],roughness:.34}),
- paint=M.paint({color:BLUE,roughness:.5,clearcoat:.3,clearcoatRoughness:.35,cap:alCut}),navy=M.paint({color:BLUE,roughness:.45,clearcoat:.3}),
+ navy=M.paint({color:BLUE,roughness:.45,clearcoat:.3}),
  ringBlue=M.plastic({color:0x0a35c8,roughness:.4}),ringGreen=M.plastic({color:0x2ea55a,roughness:.42}),ringRed=M.plastic({color:0xb81f24,roughness:.4}),
- green=M.satin({color:0x14615c}),gold=M.paint({color:0xf0a13a}),cool=M.paint({color:0x2f86e0}),
+ gold=M.paint({color:0xf0a13a}),cool=M.paint({color:0x2f86e0}),
  glass=M.glass({transmission:0,opacity:.10,depthWrite:false}),ghost=new T.MeshStandardMaterial({color:0x70b6d2,transparent:true,opacity:.135,depthWrite:false,roughness:.35});
  const faultMat=new T.MeshBasicMaterial({color:0xff4732});
  const fixed=m=>{const x=m.clone();x.clippingPlanes=null;x.side=T.FrontSide;return x};
- const hot=fixed(gold),cold=fixed(cool),board=fixed(green),copper=fixed(brass),hotW=fixed(gold),coldW=fixed(cool),core=fixed(metal);
+ const hot=fixed(gold),cold=fixed(cool),copper=fixed(brass),hotW=fixed(gold),coldW=fixed(cool),core=fixed(metal);
  const tracer=new T.MeshBasicMaterial({color:0x49eccc});
  const liquid=new T.MeshStandardMaterial({color:0x0dcdb4,transparent:true,opacity:.55});
  const root=new T.Group();root.scale.setScalar(.001);scene.add(root);
@@ -502,7 +502,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  // ---------- Набор для узлов core/instruments/units/*.js. Описание: docs/pribory-uzel.md
  const opened=(s,type,i)=>type==='equal'?s.eq:type==='equal0'?s.e[0]:type==='equal1'?s.e[1]:type==='mid'?s.mv:type==='vent'?s.vent[i]:!s.block[i];
  function body(key,set){
-  const [n,len,blob]=RoseBodies[set||k][key],raw=Uint8Array.from(atob(blob),v=>v.charCodeAt(0)).buffer;
+  const [n,,blob]=RoseBodies[set||k][key],raw=Uint8Array.from(atob(blob),v=>v.charCodeAt(0)).buffer;
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(Float32Array.from(new Int16Array(raw,0,n*3),v=>v/50),3));
   g.setIndex(new T.BufferAttribute(new Uint16Array(raw.slice(n*6)),1));g.computeVertexNormals();return g;
  }
@@ -776,5 +776,5 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  MachineKit.twice(canvas,e=>{const id=valveAt(e);if(id){inspector.clear();onValve(id)}});
  new ResizeObserver(()=>dirty=true).observe(canvas);
  MachineKit.guard(canvas,{renderer,scene,light:'night',redraw(){dirty=true;last=lastStamp=null}});
- return {build,draw,reset,inspector,valveAt,setMode,setCut,cuts:()=>U?.cuts||[],cut:()=>cut?.id,scale,pose(a,e,z=1,y=0,x){swing.stop();hand.stop();az=a;el=e;zoom=z;dy=y;ro=px=pz=0;if(x!==undefined){explode=x;spread.set(x)}dirty=true},stats:()=>[parts.length,renderer.info.render.triangles]};
+ return {build,draw,reset,inspector,valveAt,setMode,setCut,cuts:()=>U?.cuts||[],cut:()=>cut?.id,scale,pose(a,e,z=1,y=0,x){swing.stop();hand.stop();az=a;el=e;zoom=z;dy=y;ro=px=pz=0;if(x!==undefined){explode=x;spread.set(x)}dirty=true}};
 }

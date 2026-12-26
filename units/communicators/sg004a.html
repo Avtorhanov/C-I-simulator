@@ -75,7 +75,7 @@ function limits(){
  return scale[s.OUT]
 }
 function def(m){return ({mA:4,XMT:4,V:0,RES:100,PWM:50,Count:10})[m]||0}
-function change(m){s.OUT=m;s.value=def(m);s.power=false;s.pos=0;s.altOut=false;s.mode='manual';s.running=false;s.phase=0;s.freq=100;s.edFreq=false;s.sent=0;s.period=100;s.one=false;s.flashOpen=false}
+function change(m){s.OUT=m;s.value=def(m);s.power=false;s.pos=0;s.altOut=false;s.mode='manual';s.running=false;s.phase=0;s.freq=100;s.edFreq=false;s.sent=0;s.period=100;s.one=false}
 function pick(d,m){s[d]=m;if(d==='OUT')change(m);else{s.altIn=false;s.count=0;s.elapsed=0}}
 function makeSteps(){
  let a=[],add=(k,t,u)=>a.push({k,t,u})

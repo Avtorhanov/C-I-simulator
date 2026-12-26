@@ -54,7 +54,7 @@ const LevelParts = (() => {
     const tek = kind === 'tekflex';
     if (!tek && typeof Level5300 !== 'undefined') return Level5300.build;
     return (c) => {
-      const { T, M, G, mm, add, disc, box, lathe, bolts, mount, kit, textPlate, group } = c;
+      const { T, M, G, mm, add, disc, box, lathe, bolts, mount, kit, textPlate } = c;
       const steel = M.stainless(),
         dark = M.steelDark(),
         black = M.rubber(),

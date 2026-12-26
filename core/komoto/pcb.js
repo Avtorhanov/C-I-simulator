@@ -12,7 +12,7 @@
  * Маркировка на деталях типовая (назначение узла), без торговых марок.
  */
 (()=>{
- const T=THREE,{GEO:G}=MachineKit,pi=Math.PI;
+ const T=THREE,pi=Math.PI;
  const DURATION=1.1,smooth=u=>u*u*u*(u*(6*u-15)+10);
  // Собственные часы: разнос идёт одинаково на паузе, на замедлении ×0,25 и при любом шаге модели.
  function clock(){let old=0;return ()=>{const now=performance.now(),dt=old?Math.min(.1,(now-old)/1000):0;old=now;return dt}}

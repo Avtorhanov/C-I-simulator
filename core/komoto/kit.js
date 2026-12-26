@@ -174,8 +174,6 @@ class RoundedBoxGeometry extends BoxGeometry {
 }
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
-const lerp = (a, b, t) => a + (b - a) * t
-const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t) }
 function rng(seed = 1) { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } }
 /** blackbody colour (approximate, linear rgb) for a temperature in kelvin */
 function canvasTex(size, draw, { repeat = [1, 1], color = false } = {}) {

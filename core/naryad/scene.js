@@ -73,10 +73,10 @@ function create(canvas,{onPick,onReady}={}){
  function piece(g,{axis=Y,h=0,n=0,lift=10,rest,turn=ONE,via=[]}){
   const home=g.position.clone(),q0=g.quaternion.clone(),end=V(...rest),out=home.clone().addScaledVector(axis,h);
   const curve=new T.CatmullRomCurve3([out,out.clone().addScaledVector(axis,lift*.55),out.clone().addScaledVector(axis,lift),...via.map(v=>V(...v)),end.clone().add(V(0,14,0)),end],false,'centripetal');
-  const p=V(),q=new T.Quaternion(),q1=turn.clone().multiply(q0);let base=null;
+  const p=V(),q=new T.Quaternion(),q1=turn.clone().multiply(q0);
   return {g,home,q0,end,k:0,
-   // base — смещение дома, если деталь сидит на другой, уже отведённой.
-   set(k,at=null){this.k=k;base=at;
+   // at — смещение дома, если деталь сидит на другой, уже отведённой.
+   set(k,at=null){this.k=k;
     if(k<=1){p.copy(home).addScaledVector(axis,h*k);q.copy(q0).premultiply(TURN(axis,2*PI*n*k));if(at){p.sub(at.c).applyQuaternion(at.q).add(at.c).add(at.d);q.premultiply(at.q)}}
     else{const u=k-1;curve.getPointAt(clamp(u),p);const s=soft((u-.22)/.62);q.copy(q0).slerp(q1,s);
      if(at){const w=1-soft(u/.55),d=V().copy(p).sub(at.c).applyQuaternion(at.q).add(at.c).add(at.d);p.lerp(d,w);q.slerp(at.q.clone().multiply(q0),w)}}
@@ -426,7 +426,7 @@ function create(canvas,{onPick,onReady}={}){
    flight={t:0,len:1.35,wait,done,out:false,spot};
   }else{
    for(const s of slacks)s.want=0;lines.forEach(l=>{const p=l.g.position.clone(),d=Y.clone().applyQuaternion(l.g.quaternion);l.path=new T.CatmullRomCurve3([p,p.clone().addScaledVector(d,34),p.clone().addScaledVector(d,150).add(V(0,-190,40))],false,'centripetal');l.q0=l.g.quaternion.clone();l.q1=l.q0});
-   flight={t:0,len:.7,wait,done,out:true};if(!busy.length||true)frame();
+   flight={t:0,len:.7,wait,done,out:true};frame();
   }
   if(calm.matches){flight.t=flight.len;for(const s of slacks){s.loose=s.want;s.move(s.loose)}}
   return wait;

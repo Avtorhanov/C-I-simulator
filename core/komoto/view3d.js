@@ -48,7 +48,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     polish=M.chrome({roughness:.12}), black=M.satin({color:[.035,.04,.045],roughness:.62}),
     red=M.paint({color:0xd21f1b}), green=M.paint({color:0x1fae4b}), dim=M.plastic({color:0x2a3138}),
     graphite=M.satin({color:[.09,.09,.095],roughness:.9}), sinter=M.ceramic({color:[.62,.55,.43],roughness:.95}),
-    ptfe=M.plastic({color:0xe9e6dc,roughness:.5}), glass=M.glass({opacity:.35}), copper=M.copper(),
+    ptfe=M.plastic({color:0xe9e6dc,roughness:.5}), copper=M.copper(),
     yellow=M.paint({color:0xf0b400}), lens=new T.MeshPhysicalMaterial({color:0xf4fbff,transparent:true,opacity:.28,roughness:.05,depthWrite:false});
   lens.clippingPlanes=metal.clippingPlanes;lens.clipIntersection=true;
   const inner=new Map();
@@ -291,7 +291,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
   function buildLegacy(rot,only=false){
     const root=group(scene);root.scale.setScalar(.001);
     const base=group(root),drive=group(root),head=group(root),detail=group(root);
-    const cover=group(head), extern=group(detail), L=rot?465:314, R=rot?150:41;
+    const cover=group(head), extern=group(detail);
     const flange=rot?77:153,F=rot?215:89,spools=[],valve=[];
     for(const sign of [-1,1]){
       const spool=group(base);spool.userData.pull=sign;
@@ -345,7 +345,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
       const unit=kip.unit=group(extern),shelf=kip.shelf=group(extern),cable=kip.cable=group(extern),gland=kip.gland=group(extern);
       tag(unit,'Позиционер с фильтром',cable,'Кабель 4–20 мА',gland,'Гайка кабельного ввода',shelf,'Полка с коробкой');
       // Прибор тот же, что на стенде и на комплексе: unitPositioner. Кронштейн держат два болта сбоку в стойку бугеля.
-      const pos=kip.pos=unitPositioner(group(unit,95,260,62));
+      kip.pos=unitPositioner(group(unit,95,260,62));
       block(unit,cast,225,6,128,136,319,104,2);block(unit,metal,16,124,48,96,258,46);
       kip.bolts=[215,300].map(y=>mesh(extern,fuse(new T.CylinderGeometry(8,8,8,6),new T.CylinderGeometry(4.6,4.6,30,12).translate(0,-19,0)),metal,108,y,34,'x'));
       // Воздух: фильтр у штуцера SUP, выход OUT1 обходит козырёк и идёт к штуцеру привода.
@@ -954,7 +954,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     return {handle:am,units,strip,bits:{g,head,topCap,box,tube,vent,core,coil,jacket,plug,nut,ret,spool,tray,board,male,lead,gas:[room,hall],hexes,bolts7},update(st,e=0,dt=0){
       am.rotation.z=.9-turnAm((st.manual||0)*pi/2);if(turnAm.active)dirty=true;
       const goal=st.on?1:0;
-      if(pos===null)pos=goal;else{const w=pos;pos=goal+(pos-goal)*Math.exp(-dt/.045);if(Math.abs(pos-goal)<.004)pos=goal;else if(dt)dirty=true}
+      if(pos===null)pos=goal;else{pos=goal+(pos-goal)*Math.exp(-dt/.045);if(Math.abs(pos-goal)<.004)pos=goal;else if(dt)dirty=true}
       // Сердечник срабатывает раньше золотника; ручной дублёр его не двигает.
       const pull=st.pull??st.on,arms=pull?Math.min(1,pos*2.5):Math.max(0,(pos-.6)*2.5)*(st.on?0:1),k=2.7*arms,kl=Math.max(0,k-.1),kr=Math.min(2,k);
       sp.position.x=-10*pos;arm.position.x=k;low.position.x=kl-9*e;pin.position.x=kr+9*e;back.scale.y=(18-10*pos)/18;
@@ -1586,7 +1586,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
         {id:'ball',name:'Шар',kind:'slide',objs:[ball],move:[-330,0,0],away:[-330,0,260],needs:['seat','spindle'],text:'Выкатите шар через открытую сторону корпуса на мягкую опору.'}]};
     }
     if(only){
-      (function(){const cap=cylinder(head,blue,44,12,0,Y+163,0,'y',23,true);
+      (function(){cylinder(head,blue,44,12,0,Y+163,0,'y',23,true);
        cylinder(shaft,dark,27,22,0,180,0);block(shaft,gold,48,5,8,0,192,0,2)})();
       const covers=[];
       root.traverse(a=>{if(a.isMesh && a.material.clippingPlanes && !a.isInstancedMesh && !a.material.transparent)covers.push([a,a.material])});

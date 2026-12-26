@@ -291,7 +291,7 @@ function TS800(){
  function startCal(kind){
   if(locked()||!E.allow())return;
   const H=E.H;H.prev=H.mode==='run'?null:H.stack.map(z=>({...z}));
-  Object.assign(H,{mode:'cal',kind,stage:1,at:s.t,goal:0,min:1,max:0,tStart:s.t,dur:kind==='RN2'?4.4:3});
+  Object.assign(H,{mode:'cal',kind,stage:1,at:s.t,goal:0,min:1,max:0,dur:kind==='RN2'?4.4:3});
  }
  function calDone(ok,code){
   const H=E.H;
@@ -307,7 +307,7 @@ function TS800(){
  }
  function startPST(){
   if(locked()||!E.allow())return;
-  Object.assign(E.H,{mode:'pst',phase:'wait',at:s.t,goal:E.cfg.P0/100,pstStart:s.t});E.cfg.PST='REDy';
+  Object.assign(E.H,{mode:'pst',phase:'wait',at:s.t,goal:E.cfg.P0/100});E.cfg.PST='REDy';
  }
  function pstEnd(res){E.cfg.PST=res;E.H.mode='list';E.log('PST → '+res);if(res!=='SUCS')E.err('PST: '+res+'. См. РЭ, п. 6.7.5.')}
  E.tick=()=>{
@@ -757,7 +757,7 @@ function MAXONIC(){
   if(m==='cal')return E.note('Кнопки во время калибровки в видео не показаны. Дождитесь окончания.');
   if(k==='LM'){
    if(m==='run'){H.mode='grp';H.g=1;return}
-   const [,name,key]=P(),v=m==='edit'?H.draft:(H.keep||E.cfg[key]);
+   const [,,key]=P(),v=m==='edit'?H.draft:(H.keep||E.cfg[key]);
    if(key==='dir'&&v!==E.cfg.dir){if(!E.allow())return;E.cfg.dir=v;H.saved++;E.log('Сохранено 09 SdIr = '+v)}
    H.mode='run';H.keep=null;return
   }

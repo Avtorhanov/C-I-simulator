@@ -38,7 +38,7 @@ function switchboxBody(parent,id,{dir=1,bracket=true,second=false,sensors=2,scal
  }
  // Кулачок по той же формуле радиуса, что и в модели.
  function cam(id,k,h,mat){
-  const {base,lobe}=SwitchBox.CAM[id],s={id,camC:0,camO:0,camP:0},sh=new T.Shape(),n=180;
+  const s={id,camC:0,camO:0,camP:0},sh=new T.Shape(),n=180;
   for(let i=0;i<=n;i++){const a=i*2*pi/n,r=SwitchBox.radius(s,k,-dir*a/rad);i?sh.lineTo(r*Math.cos(a),-r*Math.sin(a)):sh.moveTo(r,0)}
   sh.holes.push(circle(0,0,4.8));
   return new T.Mesh(plan(sh,-h/2,h),mat);

@@ -128,7 +128,7 @@ const unit={
   primary:['Диафрагма 1195','Пластина зажата между двумя половинами корпуса на четырёх шпильках и встаёт по оси сама. Отверстие одно, Ø12,70 мм (код 0500), кромка прямоугольная. Труба проточена до 27,86 мм, β = 0,456. Точная проточка и центровка убирают ошибки, которые в малой трубе особенно заметны. Сторона INLET обращена к HP. Для 1 дюйма есть отверстия 3,81; 6,35; 8,76; 12,70; 16,00 и 20,32 мм.',[DOC('5, 94, 97, 237'),R35('5–6',11),DRW(25)]]
  }),
  scheme(c,s,r){
-  const {path,text,num,fmt}=c,run=s.input>0&&!s.paused,swap=back(s),P=c.feed,C=c.cam;
+  const {path,text,fmt}=c,run=s.input>0&&!s.paused,swap=back(s),P=c.feed,C=c.cam;
   const trace=(d,w=2.4,rev)=>`<path data-tracer="" d="${d}" stroke="${c.f}" fill="none" stroke-linecap="round" stroke-width="${w}" stroke-dasharray="9 19" stroke-dashoffset="${c.dash}"/>`;
   const line=(d,col,w=4.5)=>path(d,c.bg,w+3.5)+path(d,col,w);
   // Вентиль на оси: 0 — центр седла, +x — наружу.

@@ -307,7 +307,7 @@ function onKey(code,key,label){
 }
 
 // ── Состояние ──
-let src=null,L=null,i=0,t0=0,job='free',done=false,msg='',wired=false,view='ops',sig='';
+let src=null,L=null,i=0,t0=0,job='free',done=false,msg='',wired=false,sig='';
 function read(){try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a:[]}catch{return []}}
 function write(a){try{localStorage.setItem(KEY,JSON.stringify(a.slice(0,300)))}catch{}}
 function bind(o){src=o;wire();renderJournal()}
@@ -401,7 +401,7 @@ function renderJournal(){
   li.append(b,sp,sm);return li;
  }):[Object.assign(document.createElement('li'),{className:'empty',textContent:'Пока пусто. Выполните задание и подтвердите проверку.'})]));
 }
-function tab(v){view=v;press(el('jOps'),v==='ops');press(el('jKeys'),v==='keys');el('jOpsBox').hidden=v!=='ops';el('log').hidden=v!=='keys'}
+function tab(v){press(el('jOps'),v==='ops');press(el('jKeys'),v==='keys');el('jOpsBox').hidden=v!=='ops';el('log').hidden=v!=='keys'}
 function full(on){
  const j=el('journal');j.classList.toggle('open',on);document.body.classList.toggle('journalOpen',on);
  el('jFull').textContent=on?'✕':'⛶';el('jFull').setAttribute('aria-label',on?'Свернуть журнал':'Журнал на весь экран');press(el('jFull'),on);

@@ -343,7 +343,7 @@ function gasView(canvas){
    let n=0;for(const g of list)n+=g.attributes.position.count;const o=new T.BufferGeometry();
    for(const [k,w] of [['position',3],['normal',3],['uv',2]]){const a=new Float32Array(n*w);let i=0;for(const g of list){a.set(g.attributes[k].array,i);i+=g.attributes[k].array.length}o.setAttribute(k,new T.BufferAttribute(a,w))}
    list.forEach(g=>g.dispose());
-   const obj=add(new T.Mesh(o,mat),move);Object.assign(parts.at(-1),{mat,zone:own,ghost:shell?new T.MeshPhongMaterial({color:mat===glass?0xffffff:mat.color,opacity:mat===glass?.03:.13,transparent:true,depthWrite:false}):null});
+   add(new T.Mesh(o,mat),move);Object.assign(parts.at(-1),{mat,zone:own,ghost:shell?new T.MeshPhongMaterial({color:mat===glass?0xffffff:mat.color,opacity:mat===glass?.03:.13,transparent:true,depthWrite:false}):null});
   }
   // Выноски: текст, точка, смещение разноса, сторона, режимы.
   if(led){

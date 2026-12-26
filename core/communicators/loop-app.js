@@ -1,6 +1,6 @@
 // Страницы приложения «Диагностика токовой петли» и стендовых неисправностей для экрана Trex.
 function TrexLoopApp(h) {
-  const { btn, item, info, note, act, form, inpt, put, F, T } = h;
+  const { btn, item, note, act, form, inpt, put, F, T } = h;
   const c = (x, n = 2) => F(x, n).replace('.', ',');
   const pick = (key, list, on) =>
     '<div class="row">' + list.map(([v, t]) => btn(key + v, t, on === v ? 'on' : '')).join('') + '</div>';

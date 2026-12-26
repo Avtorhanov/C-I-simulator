@@ -1,7 +1,7 @@
 // Вкладка «Панель» и учебник. Модель — model.js, меню — hmi.js, уроки — lessons.js.
 function gasPanel({get,update,show,restart}){
  const $=id=>document.getElementById(id),PGS=50;
- const box=$('gasPanel'),face=$('face'),ink=$('faceInk'),keys=[...face.querySelectorAll('button')];
+ const face=$('face'),ink=$('faceInk'),keys=[...face.querySelectorAll('button')];
  const num=(v,d=2)=>v.toFixed(d).replace('.',',');
  const put=(e,t)=>{if(e.textContent!==t)e.textContent=t};
  const mark=(b,v)=>{if(b.ariaPressed!==String(v))b.setAttribute('aria-pressed',String(v))};
@@ -252,7 +252,7 @@ function gasPanel({get,update,show,restart}){
    $('guideNext').hidden=!!st?.ask;
   }
   drawStep(s,L);paint();
-  const o=r.results[s.chosen],c=s.channels[s.chosen],mA=num(o.current)+' мА',sig=s.led&&!st?.ask?GasSignals.of(s):null;
+  const o=r.results[s.chosen],mA=num(o.current)+' мА',sig=s.led&&!st?.ask?GasSignals.of(s):null;
   $('now').hidden=!!st?.ask||pcOpen;
   put($('now'),sig?'Сейчас: '+sig.name.toLowerCase()+' · '+mA:L?'Выход '+mA:'Нажатие на ✓ ▼ ▲ — магнитный ключ');
   $('now').title=sig?.see||'';

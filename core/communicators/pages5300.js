@@ -1,6 +1,6 @@
 // Экраны Rosemount 5300 для Trex. Дерево — по РЭ 00809-0107-4530, HART-меню ревизии 3.
 function TrexLevel(h) {
-  const { btn, item, info, note, act, form, inpt, put, dial, F, Q, M } = h;
+  const { btn, item, info, note, act, form, inpt, put, F, M } = h;
   const s = () => h.s();
   const state = {
     ok: ['No active alerts', '', 'success'],

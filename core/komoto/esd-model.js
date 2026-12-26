@@ -85,7 +85,7 @@
 
   // NAMUR (EN 60947-5-6, типовые): датчик демпфирован (флажок перед ним) ≤1.2 мА, не демпфирован ≥2.1 мА;
   // обрыв линии < 0.15 мА, КЗ > 6.5 мА
-  const NAMUR = { iDamped: 1.0, iFree: 3.0, iBreak: 0.15, iShort: 6.5 };
+  const NAMUR = { iDamped: 1.0, iFree: 3.0 };
 
   function createEsd(userCfg) {
     const cfg = merge(clone(DEFAULTS), userCfg || {});
@@ -163,7 +163,7 @@
       const P = s.pst;
       s.pstResult = {
         ok: !!ok, error: ok ? null : (err || 'FAIL'),
-        target: P.target, minA: P.minA, tReach: P.tReach != null ? P.tReach : null, tTotal: P.t
+        target: P.target, minA: P.minA, tReach: P.tReach != null ? P.tReach : null
       };
       s.pst = null;
     }
@@ -251,7 +251,7 @@
       s.misT = atTarget ? 0 : s.misT + dt;
 
       s.out = {
-        t: s.t, i, powered, w: pr.w, sp: pr.sp, u, posMode: pr.mode,
+        t: s.t, i, powered, w: pr.w, sp: pr.sp, u,
         pSup, pSupPos, pPos: s.pPos, pMid: s.pMid, pSig: s.pSig, pAct: s.pAct,
         a: s.a, deg: s.a * 90, v: s.v,
         // Indicated overlap of the 152 mm bore at the 128 mm sphere radius.

@@ -293,7 +293,7 @@ function observe(s) {
   const o = s.o;
   const open = o.diOpen, shut = o.diClosed;
   return { o, valid: o.powered, target: o.desired ? 1 : 0, supply: o.pSup, feed: o.pSig, fraction: o.a, value: o.deg,
-    open, shut, flow: o.flowRel, angleFlow: s.angle.x };
+    open, shut, flow: o.flowRel };
 }
 function step(s, dt) {
   if (s.paused) return;

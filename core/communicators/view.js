@@ -45,7 +45,6 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     gold = M.brass(),
     white = M.enamel(),
     red = M.paint({ color: 0xf58421 }),
-    pcb = M.satin({ color: 0x056152 }),
     grey = M.paint({ color: 0x74828b }),
     pipeMat = M.steel({ roughness: 0.36 });
 
@@ -111,7 +110,7 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
       map = new T.CanvasTexture(c);
     map.colorSpace = T.SRGBColorSpace;
     map.anisotropy = 4;
-    let plate = box(
+    box(
       'Шильдик',
       new T.MeshBasicMaterial({ map, toneMapped: false }),
       p,

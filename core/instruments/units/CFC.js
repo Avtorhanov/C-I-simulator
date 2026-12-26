@@ -48,9 +48,9 @@ const profile=(x,tilt)=>1.12*Math.max(.02,1-Math.abs(x)/R)**(1/7)*(1+tilt*x/R);
   solid('Канал отбора HP','tapH',tap(0),off,false,'process');solid('Канал отбора LP','tapL',tap(1),off,false,'process');
   solid('Полость HP за седлом','camH',kit.chamber(0),off,false,'process');solid('Полость LP за седлом','camL',kit.chamber(1),off,false,'process');
   // Блок, шейка и обойма: одна сваренная деталь.
-  const block=solid('Блок вентилей','block',m.steel,off,true,'block');
+  solid('Блок вентилей','block',m.steel,off,true,'block');
   solid('Шейка','neck',m.steel,off,true,'process');
-  const ring=kit.label(solid('Обойма 405C','ring',m.steel,off,true,'primary'),'405C · 4 отв.',-1,.78);
+  kit.label(solid('Обойма 405C','ring',m.steel,off,true,'primary'),'405C · 4 отв.',-1,.78);
   const signs=kit.fuse([...kit.stamp('H',-39,8,33.2),...kit.stamp('L',39,8,33.2)]);
   kit.note(kit.part('Знаки H и L',signs,m.steel,0,0,0,off,true),'block');
   for(const x of [-39,39])for(const z of [-24,24]){
