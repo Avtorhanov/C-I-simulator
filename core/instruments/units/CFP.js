@@ -30,10 +30,12 @@ const unit={
   {id:'ventH',name:'Поперёк HP',hint:'Поперёк трубы через дренаж HP',note:'vent',n:[-1,0,0],at:[-27.15,0,0],az:-1.3,el:.12,zoom:2.1,dy:-46,px:20,pz:-48},
   {id:'ventL',name:'Поперёк LP',hint:'Поперёк трубы через дренаж LP',note:'vent',n:[1,0,0],at:[27.15,0,0],az:1.3,el:.12,zoom:2.1,dy:-46,px:72,pz:-48}
  ],
+ // Прибор сбоку от трубы ставят и на газ, и на жидкость (РЭ 00809-0100-4001, с. 40).
+ option:{name:'Среда',list:[['gas','Газ'],['water','Вода']]},wet:o=>o==='water',
  build(kit){
   const {T,mats:m,part,body}=kit,note=kit.note,HL=['H','L'];
-  const own=[kit.fluid('leadH',(s,r)=>back(s)?r.lp:r.hp,1),kit.fluid('leadL',(s,r)=>back(s)?r.hp:r.lp,0)];
-  const bore=[0,1].map(i=>kit.fluid('tap'+HL[i],(s,r)=>s.fault===['hp','lp'][i]?(i?r.l:r.h):back(s)===!!i?r.hp:r.lp,i?0:1));
+  const own=[kit.fluid('leadH',(s,r)=>back(s)?r.lp:r.hp),kit.fluid('leadL',(s,r)=>back(s)?r.hp:r.lp)];
+  const bore=[0,1].map(i=>kit.fluid('tap'+HL[i],(s,r)=>s.fault===['hp','lp'][i]?(i?r.l:r.h):back(s)===!!i?r.hp:r.lp));
   // Деталь с началом координат в точке p: к ней приходит выноска.
   const at=(name,key,mat,p,off,shell)=>part(name,body(key).translate(-p[0],-p[1],-p[2]),mat,...p,off,shell);
   const wet=(key,mat,off,n)=>{const q=note(kit.solid('Среда '+(key.endsWith('H')?'HP':'LP'),key,mat,off,false),n);q.renderOrder=-1;return q};
@@ -82,11 +84,11 @@ const unit={
   for(let i=0;i<nx;i++){const a=2*i;idx.push(a,a+1,a+2,a+1,a+3,a+2)}
   const pg=new T.BufferGeometry(),tone=new T.Float32BufferAttribute(new Float32Array(pos.length),3);pg.setAttribute('position',new T.Float32BufferAttribute(pos,3));pg.setAttribute('color',tone);pg.setIndex(idx);
   const field=part('Карта давления',pg,new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.5,depthWrite:false,side:T.DoubleSide,toneMapped:false}),0,0,0,[0,-34,-50]);field.name='Тень';
-  let seen='';const hot=new T.Color(0xe8922e),cold=new T.Color(0x2b7fd8),deep=new T.Color(0x0d3f96),mix=new T.Color(),still=new T.Color(0x8c8a92);
+  let seen='';const cold=new T.Color(RoseCell.hue(RoseCell.KNEE)),deep=new T.Color(0x0d3f96),mix=new T.Color(),even=.5*(1+RoseCell.KNEE);
   kit.tick((s,r,dt,c)=>{
    field.visible=flat(c.cut);const key=back(s)+'|'+Math.min(1,Math.abs(r.dp)/(.02*s.span)).toFixed(2);if(!field.visible||key===seen)return;seen=key;
    const on=+key.split('|')[1];
-   xs.forEach((x,i)=>{const p=drop(back(s)?-x:x);if(p<0)mix.copy(cold).lerp(deep,Math.min(1,-p*8));else mix.copy(cold).lerp(hot,Math.min(1,p));mix.lerp(still,1-on);for(const j of [0,1])tone.setXYZ(2*i+j,mix.r,mix.g,mix.b)});
+   xs.forEach((x,i)=>{const p=drop(back(s)?-x:x);if(p<0)mix.copy(cold).lerp(deep,Math.min(1,-p*8));else mix.set(RoseCell.hue(even+(RoseCell.KNEE+(1-RoseCell.KNEE)*Math.min(1,p)-even)*on));for(const j of [0,1])tone.setXYZ(2*i+j,mix.r,mix.g,mix.b)});
    tone.needsUpdate=true;
   });
   // Поток. Метки за плоскостью разреза срезаются.
@@ -107,13 +109,14 @@ const unit={
    const d=i*2-1,over=r=>Math.max(0,(i?r.l:r.h)-Rose.receiver)/1e4,go=(s,r)=>s.vent[i]&&over(r)>1e-4?.35+.65*Math.min(1,over(r)):0;
    run([[3.3*d,Y,PZ+12.6],[27*d,Y,-65],...inlet(d)],(s,r)=>blocked(s,i)?0:go(s,r),{...o,per:30});
    run([[27*d,18,4],[27*d,16,8],[27*d,Y,8],[27*d,Y,59],[27*d,-7,59]],go,o);
+   kit.jet(i,[27*d,-7,59],[0,-1,0]);
   }
   run([...inlet(-1),[-27,16,8],[-27,Y,8],[-27,Y,12],[8,Y,12],[8,-9,12],[27,-9,12],[27,Y,12],[27,Y,8],[27,16,8],...inlet(1).reverse()],
    (s,r)=>s.eq&&!blocked(s,0)&&!blocked(s,1)&&s.fault!=='equal'&&Math.abs(r.dp)>1?(back(s)?-1:1)*Math.min(1,.25+Math.abs(r.dp)/s.span):0,{...o,per:44});
  },
  facts:(s,r)=>'β = 12,70 / 27,86 = '+beta.toFixed(3).replace('.',',')+' · скорость в отверстии в '+(1/beta**2).toFixed(1).replace('.',',')+' раза выше, чем в трубе · Δp '+(r.dp/1000).toFixed(2).replace('.',',')+' кПа',
  explain:'Прямой монтаж, код F010 · 0500 · D3: линия 1 дюйм, отверстие 12,70 мм, трёхвентильный блок. Прибор стоит сбоку от трубы. Поток сжимается в одном отверстии, сразу за пластиной струя ещё сужается, затем расширяется. Перепад снимают угловые отборы у самой пластины. Δp = Δp₁₀₀ · (Q/Q₁₀₀)², шкала 16 кПа учебная. Трассы сверлений, форма отливок, фаска отверстия и карта давления учебные. Трубы укорочены: у прибора с фланцами класса 150 вход 568 мм, выход 276 мм. Вход показан слева. Стенд не заменяет РЭ производителя.',
- mount:'Газопровод 1 дюйм · диафрагма 1195',
+ mount:'Линия 1 дюйм · диафрагма 1195',
  info:'Прибор стоит сбоку от трубы: блок вентилей прикручен к двум рукам корпуса 1195. Отсечки слева и справа, уравнительный снизу, дренажи спереди.',
  notes:s=>({
   membrane:['Мембрана Δp','Края закреплены. Центр прогибается к стороне с меньшим давлением. Жёлтая стрелка показывает направление, пунктир отмечает ноль. Прогиб увеличен.',[CELL]],
@@ -121,7 +124,7 @@ const unit={
   oil:['Масло сенсора','Бирюзовым показано силиконовое масло. Две раздельные полости передают давление на мембрану. Сквозного потока нет.',[CELL]],
   isolator:['Разделители','Две гофрированные мембраны отделяют среду в блоке от масла сенсора. Кромки закреплены.',[CELL,DOC(121)]],
   process:['Отборы и каналы','Угловой отбор выходит в трубу вплотную к пластине. От него сверление идёт внутри руки корпуса 1195 в блок, к седлу отсечки, а за седлом поднимается под разделитель. Импульсных трубок нет, межосевое 54 мм совпадает с сенсором. В работе среда в каналах стоит и только передаёт давление.'+(s?.fault==='swap'?' Отказ «HP и LP перепутаны» показан как корпус 1195, поставленный против потока.':''),[DOC('121, 236'),DRW(46)]],
-  vent:['Дренаж','Два клапана ввёрнуты в переднюю грань блока. Игла открывает боковой выход из камеры перед разделителем. Сброс на стенде идёт в приёмник 90 кПа. На стенде выход направлен вниз.',[R30('53–54',61),DOC(121)]],
+  vent:['Дренаж','Два клапана ввёрнуты в переднюю грань блока. Игла открывает боковой выход из камеры перед разделителем. '+(s?.wet?'Среда — вода, она почти не сжимается. Отсечка закрыта: давление падает сразу, вытекает несколько капель, камера остаётся полной, потому что воздуху войти некуда. Отсечка открыта: вода идёт насквозь. На жидкости через этот клапан выпускают газ, РЭ советует ставить его выходом вверх.':'Сброс идёт в атмосферу. Отсечка закрыта — давление в камере падает до нуля. Отсечка открыта — газ идёт насквозь, давление держится между отбором и атмосферой: на стенде около трети давления отбора. Среда — газ: уровня в камере нет.')+' На стенде выход направлен вниз.',[R30('40, 53–54',48),DOC(121)]],
   equal:['Уравнительный','Стоит снизу блока, ручка вниз, кольцо зелёное. Соединяет камеры HP и LP за отсечными вентилями. В работе закрыт. Для подстройки нуля под давлением закрывают отсечку LP, затем открывают уравнительный.',[R30('53–54',61)]],
   block:['Отсечки','Вентили слева и справа, кольца синие. Конус перекрывает сверление между отбором и камерой. За закрытым седлом остаются камера, дренаж и линия к уравнительному. Если дренаж закрыт, давление там запирается.',[R30('53–54',61),DRW(25)]],
   electronics:['Электроника','Преобразователь переводит изменение ёмкости в цифровой сигнал. Выходной каскад задаёт ток 4–20 мА.',[CELL]],

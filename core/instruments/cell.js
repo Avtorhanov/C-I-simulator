@@ -5,15 +5,21 @@
 const RoseCell=(()=>{
  const ink='#16222b',white='#f4f8fa';
  // Среда: тело, тень у стенки и блик. Тона приглушены под металл сечения.
- const OIL=['#2fae9c','#14655b','#8fe6d8'],HP=['#e59a3a','#8f520f','#ffd9a0'],LP=['#4794d6','#174f86','#b4dcff'],SEAL=['#9a7fd0','#4d3585','#d9caff'];
- // Цвет камеры по давлению, как у каналов узла: янтарный — давление HP, синий — LP, серый — сброшено.
+ const OIL=['#2fae9c','#14655b','#8fe6d8'];
  const mix=(a,b,x)=>'#'+[1,3,5].map(j=>Math.round(parseInt(a.substr(j,2),16)*(1-x)+parseInt(b.substr(j,2),16)*x).toString(16).padStart(2,'0')).join('');
- const NONE=['#66747e','#2b353c','#a9b5bd'];
- function tint(s,r,i,p=i?r.l:r.h){
-  const top=Math.max(r.hp,r.lp),low=Math.min(r.hp,r.lp),gap=top-low,sure=Math.min(1,gap/(.02*s.span)),side=i?0:1;
-  const x=side+(Math.max(0,Math.min(1,(p-low)/Math.max(gap,1)))-side)*sure,gone=p<low-1?Math.min(1,(low-p)/Math.max(1,low-Rose.receiver))*.9:0;
-  return LP.map((v,j)=>mix(mix(v,HP[j],x),NONE[j],gone));
+ /* Одна шкала цвета на 3D, сечение, схему и легенду: место на шкале → цвет.
+  * 0 — атмосфера, KNEE — меньшее из давлений процесса, 1 — большее. Участок между ними растянут:
+  * перепад мал рядом со статическим давлением, иначе разницы HP и LP не было бы видно. */
+ const KNEE=.45,STOPS=[[0,'#41597a'],[KNEE,'#2f86e0'],[.725,'#b3c26a'],[1,'#f0a13a']];
+ function place(p,s,r){
+  const mid=(r.hp+r.lp)/2,half=Math.max(Math.abs(r.hp-r.lp),.02*s.span)/2,low=mid-half;
+  return p<low?KNEE*Math.max(0,p-Rose.receiver)/(low-Rose.receiver):KNEE+(1-KNEE)*Math.min(1,(p-low)/(2*half));
  }
+ function hue(x){let i=1;while(i<STOPS.length-1&&x>STOPS[i][0])i++;const [a,c]=STOPS[i-1],[b,d]=STOPS[i];return mix(c,d,Math.max(0,Math.min(1,(x-a)/(b-a))))}
+ const tone=(p,s,r)=>hue(place(p,s,r)),shades=c=>[c,mix(c,'#0a141c',.6),mix(c,'#ffffff',.6)];
+ const tint=(s,r,i,p=i?r.l:r.h)=>shades(tone(p,s,r));
+ // Заполнение разделителя 3051L — своя краска, чтобы не путать с процессом; тускнеет вместе с давлением.
+ const seal=(p,s,r)=>mix('#4b4460','#a98be0',Math.max(0,Math.min(1,(p-Rose.receiver)/Math.max(r.hp,r.lp,1))));
  // Ход дренажной иглы 3051L, мм.
  const TRAVEL=6;
  // Equal swept volumes: ∫w·2πr dr = πR²w₀/3 for this profile.
@@ -34,7 +40,7 @@ const RoseCell=(()=>{
  }
  function stamp(s,r){
   const draining=s.vent.some((v,i)=>v&&[r.h,r.l][i]>Rose.receiver+1);
-  return [s.k,s.paused,s.focus,s.fault,s.vent,s.block,s.eq,Math.round(r.h),Math.round(r.l),Math.round(r.hp),Math.round(r.lp),s.opt,draining?Math.floor(s.clock*24):0,s.k==='L'&&s.turn?s.turn.at('v1').toFixed(3):0].join();
+  return [s.k,s.paused,s.focus,s.fault,s.vent,s.block,s.eq,Math.round(r.h),Math.round(r.l),Math.round(r.hp),Math.round(r.lp),s.opt,s.wet,s.ring,s.top,s.drip,Math.round(s.fill*200),Math.round(s.cond*200),draining?Math.floor(s.clock*24):0,s.k==='L'&&s.turn?s.turn.at('v1').toFixed(3):0].join();
  }
  // band — полоса фланца под модулем для 2D-схемы: в 3D на её месте настоящее тело узла.
  function draw(g,s,r,band=false){
@@ -97,7 +103,7 @@ const RoseCell=(()=>{
   solid([[-15.5,35.5],[-15.5,62.5],[-12.5,65],[12.5,65],[15.5,62.5],[15.5,35.5],[12.5,33],[-12.5,33]],['#a9b3ba','#cbd3d8','#b3bcc2'],{dir:-1,hatch:.1});
   const boundary=curve(u=>[center(u,w),49+13*u]),face=u=>1.5+6.4*(1-u*u);
   for(let i=0;i<2;i++){
-   const d=i*2-1,seal=s.k==='L'&&!i,c=seal?SEAL:unit?tint(s,r,i):i?LP:HP;
+   const d=i*2-1,seal=s.k==='L'&&!i,c=seal?shades(RoseCell.seal(r.h,s,r)):tint(s,r,i);
    const pressure=i?r.l:r.h,vent=s.vent[i];
    g.save();g.scale(d,1);
    // Вентиль в сечении: корпус, сальник, шпиндель с конусом на седле.
@@ -137,7 +143,7 @@ const RoseCell=(()=>{
    if(!unit||band)path([[27,unit?12:10],[27,16.6]],null,c[0],3.9);
    if(!seal&&!unit){
     if(!s.paused&&vent&&pressure>Rose.receiver+1){
-     const speed=2+10*Math.min(1,(pressure-Rose.receiver)/10000);
+     const speed=2+10*Math.min(1,(pressure-Rose.receiver)/50000);
      arrow(54,10-(s.clock*speed)%7,0,-5,white,1.5);
      arrow(37,13,8,0,white,1.4);
     }
@@ -169,5 +175,5 @@ const RoseCell=(()=>{
    arrow(-sign*6.6,49,sign*(5.6+Math.abs(center(0,w))),0,'#ffe37a',1.5);
   }
  }
- return {TRAVEL,draw,stamp,tint,pick,center,isolate};
+ return {TRAVEL,KNEE,STOPS,draw,stamp,tint,tone,hue,place,seal,pick,center,isolate};
 })();

@@ -70,13 +70,13 @@ function RosePlan({id,k,U,parts,loose}){
  add('rings','Кольцо PTFE','lift',all.filter(o=>o.userData.ring),'Осмотрите кольца PTFE. С надрезами и вмятинами — заменить.',{away:[0,mf||k==='CFA'?62:RISE-18,0],needs:['module']});
 
  // ---------- Ниже модуля
- const VALVE={v0:'Дренаж HP',v1:'Дренаж LP',b0:'Отсечной вентиль HP',b1:'Отсечной вентиль LP',eq:'Уравнительный вентиль',eq2:'Уравнительный вентиль LP',vm:'Дренаж блока'};
+ const VALVE={v0:'Дренаж HP',v1:'Дренаж LP',b0:'Отсечной вентиль HP',b1:'Отсечной вентиль LP',eq:'Уравнительный вентиль',eq2:'Уравнительный вентиль LP',vm:'Дренаж блока',...(L?{v0:'Вентиль кольца, низ',t0:'Вентиль кольца, верх',b1:'Кран отбора LP',d1:'Дренаж сухой линии'}:{})};
  const groups=new Map();for(const o of all)if(o.userData.valve){const v=o.userData.valve;groups.set(v,[...(groups.get(v)||[]),o])}
  const gear=(prefix='')=>[...groups].flatMap(([v,list])=>v.startsWith(prefix)?list:[]),valves=(ids,needs=[])=>{
   for(const [v,list] of groups){if(!ids.test(v))continue;
    const o=list[0],s=o.userData.stroke,dir=(o.userData.axis||s.dir).toArray(),depth=(o.userData.depth??12)+(v[0]==='v'&&v!=='vm'?1:5),p=home(o),drain=depth<16;
-   const pivot=L?[0,13,0]:[p.x,p.y,p.z];
-   add('valve-'+v,VALVE[v],'thread',list,(drain?'Выверните дренажный клапан':'Выверните вентиль из корпуса')+': резьба правая, против часовой стрелки.',{axis:dir,pivot,turns:drain?4:6,out:depth,away:dir.map(q=>q*(depth+(drain?26:34))),needs})}};
+   const pivot=L&&!o.userData.depth?[0,13,0]:[p.x,p.y,p.z];
+   add('valve-'+v,VALVE[v],'thread',list,(v==='b1'&&L?'Выверните кран из корпуса':drain&&v!=='t0'&&!(L&&v==='v0')?'Выверните дренажный клапан':'Выверните вентиль из корпуса')+': резьба правая, против часовой стрелки.',{axis:dir,pivot,turns:drain?4:6,out:depth,away:dir.map(q=>q*(depth+(drain?26:34))),needs})}};
  const wet=like(/^(Среда|Сброс|Газ в|Камера|Полость)/).filter(o=>!o.userData.module);
  if(mf){
   add('mbolts','Болт блока','screw',named('Болт блока'),'Отверните снизу четыре болта блока.',{axis:[0,-1,0],turns:7,out:28,away:named('Болт блока').map(o=>[Math.sign(home(o).x)*42,-44,Math.sign(home(o).z)*10]),needs:['module','rings']});
@@ -119,14 +119,15 @@ function RosePlan({id,k,U,parts,loose}){
   add('halfH','Корпус 1195 · вход','slide',half(-1),'Отведите входную половину.',{away:[-34,0,0],needs:['cstuds','body']});
   add('plate','Пластина диафрагмы','lift',named('Пластина диафрагмы','Метка пластины'),'Выньте пластину вверх. Острую кромку отверстия берегите.',{move:[0,104,0],away:[42,112,0],needs:['halfL','halfH']});
  }else{
-  valves(/./);
-  const lines=named('Гайка LP','Муфта LP');
+  // Шаровой кран штуцера остаётся на сосуде.
+  valves(/^(v1|d1|b1|v0|t0)$/);
+  const lines=named('Гайка LP','Муфта LP'),pot=[...like(/^(Тройник линии|Отстойник|Конденсат|Газ в отстойнике|Ввод в отстойник)$/),...all.filter(o=>/^(Корпус вентиля|Канал к вентилю|Канал за седлом|Выход вентиля)$/.test(o.name)&&o.userData.note==='vent'),...gear('d1')];
   add('unions','Гайка LP','screw',lines,'Отверните накидные гайки сухой линии.',{axis:[[0,-1,0],[1,0,0]].slice(0,lines.length),turns:4,out:5,ride:true});
-  add('line','Сухая линия LP','slide',named('Сухая линия LP'),'Отведите сухую линию назад. Открытые концы закройте.',{away:[40,0,-150],needs:['unions'],also:lines});
+  add('line','Сухая линия LP','slide',named('Сухая линия LP'),'Отведите сухую линию назад. Открытые концы закройте.',{away:[40,0,-150],needs:['unions'],also:[...lines,...pot]});
   const fn=named('Гайка фланца').filter(o=>home(o).x>-100);
   add('nuts','Гайка фланца','screw',fn,'Убедитесь, что сосуд пуст. Отверните четыре гайки фланца DN50.',{axis:[1,0,0],turns:5,out:14,away:fn.map(o=>[22,Math.sign(home(o).y+20)*8,Math.sign(home(o).z)*34])});
   add('flange','Фланец DN50','slide',like(/^(Фланец DN50|Горловина|Переходник HP|Копланарный фланец|Разделитель HP|Кольцо фланцевой мембраны)$/),'Снимите фланец с сосуда. Мембрану не царапайте.',
-   {away:[46,0,0],needs:['nuts','line','module','rings'],also:[...gear(),...like(/^(Выход дренажа|Заполнение HP|Конец линии|Канал|Подвод к седлу|Маркер|Полость под разделителем|Блокировка)$/)]});
+   {away:[46,0,0],needs:['nuts','line','module','rings'],also:[...gear('v1'),...like(/^(Выход дренажа|Заполнение HP|Конец линии|Канал|Подвод к седлу|Маркер|Полость под разделителем|Блокировка)$/)]});
  }
  return {id,steps,source:'РЭ 00809-0100-4001 ред. KB, с. 84–87'+(U?', узел ниже фланца — условно':', фланец сосуда — условно'),
   prep:'снимите питание, отсеките и сбросьте давление. Во взрывоопасной зоне крышку под напряжением не открывать',
