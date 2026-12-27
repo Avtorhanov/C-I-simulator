@@ -150,7 +150,7 @@ function look(t,f){
  else{const x=mix(-1.15,1.25,soft(t,13.85,14.7)),lim=.262;P.set(-1,0,0,t<13.85?-9:x);e=t>13.85&&t<14.7?1:0;low.value=t<13.85?1e3:lim}
  edge.value=e;
  // Разрез: плоскость идёт спереди к оси и обратно.
- const c=t<3||t>8.3?1e5:t<6?mix(.36,.002,soft(t,3.0,4.0)):mix(.002,.36,soft(t,7.35,8.25));setCut(c);for(const [front,face] of faces){front.visible=c>.0022;face.visible=!front.visible}names.visible=t<2||t>8.25&&t<14.1;
+ const c=t<3||t>8.3?1e5:t<6?mix(.36,.002,soft(t,3.0,4.0)):mix(.002,.36,soft(t,7.35,8.25));setCut(c);const fade=soft(t,3.96,4.3)*(1-soft(t,7.05,7.36));for(const [front,face] of faces){const m=face.material,see=fade<1;front.visible=c>.0022;face.visible=!front.visible&&fade>0;m.opacity=fade;if(m.transparent!==see){m.transparent=see;m.needsUpdate=true}}names.visible=t<2||t>8.25&&t<14.1;
  const wet=soft(t,3.75,4.3)*(1-soft(t,7.1,7.36));B.pool.visible=c<.05&&wet>0;B.pool.material.uniforms.side.value.multiplyScalar(wet);const open=soft(t,1.9,2.6)*(1-soft(t,7.2,7.6))+soft(t,14.0,14.5);
  for(const g of root.userData.ghosts){g.visible=open>.01&&(!g.isInstancedMesh||g.userData.on);g.material.userData.o??=g.material.opacity;g.material.opacity=g.material.userData.o*open}
  const x=t<8.2?soft(t,1.3,2.6)*(1-soft(t,7.3,8.1)):soft(t,13.85,14.7)*.6;sun.shadow.intensity=1-x*.85;
