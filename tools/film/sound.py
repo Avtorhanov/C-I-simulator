@@ -36,16 +36,22 @@ out[:, 0] += wh * .34 * np.sqrt((1 - pan) / 2); out[:, 1] += wh * .34 * np.sqrt(
 near = np.clip(1.5 / dball, .25, 1.4); gate = (t < 9) * np.clip(x * 2.2, 0, 1) + (t >= 9) * np.clip(x * 2.2, 0, 1)
 add(band(N, 220, 1100, 8) * gate * near, -.15, .13); add(band(N, 1800, 5200, 9) * gate * near * (1 - x * .75), .15, .10)
 
-# Шестерня: 18 зубьев, каждая рейка щёлкает со своей стороны. Громкость — по расстоянию до камеры.
-loud = np.clip((1.35 / np.maximum(dgear, .5)) ** 1.6, .03, 2.6); v = np.convolve(np.abs(np.gradient(gear, 1 / SR)), np.ones(960) / 960, 'same')
-teeth = gear * 18 / (2 * np.pi) * 2                    # вход и выход зуба
-for off, pn in ((0., -.45), (.5, .45)):
-    q = np.floor(teeth + off); hits = np.nonzero(np.diff(q))[0]
-    for j, i in enumerate(hits):
-        f = 640 * (1 + .09 * np.sin(j * 2.1 + off * 5)); g = loud[i] * min(1, .45 + v[i] / 2)
-        put(i / SR, ping([(f, 1), (f * 2.32, .7), (f * 3.87, .5), (f * 5.9, .3)], .045, .3, .003, j), pn, .15 * g); put(i / SR, ping([(118, 1), (203, .5)], .06, .3, .006, j), pn * .5, .13 * g)
-grind = band(N, 300, 1500, 11) * (.55 + .45 * np.sign(np.sin(2 * np.pi * teeth * 4))); r = np.clip(v / 2.2, 0, 1)
-add(np.convolve(grind, np.ones(24) / 24, 'same') * r * loud, 0, .11); add(np.sin(2 * np.pi * np.cumsum(70 + 60 * r) / SR) * r * loud, 0, .07)
+# Шестерня: тяжёлая сталь. Один удар на зуб у каждой рейки, рейки бьют по очереди. Громкость — по расстоянию до камеры.
+def clank(j, heavy=1.):
+    """Удар зуба: низкий толчок с падением тона, гулкий призвук толстой стали, короткий скрежет; всё с перегрузом."""
+    k = np.arange(int(.75 * SR)) / SR; q = 1 + .07 * np.sin(j * 2.3)
+    thud = np.sin(2 * np.pi * (62 * k + 5.5 * (1 - np.exp(-k * 26)))) * np.exp(-k / .085)
+    body = sum(a * np.sin(2 * np.pi * f * q * k + f) * np.exp(-k / d) for f, a, d in ((147, 1, .085), (211, .9, .11), (318, .8, .10), (467, .7, .085), (689, .5, .065), (1013, .34, .05), (1490, .2, .035), (2230, .12, .02)))
+    grit = band(len(k), 700, 3600, 70 + j) * (np.exp(-k / .011) + .35 * np.exp(-((k - .024) / .009) ** 2))
+    y = np.tanh((1.5 * thud + .6 * body + 1.8 * grit) * 1.25 * heavy) * np.minimum(1, k / .0008) * np.minimum(1, (.75 - k) / .1); return y / np.abs(y).max()
+loud = np.clip((.85 / np.maximum(dgear, .38)) ** 1.5, .04, 3.) / 3; v = np.convolve(np.abs(np.gradient(gear, 1 / SR)), np.ones(960) / 960, 'same')
+teeth = gear * 18 / (2 * np.pi); count = 0
+for off, pn in ((0., -.35), (.5, .35)):
+    for j, i in enumerate(np.nonzero(np.diff(np.floor(teeth + off)))[0]): put(i / SR, clank(j + int(off * 20)), pn, .40 * loud[i] * min(1, .5 + v[i] / 2.5)); count += 1
+# Скрежет под нагрузкой: грубый низкий шум, рвётся в такт зубьям; под ним стон металла.
+r = np.clip(v / 2., 0, 1); saw = (teeth * 2) % 1; rough = band(N, 90, 650, 11) * (.25 + .75 * saw ** 2) + .35 * band(N, 700, 2200, 12) * saw ** 5
+add(np.tanh(rough * 3.2) * r * loud, 0, .085)
+ph = 2 * np.pi * np.cumsum(96 + 34 * r + 7 * np.sin(2 * np.pi * 5.3 * t)) / SR; add(np.tanh(2.6 * (np.sin(ph) + .6 * np.sin(1.51 * ph) + .45 * np.sin(2.76 * ph))) * r * loud, 0, .028)
 
 # Разборка и сборка: винты трещат, детали уходят со свистом и садятся с ударом
 side = lambda k: -.5 if k.endswith('L') or k in ('tail', 'closure', 'seat', 'ball', 'flange', 'closeBolts', 'fr', 'tap', 'booster') else .5 if k.endswith('R') or k in ('pos', 'sovR', 'tubes') else 0
@@ -63,13 +69,13 @@ for j, (k, (a, b, c, d)) in enumerate(S.items()):
         put(d, ping([(f, 1), (f * 2.7, .6), (f * 6.1, .35), (f * 11, .2)], .11 if big else .05, .5, .006, j), p, (.26 if big else .12) * m)
 
 # Рентген и разрез: тонкий звон вслед за плоскостью
-for a, b, f0, f1, vol in ((1.3, 2.75, 500, 1500, .022), (3.35, 4.5, 1500, 620, .02), (7.35, 8.2, 620, 1300, .014), (13.85, 14.7, 500, 1500, .02)):
+for a, b, f0, f1, vol in ((1.3, 2.75, 500, 1500, .022), (3.0, 4.05, 1500, 620, .02), (7.35, 8.2, 620, 1300, .014), (13.85, 14.7, 500, 1500, .02)):
     n = int((b - a) * SR); u = np.linspace(0, 1, n); ph = 2 * np.pi * np.cumsum(f0 * (f1 / f0) ** u) / SR; e = np.sin(np.pi * u) ** .7
     put(a, (np.sin(ph) + .5 * np.sin(ph * 1.505)) * e, 0, vol); put(a, band(n, 3500, 9000, int(a * 9)) * e, 0, vol * 1.6)
 
 # Воздух: сброс при закрытии, подача при подключении; щелчок соленоида
 hiss = band(N, 2600, 8000, 21); add(hiss * smooth(5.45, 5.6) * (1 - smooth(6.2, 7.1)), .2, .045); add(hiss * smooth(13.62, 13.7) * (1 - smooth(13.95, 14.75)), -.2, .085)
-put(13.62, ping([(1500, 1), (3100, .5)], .012, .1), .1, .16); put(7.3, ping([(105, 1), (260, .6), (690, .3)], .12, .6), 0, .3); put(14.6, ping([(105, 1), (260, .6), (690, .3)], .12, .6), 0, .26)
+put(13.62, ping([(1500, 1), (3100, .5)], .012, .1), .1, .16); put(7.3, clank(3, 1.6), 0, .48); put(14.6, clank(5, 1.4), 0, .34)
 
 # Небольшое помещение, выравнивание, края
 n = int(.9 * SR); k = np.arange(n) / SR; wet = np.zeros_like(out)
@@ -85,4 +91,4 @@ def save(name, y):
 save(sys.argv[2], y)
 if len(sys.argv) > 3: save(sys.argv[3], music * .8 * ends)
 def rms(a, b): return round(20 * np.log10(np.sqrt((y[int(a * SR):int(b * SR)] ** 2).mean()) + 1e-9), 1)
-print('Звук, дБ:', {f'{a}–{b}': rms(a, b) for a, b in ((0, 1.2), (3.5, 5.4), (5.6, 7.2), (8, 10), (11, 12.7), (13, 14.8))}, 'щелчков зубьев:', sum(len(np.nonzero(np.diff(np.floor(teeth + o)))[0]) for o in (0, .5)))
+print('Звук, дБ:', {f'{a}–{b}': rms(a, b) for a, b in ((0, 1.2), (3.5, 5.4), (5.6, 7.2), (8, 10), (11, 12.7), (13, 14.8))}, 'ударов зубьев:', count)
