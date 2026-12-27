@@ -79,7 +79,7 @@ for c in (0, 1):
 fx = np.tanh((out + wet * .22) * 3.2); fx /= np.abs(fx).max(); ends = (np.minimum(1, t / .12) * np.minimum(1, (15 - t) / .45))[:, None]
 # Музыка уступает звукам прибора: на шестерне заметно, на разборке немного.
 env = np.convolve(np.abs(fx).max(1), np.ones(4800) / 4800, 'same'); music = make(); level = 1 - .55 * np.clip(env / .30, 0, 1)
-y = np.tanh((fx * .80 + music * .62 * level[:, None]) * 1.15); y *= .70 / np.abs(y).max() * ends
+y = np.tanh((fx * .80 + music * .62 * level[:, None]) * 1.15); y *= .60 / np.abs(y).max() * ends
 def save(name, y):
     with wave.open(name, 'wb') as f: f.setnchannels(2); f.setsampwidth(2); f.setframerate(SR); f.writeframes((y * 32767).astype('<i2').tobytes())
 save(sys.argv[2], y)

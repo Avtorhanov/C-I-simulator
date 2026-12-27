@@ -133,7 +133,7 @@ function look(t,f){
  edge.value=e;
  // Разрез: плоскость идёт спереди к оси и обратно.
  const c=t<3.3||t>8.3?1e5:t<6?mix(.36,.002,soft(t,3.3,4.45)):mix(.002,.36,soft(t,7.35,8.25));setCut(c);names.visible=t<2||t>8.25&&t<14.1;
- B.pool.visible=c<.02;const open=soft(t,1.9,2.6)*(1-soft(t,7.2,7.6))+soft(t,14.0,14.5);
+ const wet=soft(t,4.2,4.75)*(1-soft(t,7.1,7.36));B.pool.visible=c<.05&&wet>0;B.pool.material.uniforms.side.value.multiplyScalar(wet);const open=soft(t,1.9,2.6)*(1-soft(t,7.2,7.6))+soft(t,14.0,14.5);
  for(const g of root.userData.ghosts){g.visible=open>.01&&(!g.isInstancedMesh||g.userData.on);g.material.userData.o??=g.material.opacity;g.material.opacity=g.material.userData.o*open}
  const x=t<8.2?soft(t,1.3,2.6)*(1-soft(t,7.3,8.1)):soft(t,13.85,14.7)*.6;sun.shadow.intensity=1-x*.85;
  const [,az,el,d,X,Y,Z]=shot(t),R=d*wide;camera.position.set(X+R*Math.sin(az)*Math.cos(el),Y+R*Math.sin(el),Z+R*Math.cos(az)*Math.cos(el));camera.lookAt(X,Y,Z);
