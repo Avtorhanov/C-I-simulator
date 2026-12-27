@@ -237,7 +237,7 @@ test('сдача с открытыми крышками и закрытым ве
   j.setPanel({ address: 0 }); until(j, (v) => v.done);
   go(j, 'arm.close', 0); run(j, 10); go(j, 'air.toggle');
   const r = j.finish(); assert.ok(r.ok);
-  assert.deepEqual(r.remarks, ['Коробка SOV РСУ оставлена открытой.', 'Крышка БКВ оставлена открытой.', 'Крышка позиционера не установлена.', 'Вентиль воздуха КИП оставлен закрытым.']);
+  assert.deepEqual(r.remarks, ['Коробка SOV РСУ оставлена открытой.', 'Крышка БКВ оставлена открытой.', 'Крышка позиционера не установлена.', 'Коренной вентиль КИП оставлен закрытым.']);
   const q = M.create('hart', { seed: 2 }); openCover(q); q.setPanel({ address: 0 }); go(q, 'pos.cover.on'); go(q, 'pos.screw.1'); until(q, (v) => v.done);
   assert.deepEqual(q.finish().remarks, ['Крышка позиционера закреплена винтами не полностью: 1 из 4.']);
 });

@@ -59,8 +59,8 @@ window.makeSection=function(svg,tag){
     <path d="M199 201H225M210 216H225M210 231H225M199 246H225" stroke="#fff"/>
     ${caption(24,68,'Пружины','133 63H153L240 81')}
     ${caption(24,155,'Мембрана','141 147L196 119')}
-    ${caption(23,222,'Ход, мм','103 218H173')}
-    <text x="188" y="206" text-anchor="end">30</text><text x="188" y="251" text-anchor="end">0</text>
+    ${caption(23,222,'Ход, %','103 218H173')}
+    <text x="188" y="206" text-anchor="end">100</text><text x="188" y="251" text-anchor="end">0</text>
     ${caption(622,91,'Позиционер','558 99V193','end')}
     ${caption(40,311,'Плунжер','130 305H169L286 355')}
     `}</g>
@@ -93,7 +93,7 @@ window.makeSection=function(svg,tag){
   };
 };
 
-// 31-XZV-700: разрез привода шестерня-рейка, цепочка воздуха и шар крана (вид сверху).
+// 10-XZV-103: разрез привода шестерня-рейка, цепочка воздуха и шар крана (вид сверху).
 function makeEsdSection(svg){
   const coil=(x,y,n,w,h)=>'M'+x+' '+y+' '+Array.from({length:n},()=>`l${w/4} ${-h} ${w/2} ${2*h} ${w/4} ${-h}`).join(' ');
   const cap=(x,y,t,pts,al='start')=>`<g class="label"><path d="M${pts}" stroke="#597187" stroke-width="1.6" fill="none"/><text x="${x}" y="${y}" text-anchor="${al}">${t}</text></g>`;

@@ -17,7 +17,7 @@
     // Symmetric slotted yoke, offset e. Pin travel -e … +e.
     const fraction = rot ? .5+2*Math.atan(2*x-1)/Math.PI : x;
     const open = x===1 && fault!=='limit', shut=x===0;
-    return {valid,target,supply,feed,fraction,value:fraction*(rot?90:30),open,shut};
+    return {valid,target,supply,feed,fraction,value:fraction*(rot?90:100),open,shut};
   }
   function step(s,dt) {
     if(s.paused) return;
@@ -47,8 +47,8 @@
       {text:'Откройте затвор с отказом «SOV не переключается». Проверьте давление в цилиндре.',test:s=>s.fault==='sov' && s.input && s.x===0 && s.p<.02}
     ] : [
       {text:'Установите 4 мА и дождитесь посадки плунжера на седло.',...at(4,0)},
-      {text:'Задайте 12 мА. Проверьте, что шток поднялся на 15 мм.',...at(12,.5)},
-      {text:'Установите 20 мА. Дождитесь полного хода 30 мм.',...at(20,1)},
+      {text:'Задайте 12 мА. Проверьте, что шток поднялся на 50 %.',...at(12,.5)},
+      {text:'Установите 20 мА. Дождитесь полного хода 100 %.',...at(20,1)},
       {text:'Оставьте 20 мА и включите «Потеря воздуха». Проследите за возвратом штока.',test:s=>s.fault==='air' && s.input===20 && s.x===0}
     ];
   }

@@ -224,7 +224,7 @@ function smArt(){
   +`<g class="fpKey" part="kI" filter="url(#mx-soft)">${rect(706,322,234,130,14,'#0d1114')}<g class="cap">${rect(710,326,226,122,11,'black')+dot(752,387,19,'#08090a')+dot(752,387,15,'orange')+label(786,400,'INIT',38,'#ffd257')}</g></g>`
   +`<g filter="url(#mx-soft)">${rect(706,464,234,130,14,'#0d1114')+rect(710,468,226,122,11,'black')}</g>`);
 }
-const Art={seg,asd:asdArt,asdLid:asdLidArt};
+const Art={seg,asd:asdArt,asdLid:asdLidArt,ts:()=>tsArt()};
 
 /* ───────────── TS800: кнопки UP, DOWN, ENTER, ESC ───────────── */
 function TS800(){
@@ -1135,7 +1135,7 @@ function wireKeys(E,box){
  }
  addEventListener('blur',clear);
 }
-const api={active:null,art:Art,mount,lidView,makers,models:{ts800:'TS800',samson:'3730-3',maxonic:'Maxonic'}};
+const api={active:null,art:Art,mount,wireKeys,lidView,makers,models:{ts800:'TS800',samson:'3730-3',maxonic:'Maxonic'}};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.Positioners=api;
 })(globalThis);

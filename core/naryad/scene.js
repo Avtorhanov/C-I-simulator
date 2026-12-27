@@ -1,5 +1,5 @@
 /*
- * Наряд: 3D-комплекс 31-XZV-700, вид только снаружи. Договор — docs/naryad.md, раздел NaryadScene.
+ * Наряд: 3D-комплекс 10-XZV-103, вид только снаружи. Договор — docs/naryad.md, раздел NaryadScene.
  * Геометрия сборки берётся из core/komoto/view3d.js (makeKomoto3D с job), здесь камера, касания, анимации и щупы.
  * Миллиметры, y вверх, лицевая сторона +z. Состояние только читается из job.view, решений сцена не принимает.
  *
@@ -306,6 +306,8 @@ function create(canvas,{onPick,onReady}={}){
  function shot(node){
   switch(node){
    case 'air':return [size.air,-.5,.36];case 'fr':return [size.fr,-.42,.14];case 'booster':return [size.booster,-.38,.24];
+   // Работа с кнопок: клавиши под палец, привод и трубки рядом.
+   case 'panel':return [cube(184,690,-20,362,836,92),0,.12,1.04];
    case 'act':return [cube(-430,320,-160,430,850,160),-.5,.24];case 'valve':return [size.valve,-.5,.2];
    case 'bkv':return tracks.bkv.u>.9||goal('bkv')>1?[cube(-66,707,-66,66,775,66),.12,1.02]:[size.bkv,.3,.3];
    case 'pos':return tracks.cover.u>.5||goal('cover')>0?[cube(184,700,-10,396,832,92),-.1,.42]:[cube(181,724,-40,358,826,16),-.3,.3];
@@ -542,7 +544,7 @@ function create(canvas,{onPick,onReady}={}){
    const b=size[name]?size[name].getCenter(V()):sov[name]?sov[name].c.clone().add(V(20,40,0)):null;if(!b)return {x:0,y:0,visible:false};const o=new T.Object3D();o.position.copy(b.multiplyScalar(.001));return px(o)},
   // ЖКИ позиционера: state — panel.screen, null — прибор без питания.
   lcd(state){const k=JSON.stringify(state);if(k===screenKey||state===undefined)return;screenKey=k;screen=state;dirty=true},
-  redraw(){dirty=true},
+  redraw(){dirty=true},canvas,camera,keys:()=>B.pos.keys,
   // Для проверок раскадровки.
   stage:{renderer,scene,camera,tracks,now,pick,root,sov,pos,bkv}};
 }

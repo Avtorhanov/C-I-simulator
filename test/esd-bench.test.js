@@ -1,4 +1,4 @@
-// Адаптер 31-XZV-700 для 3D/2D-стенда: команды, практика, неисправности, угловой клапан.
+// Адаптер 10-XZV-103 для 3D/2D-стенда: команды, практика, неисправности, угловой клапан.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const B = require('../core/komoto/esd.js');

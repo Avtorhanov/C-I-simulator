@@ -66,7 +66,7 @@ const stamp=d=>String(d.date).split('.').reverse().join('');
 const plural=(n,a,b,c)=>n%10===1&&n%100!==11?a:n%10>1&&n%10<5&&(n%100<10||n%100>20)?b:c;
 function list(){
  const box=$('n-list'),done=doneMap();
- put($('n-title'),'Наряды');put($('n-sub'),'Комплекс 31-XZV-700');
+ put($('n-title'),'Наряды');put($('n-sub'),'Комплекс 10-XZV-103');
  box.replaceChildren(el('h2','nHead','Заявки'));
  for(const j of jobs()){
   const d=done[j.id],a=btn('',()=>go(j.id),'nTicket'+(d?' done':''));a.dataset.job=j.id;
@@ -136,6 +136,8 @@ function ensureScene(){
  if(sc||noGL)return;
  try{
   sc=NaryadScene.create($('n-gl'),{onPick:pick,onReady(){$('n-scene').classList.add('ready')}});
+  // Крышка снята — клавиши жмут прямо на приборе, из любого кадра, где их видно.
+  PosKeys({canvas:sc.canvas,camera:()=>sc.camera,keys:sc.keys,on:()=>!!job&&running&&!busy&&!noGL&&job.view.open.cover&&!job.view.pending.length&&!['meter','arm','nodes'].includes(top()),root:()=>$('n-panel'),redraw:sc.redraw,aim:()=>look('panel')});
  }catch(err){console.warn('3D:',err);sc=null;lostGL()}
  if(sc){$('n-gl').addEventListener('cis:glgone',lostGL,{once:true});inset()}
 }
@@ -153,7 +155,7 @@ function enter(){
  if(!job)start();
  ensureScene();
  if(!panel){
-  panel=NaryadPanel.create($('n-panel'),{address:job.address,onExit:()=>drop('panel')});panel.hide();
+  panel=NaryadPanel.create($('n-panel'),{address:job.address,mini:true,back:'Закрыть',title:'ASD-5000',onSize:()=>requestAnimationFrame(inset),onExit:()=>drop('panel')});panel.hide();
  }
  link(true);entered=true;
  push({name:'scene',open(){
@@ -190,7 +192,7 @@ function frame(now){
  link();
  if(dt)job.step(dt);
  panel.sync(job.panelInput());
- V=job.view;
+ V=job.view;sing(job.air,job.air.a,job.air.t,!dt);
  if(sc&&!noGL){sc.lcd?.(panel.screen);sc.render(V)}
  fuse(V);watch(V);sheet(V);bar(V);record(V);
  if(meter&&point)read();
@@ -215,9 +217,18 @@ function pick(p){
 }
 let moves=0;
 async function look(n,opt){if(!sc)return;const k=++moves;moving=true;try{await sc.focus(n,opt)}finally{if(k===moves)moving=false}}
+// Крышка позиционера одним действием: винты, крышка и сразу кнопки прибора. По шагам — касаниями винтов и крышки.
+const lidJob=()=>node==='pos'&&!/^(screw\d|term)$/.test(part||'')&&!job.view.pending.length?job.view.open.cover?[{id:'lid.close',label:'Закрыть на все винты'},...(part==='lcd'?[]:[{id:'lid.keys',label:'Работать с кнопок'}])]:[{id:'lid.open',label:'Открыть и работать с кнопок'}]:[];
+async function lid(id){
+ if(busy)return;const task0=job,on=id==='lid.close',screws=async()=>{for(let n=0;n<4&&job===task0&&node==='pos';n++)if(job.view.screws[n]!==!on){part='screw'+n;await act('pos.screw.'+n)}};
+ if(!on&&!job.view.open.cover){await screws();part='body';if(job===task0&&node==='pos')await act('pos.cover.off')}
+ if(on){part='body';await act('pos.cover.on');await screws();part='body';sheetKey=''}
+ else if(job===task0&&node==='pos'&&job.view.open.cover){part='lcd';await act('pos.panel')}
+}
 const can=id=>node&&job.actions(node,part).some(a=>a.id===id);
 async function act(id){
  if(busy)return;
+ if(id.startsWith('lid.'))return lid(id);
  const r=job.do(id)||{};
  if(r.ok===false){toast(r.msg||'Сейчас это сделать нельзя',true);sheetKey='';return}
  if(r.anim&&sc&&!noGL){lock(true);try{await sc.play(r.anim,{node:NODES[id.split('.')[0]]?id.split('.')[0]:node})}catch(e){console.warn('Анимация:',e)}lock(false)}
@@ -229,12 +240,13 @@ async function act(id){
 }
 function lock(on){busy=on;$('n-scene').classList.toggle('busy',on);for(const b of $('n-sheet').querySelectorAll('button'))b.disabled=on}
 function openPanel(){
- push({name:'panel',open(){$('n-panel').hidden=false;panel.show();$('n-scene').classList.add('paneled');put($('n-no'),'Позиционер')},close(){panel.hide();$('n-panel').hidden=true;$('n-scene').classList.remove('paneled');put($('n-no'),'Наряд № '+task.no);link(true)}});
+ push({name:'panel',open(){$('n-panel').hidden=false;$('n-panel').classList.toggle('bare',!noGL);panel.show();$('n-scene').classList.add('paneled');put($('n-no'),'Позиционер');inset();look('panel')},close(){panel.hide();$('n-panel').hidden=true;$('n-scene').classList.remove('paneled');put($('n-no'),'Наряд № '+task.no);inset();look(node);link(true)}});
 }
 
 // ── Мультиметр ──
 // Для тока щупы встают в разрыв цепи, поэтому сцена знает режим прибора.
 let turned=0;
+const sing=CISound.esd(CISound.create());
 const aim=mode=>{turned=performance.now();if(point&&sc&&!noGL&&!/^off$/i.test(mode||'off'))sc.probe(point.id,{mode})};
 async function openMeter(p){
  if(busy)return;
@@ -302,7 +314,7 @@ function check(c){
 // ── Нижний лист ──
 function sheet(v){
  const box=$('n-sheet');
- const acts=node&&!point?job.actions(node,part):[],pts=node?job.points(node):[];
+ const acts=node&&!point?[...lidJob(),...job.actions(node,part)]:[],pts=node?job.points(node):[];
  const key=[node,part,point?.id,v.ready,v.fixed,!!v.arm.program,noGL,v.test,node?'':job.actions('test').length,acts.map(a=>a.id+a.label),pts.map(p=>p.id)].join('|');
  if(key!==sheetKey){sheetKey=key;build(box,v,acts,pts);if(busy)for(const b of box.querySelectorAll('button'))b.disabled=true;inset()}
  if(!node&&(v.fixed||v.arm.program))progress(v);
@@ -348,6 +360,8 @@ function inset(){
  if(!sc||noGL)return;
  const t=Math.round($('n-bar').getBoundingClientRect().bottom),b=$('n-sheet').getBoundingClientRect();
  if(!b.height)return;
+ // Панель у открытого прибора занимает низ экрана, клапан виден над ней.
+ if(top()==='panel'){const p=$('n-panel').getBoundingClientRect(),side=p.width<innerWidth*.7;room.node=null;sc.inset({top:t,bottom:side?12:Math.round(innerHeight-p.top)+6});return}
  // Телефон лёжа: лист сбоку, холст шире окна на ширину листа (style.css), поэтому узел стоит слева от него.
  if(innerWidth>innerHeight&&innerHeight<=520){room.node=null;sc.inset({top:t,bottom:node?t:12});return}
  let low=Math.round(innerHeight-b.top);
@@ -447,15 +461,15 @@ function openArm(){
 <svg viewBox="0 0 340 176" role="img" aria-label="Мнемосхема клапана">
 <path class="pipe" d="M0 132H128M212 132H340"/><path class="pipeIn" d="M0 132H128M212 132H340"/>
 <g id="n-aValve"><path d="M128 106V158L212 106V158Z"/></g><path class="stem" d="M170 132V84"/><rect class="act" x="128" y="50" width="84" height="34" rx="5"/><path class="spring" d="M178 58l4 18 5-18 5 18 5-18 5 18"/><path class="act2" d="M172 50V84"/>
-<text x="170" y="32" class="tag">31-XZV-700</text><text x="12" y="158" class="lbl">Этан, Ду 150</text>
+<text x="170" y="32" class="tag">10-XZV-103</text><text x="12" y="158" class="lbl">Этан, Ду 150</text>
 <g transform="translate(236 40)"><rect class="box" width="96" height="54" rx="5"/><text x="8" y="17" class="lbl">Положение</text><text x="88" y="42" id="n-aPv" class="val"></text></g>
 <g transform="translate(8 40)"><rect class="box" width="96" height="54" rx="5"/><g id="n-aShut"><circle cx="14" cy="17" r="5.500"/><text x="27" y="21.500" class="di">ЗАКР</text></g><g id="n-aOpen"><circle cx="14" cy="39" r="5.500"/><text x="27" y="43.500" class="di">ОТКР</text></g></g>
 </svg>
 <div class="aState"><span>Команда <b id="n-aCmd"></b></span><span>Состояние <b id="n-aNow"></b></span><span>ПАЗ <b id="n-aPaz"></b></span></div>
 <div class="aCmd" id="n-aCmds"></div>
 </section>
-<section class="aCard"><h3>HART</h3><button id="n-aDev" aria-expanded="false"><i id="n-aDot"></i><span><b>31-XZV-700</b><small>Позиционер · в работе</small></span><em id="n-aLink"></em></button>
-<div id="n-aInfo" hidden><dl><div><dt>Тег</dt><dd>31-XZV-700</dd></div><div><dt>Тип</dt><dd>Позиционер, HART</dd></div><div><dt>В списке приборов</dt><dd>Да</dd></div><div><dt>Обслуживание</dt><dd>В работе</dd></div><div><dt>Адрес опроса</dt><dd id="n-aAddr"></dd></div><div><dt>Ответ</dt><dd id="n-aReply"></dd></div><div><dt>Положение по HART</dt><dd id="n-aPv2"></dd></div></dl><button id="n-aPoll">Опросить</button></div></section>
+<section class="aCard"><h3>HART</h3><button id="n-aDev" aria-expanded="false"><i id="n-aDot"></i><span><b>10-XZV-103</b><small>Позиционер · в работе</small></span><em id="n-aLink"></em></button>
+<div id="n-aInfo" hidden><dl><div><dt>Тег</dt><dd>10-XZV-103</dd></div><div><dt>Тип</dt><dd>Позиционер, HART</dd></div><div><dt>В списке приборов</dt><dd>Да</dd></div><div><dt>Обслуживание</dt><dd>В работе</dd></div><div><dt>Адрес опроса</dt><dd id="n-aAddr"></dd></div><div><dt>Ответ</dt><dd id="n-aReply"></dd></div><div><dt>Положение по HART</dt><dd id="n-aPv2"></dd></div></dl><button id="n-aPoll">Опросить</button></div></section>
 <section class="aCard"><h3>Проверка хода <small id="n-aProg"></small></h3><div class="nMarks" id="n-aMarks"></div>
 <div class="aChart"><div class="aAxis"><span>100</span><span>50</span><span>0 %</span></div>${chartSVG('n-aChart')}</div><div class="aLegend"><span class="nSp">Задание</span><span class="nPv">Факт по HART</span><span>60 с</span></div>
 <div class="aCmd"><button id="n-aSteps">Пороги 0–100 %</button><button id="n-aPst">PST 15 %</button></div></section>
@@ -481,7 +495,7 @@ function armButtons(){
   const q=el('p','',confirming.ask),no=btn('Отмена',()=>{confirming=null;armButtons()}),yes=btn('Подтвердить',()=>{const id=confirming.id;confirming=null;armButtons();send(id)},'go');yes.id='n-aYes';
   box.className='aCmd ask';box.replaceChildren(q,no,yes);return;
  }
- box.className='aCmd';box.replaceChildren(...armActs().map(a=>{const b=btn(a.label,()=>{confirming={id:a.id,ask:a.label+' · 31-XZV-700?'};armButtons()});b.dataset.act=a.id;return b}));
+ box.className='aCmd';box.replaceChildren(...armActs().map(a=>{const b=btn(a.label,()=>{confirming={id:a.id,ask:a.label+' · 10-XZV-103?'};armButtons()});b.dataset.act=a.id;return b}));
 }
 function arm(v){
  const a=v.arm,ok=a.link==='ok',di=a.di;if(!$('n-aClock'))return;

@@ -298,7 +298,7 @@
     set(act,'textContent',off?'Вернуть':'Снять');set(eye,'hidden',!off||stays(s.id));set(eye,'textContent',gone.has(s.id)?'Показать':'Убрать')}
   }
   function toggle(on){
-   on=on&&!!plan;if(on===open)return;open=on;box.hidden=!on;document.body.classList.toggle('dmOpen',on);
+   on=on&&!!plan;if(on===open)return;open=on;box.hidden=!on;document.body.classList.toggle('dmOpen',on);if(on)dispatchEvent(new Event('cis:dismantle'));
    if(on){quiet?.();solid()}
    draw();redraw();dispatchEvent(new Event('resize'));
   }

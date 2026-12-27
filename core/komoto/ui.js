@@ -5,12 +5,19 @@ const K=KomotoModel,B=window.EsdBench;
 const fmt=(n,d=1)=>n.toFixed(d).replace('.',',');
 const put=(id,t)=>{const el=$(id);if(el && el.textContent!==t)el.textContent=t};
 const pressed=(el,b)=>{if(el && el.getAttribute('aria-pressed')!==String(b))el.setAttribute('aria-pressed',String(b))};
+const dock=window.PosDock&&$('dock')?PosDock({dev:'asd',title:'ASD-5000',lab:()=>three?lab:null,stage:()=>mode==='solid'&&!s.part,
+  cover:{get:()=>s.cover||0,set:v=>{s.cover=v;render()}},
+  note:()=>s.own.air<.15?'Коренной вентиль закрыт: воздуха нет. Дважды коснитесь жёлтой ручки перед ФР.':!s.o.powered?'':!s.o.sovR.pass||!s.o.sovP.pass?'Соленоид сброшен: воздух до крана не дойдёт. Подайте «Открыть».':''}):null;
+const snd=window.CISound?.create(),sing=snd&&CISound.esd(snd);
+// Панель позиционера живёт на времени модели и задаёт положение вместо линейной шкалы 4–20 мА.
+const feed=()=>{if(dock&&s.kind==='esd')dock.panel.sync({x:s.o.a,mA:s.o.i,supply:s.o.pSupPos,t:s.t})};
+const attach=()=>{if(dock&&s.kind==='esd'&&!s.char){s.char=mA=>dock.panel.target(mA);s.sim.cfg.posit.char=s.char}};
 const make={lv:()=>K.initial(false),xzv:()=>K.initial(true),esd:()=>B.initial()};
 const states={lv:make.lv(),xzv:make.xzv(),esd:make.esd()};
 const model=s=>s.kind==='esd'?B:K;
 const tagOf=s=>s.kind==='esd'?'esd':s.rot?'xzv':'lv';
 const passKey={lv:'komoto-lv',xzv:'komoto-xzv',esd:'esd-ball-rp'};
-const fileName={lv:'2135-LV-301',xzv:'2146-XZV-708',esd:'31-XZV-700'};
+const fileName={lv:'10-LV-101',xzv:'10-XZV-102',esd:'10-XZV-103'};
 let s,diagram,lab,mode='solid',three=true,labels=false,failed=false,prev,tracking=false,seq=null,seqI=0;
 try{const t=JSON.parse(localStorage.getItem('cis.skin')??'"navy"');if(t)document.documentElement.dataset.skin=t;else delete document.documentElement.dataset.skin}catch{}
 const doc=(path,txt)=>`<a href="https://www.thaipnb.co.th/wp-content/uploads/2024/01/${path}.pdf" target="_blank" rel="noopener">${txt}</a>`;
@@ -18,15 +25,15 @@ const ext=(href,txt)=>`<a href="${href}" target="_blank" rel="noopener">${txt}</
 const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
 const list=a=>'<ul>'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
 const TEXT={
-  lv:{type:'KOMOTO   /   AO-3607',title:'Регулирующий клапан',unit:'мм',cmd:'Ток задания',
+  lv:{type:'KOMOTO   /   AO-3607',title:'Регулирующий клапан',unit:'%',cmd:'Ток задания',
     limits:'Шкала 30 мм по фото. Линейное задание и закрытие пружиной приняты для упражнения.',
-    math:'<p>Задание u = (I − 4) / 16. Давление под мембраной стремится к 0,4 + 1,6u бар, ход к 30 · (p − 0,4) / 1,6 мм. При обрыве петли модель выпускает воздух. Модель позиционера упрощена, алгоритм конкретного прибора неизвестен.</p><p>Давление в камере и ход приближаются к равновесию по закону y = y₀ + (y₁ − y₀)(1 − exp(−Δt/τ)). Для давления τ = 0,24 с, для штока 0,23 с.</p>',
+    math:'<p>Задание u = (I − 4) / 16. Давление под мембраной стремится к 0,4 + 1,6u бар, ход к 100 · (p − 0,4) / 1,6 %. При обрыве петли модель выпускает воздух. Модель позиционера упрощена, алгоритм конкретного прибора неизвестен.</p><p>Давление в камере и ход приближаются к равновесию по закону y = y₀ + (y₁ − y₀)(1 − exp(−Δt/τ)). Для давления τ = 0,24 с, для штока 0,23 с.</p>',
     refs:`IMG_2471–2473. ${doc('Series-07_Globe-Valve','B-070, с. 9')}, ${doc('Manual_Series-3600_Diaphragm-Actuator','серия 3600, с. 7')}, ${doc('Series-3600_Diaphragm-Actuator','A-360, с. 4–5')}. На шкале IMG_2473 указан ход 30 мм. В стандартной таблице A-360 на с. 5 такого значения нет. Модель Power-Genex по фото не установлена.`},
   xzv:{type:'KOMOTO   /   AO-3811',title:'Дисковый затвор',unit:'°',cmd:'Команда на SOV',
     limits:'Учебный БКВ 2 × SPDT. Привязка «Ямала» к тегу по фото не установлена.',
     math:'<p>В учебной схеме SOV подаёт воздух в цилиндр при команде открытия. При сбросе давления пружина возвращает диск. Доля хода поршня x стремится к (p − 0,8) / 3, где p в барах. Угол симметричной кулисы θ = 45° + atan(2x − 1) · 180°/π. Упоры при 0° и 90° включают ZSC и ZSO. При обрыве ZSO механическое положение не меняется.</p><p>Для давления τ = 0,24 с, для поршня 0,38 с.</p>',
     refs:`IMG_2474, 2475, 2478, 2479 и отдельный БКВ IMG_1805. ${doc('Series-10_Butterfly-Valve','B-100, с. 3–6')}, ${doc('Series-3800_Cylinder-Actuator','A-380, с. 1–2')}, ${doc('Manual_Series-3800_Cylinder-Actuator','серия 3800, с. 9')}, ${ext('https://arhimed.tech/files/BKV/Vzryvozashita/i_by_25_1_instrukciya_blok_koncevyh_vyklyuchatelej_yamal.pdf','«Ямал», I.BY.25.1, с. 6')}. Типоразмер, тип кулисы и модель БКВ узла не подтверждены.`},
-  esd:{type:'KOMOTO   /   31-XZV-700',title:'Отсечной шаровой кран ПАЗ',unit:'°',cmd:'Команда РСУ',
+  esd:{type:'KOMOTO   /   10-XZV-103',title:'Отсечной шаровой кран ПАЗ',unit:'°',cmd:'Команда РСУ',
     limits:'Шильд крана: этан, 6″ (150A), ANSI 300, корпус ASTM A352 LCC, шар SS 316, уплотнение графит, утечка ГОСТ класс B, ход 90°, On/Off, при отказе питания ЗАКРЫТ. Не заменяет РЭ производителя.',
     refs:`Фото пользователя: шильд крана IMG_2450, сборка IMG_2438, бустер IMG_2495, ФР IMG_2497 и IMG_2777, БКВ IMG_2449, угловой клапан IMG_2767, SOV IMG_2779. ${ext('https://www.pepperl-fuchs.com/sv-se/products-gp25581/103717','NJ4-12GK-SN, лист данных')}, ${ext('https://beaverprocess.com.au/wp-content/uploads/2020/10/Powergenex-AVB-Series-Air-Volume-Booster-Datasheet.pdf','бустеры AVB, каталог')}, ${ext('https://emerson.com/documents/automation/catalog-series-290-pressure-operated-valve-asco-en-5144788.pdf','угловые клапаны серии 290, каталог')}. Внутреннее устройство привода, ФР, бустера, SOV и БКВ показано типовым. Привязка углового клапана к схеме крана не установлена.`}
 };
@@ -39,7 +46,7 @@ function esdMath(){
   '<h3>Узлы на фото</h3>'+Object.values(B.PARTS).map(p=>`<details><summary>${esc(p.t)}</summary><p><b>${esc(p.plate)}</b></p><p>${esc(p.note)}</p></details>`).join('');
 }
 function select(tag){
-  s=states[tag];
+  s=states[tag];attach();feed();
   const esd=tag==='esd',rot=tag!=='lv';
   $('chain').hidden=$('routeInfo').hidden=$('kin').hidden=!esd;
   if(!esd)$('kinetic').setAttribute('hidden','');
@@ -74,6 +81,7 @@ function changeView(use3d){
     grip('air',()=>s.own.air,0,1);
     grip('fr',()=>s.sim.cfg.supply.p,0,B.BASE.supply.p);
     lab.stands.open=name=>s.kind==='esd'&&STAND[name]&&CINest.ready?()=>openStand(name):null;
+    if(dock)lab.turn.cover={get:()=>s.cover||0,set:v=>dock.put(v),shut:0,work:1};
     grip('bypass',()=>s.sim.cfg.booster.bypass,0,B.BASE.booster.bypass);
   }
   three=use3d && !failed;
@@ -96,7 +104,7 @@ function reason(o){
   if(s.kind==='esd'){
     const r=o.o;
     if(s.fault!=='ok')return B.FI[s.fault].n+'. '+B.FI[s.fault].sym[0];
-    if(s.own.air<.15)return 'Вентиль воздуха КИП перед ФР закрыт. Давление питания упало до нуля, кран закрывается пружинами. Двойное касание вентиля в 3D открывает его.';
+    if(s.own.air<.15)return 'Коренной вентиль КИП перед ФР закрыт. Давление питания упало до нуля, кран закрывается пружинами. Двойное касание вентиля в 3D открывает его.';
     if(s.own.fr===0)return 'Винт ФР вывернут, пружина ослаблена: редуктор не подаёт воздух. Двойное касание маховика возвращает уставку.';
     if(r.pst)return 'Идёт PST: '+({down:'позиционер снижает сигнал, кран отходит от ОТКР',hold:'выдержка в нижней точке',up:'возврат в открытое положение'})[r.pst.phase]+'.';
     if(r.pazTrip)return o.shut?'ПАЗ сработала: SOV-ПАЗ сбросил сигнал бустера, пружины закрыли кран. Позиционер при этом может выдавать давление.':'ПАЗ сработала. Бустер стравливает привод, пружины закрывают кран.';
@@ -110,13 +118,14 @@ function reason(o){
   if(s.fault==='sov')return 'SOV остался в положении сброса. Даже при команде открытия цилиндр не заполняется.';
   if(s.fault==='loop')return 'Ток на входе равен нулю. В этой модели позиционер выпускает воздух из мембранной камеры.';
   if(s.rot)return o.open?'Диск вдоль потока. Кулачок на валу активировал концевик открытия ZSO.':o.shut?'Диск перекрывает проход. Замкнут концевик закрытия ZSC.':'Между упорами оба сигнала равны нулю. Поршень через кулису поворачивает вал и диск.';
-  return 'При '+fmt(s.input)+' мА задано '+fmt(o.target*30)+' мм. '+(Math.abs(s.x-o.target)<.001?'Давление под мембраной уравновешивает усилие пружин.':'Положение штока меняется с задержкой относительно задания.');
+  return 'При '+fmt(s.input)+' мА задано '+fmt(o.target*100)+' % хода. '+(Math.abs(s.x-o.target)<.001?'Давление под мембраной уравновешивает усилие пружин.':'Положение штока меняется с задержкой относительно задания.');
 }
 function statusText(o){
   if(s.kind==='esd'){
     const r=o.o;
     if(r.pst)return 'PST';
     if(r.stroke)return r.stroke.dir==='open'?'Открывается':'Закрывается';
+    if(s.own.air<.15)return 'Коренной вентиль закрыт';
     return o.open?'Открыт':o.shut?'Закрыт':r.desired?'Нет ОТКР':'Нет ЗАКР';
   }
   return s.fault==='jam'?'Заклинивание':s.rot&&s.x===1&&!o.open?'Нет ZSO':s.x===1?'Открыто':s.x===0?'Закрыто':Math.abs(o.target-o.fraction)<.001?'Установилось':'Между упорами';
@@ -125,7 +134,7 @@ const volt=x=>x.u+' В · '+(x.pass?(x.energized?'P → A':'залип P → A')
 function esdPanel(o){
   const r=o.o,b=(v)=>fmt(v,2)+' бар';
   const rows=[
-    ['P питания (ФР)',b(r.pSup)],['Позиционер',fmt(r.i)+' мА · OUT '+b(r.pPos)],
+    ['Коренной вентиль',s.own.air<.15?'закрыт':'открыт'],['P питания (ФР)',b(r.pSup)],['Позиционер',fmt(r.i)+' мА · OUT '+b(r.pPos)],
     ['SOV РСУ',r.sovR.stuck?'залип':volt(r.sovR)],['SOV ПАЗ',volt(r.sovP)],
     ['Сигнал бустера',b(r.pSig)],['Привод',b(r.pAct)],
     ['Время хода',r.stroke?'идёт '+fmt(r.stroke.t)+' с':r.lastStroke?(r.lastStroke.dir==='open'?'открытие ':'закрытие ')+fmt(r.lastStroke.time)+' с':'—'],
@@ -156,6 +165,7 @@ function faultInfo(){
 }
 function render(force=false){
   const o=model(s).observe(s),rot=s.kind==='esd'||s.rot,esd=s.kind==='esd';
+  if(dock&&esd){s.screen=dock.panel.screen;s.key=JSON.stringify(s.screen);dock.tick();put('lid',s.cover>.5?'Закрыть крышку':'Позиционер');pressed($('lid'),s.cover>.5);$('lid').hidden=!!s.part}
   $('marks').hidden=!three||!labels;
   pressed($('labels'),labels);
   if(three){
@@ -170,7 +180,7 @@ function render(force=false){
  $('kin').hidden=three||!!s.part;put('kin',mech?'Показать давления':'Показать механику');
  chainSync(s,three)}
   for(const b of $('modes').children)pressed(b,b.dataset.mode===mode);
-  put('actual',fmt(o.value));put('percent',fmt(o.fraction*100,0)+' %');
+  put('actual',fmt(o.value));put('percent',s.kind!=='esd'&&!s.rot?fmt(o.fraction*30)+' мм':fmt(o.fraction*100,0)+' %');
   $('travel').style.width=o.fraction*100+'%';
   put('status',statusText(o));
   put('pressure',(esd?'Привод  ':'Камера  ')+fmt(s.p,2)+' бар');
@@ -201,23 +211,25 @@ function render(force=false){
 }
 function advance(dt){
   const n=Math.ceil(dt*100),task=s.task,M=model(s),goal=M.goals(s).length;
-  for(let i=0;i<n;i++)M.step(s,dt/n);
+  for(let i=0;i<n;i++){M.step(s,dt/n);if(i%2||i===n-1)feed()}
   if(task!==goal && s.task===goal)try{localStorage.setItem('cis.passed.'+passKey[tagOf(s)],'1')}catch{}
 }
 function frame(t){
   // Сборка под открытым стендом узла стоит: вернулись — продолжили с той же точки.
-  if(window.CINest?.active){prev=null;requestAnimationFrame(frame);return}
+  if(window.CINest?.active){prev=null;if(sing)sing(s.o,s.x,s.t,true);requestAnimationFrame(frame);return}
   if(prev!=null && !document.hidden)advance(Math.min(.25,(t-prev)/1000)*(s.slow?.25:1));
   prev=t;
+  if(sing&&s.kind==='esd')sing(s.o,s.x,s.t,s.paused||document.hidden);
   if(three || !s.paused)render();
   requestAnimationFrame(frame);
 }
 function reset(practice=false){
   const tag=tagOf(s);
+  if(dock){if(s.cover)dock.put(0);dock.reset()}
   states[tag]=make[tag]();if(practice)states[tag].task=0;
   select(tag);
 }
-// ---------- пошаговые сценарии 31-XZV-700 ----------
+// ---------- пошаговые сценарии 10-XZV-103 ----------
 function startSeq(k){
   seq=B.SEQS[k];seqI=0;
   B.prepare(s,seq.pre);s.task=-1;s.part='';mode='solid';
@@ -258,7 +270,8 @@ function openStand(name){
   CINest.open(STAND[name],{cmd,bypass:s.sim.cfg.booster.bypass,view:!three?'diagram':mode==='cut'||mode==='xray'?mode:'solid'});
 }
 const nodeOf=part=>({asd:'pos',sov:s?.sovSide==='R'?'sovR':'sovP'})[part]||part;
-function pickPart(part){s.part=part;s.kin=false;if(seq)stopSeq();render(true);if(lab)lab.home();if(typeof CIFrame!=='undefined')CIFrame.showFault()}
+if(dock)$('lid').onclick=()=>{if(three&&mode!=='solid'&&!(s.cover>.5)){mode='solid';render(true)}dock.turn(!(s.cover>.5))};
+function pickPart(part){if(part&&dock&&s.cover)dock.put(0);s.part=part;s.kin=false;if(seq)stopSeq();render(true);if(lab)lab.home();if(typeof CIFrame!=='undefined')CIFrame.showFault()}
 for(const b of $('parts').children)if(b.dataset.part!=null){
   const full=!!STAND[nodeOf(b.dataset.part)]&&CINest.ready;
   b.classList.toggle('toStand',full);if(full)b.title='Открыть полный стенд';
@@ -297,7 +310,7 @@ const syncDock=sceneDock({
  scene:$('studio'),
  read(){
   const o=model(s).observe(s),binary=s.kind==='esd'||s.rot,pilot=s.part==='angle';
-  return {value:pilot?'Пилот':binary?fmt(o.value)+'°':fmt(s.input)+' мА\n'+fmt(o.value)+' мм',
+  return {value:pilot?'Пилот':binary?fmt(o.value)+'°':fmt(s.input)+' мА\n'+fmt(o.value)+' %',
     paused:s.paused,binary:binary&&!pilot,low:pilot?!s.angle.pilot:s.input<=(binary?0:4),high:pilot?s.angle.pilot:s.input>=(binary?1:20)};
  },
  adjust(d){

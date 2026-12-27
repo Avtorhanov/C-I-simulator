@@ -22,7 +22,7 @@ TASK=os.getenv('E2E_TASK')
 TODO=[x for x in ITEMS if x['id']==(TASK or '').split(':')[0]]
 CHECKS=[COMMON]+[k for x in ITEMS for k in (['naryad:hart','naryad:coil'] if x['id']=='naryad' else [x['id']])]
 # Примерная длительность в секундах: нужна только для порядка запуска.
-SECONDS={'naryad:coil':300,'naryad:hart':160,'3051CD':121,'trex':120,'5300':112,'esd-ball-rp':86,'tekflex':86,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'3051CFA':64,'advant':63}
+SECONDS={'naryad:coil':300,'naryad:hart':160,'3051CD':121,'trex':120,'5300':112,'esd-ball-rp':110,'globe-manual':90,'tekflex':86,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'3051CFA':64,'advant':63}
 UNITS = ['komoto-lv','komoto-xzv','esd-ball-rp']
 
 # Видеокарты в тестовом браузере нет: кадр 3D рисует процессор, 50–150 мс, и всё остальное ждёт его.
@@ -150,6 +150,9 @@ def komoto(page, unit):
             page.click('#capNext')
         page.click(QUIT)
         assert page.is_hidden('#cap')
+    if tag=='esd' and not FALLBACK:
+        assert page.is_enabled('#three'),'3D отключилось по ходу проверки'
+        esd_positioner(page)
     page.click('[data-q="two"]')
     lesson(page,'practice')
     def send(v):
@@ -204,6 +207,204 @@ def komoto(page, unit):
     page.click(QUIT)
     page.wait_for_selector('#lessonBar',state='hidden')
     assert page.is_hidden('#task')
+
+def moved(page,to,sel='#actual'):
+    page.wait_for_function("([q,a,b])=>{const v=parseFloat(document.querySelector(q).textContent.replace(',','.'));return v>=a&&v<=b}",arg=[sel,*to],timeout=60000)
+
+def dock_fits(page):
+    """Открытый позиционер: четыре кнопки под пальцем. В 3D это клавиши самой модели, без WebGL — панель под схемой."""
+    was=page.viewport_size
+    for w,h in [(360,640),(390,844),(412,915),(430,932),(844,390),(1280,800)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        page.wait_for_timeout(250)
+        if FALLBACK:
+            bad=page.evaluate("""()=>{const d=document.querySelector('#hmi').getBoundingClientRect(),bad=[];
+              if(document.documentElement.scrollWidth>innerWidth)bad.push('прокрутка вбок');
+              for(const e of document.querySelectorAll('#hmi [data-key],#hmi .fpLcd')){const r=e.getBoundingClientRect();
+                if(r.left<d.left-1||r.right>d.right+1||r.top<d.top-1||r.bottom>d.bottom+1||r.bottom>innerHeight||r.right>innerWidth)bad.push('не помещается '+(e.dataset.key||'ЖК'));
+                if(e.dataset.key&&(r.height<40||r.width<26))bad.push('мелкая кнопка '+e.dataset.key+' '+r.width+'×'+r.height)}
+              return bad}""")
+        else:
+            page.evaluate('PosKeys.last.aim()')
+            still(page)
+            bad=page.evaluate("""()=>{const s=PosKeys.last.spots(),bad=[];
+              if(document.documentElement.scrollWidth>innerWidth)bad.push('прокрутка вбок');
+              if(s.length!==4)bad.push('кнопок '+s.length);
+              for(const p of s)if(document.elementFromPoint(p.x,p.y)?.tagName!=='CANVAS')bad.push('закрыта '+p.k);
+              for(let i=1;i<s.length;i++)if(Math.hypot(s[i].x-s[i-1].x,s[i].y-s[i-1].y)<(innerHeight<500?20:24))bad.push('тесно '+s[i].k+' '+(s[i].x-s[i-1].x));
+              return bad}""")
+        assert not bad,(w,h,bad)
+    page.set_viewport_size(was)
+    page.wait_for_timeout(250)
+    if not FALLBACK:
+        page.evaluate('PosKeys.last.aim()')
+        still(page)
+
+def still(page):
+    """Камера долетела: клавиши стоят на месте."""
+    was=None
+    for _ in range(40):
+        page.wait_for_timeout(250)
+        seen=page.evaluate('JSON.stringify(PosKeys.last.spots().map(p=>[Math.round(p.x),Math.round(p.y)]))')
+        if seen==was and seen!='[]':
+            return
+        was=seen
+    raise AssertionError('камера не остановилась: '+str(was))
+
+def poskey(page,key,delay=0):
+    """Нажатие кнопки позиционера: касание клавиши на модели, без WebGL — кнопка панели."""
+    if FALLBACK:
+        page.click(f'#hmi [data-key="{key}"]',delay=delay)
+        return
+    at=page.evaluate('k=>PosKeys.last.spots().find(p=>p.k===k)',key)
+    assert at,key
+    page.mouse.click(at['x'],at['y'],delay=delay)
+
+def esd_positioner(page):
+    """Крышка позиционера открыта: режим MANUAL ведёт кран с кнопок, ход виден на ЖК и в сцене."""
+    # Прерванный сценарий мог оставить сработавшую ПАЗ.
+    page.evaluate("document.querySelector('#reset').click()")
+    page.evaluate("CIFrame.open('view')")
+    page.click('#increase',force=True) if page.is_visible('#increase') else page.evaluate("document.querySelector('[data-set=\"1\"]').click()")
+    moved(page,(89,90))
+    # На схеме панель прибора стоит под ней.
+    page.click('[data-q="two"]')
+    page.click('#lid')
+    page.wait_for_selector('#dock:not(.bare) #hmi.mini')
+    page.click('#hmi .npBack')
+    page.wait_for_selector('#dock',state='hidden')
+    page.click('[data-q="solid"]')
+    page.click('#lid')
+    page.wait_for_selector('#dock:not([hidden])',state='attached')
+    dock_fits(page)
+    # Mo → LOCK → OFF, затем MANUAL.
+    for k in 'MEEDEUUUE':
+        poskey(page,k)
+    page.wait_for_timeout(300)
+    poskey(page,'D',2500)
+    moved(page,(0,86))
+    lcd,deg=page.evaluate("[parseFloat(document.querySelector('#hmi #digits').textContent),parseFloat(document.querySelector('#actual').textContent.replace(',','.'))]")
+    assert abs(lcd-deg/.9)<8,(lcd,deg)
+    if not FALLBACK:
+        # Сдвиг пальца по клавише поворачивает камеру и ничего не нажимает.
+        at,mode=page.evaluate("[PosKeys.last.spots()[0],document.querySelector('#legendLCD').textContent]")
+        page.mouse.move(at['x'],at['y'])
+        page.mouse.down()
+        page.mouse.move(at['x']+90,at['y'],steps=6)
+        page.mouse.up()
+        page.wait_for_timeout(500)
+        turned=page.evaluate("[PosKeys.last.spots()[0],document.querySelector('#legendLCD').textContent]")
+        assert abs(turned[0]['x']-at['x'])>3 and turned[1]==mode,(at,turned,mode)
+        assert page.is_visible('.fRead')
+    page.click('#lid')
+    page.wait_for_selector('#dock',state='hidden')
+    page.click('#reset') if page.is_visible('#reset') else page.evaluate("document.querySelector('#reset').click()")
+    page.evaluate("CIFrame.open('view')")
+
+def double(page,x,y):
+    """Двойное касание. Время касаний задаём сами: на медленной машине второе иначе опаздывает."""
+    cdp=page.context.new_cdp_session(page)
+    at=time.time()
+    for shift,kind in ((0,'mousePressed'),(.05,'mouseReleased'),(.2,'mousePressed'),(.25,'mouseReleased')):
+        cdp.send('Input.dispatchMouseEvent',{'type':kind,'x':x,'y':y,'button':'left','buttons':1 if kind=='mousePressed' else 0,'clickCount':1,'timestamp':at+shift})
+    cdp.detach()
+
+def root_valve(page):
+    """Коренной вентиль перед ФР крутится двойным касанием: закрыт — клапан закрывается, открыт — возвращается."""
+    page.evaluate("CIFrame.open('view')")
+    page.evaluate("document.querySelector('#home').click()")
+    page.wait_for_timeout(900)
+    def twice():
+        at=page.evaluate("""()=>{const c=document.querySelector('#gl'),b=c.getBoundingClientRect(),l=ManualStand.lab,hit=[];
+          for(let y=b.top+50;y<b.bottom-10;y+=4)for(let x=b.left+4;x<b.right-4;x+=4)if(document.elementFromPoint(x,y)===c&&l.gripAt({clientX:x,clientY:y})==='air')hit.push([x,y]);
+          return hit[hit.length>>1]}""")
+        assert at,'вентиль не под пальцем'
+        double(page,*at)
+    twice()
+    page.wait_for_function("document.querySelector('#status').textContent.includes('вентиль закрыт')")
+    moved(page,(0,1))
+    page.wait_for_timeout(900)
+    twice()
+    moved(page,(49,51))
+
+def manual_complex(page):
+    """Клапан с ручным дублёром: ФР, сигнал, штурвал только двойным касанием, позиционер с открытой крышкой."""
+    assert page.is_disabled('#three')==FALLBACK
+    page.evaluate("CIFrame.open('ctl')")
+    page.fill('#loop','20')
+    moved(page,(99,100))
+    page.fill('#drive','4.4')
+    moved(page,(0,70))
+    page.wait_for_function("document.querySelector('#status').textContent.includes('Не хватает')")
+    page.fill('#drive','5')
+    moved(page,(99,100))
+    page.evaluate("CIFrame.open('view')")
+    if not FALLBACK:
+        page.click('[data-q="solid"]')
+        # Штурвала в разделах нет: крутится только касанием на клапане. Справа вкручивает.
+        find="""side=>{const c=document.querySelector('#gl'),b=c.getBoundingClientRect(),l=ManualStand.lab,hit=[];
+          for(let y=b.top+50;y<b.top+b.height*.5;y+=5)for(let x=b.left+20;x<b.right-20;x+=5)if(document.elementFromPoint(x,y)===c&&l.gripAt({clientX:x,clientY:y})==='wheel')hit.push([x,y]);
+          hit.sort((p,q)=>p[0]-q[0]);return hit[Math.floor(hit.length*(side>0?.85:.15))]}"""
+        page.wait_for_timeout(600)
+        def twice(side):
+            x,y=page.evaluate(find,side)
+            was=page.evaluate('ManualStand.s.wheelTo')
+            double(page,x,y)
+            page.wait_for_function('w=>ManualStand.s.wheelTo!==w',arg=was)
+            page.wait_for_function('Math.abs(ManualStand.s.wheel-ManualStand.s.wheelTo)<.001')
+            page.wait_for_timeout(300)
+        twice(1)
+        moved(page,(74,76))
+        page.wait_for_function("document.querySelector('#status').textContent.includes('Держит штурвал')")
+        twice(-1)
+        moved(page,(99,100))
+        page.evaluate("document.querySelector('#fault').value='air';document.querySelector('#fault').dispatchEvent(new Event('change'))")
+        moved(page,(0,1))
+        page.evaluate("CIFrame.open('view')")
+        page.evaluate('ManualStand.lab.home()')
+        page.wait_for_timeout(900)
+        twice(-1)
+        twice(-1)
+        moved(page,(49,51))
+        page.evaluate("document.querySelector('#fault').value='ok';document.querySelector('#fault').dispatchEvent(new Event('change'))")
+        page.evaluate("document.querySelector('#reset').click()")
+        root_valve(page)
+        for mode in ('cut','xray','explode','solid'):
+            page.click(f'[data-q="{mode}"]')
+        details(page,'Штурвал')
+        dismantle(page)
+    page.evaluate("CIFrame.open('view')")
+    page.click('#lid')
+    page.wait_for_selector('#dock:not([hidden])',state='attached')
+    dock_fits(page)
+    # TUNNING → VAL OPCL: клапан идёт за кнопками, тот же ход на экране прибора.
+    poskey(page,'E',3300)
+    text=lambda:page.text_content('#hmi .tsText').strip()
+    for want in ('TUNNING','VAL OPCL'):
+        for _ in range(16):
+            if want in text(): break
+            poskey(page,'U')
+            page.wait_for_timeout(80)
+        assert want in text(),text()
+        poskey(page,'E')
+        page.wait_for_timeout(120)
+    was=page.evaluate('ManualStand.s.x')
+    poskey(page,'U',2500)
+    page.wait_for_function('x=>ManualStand.s.x>x+.05',arg=was)
+    page.wait_for_timeout(1200)
+    lcd,x=page.evaluate('[parseFloat(ManualStand.panel.screen.value),100*ManualStand.s.x]')
+    assert abs(lcd-x)<3,(lcd,x)
+    page.click('#lid')
+    page.wait_for_selector('#dock',state='hidden')
+    # Звук: выключатель запоминается.
+    page.click('.soundBtn')
+    assert page.evaluate("localStorage.getItem('cis.sound')")=='0' and page.get_attribute('.soundBtn','aria-pressed')=='false'
+    page.click('.soundBtn')
+    page.click('[data-q="two"]')
+    assert page.is_visible('#scheme')
+    lesson(page,'practice')
+    assert page.is_visible('#task')
+    page.click(QUIT)
 
 def beside(page,*work):
     """Шаг урока на трёх телефонах: инструкция целиком и то, с чем работают, видны вместе и ничем не накрыты."""
@@ -1190,7 +1391,7 @@ SPOT='''([node,part])=>{
  // Деталь ищем лучами от центра свободной части сцены к краям, затем сдвигаемся к середине пятна.
  const top=document.querySelector('#n-bar').getBoundingClientRect().bottom,low=document.querySelector('#n-sheet').getBoundingClientRect().top,sc=NaryadUI.scene,stage=sc.stage;
  stage.scene.updateMatrixWorld();
- const is=(x,y)=>{if(x<6||y<top+4||x>innerWidth-6||y>low-4||document.elementFromPoint(x,y)?.closest('.viewBar'))return false;const h=stage.pick(x,y);return !!h&&h.node===node&&(!part||h.part===part)};
+ const is=(x,y)=>{if(x<6||y<top+4||x>innerWidth-6||y>low-4||document.elementFromPoint(x,y)?.closest('.viewBar')||globalThis.PosKeys?.last?.hit({clientX:x,clientY:y}))return false;const h=stage.pick(x,y);return !!h&&h.node===node&&(!part||h.part===part)};
  const a=sc.anchor(node),cx=NaryadUI.node?innerWidth/2:a.x,cy=NaryadUI.node?(top+low)/2:a.y,grid=[];
  for(let y=top+6;y<low-4;y+=11)for(let x=8;x<innerWidth-6;x+=11)grid.push([x,y]);
  grid.sort((p,q)=>Math.hypot(p[0]-cx,p[1]-cy)-Math.hypot(q[0]-cx,q[1]-cy));
@@ -1382,6 +1583,16 @@ def naryad(page,url):
         command('sovR')
         page.wait_for_function('NaryadUI.job.view.arm.di.open')
         assert page.evaluate("NaryadUI.job.view.arm.link==='none'&&!NaryadUI.job.view.fixed")
+        # Одним действием: винты, крышка, кнопки прибора. И так же обратно.
+        job.part('pos','cover')
+        job.act('lid.open')
+        page.wait_for_function("NaryadUI.layers.includes('panel')")
+        dock_fits(page)
+        page.click('#hmi .npBack')
+        page.wait_for_function("!NaryadUI.layers.includes('panel')")
+        job.act('lid.close')
+        page.wait_for_function("!NaryadUI.job.view.open.cover&&NaryadUI.job.view.screws.every(x=>!x)&&!NaryadUI.job.view.pending.length")
+        job.idle()
         for i in range(4):
             job.screw(i,True)
         job.part('pos','cover')
@@ -1396,12 +1607,13 @@ def naryad(page,url):
         else:
             job.act('pos.panel')
         page.wait_for_timeout(300)
+        dock_fits(page)
         job.widths()
-        page.wait_for_timeout(300)
+        page.wait_for_timeout(1500)
         number=job.state('job.address')
         assert number>0
         for key in 'MEE'+'D'+'EE'+'D'*8+'E'+'D'*7+'E'+'D'*number+'E':
-            page.click(f'[data-key="{key}"]',delay=20)
+            poskey(page,key,20)
         page.wait_for_selector('#n-news.on')
         assert 'Связь восстановлена' in page.inner_text('#n-news')
         page.wait_for_function("NaryadUI.layers.join()==='scene'")
@@ -1910,7 +2122,7 @@ def run(browser, url):
             page.click('.back')
             page.wait_for_url(url+'index.html')
             continue
-        if unit not in UNITS:
+        if unit not in UNITS+['globe-manual']:
             instrument(page,unit)
             page.click('.back')
             page.wait_for_url(url+'index.html')
@@ -1919,7 +2131,10 @@ def run(browser, url):
         for w,h in [(320,568),(360,780),(390,844),(844,390),(1280,800),(390,844)]:
             page.set_viewport_size({'width':w,'height':h})
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), (unit,w)
-        komoto(page, unit)
+        if unit=='globe-manual':
+            manual_complex(page)
+        else:
+            komoto(page, unit)
         print('✓ Офлайн и упражнение', unit,flush=True)
         page.click('.back')
         page.wait_for_url(url+'index.html')
@@ -1931,11 +2146,11 @@ def run(browser, url):
         banner(page,url)
         catalog(page,url)
         names(page,url)
-        for unit in UNITS+['instruments','gas','communicators','level','switchbox','naryad']:
+        for unit in UNITS+['drives/globe-manual','instruments','gas','communicators','level','switchbox','naryad']:
             page.goto(url+'units/'+unit+'/?offline')
             target='#view' if unit in ('communicators','level') else '#n-list' if unit=='naryad' else '#stage'
             page.wait_for_selector(target)
-            page.goto((ROOT/'dist'/(unit+'.html')).as_uri())
+            page.goto((ROOT/'dist'/(unit.split('/')[-1]+'.html')).as_uri())
             page.wait_for_selector(target)
             assert page.locator('.back, script[src],link[rel=stylesheet]').count()==0
     page.goto((ROOT/'dist'/'CI-Simulator.html').as_uri())

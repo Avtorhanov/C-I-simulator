@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ru" data-skin="navy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Клапан с ручным дублёром · C&amp;I Simulator</title>
+<link rel="manifest" href="../../../manifest.webmanifest">
+<link rel="stylesheet" href="../../../core/theme.css">
+<link rel="stylesheet" href="../../../core/lab/face.css">
+<link rel="stylesheet" href="../../../core/komoto/style.css">
+<link rel="stylesheet" href="../../../core/komoto/manual.css">
+<link rel="stylesheet" href="../../../core/dock.css">
+<link rel="stylesheet" href="../../../core/compact.css">
+<link rel="stylesheet" href="../../../core/shell.css">
+<link rel="stylesheet" href="../../../core/inspect.css">
+<link rel="stylesheet" href="../../../core/dismantle.css">
+<link rel="stylesheet" href="../../../core/actions.css">
+<link rel="stylesheet" href="../../../core/course.css">
+<link rel="stylesheet" href="../../../core/frame.css">
+<script src="../../../core/shell.js"></script>
+<script src="../../../core/actions.js"></script>
+<script src="../../../core/book.js"></script>
+</head>
+<body>
+<main data-unit="globe-manual">
+<header class="shell">
+ <a class="back" href="../../../index.html" aria-label="Каталог">←</a>
+ <div class="headTitle"><b id="title">Клапан с дублёром</b><small>Комплекс · 10-FV-104</small></div>
+ <button id="info" aria-label="О модели">ⓘ</button>
+</header>
+<div class="layout">
+<section id="studio">
+ <div class="tools">
+  <div class="switch"><button id="three">3D</button><button id="two">2D</button></div>
+  <div class="right"><button id="labels">Подписи</button><button id="home" aria-label="Исходный ракурс">⟲</button><button id="full" aria-label="На весь экран">⛶</button></div>
+ </div>
+ <div id="stage">
+  <canvas id="gl" tabindex="0" aria-label="Вращение пальцем или стрелками. Масштаб щипком либо клавишами плюс и минус"></canvas>
+  <svg id="scheme" hidden viewBox="0 0 440 380" role="img" aria-label="Схема: фильтр-регулятор, позиционер, привод, клапан"></svg>
+  <div id="marks" hidden></div><div id="wheelTip" role="status"></div>
+  <div id="zoom"><button id="plus" aria-label="Приблизить">+</button><button id="minus" aria-label="Отдалить">−</button></div>
+ </div>
+ <div id="modes"><button data-mode="solid">Сборка</button><button data-mode="cut">Разрез</button><button data-mode="xray">Рентген</button><button data-mode="explode">Разнести</button></div>
+</section>
+<aside>
+ <div class="metric"><div><strong id="actual"></strong> <span id="unit">%</span></div><b id="percent"></b></div>
+ <div class="track"><div id="travel"></div></div>
+ <div class="line"><span id="status"></span><span id="pressure"></span></div>
+ <dl id="esdData"></dl>
+ <div class="line"><label for="drive" id="driveName">Давление после ФР</label></div>
+ <input type="range" min="0" max="8" step=".1" value="5" id="drive" aria-label="Винт фильтра-регулятора, бар">
+ <div id="signal"><div class="line"><label for="loop">Сигнал 4–20 мА</label><b id="loopOut"></b></div><div class="loopRow"><button id="loopDown" aria-label="Сигнал меньше">−</button><input type="range" min="4" max="20" step=".1" value="12" id="loop"><button id="loopUp" aria-label="Сигнал больше">+</button></div></div>
+ <div id="wheelBox"><div class="line"><span>Штурвал</span><b id="wheelState"></b></div><small>Крутится только на самом клапане. Двойное касание справа вкручивает и ограничивает ход, слева выкручивает и открывает.</small></div>
+ <button id="lid"></button>
+ <label class="fault">Неисправность<select id="fault"></select></label>
+ <div class="actions"><button id="hold">Пауза</button><button id="slow">×0,25</button><button id="reset">Сброс</button></div>
+ <button id="practice">Начать практику →</button>
+ <div id="task" role="status" hidden></div>
+</aside>
+</div>
+<footer>
+ <section class="trend">
+  <div class="line"><div><b>Ход, %</b> <span class="target">Задание</span> <span class="observed">Факт</span></div><button id="csv">↓ CSV</button></div>
+  <svg id="plot" viewBox="0 0 610 94" preserveAspectRatio="none" aria-label="Последние 30 секунд"><path d="M0 6H610M0 47H610M0 88H610" stroke="var(--line)"/><polyline id="plan" stroke="var(--wire)" stroke-dasharray="6 4"/><polyline id="real" stroke="var(--fluid)"/></svg>
+  <div class="line"><span>−30 с</span><span>−15 с</span><span id="clock"></span></div>
+ </section>
+ <section class="note"><p id="reason"></p><div id="finfo"></div><small id="limits">Правило «ниже 4,5 бар не дальше 70 %», шаг штурвала и давления привода заданы для упражнения. Не заменяет РЭ производителя.</small></section>
+</footer>
+<div id="dock" class="posDock" hidden></div>
+</main>
+<dialog id="help"><form method="dialog"><button aria-label="Закрыть">×</button></form>
+<h2>Как устроен комплекс</h2>
+<p>Воздух идёт из сети через фильтр-регулятор к позиционеру Tissin TS800. Позиционер сравнивает сигнал 4–20 мА с положением штока и наполняет или сбрасывает привод. Воздух поднимает мембрану и открывает клапан, пружины закрывают.</p>
+<h3>Давление и ход</h3>
+<p>Ползунок внизу крутит винт фильтра-регулятора, он управляет давлением, а не клапаном. В 3D видно, как винт вкручивается и выкручивается. Если давление ниже 4,5 бар, пружину не дожать: клапан не проходит дальше 70 %. Двойное касание винта выкручивает его до нуля и возвращает обратно.</p>
+<h3>Коренной вентиль</h3>
+<p>Вентиль с жёлтой ручкой стоит на подводе перед ФР. Он открывается и закрывается только двойным касанием. Ручка поперёк трубы — закрыт: воздуха нет, давление падает, пружина закрывает клапан, а позиционер его не поднимет. Остаётся штурвал.</p>
+<h3>Ручной дублёр</h3>
+<p>Штурвал крутят двойным касанием. Правая половина вкручивает: обойма внутри колонки опускается и не даёт штоку подняться выше упора. Левая половина выкручивает: обойма тянет шток вверх и открывает клапан даже без воздуха. Одно двойное касание — оборот, четверть хода. В нейтрали штурвал клапану не мешает. В разрезе видно обойму и буртик штока.</p>
+<h3>Позиционер</h3>
+<p>Дважды коснитесь крышки позиционера или нажмите «Позиционер». Кнопки UP, DOWN, ENTER, ESC нажимайте прямо на приборе, клапан остаётся на виду. Удержание ENTER 3 с открывает меню. TUNNING → VAL OPCL двигает клапан с кнопок. Ход клапана показывает и экран на самом приборе. «Крупно» разворачивает панель на весь экран.</p>
+<h3>Что условно</h3>
+<p>Внешний вид собран по фото. Внутреннее устройство дублёра и привода, размеры, расходы и давления условные. Меню позиционера — по РЭ TS800RU-11/2024, время автокалибровки сжато. Тег вымышленный. Тренажёр не предназначен для настройки оборудования и не заменяет РЭ производителя.</p>
+</dialog>
+<script src="../../../core/komoto/three.r170.js"></script>
+<script src="../../../core/komoto/kit.js"></script>
+<script src="../../../core/komoto/pcb.js"></script>
+<script src="../../../core/dismantle.js"></script>
+<script src="../../../core/inspect.js"></script>
+<script src="../../../core/komoto/flow.js"></script>
+<script src="../../../core/sim-core.js"></script>
+<script src="../../../core/komoto/manual-model.js"></script>
+<script src="../../../core/lab/castings.js"></script>
+<script src="../../../core/lab/routes.js"></script>
+<script src="../../../core/switchbox/model.js"></script>
+<script src="../../../core/switchbox/body.js"></script>
+<script src="../../../core/komoto/view3d.js"></script>
+<script src="../../../core/lab/hmi.js"></script>
+<script src="../../../core/lab/panels.js"></script>
+<script src="../../../core/naryad/panel.js"></script>
+<script src="../../../core/komoto/keys3d.js"></script>
+<script src="../../../core/komoto/posdock.js"></script>
+<script src="../../../core/sound.js"></script>
+<script src="../../../core/fullscreen.js"></script>
+<script src="../../../core/komoto/manual-diagram.js"></script>
+<script src="../../../core/komoto/manual.js"></script>
+<script src="../../../core/compact.js"></script>
+<script src="../../../core/quick.js"></script>
+<script src="../../../core/frame.js"></script>
+<script>
+{
+ const $=id=>document.getElementById(id),t=id=>$(id).textContent.trim(),slow=document.createElement('div'),rail=document.querySelector('#quick .row');
+ slow.className='line';slow.innerHTML='<span>Замедлить модель</span>';$('slow').before(slow);slow.append($('slow'));
+ rail.prepend($('lid'));
+ CIFrame({
+  scene:'#studio',
+  sections:{ctl:['#signal','#wheelBox'],see:['.metric','.track',$('status').closest('.line'),'#esdData'],
+   set:[slow,'#reset','#limits'],bad:[$('fault').closest('label'),'#reason','#finfo'],plot:['.trend']},
+  read:()=>['Ход клапана',t('actual')+' %',t('status')],
+  faults:{air:{part:'Фильтр-регулятор',text:'Нет воздуха: после ФР 0 бар',pad:2.6},loop:{part:'Кабель 4–20 мА',text:'Обрыв петли 4–20 мА: ток 0',pad:2.4},
+   jam:{part:'Шток с плунжером',text:'Шток заело: ход не меняется',mode:'cut',pad:1.6},leak:{part:'Мембранный узел',text:'Мембрана пропускает воздух',mode:'cut',pad:1.6}}
+ });
+ document.querySelector('.fScene').after($('dock'));document.querySelector('.fRight').prepend(CISound.button());
+}
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../../sw.js').catch(()=>{});</script>
+</body>
+</html>

@@ -124,11 +124,14 @@ html.nFull,html.nFull body{overflow:hidden;overscroll-behavior:none}
 #n-toast{position:absolute;z-index:13;left:50%;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 76px);max-width:calc(100% - 28px);width:max-content;padding:11px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:600;transform:translate(-50%,14px);opacity:0;visibility:hidden;transition:.22s;pointer-events:none}
 #n-toast.on{opacity:1;visibility:visible;transform:translate(-50%,0)}#n-toast.bad{background:var(--alarm);color:#fff}
 
-/* Панель позиционера: под общей шапкой, своя полоса не нужна */
-#n-panel{position:absolute;z-index:5;inset:0;animation:nFade .25s}
-#n-panel .npBar{display:none}
-#n-panel .nPanel{padding-top:calc(max(8px,env(safe-area-inset-top)) + 54px)}
+/* Панель позиционера: внизу, клапан остаётся на виду. «Крупно» — на весь экран под общей шапкой */
+#n-panel{position:absolute;z-index:5;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));max-width:560px;margin:auto;animation:nFade .25s}
+#n-panel[hidden]{display:none}
+#n-panel:has(.wide){inset:0;max-width:none}
+#n-panel .wide{padding-top:calc(max(8px,env(safe-area-inset-top)) + 54px)}
+@media(orientation:landscape) and (max-height:520px){#n-panel:not(:has(.wide)){left:auto;width:min(46vw,400px)}}
 .paneled #n-sheet{visibility:hidden}
+#n-panel.bare{pointer-events:none;width:120px}#n-panel.bare .npBack{width:100%}#n-panel.bare>#hmi .npBar{display:block;padding:0;pointer-events:auto}#n-panel.bare>#hmi .npBar :is(b,.npWide){display:none}#n-panel.bare>#hmi .npBack{padding:0 22px;font-size:15px}
 @keyframes nFade{from{opacity:0;transform:scale(1.03)}}
 
 /* Окно «Возможно, сгорела катушка / предохранитель» */

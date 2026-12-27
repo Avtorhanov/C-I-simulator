@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>31-XZV-700 · C&amp;I Simulator</title>
+<title>10-XZV-103 · C&amp;I Simulator</title>
 <link rel="manifest" href="../../../manifest.webmanifest">
 <link rel="stylesheet" href="../../../core/theme.css">
+<link rel="stylesheet" href="../../../core/lab/face.css">
 <link rel="stylesheet" href="../../../core/komoto/style.css">
 <link rel="stylesheet" href="../../../core/dock.css">
 <link rel="stylesheet" href="../../../core/compact.css">
@@ -23,10 +24,10 @@
 <main data-unit="esd">
 <header class="shell">
  <a class="back" href="../../../index.html" aria-label="Каталог">←</a>
- <div class="headTitle"><b>31-XZV-700</b><small>Отсечной кран ПАЗ</small></div>
+ <div class="headTitle"><b>10-XZV-103</b><small>Отсечной кран ПАЗ</small></div>
  <button id="info" aria-label="О модели">ⓘ</button>
 </header>
-<nav hidden aria-label="Выбор стенда"><button id="lv"><i>01</i> <b>2135-LV-301</b></button><button id="xzv"><i>02</i> <b>2146-XZV-708</b></button><button id="esd"><i>03</i> <b>31-XZV-700</b></button></nav>
+<nav hidden aria-label="Выбор стенда"><button id="lv"><i>01</i> <b>10-LV-101</b></button><button id="xzv"><i>02</i> <b>10-XZV-102</b></button><button id="esd"><i>03</i> <b>10-XZV-103</b></button></nav>
 <div class="layout">
 <section id="studio">
  <div class="tools">
@@ -64,6 +65,7 @@
  <label class="fault">Неисправность<select id="fault"></select></label>
  <label class="fault" id="inChainBox">Узел в цепи<select id="inChain"><option value="">Вся сборка</option><option value="fr">ФР</option><option value="booster">Бустер</option><option value="asd">Позиционер PG</option><option value="sov">ESV</option><option value="lsb">БКВ</option><option value="angle">Угловой</option></select></label>
  <div class="actions"><button id="hold">Пауза</button><button id="slow">×0,25</button><button id="reset">Сброс</button></div>
+ <button id="lid"></button>
  <button id="practice">Начать практику →</button>
  <div id="task" role="status" hidden></div>
  <div id="seqBox" hidden>
@@ -80,6 +82,7 @@
  </section>
  <section class="note"><b>Разбор сигнала</b><p id="reason"></p><div id="finfo"></div><div id="pinfo"></div><small id="limits"></small></section>
 </footer>
+<div id="dock" class="posDock" hidden></div>
 </main>
 <dialog id="help"><form method="dialog"><button aria-label="Закрыть">×</button></form>
 <h2>Как устроена модель</h2>
@@ -109,6 +112,12 @@
 <script src="../../../core/komoto/diagram.js"></script>
 <script src="../../../core/fullscreen.js"></script>
 <script src="../../../core/nest.js"></script>
+<script src="../../../core/lab/hmi.js"></script>
+<script src="../../../core/lab/panels.js"></script>
+<script src="../../../core/naryad/panel.js"></script>
+<script src="../../../core/komoto/keys3d.js"></script>
+<script src="../../../core/komoto/posdock.js"></script>
+<script src="../../../core/sound.js"></script>
 <script src="../../../core/komoto/ui.js"></script>
 <script src="../../../core/compact.js"></script>
 <script src="../../../core/quick.js"></script>
@@ -118,7 +127,7 @@
  const $=id=>document.getElementById(id),t=id=>$(id).textContent.trim(),slow=document.createElement('div'),rail=document.querySelector('#quick .row');
  slow.className='line';slow.innerHTML='<span>Замедлить модель</span>';$('slow').before(slow);slow.append($('slow'));
  // «Показать механику» — вид схемы «Принцип», стоит в той же строке.
- rail.append($('kin'));
+ rail.append($('kin'));rail.prepend($('lid'));
  $('parts').append($('openNode'));
  // На корпусе три датчика, отказ касается второго, «Открыто».
  const sensor=()=>$('gl').ciInspector?.items().find(i=>i.name==='Датчики NAMUR')?.objs.filter(o=>o.name==='Датчик 2');
@@ -147,6 +156,7 @@
   // Отдельно показанный узел (#inChain) деталей всей сборки не содержит: отметка остаётся на сборке.
   faults:k=>{const f=F[k];return f&&($('inChain').value?{text:f.text}:{...f,objs:f.objs?.()})}
  });
+ document.querySelector('.fScene').after($('dock'));document.querySelector('.fRight').prepend(CISound.button());
 }
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../../sw.js').catch(()=>{});</script>

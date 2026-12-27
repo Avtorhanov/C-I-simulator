@@ -188,7 +188,7 @@ function drawPneumatic(el,id,s,labels=true){
      streak('M16 '+(245+j*10)+'H169Q'+(220+j*9)+' '+(245+j*10)+' '+(220+j*9)+' '+(235+j*3)+'V'+g+'H238Q255 '+g+' 274 '+(186+j*11)+'H424',C,Math.min(3.2,u*19),1,j*10);
     }
     call(18,44,220,53,'Шток');call(419,52,237,y-14,'Плунжер',Y);call(420,311,251,226,'Седло',Y);
-    caption(id==='angle'?'Сечение по оси седла   ·   '+f(u*100)+' %':'Ход плунжера   ·   '+f(u*30)+' мм',363);
+    caption(id==='angle'?'Сечение по оси седла   ·   '+f(u*100)+' %':'Ход плунжера   ·   '+f(u*100)+' %',363);
   }else{
     // Single closed wall; the trunnion and fasteners stay outside the wet section.
     if(ball){

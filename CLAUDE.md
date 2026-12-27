@@ -16,7 +16,7 @@
 | Стенды (id) | Страница | Код | Описание и источники |
 |---|---|---|---|
 | Клапаны, приводы, позиционеры: komoto-lv, komoto-xzv, ball, fr, asd, ts800, samson, maxonic, booster, sov | `units/lab/` | `core/lab/`, 3D из `core/komoto/` | `docs/klapany.md` |
-| esd-ball-rp и старые страницы LV, XZV | `units/drives/` | `core/komoto/` | `docs/klapany.md` |
+| esd-ball-rp, globe-manual и старые страницы LV, XZV | `units/drives/` | `core/komoto/` | `docs/klapany.md` |
 | Блоки концевых выключателей: lsb3060, by2m11 | `units/switchbox/` | `core/switchbox/` | `docs/koncevye.md` |
 | 3051CD, CFA, CFC, CFP, 3051L | `units/instruments/`, `units/level/3051l.html` | `core/instruments/`, каждый прибор в `units/` | `docs/pribory.md`, `docs/pribory-uzel.md` |
 | 5300, tekflex | `units/level/` | `core/level/` | `docs/kommunikatory.md` |
@@ -24,6 +24,6 @@
 | Наряд: заявки на поиск неисправности | `units/naryad/` | `core/naryad/`, 3D и расчёт из `core/komoto/`, панель из `core/lab/` | `docs/naryad.md` |
 | trex, sg004a, rzu420, h375 | `units/communicators/` | `core/communicators/` | `docs/kommunikatory.md` |
 
-- Общее в `core/`: `frame` (единый экран всех стендов, кроме коммуникаторов и наряда), `shell` (оформление), `actions` (меню и названия), `ops` (свои операции), `course` (уроки), `book` (значок уроков в шапке), `inspect` (детали), `dismantle` (пошаговая разборка), `quick` (миниатюры), `sim-core.js` (расчёт клапана). Подробно: `docs/interfeis.md`.
+- Общее в `core/`: `frame` (единый экран всех стендов, кроме коммуникаторов и наряда), `shell` (оформление), `actions` (меню и названия), `ops` (свои операции), `course` (уроки), `book` (значок уроков в шапке), `inspect` (детали), `dismantle` (пошаговая разборка), `quick` (миниатюры), `sim-core.js` (расчёт клапана), `sound.js` (звуки пневматики). Подробно: `docs/interfeis.md`.
 - `units/komoto-*`, `units/esd-ball-rp` — перенаправления со старых ссылок, их проверяет e2e.
 - Историю версий в README и docs не писать: она в `git log`. В docs держать только то, что верно сейчас.

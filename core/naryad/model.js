@@ -1,4 +1,4 @@
-/* C&I Simulator — «Наряд»: модель заявки на комплексе 31-XZV-700 поверх CISimESD.
+/* C&I Simulator — «Наряд»: модель заявки на комплексе 10-XZV-103 поверх CISimESD.
  * Отказ живёт в физике клапана (катушка, адрес прибора), здесь — состояние разборки, АРМ, замеры и отчёт.
  * Детерминированно: физика 1 мс, логика АРМ и рук 5 мс, случайность только от seed.
  * Учебная модель, не заменяет РЭ производителя. Договор модулей — docs/naryad.md.
@@ -500,7 +500,7 @@
       if (s.open.cover) a.push('Крышка позиционера не установлена.');
       else if (n < 4) a.push('Крышка позиционера закреплена винтами не полностью: ' + n + ' из 4.');
       if (s.needTune) a.push('Параметры позиционера сброшены (RESET), автонастройка после сброса не выполнена.');
-      if (!s.airOpen) a.push('Вентиль воздуха КИП оставлен закрытым.');
+      if (!s.airOpen) a.push('Коренной вентиль КИП оставлен закрытым.');
       if (out().pazTrip) a.push('ПАЗ не сброшена.');
       return a;
     }
@@ -540,6 +540,7 @@
     const api = {
       id, step, actions, do: perform, after, points, measure, setPanel, panelInput, report, finish,
       get view() { return view(); },
+      get air() { return out(); },                // расходы и клапаны для звука
       get address() { return s.address; },
       get done() { return ready() || s.closed; }
     };

@@ -134,8 +134,8 @@
    b.to=[drawn.to[0]+x*c+z*s,drawn.to[1]+y,drawn.to[2]-x*s+z*c];return b;
   }
   // Коробка (в осях мира) целиком в кадре без смены ракурса.
-  function sight(box,pad=1.15){
-   const p=pose(),c=rig.camera,b=seenFrom(p),w=[b.r,b.u,b.f].map(a=>new T.Vector3(...a)),mid=box.getCenter(new T.Vector3()),t=tan(),P=[];
+  function sight(box,pad=1.15,view={}){
+   const p={...pose(),...view},c=rig.camera,b=seenFrom(p),w=[b.r,b.u,b.f].map(a=>new T.Vector3(...a)),mid=box.getCenter(new T.Vector3()),t=tan(),P=[];
    const off=mid.clone().sub(new T.Vector3(...b.to)),v=new T.Vector3();
    for(let i=0;i<8;i++){v.set(i&1?box.max.x:box.min.x,i&2?box.max.y:box.min.y,i&4?box.max.z:box.min.z).sub(mid);P.push(w.map(a=>a.dot(v)))}
    let d=least();for(const [x,y,z] of P)d=Math.max(d,z+Math.abs(x)*pad/t/(c.aspect||1),z+Math.abs(y)*pad*spare()/t);
@@ -155,7 +155,7 @@
   }
   const boxOf=objs=>{const b=new T.Box3(),q=new T.Box3();for(const o of objs)(function walk(o){if(!o.visible||o.userData.flow||o.isInstancedMesh)return;
    if(o.isMesh){o.geometry.boundingBox??o.geometry.computeBoundingBox();b.union(q.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld))}o.children.forEach(walk)})(o);return b};
-  function focus(objs,pad=1.2){const box=boxOf([].concat(objs));if(!rig||!drawn||box.isEmpty())return;const to=sight(box,pad).p;if(pad>1.2)to.zoom=Math.max(to.zoom,rig.base()*spare()/whole());mark();send(to)}
+  function focus(objs,pad=1.2,view){const box=boxOf([].concat(objs));if(!rig||!drawn||box.isEmpty())return;const to=sight(box,pad,view).p;if(pad>1.2)to.zoom=Math.max(to.zoom,rig.base()*spare()/whole());mark();send(to)}
   function home(){
    if(!rig)return;commit();const a=pose();rig.home();const b=pose();
    if(wide){b.x=wide.p.x;b.y=wide.p.y;b.z=wide.p.z;b.zoom=wide.p.zoom}

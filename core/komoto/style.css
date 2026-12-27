@@ -101,7 +101,7 @@ body:has(.full){overflow:hidden}
 }
 @media(max-width:370px){#marks span:nth-of-type(2){right:0;left:auto!important}}
 
-/* Третий тег и 31-XZV-700 */
+/* Третий тег и 10-XZV-103 */
 nav button i{font-style:normal;color:var(--muted)}
 #parts{display:flex;gap:2px;align-self:center;margin-top:6px;border-radius:12px;padding:3px;border:1px solid var(--line);background:var(--chip);flex-wrap:wrap;justify-content:center}
 #parts button{border:0!important;background:transparent!important;min-height:34px;font-size:13px}
@@ -136,7 +136,7 @@ dialog ul{padding-left:18px;color:var(--muted)}
 #scheme .label text{fill:var(--ink)}
 #scheme #ma{fill:#153455}
 
-/* Единый экран 31-XZV-700 (core/frame.css) */
+/* Единый экран 10-XZV-103 (core/frame.css) */
 .fr #minimal.fDrive.binary{grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr) 44px;grid-template-rows:44px}
 .fr #minimal.binary button{grid-row:1;font:600 min(14px,3.8vw) var(--f-ui)}
 .fr #minimal.binary :is(#decrease,#increase){width:100%!important}

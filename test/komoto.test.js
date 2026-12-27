@@ -4,9 +4,9 @@ const {initial,observe,step}=require('../core/komoto/model.js');
 function run(s,n=500){for(let i=0;i<n;i++)step(s,.01);return observe(s)}
 test('LV • ход по шкале и равновесие',()=>{
   const s=initial(false);
-  for(const [ma,mm,p] of [[4,0,.4],[8,7.5,.8],[12,15,1.2],[16,22.5,1.6],[20,30,2]]){
+  for(const [ma,pc,p] of [[4,0,.4],[8,25,.8],[12,50,1.2],[16,75,1.6],[20,100,2]]){
     s.input=ma;
-    assert.ok(Math.abs(run(s).value-mm)<.001);assert.ok(Math.abs(s.p-p)<.0001);
+    assert.ok(Math.abs(run(s).value-pc)<.001);assert.ok(Math.abs(s.p-p)<.0001);
   }
   assert.equal(s.history.length,250);
 });

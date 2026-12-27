@@ -1,12 +1,12 @@
-# C&I Simulator · 0.42.0
+# C&I Simulator · 0.43.0
 
-Учебные стенды КИПиА и АСУ ТП для телефона: 27 стендов и раздел «Наряд» с поиском неисправностей, работают без интернета. Не заменяют РЭ производителя.
+Учебные стенды КИПиА и АСУ ТП для телефона: 28 стендов и раздел «Наряд» с поиском неисправностей, работают без интернета. Не заменяют РЭ производителя.
 
 [Открыть тренажёр](https://avtorhanov.github.io/C-I-simulator/) · [Скачать APK для Android](https://avtorhanov.github.io/C-I-simulator/ci-simulator.apk)
 
 | Раздел | Описание, источники, границы модели |
 |---|---|
-| Наряд: заявки на комплексе 31-XZV-700 | [docs/naryad.md](docs/naryad.md) |
+| Наряд: заявки на комплексе 10-XZV-103 | [docs/naryad.md](docs/naryad.md) |
 | Клапаны, приводы, позиционеры | [docs/klapany.md](docs/klapany.md) |
 | Блоки концевых выключателей | [docs/koncevye.md](docs/koncevye.md) |
 | Приборы Rosemount 3051 | [docs/pribory.md](docs/pribory.md) |

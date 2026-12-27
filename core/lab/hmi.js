@@ -223,7 +223,7 @@ function wirePanel(){
   b.oncontextmenu=e=>e.preventDefault();
   b.onpointerdown=e=>{
    if(e.button||pressedKey)return;
-   b.setPointerCapture(e.pointerId);pressedKey=b;downTime=performance.now();b.classList.add('down');
+   try{b.setPointerCapture(e.pointerId)}catch{}pressedKey=b;downTime=performance.now();b.classList.add('down');
    if(k==='M'&&H.mode==='run'){
     const track=()=>{if(pressedKey!==b)return;let r=cl((performance.now()-downTime)/5000);$('held').style.width=100*r+'%';
     if(r===1){holding=true;key('L');drawPanel()}else heldTimer=setTimeout(track,25)};track()

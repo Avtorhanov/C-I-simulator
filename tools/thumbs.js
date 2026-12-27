@@ -13,7 +13,7 @@ const target=u=>panels.includes(u.id)?'#hmi .case':u.id==='asd'?'#hmi .case':u.i
 server.listen(0,'127.0.0.1',async()=>{
  fs.mkdirSync(out,{recursive:true});
  const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
- const list=JSON.parse(fs.readFileSync(path.join(root,'units/index.json'))).filter(u=>only?only.includes(u.id):u.kind!=='job');
+ const list=JSON.parse(fs.readFileSync(path.join(root,'units/index.json'))).filter(u=>only?only.includes(u.id):true).map(u=>u.kind==='job'?{...u,path:'units/drives/esd-ball-rp/index.html'}:u);
  async function worker(){
   for(let u;u=list.shift();){
    const page=await browser.newPage({viewport:{width:430,height:932},deviceScaleFactor:2,serviceWorkers:'block'});
@@ -23,6 +23,8 @@ server.listen(0,'127.0.0.1',async()=>{
    await page.evaluate(()=>window.CIFrame?.open(''));
    await page.addStyleTag({content:'html,body,main,.fScene,.layout,#scene,#studio,#stage,#rig,#plate{background:transparent!important;border-color:transparent!important}#stage:before,#pad,#expand,#full,.zoom,#zoom,.fRight,.fRead,.fLevel,.fBad,#wide,.viewBar,.partsBtn{display:none!important}#minimal,#view~*{visibility:hidden!important}'});
    await page.waitForTimeout(1500);
+   // У «Наряда» прибор тот же, что на комплексе, снят с другой стороны.
+   if(u.kind==='job'){await page.evaluate(()=>{const r=MachineKit.viewer.rig;r.set({...r.get(),az:-.62,el:.26})});await page.waitForTimeout(900)}
    const png=await page.locator(target(u)).screenshot({omitBackground:true});
    // Обрезаем прозрачные поля и вписываем в карточку 480 × 400.
    const webp=await page.evaluate(async src=>{
