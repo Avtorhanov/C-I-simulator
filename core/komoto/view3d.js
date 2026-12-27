@@ -75,6 +75,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
   const unseen=m=>{m.userData.skip=true;return m};
   const air=()=>unseen(clipped(new T.MeshStandardMaterial({color:0x58a8ff,transparent:true,opacity:0,depthWrite:false,roughness:.4,emissive:0x0d3f86,emissiveIntensity:.5})));
   // Имя детали для экрана «Детали»; вложенная названная деталь в состав внешней не входит.
+  let dirty=true;// кадр устарел: детали просят перерисовку
   const tag=(...list)=>{for(let i=0;i<list.length;i+=2)for(const g of [].concat(list[i]))g.userData.part=list[i+1]};
   function group(parent,x=0,y=0,z=0){
     const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g;
@@ -1889,7 +1890,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     {const c=()=>{const s=new T.Shape();s.absarc(mx(482),my(299),59*K,0,2*pi);return s};mesh(board,extruded(c(),4),green,0,0,BZ);mesh(board,new T.ShapeGeometry(c(),32),print,0,0,BZ+4.05)}
     const keys=[];for(let i=0;i<4;i++){const u=654+i*94,cx=mx(u),cy=my(408),cap=group(board,cx,cy,BZ+3);part(u-30,342,u+30,474,3,bright,3.6,cap,-cx,-cy,-3);keys.push({k:'UDEX'[i],cap,w:60*K,h:132*K})}
     // Жилы петли 4–20 мА от ввода к IN+ и IN−
-    hose(g,red,1.2,[[mx(262),my(304),BZ+7],[mx(196),my(330),BZ+9],[mx(120),my(430),BZ+5],[mx(60),my(520),BZ+2],[-74,-23,30]]);hose(g,ink,1.2,[[mx(262),my(366),BZ+7],[mx(200),my(390),BZ+9],[mx(130),my(470),BZ+5],[mx(70),my(540),BZ+2],[-74,-24,28]]);
+    const core=job?live(group(g)):g;hose(core,red,1.2,[[mx(262),my(304),BZ+7],[mx(196),my(330),BZ+9],[mx(120),my(430),BZ+5],[mx(60),my(520),BZ+2],[-74,-23,30]]);hose(g,ink,1.2,[[mx(262),my(366),BZ+7],[mx(200),my(390),BZ+9],[mx(130),my(470),BZ+5],[mx(70),my(540),BZ+2],[-74,-24,28]]);
     const LX=mx(782),LY=my(176);
     const glass=decal(g,352*K,208*K,LX,LY,BZ+3.8,()=>{},{px:1024,clip:false});glass.material.transparent=false;glass.material.depthWrite=true;let was;
     const screen=o=>{
@@ -1914,7 +1915,8 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     for(let i=0;i<3;i++){const x=27+i*10,y=-6-i*6;mesh(cover,extruded(curve(s=>{s.moveTo(x,y);s.lineTo(74,y);s.lineTo(74,y-3.4);s.lineTo(x+7,y-3.4)}),1.6,.6,2),black,0,0,61.6)}
     mesh(cover,G.rbox(43,24,1,.3,1),lens,LX,LY,52);
     block(cover,white,30,8.6,1,44,1.6,61.9,.3);sign(cover,'TS800',6.4,44,1.6,62.6,'#a3202f',{clip:false});
-    for(const x of [-70,70])for(const y of [-40,40]){cylinder(cover,bakelite,4.6,1.4,x,y,55.2,'z');screwZ(cover,x,y,56,3.2,10)}
+    // В наряде каждый винт крутится отдельно.
+    const screws=[];for(const x of [-70,70])for(const y of [40,-40]){cylinder(cover,bakelite,4.6,1.4,x,y,55.2,'z');if(job){const q=live(group(cover,x,y,56));screwZ(q,0,0,0,3.2,10);screws.push(q)}else screwZ(cover,x,y,56,3.2,10)}
     hose(g,ink,1,[[-60,-41,40],[-60,-52,48],[-52,-64,54]]);
     // Блок штуцеров и манометр питания
     block(g,black,30,88,34,89,0,20,3);const PZ=20;
@@ -1924,7 +1926,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     hex(g,metal,10,8,-80,-22,26,'x');cylinder(g,seal,8,8,-87,-22,26,'x');cylinder(g,black,10.5,20,9,-54,24);cylinder(g,bakelite,9.5,1.2,9,-64.4,24);for(const x of [3,15])cylinder(g,metal,1.4,1,x,-65.2,24);for(const x of [28,36])screwZ(g,x,-38,44,2.4,3);
     bake(cover);bake(g);tag(cover,'Крышка позиционера');
     let at=-1;
-    return {g,cover,board,keys,screen,update(st){
+    return {g,cover,board,keys,screen,screws,core,spots:{plus:[mx(262),my(304),BZ+7],minus:[mx(262),my(366),BZ+7]},update(st){
       needle[0].rotation.z=asdTurn(st.out);needle[1].rotation.z=asdTurn(st.sup);screen(st.screen);
       // Крышка отходит вперёд и повисает на тросике под прибором.
       const q=st.cover||0;if(q!==at){at=q;const a=Math.min(1,q*2.2),b=clamp01(q*1.8-.8),e=b*b*(3-2*b);cover.position.set(-8*e,-104*e,34*a*(1-.8*e));cover.rotation.z=.05*e}
@@ -1997,7 +1999,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     }
     // Порядок для клапана — по близкому по устройству Fisher ES (D100397X012), с. 8 и 12. Привод с дублёром снимают целиком: условно.
     const c=g=>cross([...g.children]),bb=c(bonnetBolts),nutsOf=[tubes.supply,tubes.feed,tubes.out],nutObjs=nutsOf.flatMap(v=>(v.userData.nuts||[]).map(n=>n[0]));
-    const dismantle={id:'manual',source:'Порядок для клапана по близкой конструкции: Fisher ES, D100397X012, с. 8 и 12. Обвязка и привод с дублёром — условно',
+    const dismantle=job?null:{id:'manual',source:'Порядок для клапана по близкой конструкции: Fisher ES, D100397X012, с. 8 и 12. Обвязка и привод с дублёром — условно',
       prep:'вывести клапан из работы, сбросить давление и слить среду, перекрыть и стравить воздух, вернуть штурвал в нейтраль.',steps:[
       {id:'wires',name:'Кабель 4–20 мА',kind:'slide',objs:[wires],move:[-20,0,60],away:[-240,-150,120],text:'Снимите питание петли, отсоедините жилы и вытяните кабель из вводов.'},
       nutStep('nuts','Накидные гайки трубок',nutsOf),
@@ -2011,7 +2013,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
       {id:'stem',name:'Шток с плунжером',kind:'lift',objs:[stem],away:[0,190,0],needs:['bonnet'],text:'Выньте плунжер со штоком, берегите посадочную поверхность.'},
       {id:'seat',name:'Седло',kind:'thread',objs:[seat],axis:Y1,turns:4,out:26,away:[0,150,0],needs:['stem'],text:'Отверните и выньте седло.'}]};
     const covers=[];root.traverse(a=>{if(a.isMesh&&a.material.clippingPlanes&&a.material!==lens&&!a.isInstancedMesh&&!a.material.transparent)covers.push([a,a.material])});
-    return {root,move,extern,covers,groups:{fr:frG,pos:posG,wheel,act:head,valve:base,tube:dub},dismantle,live:()=>settle>0,turns:{air:lever,fr:fr.handle,wheel,cover:pos.cover},pos,
+    return {root,move,extern,covers,groups:{fr:frG,pos:posG,wheel,act:head,valve:base,tube:dub},dismantle,...(job?{bits:{base,drive,head,dub,wheel,posG,foot,arm,frG,frFoot,tapG,lever,wires,shelf,tubes,vents,screws:pos.screws}}:{}),live:()=>settle>0,turns:{air:lever,fr:fr.handle,wheel,cover:pos.cover},pos,
       frame:{center:.335,r:1,width:.78,az:.2,el:.13,exp:.5},
       marks:[[60,4,s=>'Штурвал · '+(Math.abs(s.wheel)<.005?'нейтраль':s.wheel<0?'не выше '+Math.round(100+100*s.wheel)+' %':'не ниже '+Math.round(100*s.wheel)+' %')],[3,20,'Мембранный привод'],[3,88,'Седельный клапан'],[62,88,(s,o,m)=>m==='cut'||m==='xray'?'Шток':'Позиционер']],
       mounts:(s,o,e)=>[[.1,.733+.29*e+.03*s.wheel,0],[-.12,.5+.09*e,.03],[-.05,-.165*e,.05],extern.visible?[.05,.28,.1+.13*e]:[0,.25,0]]};
@@ -2076,14 +2078,14 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     return {root,move,extern,covers,groups:{},frame,marks,mounts,live};
   }
   // ---------- камера, жесты, кадр ----------
-  // Наряд (core/naryad/scene.js): та же сборка и те же детали, а камера, касания и анимации свои.
-  if(job)return {T,renderer,scene,camera,esd:buildEsd(),
+  // Наряд (core/naryad/scene.js; job:'fv' — core/naryad/fv-scene.js): та же сборка и те же детали, а камера, касания и анимации свои.
+  if(job)return {T,renderer,scene,camera,get stale(){const d=dirty;dirty=false;return d},...(job==='fv'?{manual:buildManual()}:{esd:buildEsd()}),
     kit:{G,M,group,mesh,cylinder,block,hex,hose,helix,decal,label,extruded,rounded,bake,live,noCut,coilPack,
       mat:{metal,dark,cast,ink,brass,seal,bright,gold,white,alu,polish,black,red,green,blue,dim,graphite,ptfe,yellow,lens,nbr,winding,epoxy,inox,bronze,bakelite,stamped}}};
   const assets={};
   const builders={plug:()=>buildLegacy(false,true),disc:()=>buildLegacy(true,true),ball:()=>buildEsd(true),asd:()=>separate('asd'),sov:()=>separate('sov'),lv:()=>buildLegacy(false),xzv:()=>buildLegacy(true),esd:buildEsd,manual:buildManual,fr:()=>separate('fr'),booster:()=>separate('booster'),lsb:()=>buildPart('lsb'),angle:()=>buildPart('angle')};
   const viewOf=s=>s.viewID|| (s.kind==='esd'?(s.part||'esd'):s.kind==='manual'?'manual':s.rot?'xzv':'lv');
-  let az,el,zoom,pan,panX=0,panZ=0,ro=0,reach=1,dirty=true,last='',active,marksFor;
+  let az,el,zoom,pan,panX=0,panZ=0,ro=0,reach=1,last='',active,marksFor;
   const calm=MachineKit.tween(.7),spread=MachineKit.tween(),swing=MachineKit.glide();
   const stands={open:null};
   const inspector=partInspector({canvas,scene,camera,redraw(){dirty=true},root:()=>assets[active].root,
