@@ -27,6 +27,7 @@ E2E_RUNS=2 npm run e2e    # два прогона подряд
 TEST_2D=1 npm run e2e     # то же без WebGL
 E2E_PART=2/4 npm run e2e  # одна часть из четырёх
 node tools/version.js     # поднять версию во всех файлах сразу
+node tools/film/render.js film.mp4 --fps=60   # демонстрационный ролик 15 с: рентген, разрез, разборка, звук
 npm run build             # автономные файлы dist/*.html
 npm run serve             # http://localhost:8080/
 ```
