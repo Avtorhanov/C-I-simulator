@@ -215,8 +215,8 @@
 
   // ---------- Движение
   const tell=s=>s.on?.(time[s.id]||0,pose(s,0,1,time[s.id]||0));
-  function glide(id,to){
-   const s=by(id),from=time[id]||0,ms=lasts(s,get(s.objs).length||1)*(to?1:.8),mine=era;
+  function glide(id,to,ms){
+   const s=by(id),from=time[id]||0,mine=era;ms??=lasts(s,get(s.objs).length||1)*(to?1:.8);
    return new Promise(done=>{
     const start=performance.now();
     (function step(){
@@ -248,8 +248,14 @@
    const left=800-(performance.now()-split);if(left>0&&!wraps.length)await wait(left);
    wrapAll();
   }
-  async function takeAll(ids){for(const id of ids)if(!ord.is(id)){ord.take(id);gone.delete(id);frame();draw();change?.();await glide(id,1);if(hideAll){gone.add(id);frame()}}}
-  async function putAll(ids){for(const id of ids)if(ord.is(id)){gone.delete(id);draw();await glide(id,0);ord.put(id);frame();draw();change?.()}}
+  async function takeAll(ids){const mine=era;for(const id of ids)if(!ord.is(id)){ord.take(id);gone.delete(id);frame();draw();change?.();await glide(id,1);if(mine!==era)return;if(hideAll){gone.add(id);frame()}}}
+  async function putAll(ids){const mine=era;for(const id of ids)if(ord.is(id)){gone.delete(id);draw();await glide(id,0);if(mine!==era)return;ord.put(id);frame();draw();change?.()}}
+  // Быстрая сборка: всё снятое разом едет на место, панель закрывается.
+  function assemble(){
+   toggle(false);if(!wraps.length&&!running&&!ord.off.length)return;
+   era++;running=0;hurry=hideAll=false;line=Promise.resolve();ord.off.length=0;gone.clear();frame();draw();change?.();
+   queue(()=>Promise.all(Object.keys(time).filter(id=>time[id]>0).map(id=>glide(id,0,600))));
+  }
   function reset(){
    if(!wraps.length&&!running&&!ord.off.length)return;
    era++;running=0;hurry=hideAll=false;line=Promise.resolve();ord.off.length=0;gone.clear();time={};plan?.steps.forEach(tell);unwrap();frame();redraw();draw();change?.();
@@ -317,7 +323,7 @@
    all:ready(()=>queue(()=>putAll([...ord.off].reverse()))),
    hide(id,on=true){if(on&&ord.is(id))gone.add(id);else{gone.delete(id);hideAll=false}seen()},
    hideAll(on=true){hideAll=on;gone.clear();if(on)for(const id of ord.off)gone.add(id);seen()},
-   reset,refresh,assembled,show(){refresh();toggle(true)},close:()=>toggle(false),
+   assemble,reset,refresh,assembled,show(){refresh();toggle(true)},close:()=>toggle(false),
    /** Шаг, которому принадлежит узел сцены или деталь списка. */
    stepFor(item,obj){
     if(!refresh())return null;
@@ -327,7 +333,7 @@
     return plan.steps.find(s=>s.name===item?.name)||!obj&&lists.find(([,l])=>l.some(o=>item?.objs?.includes(o)))?.[0]||null;
    }
   };
-  button.onclick=()=>{refresh();toggle(!open)};
+  button.onclick=()=>{refresh();open?assemble():toggle(true)};
   b('close').onclick=()=>toggle(false);b('next').onclick=()=>{quiet?.();me.next()};b('back').onclick=()=>{quiet?.();me.back()};b('all').onclick=()=>{quiet?.();me.all()};b('hide').onclick=()=>me.hideAll(!hideAll);
   b('list').onclick=()=>{const l=q('ol');l.hidden=!l.hidden;attr(b('list'),'aria-expanded',!l.hidden);draw()};
   setInterval(()=>{if(!document.hidden)refresh()},700);

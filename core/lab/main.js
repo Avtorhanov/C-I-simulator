@@ -38,14 +38,15 @@ function wireSplit(){
  $('splitAll').onclick=()=>{const dm=steps();if(dm?.taken.length)dm.all();else for(const k of ['box','spool','ret'])dm?.take(k);if(focused)focusView(false);refresh(true)};
  $('splitOpen').onclick=()=>lab?.inspector.open({head:'Клеммная коробка · узел',mag:'Электромагнитный узел',body:'Золотниковый узел'}[node]);
 }
-let focused=false;
+let focused=false,inside=false;// inside — «Узел» сам перевёл прибор из 3D в разрез
+const hand=()=>$('gl').ciHand;
 function focusView(on){
  focused=on;press($('focus'),on);put('focus',on?'Общий':'Узел');$('focus').ariaLabel=on?'Вернуть общий вид':'Увеличить рабочий узел';
  if(!lab)return;
  if(on){
   const [pan,zoom]=({plug:[-.245,2.52],disc:[-.196,1.9],ball:[-.203,2.4],fr:[-.012,1.9],asd:[.006,1.3],booster:[-.008,1.5],sov:[-.002,1.2]})[id];
-  lab.view(-.05,.05,zoom,pan);
- }else lab.home()
+  hand().go({az:-.05,el:.05,ro:0,zoom,x:0,y:pan,z:0});
+ }else hand().home()
 }
 // Рукоятки 3D-сцены: двойное касание крутит их, значения и ползунки идут следом.
 function grips(){
@@ -151,7 +152,8 @@ function init(){
  $('pause').onclick=()=>{s.paused=!s.paused;refresh(true)};
  $('reset').onclick=()=>{s=initial();steps()?.reset();if(id==='asd'){const P=engine();if(P)P.begin(P.task||P.H.job);else startJob(H.task||H.job)}$('fault').value='ok';$('other').value=id==='fr'?0:35;press($('slow'),false);change(m[7])};
  $('labels').onclick=()=>{labels=!labels;refresh(true)};$('home').onclick=()=>{focusView(false);refresh(true)};
- $('focus').onclick=()=>{if(mode==='solid')toView('cut');focusView(!focused);refresh(true)};
+ $('focus').onclick=()=>{const on=!focused;if(on&&(inside=mode==='solid'))toView('cut');if(!on&&inside)toView('solid');else focusView(on);refresh(true)};
+ addEventListener('cis:assemble',()=>{if(focused)focusView(false)});
  $('info').onclick=()=>$('help').showModal();$('complex').onclick=()=>navigate('esd-ball-rp');
  $('csv').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeffВремя с;'+m[2]+' '+m[3]+';Отклик '+$('unit').textContent+'\n'+s.hist.map(r=>r.map(z=>num(z,3)).join(';')).join('\n')],{type:'text/csv'}));a.download=id+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
  $('drive').ariaLabel=m[2]+', '+m[3];

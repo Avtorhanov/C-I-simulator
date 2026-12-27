@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 function setup(reduce=false){
  let now=0;const any=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0:any,apply:()=>any,construct:()=>any,set:()=>true});
  const on={},canvas={addEventListener:(n,f)=>(on[n]??=[]).push(f),setPointerCapture(){}},kit={GEO:{}};
- vm.runInNewContext(fs.readFileSync(require.resolve('../core/komoto/pcb.js'),'utf8'),{THREE:any,MachineKit:kit,performance:{now:()=>now},matchMedia:()=>({matches:reduce}),requestAnimationFrame:f=>f(),devicePixelRatio:3,document:any,window:any});
+ vm.runInNewContext(fs.readFileSync(require.resolve('../core/komoto/pcb.js'),'utf8'),{THREE:any,MachineKit:kit,performance:{now:()=>now},matchMedia:()=>({matches:reduce}),requestAnimationFrame:f=>f(),dispatchEvent(){},Event:class{},devicePixelRatio:3,document:any,window:any});
  const fire=(n,id,x,y=0,isPrimary=id===1)=>on[n].forEach(f=>f({type:n,pointerId:id,isPrimary,clientX:x,clientY:y,button:0,timeStamp:now}));
  return {kit,canvas,fire,tick:ms=>now+=ms};
 }
@@ -86,12 +86,15 @@ test('Поворот двух пальцев наклоняет кадр, мел
   for(let i=1;i<=20;i++){const [p,q]=P(a*i/20);s.fire('pointermove',1,...p);s.fire('pointermove',2,...q)}s.run();return s.pose.ro};
  assert.equal(turn(.15),0);assert.ok(turn(1)>.7);
 });
-test('«Назад» проходит ракурсы по одному, «Общий вид» возвращает сразу и сам отменяется',()=>{
- const s=rigged(),drag=x=>{s.fire('pointerdown',1,200,200);s.fire('pointermove',1,200+x,200);s.run();s.fire('pointerup',1,200+x,200);s.run();s.tick(2000)};
- drag(60);const one=s.pose.az;s.hand.nudge(2);s.run();const big=z=>assert.ok(Math.abs(s.pose.zoom-z)<1e-9);big(2);s.tick(2000);drag(-90);
- assert.equal(s.hand.steps.length,3);
- s.hand.back();assert.ok(Math.abs(s.pose.az-one)<1e-9);big(2);
- s.hand.home();assert.deepEqual([s.pose.az,s.pose.zoom],[.3,1]);s.hand.back();big(2);
- s.hand.back();big(1);s.hand.back();assert.equal(s.pose.az,.3);assert.equal(s.hand.back(),false);
- let mode='cut';s.hand.mark(()=>mode='solid');s.hand.back();assert.equal(mode,'solid');
+test('Стрелка быстро собирает прибор и ставит главный ракурс',()=>{
+ const s=rigged(false),spread=s.kit.tween();spread.set(1);
+ s.fire('pointerdown',1,200,200);s.fire('pointermove',1,260,220);s.run();s.fire('pointerup',1,260,220);s.hand.nudge(2);s.run(200);
+ assert.ok(Math.abs(s.pose.zoom-2)<1e-6&&s.pose.az!==.3);
+ s.kit.whole(s.hand);let left=0;
+ for(let t=0;t<700;t+=16){s.tick(16);s.hand.step();if(spread.step(false)>0)left=t}
+ assert.ok(left>300&&left<=620,'разнос сошёлся за 0,6 с: '+left);
+ for(const [k,v] of [['az',.3],['el',.2],['zoom',1],['x',0]])assert.ok(Math.abs(s.pose[k]-v)<1e-9,k);
+ // Обычное движение идёт прежним темпом.
+ s.tick(1000);spread.step(false);let n=0;while(spread.step(true)<1){s.tick(16);n++}
+ assert.ok(n*16>1000);
 });

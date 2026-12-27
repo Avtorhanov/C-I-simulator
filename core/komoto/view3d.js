@@ -2198,7 +2198,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     // Свой ракурс разнесённого вида (frame.apart) камера занимает плавно.
     if(mode!==a.shown){
       const to=a.frame.apart,{az:A,el:E}=a.frame;
-      if(to&&(mode==='explode'||a.shown==='explode'))swing.start({az,el,zoom,ro,pan,panX,panZ},{...mode==='explode'?{az:to[0],el:to[1],zoom:to[2]}:{az:A,el:E,zoom:1},ro:0,pan:0,panX:0,panZ:0});
+      if(to&&(mode==='explode'||a.shown==='explode'))hand.stop(),swing.start({az,el,zoom,ro,pan,panX,panZ},{...mode==='explode'?{az:to[0],el:to[1],zoom:to[2]}:{az:A,el:E,zoom:1},ro:0,pan:0,panX:0,panZ:0});
       a.shown=mode;
     }
     const pose=swing.step();if(pose){({az,el,zoom,ro,pan,panX,panZ}=pose);dirty=true}

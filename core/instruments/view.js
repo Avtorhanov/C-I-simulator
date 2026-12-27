@@ -594,7 +594,6 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  // Нажатие на голову в разрезе приближает её: сначала плата и ЖКИ, повторно — отсек клемм.
  function approach(){
   if(mode!=='cut')return;
-  hand.mark();
   const from=seen||pose(),w=canvas.clientWidth/canvas.clientHeight||1;
   front=from.zoom>1.9?-front||1:1;ro=0;
   const span=Math.max(top-bottom,width/w);

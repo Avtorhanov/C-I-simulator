@@ -840,7 +840,7 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
         },
       },
     });
-  let rest = { x: 0, y: 0, z: 0, rad: 1, az: 0 };
+  let rest = { x: 0, y: 0, z: 0, rad: 1, az: 0, el: 0 };
   let down = 0;
   canvas.addEventListener('pointerdown', (e) => {
     if (e.isPrimary) down = 0;
@@ -874,7 +874,6 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
       before = pose(),
       wide = Math.max(1, 1 / cam.aspect);
     const to = poses[near];
-    hand.mark();
     swing.start(before, { x: to.x, y: to.y, z: to.z, az: to.az, el: Math.PI / 2 - to.ph, ro: 0, rad: to.rad * wide });
     near = next;
     dirty = true;
@@ -913,6 +912,7 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     rest = { x: 0, y: ctr, z: 0, rad: dist };
     orbit = { az: info.azimuth(states), el: 0.137, ro: 0, rad: dist };
     rest.az = orbit.az;
+    rest.el = orbit.el;
     near = 0;
     turn();
     if (smooth) {
@@ -925,8 +925,9 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     cam.aspect = host.clientWidth / host.clientHeight;
     cam.updateProjectionMatrix();
     r.setSize(host.clientWidth, host.clientHeight, false);
-    // Ракурс, выбранный пользователем, при смене размера сцены остаётся. Шаг записывается не сразу, поэтому сравниваем и сам ракурс.
-    hand.steps.length || Math.abs(orbit.rad / rest.rad - 1) > 0.02 || Math.abs(orbit.az - rest.az) > 0.02 ? turn() : camera();
+    // Ракурс, выбранный пользователем, при смене размера сцены остаётся.
+    const off = Math.hypot(center.x - rest.x, center.y - rest.y, center.z - rest.z) / rest.rad;
+    [orbit.rad / rest.rad - 1, orbit.az - rest.az, orbit.el - rest.el, orbit.ro || 0, off].some((v) => Math.abs(v) > 0.02) ? turn() : camera();
   }
   new ResizeObserver(() => {
     resize();
@@ -996,15 +997,8 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     b.id = id;
     b.onclick = () => {
       if (k === 'parts') return host.querySelector('.partsBtn').click();
-      const was = { ...states },
-        before = states.explode || states.cut,
+      const before = states.explode || states.cut,
         on = k !== 'solid' && !states[k];
-      // «Назад» возвращает прежний режим вместе с ракурсом.
-      hand.mark(() => {
-        Object.assign(states, was);
-        modes();
-        refresh();
-      });
       if (k !== 'labels') for (const n of looks) states[n] = false;
       if (k !== 'solid') states[k] = on;
       modes();

@@ -271,7 +271,8 @@ function openStand(name){
 }
 const nodeOf=part=>({asd:'pos',sov:s?.sovSide==='R'?'sovR':'sovP'})[part]||part;
 if(dock)$('lid').onclick=()=>{if(three&&mode!=='solid'&&!(s.cover>.5)){mode='solid';render(true)}dock.turn(!(s.cover>.5))};
-function pickPart(part){if(part&&dock&&s.cover)dock.put(0);s.part=part;s.kin=false;if(seq)stopSeq();render(true);if(lab)lab.home();if(typeof CIFrame!=='undefined')CIFrame.showFault()}
+addEventListener('cis:assemble',()=>{if(s.part)pickPart('',true)});
+function pickPart(part,quiet){if(part&&dock&&s.cover)dock.put(0);s.part=part;s.kin=false;if(seq)stopSeq();render(true);if(lab)lab.home();if(!quiet&&typeof CIFrame!=='undefined')CIFrame.showFault()}
 for(const b of $('parts').children)if(b.dataset.part!=null){
   const full=!!STAND[nodeOf(b.dataset.part)]&&CINest.ready;
   b.classList.toggle('toStand',full);if(full)b.title='Открыть полный стенд';

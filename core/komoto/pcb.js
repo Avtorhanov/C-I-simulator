@@ -3,8 +3,9 @@
  * лицевая сторона смотрит на +z, z = 0 — середина текстолита.
  *   MachineKit.tween()   — единый плавный разнос: 1,1 с, одинаковая кривая, обратимый на ходу
  *   MachineKit.glide()   — плавный доворот камеры за то же время
- *   MachineKit.hand()    — камера и жесты: поворот через полюс, щипок к точке, фиксация, история ракурсов, перелёты
- *   MachineKit.viewBar() — кнопки камеры: назад, исходный ракурс, свет, фиксация, «+» и «−»
+ *   MachineKit.hand()    — камера и жесты: поворот через полюс, щипок к точке, фиксация, перелёты
+ *   MachineKit.whole()   — быстро собрать прибор и показать его целиком
+ *   MachineKit.viewBar() — кнопки камеры: собрать и показать целиком, свет, фиксация, «+» и «−»
  *   MachineKit.twice()   — двойное касание: крутит вентиль или рукоятку под пальцем
  *   MachineKit.guard()   — фонарь от камеры и возврат 3D после того, как система отобрала графический контекст
  *   MachineKit.sharp()   — чёткость кадра: на слабом телефоне ниже во время движения, в покое полная
@@ -14,13 +15,15 @@
 (()=>{
  const T=THREE,pi=Math.PI;
  const DURATION=1.1,smooth=u=>u*u*u*(u*(6*u-15)+10);
+ // Быстрая сборка: пока она идёт, разнос и доворот камеры укладываются в FAST.
+ const FAST=.6;let rushed=0;const pace=d=>performance.now()<rushed?Math.min(d,FAST):d;
  // Собственные часы: разнос идёт одинаково на паузе, на замедлении ×0,25 и при любом шаге модели.
  function clock(){let old=0;return ()=>{const now=performance.now(),dt=old?Math.min(.1,(now-old)/1000):0;old=now;return dt}}
  function tween(duration=DURATION){
   let u=0;const lap=clock();
   return {value:0,active:false,
    step(target){const dt=lap(),goal=target?1:0;this.active=u!==goal;
-    if(this.active){u=goal?Math.min(1,u+dt/duration):Math.max(0,u-dt/duration);this.value=smooth(u)}
+    if(this.active){u=goal?Math.min(1,u+dt/pace(duration)):Math.max(0,u-dt/pace(duration));this.value=smooth(u)}
     return this.value},
    set(v){u=v;this.value=smooth(v);this.active=false}};
  }
@@ -29,11 +32,11 @@
   return {get active(){return u<1},stop(){u=1},
    start(a,b){from={...a};to={...b};u=0;
     for(const n of ['az','el','ro'])if(n in to&&n in from)from[n]-=Math.round((from[n]-to[n])/(2*pi))*2*pi},
-   step(){const dt=lap();if(u>=1)return null;u=Math.min(1,u+dt/duration);const k=smooth(u),r={};
+   step(){const dt=lap();if(u>=1)return null;u=Math.min(1,u+dt/pace(duration));const k=smooth(u),r={};
     for(const n in to)r[n]=from[n]+(to[n]-from[n])*k;return r}};
  }
  // Палец задаёт цель, камера догоняет её за несколько кадров; после отпускания вращение плавно затухает.
- // Стенд отдаёт камеру через rig, остальное — поворот, щипок к точке, фиксация, история ракурсов, перелёты — здесь:
+ // Стенд отдаёт камеру через rig, остальное — поворот, щипок к точке, фиксация, перелёты — здесь:
  //   rig={camera, root()        — корень стенда для поиска поверхности под пальцем,
  //        get(),set(p)          — ракурс {az,el,ro,zoom,x,y,z}: углы в радианах, ro — наклон кадра, x,y,z — сдвиг цели в осях стенда,
  //        base()                — расстояние до цели при zoom=1, м;  unit — метров в единице сдвига,
@@ -51,8 +54,8 @@
  function hand(canvas,{turn,zoom,pan,grab,wake,rig}){
   const FOLLOW=.05,COAST=.3,fingers=new Map(),lap=clock(),still=matchMedia('(prefers-reduced-motion:reduce)');
   let ax=0,ay=0,z=0,px=0,py=0,vx=0,vy=0,at=0,fly=false;
-  let ox=0,oy=0,twist=0,twisted=false,side=1,deep=true,before=null,kind='',locked=false,wide=null;
-  const steps=[],heard=new Set(),air=glide(.7);
+  let ox=0,oy=0,twist=0,twisted=false,side=1,deep=true,locked=false,wide=null;
+  const heard=new Set(),air=glide(.7);
   const gap=()=>{const [a,b]=fingers.values();return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)};
   const slope=()=>{const [a,b]=fingers.values();return Math.atan2(b.clientY-a.clientY,b.clientX-a.clientX)};
   const stir=()=>wake?.(),tell=()=>{for(const f of heard)f()};
@@ -103,30 +106,9 @@
    turn=(a,b)=>{const p=rig.get();if(deep){deep=false;grown()>1.35?dive(depth(0,drop1())):rise();Object.assign(p,rig.get())}
     const slow=clip(Math.pow(grown(),-.45),.28,1);p.az+=a*slow*side;p.el=clip(wrap(p.el+b*slow),rig.low??-9,rig.high??9);rig.set(p)};
   }
-  // ---------- история ракурсов
   const pose=()=>({...rig.get()});
-  function begin(what){if(!rig)return;commit();before=pose();kind=what}
-  function commit(){
-   if(!before)return;const a=before,b=rig.get();before=null;
-   const d=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)*rig.unit,turned=Math.abs(a.az-b.az)+Math.abs(a.el-b.el)+Math.abs((a.ro||0)-(b.ro||0))>.03,sized=Math.abs(Math.log(a.zoom/b.zoom))>.04;
-   if(!turned&&!sized&&d<far(b)*.01)return;
-   // Короткие повороты подряд и нажатия «+» — один шаг назад.
-   const now=performance.now(),last=steps.at(-1);if(last&&last.kind===kind&&!last.undo&&now-last.t<1500){last.t=now;return}
-   push({pose:a,kind,t:now});
-  }
-  function push(s){steps.push(s);if(steps.length>40)steps.shift();tell()}
-  // Стенд сам меняет ракурс или режим: шаг запоминается, undo() возвращает режим.
-  function mark(undo){if(rig){commit();push({pose:pose(),undo,kind:undo?'mode':'jump',t:performance.now()})}}
-  // Слой поверх стенда: «Назад» закроет его, когда дойдёт очередь. Возвращает снятие шага.
-  function enter(undo){if(!rig)return;commit();const s={undo,kind:'layer',t:0};push(s);return ()=>{const i=steps.indexOf(s);if(i>=0){steps.splice(i,1);tell()}}}
   const flat=p=>({az:p.az,el:p.el,ro:p.ro||0,x:p.x,y:p.y,z:p.z,lz:Math.log(p.zoom)});
   function send(to){stop();rig.free?.();grab?.();if(still.matches){rig.set({...to});stir();return}air.start(flat(rig.get()),flat(to));stir()}
-  function back(){
-   if(!rig)return false;commit();const s=steps.pop();if(!s)return false;
-   // Режим стенд меняет в следующем кадре, ракурс возвращаем после него.
-   if(s.undo){s.undo();if(s.pose)requestAnimationFrame(()=>requestAnimationFrame(()=>send(s.pose)))}else send(s.pose);
-   tell();return true;
-  }
   // Оси кадра и цель в мире для ракурса p. Считаем от последнего отрисованного кадра: между жестом и отрисовкой камера отстаёт.
   let drawn=null;
   function seenFrom(p){
@@ -143,7 +125,7 @@
   }
   // Выровнять прибор: сначала убираем наклон кадра, если его нет — ставим взгляд по горизонтали. Масштаб и точка в кадре остаются.
   function level(){
-   if(!rig)return;const p=pose(),up=Math.cos(p.el)<0,tilted=Math.abs(wrap(p.ro||0))>.02||up;mark();
+   if(!rig)return;const p=pose(),up=Math.cos(p.el)<0,tilted=Math.abs(wrap(p.ro||0))>.02||up;
    if(up){p.az+=pi;p.el=pi*Math.sign(wrap(p.el))-wrap(p.el);p.el=wrap(p.el)}
    p.ro=0;if(!tilted)p.el=clip(0,rig.low??-9,rig.high??9);send(p);
   }
@@ -155,11 +137,10 @@
   }
   const boxOf=objs=>{const b=new T.Box3(),q=new T.Box3();for(const o of objs)(function walk(o){if(!o.visible||o.userData.flow||o.isInstancedMesh)return;
    if(o.isMesh){o.geometry.boundingBox??o.geometry.computeBoundingBox();b.union(q.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld))}o.children.forEach(walk)})(o);return b};
-  function focus(objs,pad=1.2,view){const box=boxOf([].concat(objs));if(!rig||!drawn||box.isEmpty())return;const to=sight(box,pad,view).p;if(pad>1.2)to.zoom=Math.max(to.zoom,rig.base()*spare()/whole());mark();send(to)}
+  function focus(objs,pad=1.2,view){const box=boxOf([].concat(objs));if(!rig||!drawn||box.isEmpty())return;const to=sight(box,pad,view).p;if(pad>1.2)to.zoom=Math.max(to.zoom,rig.base()*spare()/whole());send(to)}
   function home(){
-   if(!rig)return;commit();const a=pose();rig.home();const b=pose();
+   if(!rig)return;const a=pose();rig.home();const b=pose();
    if(wide){b.x=wide.p.x;b.y=wide.p.y;b.z=wide.p.z;b.zoom=wide.p.zoom}
-   if(Math.abs(wrap(a.az-b.az))+Math.abs(a.el-b.el)+Math.abs(a.ro||0)>.01||Math.abs(Math.log(a.zoom/b.zoom))>.01||Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)*rig.unit>1e-4)push({pose:a,kind:'home',t:0});
    rig.set({...a});send(b);
   }
   // Разборка (core/dismantle.js) просит кадр по прибору вместе со снятыми деталями. Если рассматривают деталь вблизи, кадр не трогаем.
@@ -180,10 +161,9 @@
   canvas.addEventListener('pointerdown',e=>{if(e.button)return;grab?.();stop();
    // Первый палец нового касания: если отпускание прошлого не дошло (шторка, звонок, свёрнутая вкладка), забываем его, иначе поворот принимается за щипок.
    if(e.isPrimary!==false)fingers.clear();
-   if(rig&&!fingers.size)begin('turn');
    try{canvas.setPointerCapture(e.pointerId)}catch{}fingers.set(e.pointerId,e);at=e.timeStamp;deep=true;
    if(rig&&fingers.size===1)side=Math.cos(rig.get().el)<0?-1:1;
-   if(rig&&fingers.size===2){kind='zoom';twist=0;twisted=false;mid();dive(depth(ox,oy))}});
+   if(rig&&fingers.size===2){twist=0;twisted=false;mid();dive(depth(ox,oy))}});
   canvas.addEventListener('pointermove',e=>{
    const p=fingers.get(e.pointerId);if(!p)return;
    const two=fingers.size>1,was=two?gap():0,lean=two?slope():0,dx=e.clientX-p.clientX,dy=e.clientY-p.clientY;fingers.set(e.pointerId,e);
@@ -191,7 +171,7 @@
     if(rig){mid();
      // Наклон кадра: два пальца проворачиваются больше чем на 14°.
      if(!locked&&rig.roll!==false&&fingers.size===2){const a=wrap(slope()-lean);twist+=a;if(!twisted&&Math.abs(twist)>.25)twisted=true;else if(twisted){const p=rig.get();p.ro=wrap((p.ro||0)+a);rig.set(p)}}}}
-   else if(e.shiftKey||locked){px+=dx;py+=dy;if(rig)kind='pan'}
+   else if(e.shiftKey||locked){px+=dx;py+=dy}
    else{
     ax+=dx;ay+=dy;const dt=Math.max(4,e.timeStamp-at)/1000,k=1-Math.exp(-dt/.04);
     vx+=(dx/dt-vx)*k;vy+=(dy/dt-vy)*k;
@@ -203,18 +183,18 @@
   window.addEventListener('blur',release);document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});
   let rolled=-1e9;
   canvas.addEventListener('wheel',e=>{e.preventDefault();grab?.();air.stop();
-   if(rig){const now=performance.now();if(now-rolled>250){begin('wheel');fingers.clear();const b=canvas.getBoundingClientRect();ox=e.clientX-b.left-b.width/2;oy=e.clientY-b.top-b.height/2;dive(depth(ox,oy))}rolled=now}
+   if(rig){const now=performance.now();if(now-rolled>250){fingers.clear();const b=canvas.getBoundingClientRect();ox=e.clientX-b.left-b.width/2;oy=e.clientY-b.top-b.height/2;dive(depth(ox,oy))}rolled=now}
    z-=e.deltaY*(e.deltaMode?.03:.0015);stir()},{passive:false});
-  const api={stop,back,home,level,hold,boxOf,mark,enter,focus,steps,rig,
-   // Другой прибор на стенде: прежние ракурсы к нему не относятся.
-   clear(){before=wide=null;for(let i=steps.length;i--;)if(steps[i].kind!=='layer')steps.splice(i,1);tell()},
+  const api={canvas,stop,home,level,hold,boxOf,focus,rig,
+   // Другой прибор на стенде: кадр разборки прежнего к нему не относится.
+   clear(){wide=null},
    get held(){return fingers.size>0},get moving(){return air.active},
    get locked(){return locked},set locked(v){locked=!!v;if(rig&&locked){ax=ay=vx=vy=0;fly=false}tell()},
    get grown(){return grown()},set room(v){if(v!==room){room=v;if(rig)rig.set(rig.get());stir()}},on(f){heard.add(f)},
-   // Перелёт к ракурсу с записью шага.
-   go(to){mark();send({...pose(),...to})},
+   // Перелёт к ракурсу.
+   go(to){send({...pose(),...to})},
    // Масштаб кнопками идёт тем же плавным ходом, к середине кадра.
-   nudge(k){if(rig&&!z){grab?.();air.stop();begin('nudge');ox=0;oy=drop1();dive(depth(ox,oy))}z+=Math.log(k);stir()},
+   nudge(k){if(rig&&!z){grab?.();air.stop();ox=0;oy=drop1();dive(depth(ox,oy))}z+=Math.log(k);stir()},
    // Поставить камеру: цель и расстояние в метрах, yaw — поворот самого стенда.
    aim(x,y,zz,d,yaw=0){
     const c=rig.camera,p=rig.get(),b=basis(p.az+yaw,p.el,p.ro),w=canvas.clientWidth,h=canvas.clientHeight;
@@ -231,7 +211,7 @@
     const dt=lap(),p=air.step();
     if(p){const {lz,...q}=p;rig.set({...q,zoom:Math.exp(lz)});return true}
     if(fly){const c=Math.exp(-dt/COAST);ax+=vx*dt;ay+=vy*dt;vx*=c;vy*=c;if(Math.hypot(vx,vy)<8){fly=false;vx=vy=0}}
-    if(!(ax||ay||z||px||py)){if(before&&!fingers.size)commit();return false}
+    if(!(ax||ay||z||px||py))return false
     let k=1-Math.exp(-dt/FOLLOW);if(Math.abs(ax)+Math.abs(ay)+Math.abs(px)+Math.abs(py)<.08&&Math.abs(z)<.0004)k=1;
     if(ax||ay){const o=rig?.get().ro||0,c=Math.cos(o),s=Math.sin(o),x=ax*c+ay*s,y=ay*c-ax*s;turn(-x*k*.0105,y*k*.0095)}
     if(px||py)pan(px*k,py*k);
@@ -255,24 +235,34 @@
    for(let i=0;i<3;i++){q[12+i]=0;p[12+i]=e[8+i]+e[i]*.22+e[4+i]*.3}};
   lamps3d.add(redraw);
  }
- // Кнопки камеры, одинаковые на стендах, в «Деталях» и в наряде.
- function viewBar(h,{main=true,exit}={}){
+ // Собрать прибор и показать целиком: выделение, разборка, режим и крышка возвращаются разом, камера встаёт на главный ракурс.
+ // Положение процесса и отказ не меняются. Стенд со своим открытым узлом закрывает его по событию 'cis:assemble'.
+ // В наряде выбора деталей нет, разборка там — сама работа: меняется только ракурс.
+ const stand=()=>!!window.partInspector;
+ function whole(h){
+  if(!stand())return h.home();
+  rushed=performance.now()+900;h.canvas.ciInspector?.clear();window.__dismantle?.assemble();
+  const solid=document.querySelector('[data-mode=solid],[data-v=solid],#tools #solid');if(solid&&solid.ariaPressed!=='true')solid.click();
+  dispatchEvent(new Event('cis:assemble'));
+  // Режим стенд меняет в следующем кадре, ракурс ставим после него.
+  requestAnimationFrame(()=>requestAnimationFrame(()=>h.home()));
+ }
+ // Кнопки камеры, одинаковые на стендах, в «Деталях» и в наряде. back — что делает стрелка, если не whole(): {name, run}.
+ function viewBar(h,{back={name:stand()?'Собрать и показать целиком':'Общий вид',run:()=>whole(h)}}={}){
   const bar=document.createElement('div'),note=document.createElement('p'),b={};let timer=0;
   bar.className='viewBar';bar.setAttribute('role','group');bar.setAttribute('aria-label','Камера');note.className='viewNote';note.hidden=true;note.setAttribute('role','status');
   const say=t=>{note.textContent=t;note.hidden=false;clearTimeout(timer);timer=setTimeout(()=>note.hidden=true,1800)};
   for(const [k,name,run] of [
-   ['back','Назад на шаг',()=>{if(main&&window.__dismantle?.open)window.__dismantle.close();else if(!h.back())exit?.()}],
-   ['home','Общий вид',()=>h.home()],
+   ['back',back.name,back.run],
    ['light','Свет',()=>{lamp.set(lamp.level+1);say('Свет: '+lamp.names[lamp.level])}],
    ['level','Выровнять',()=>h.level()],
    ['lock','Фиксация',()=>{h.locked=!h.locked;say(h.locked?'Ракурс закреплён: палец сдвигает кадр, щипок приближает':'Ракурс свободен: палец поворачивает')}],
    ['plus','Крупнее',()=>h.nudge(1.35)],['minus','Мельче',()=>h.nudge(1/1.35)]]){
-   const x=b[k]=document.createElement('button');x.type='button';x.dataset.view=k;x.title=name;x.setAttribute('aria-label',name);x.innerHTML=CIIcons.svg(k==='home'?'house':k);x.onclick=run;bar.append(x);
+   const x=b[k]=document.createElement('button');x.type='button';x.dataset.view=k;x.title=name;x.setAttribute('aria-label',name);x.innerHTML=CIIcons.svg(k);x.onclick=run;bar.append(x);
    // Удержание «+» и «−» ведёт камеру дальше.
    if(k==='plus'||k==='minus'){let t=0;const end=()=>clearInterval(t);x.addEventListener('pointerdown',()=>{end();t=setTimeout(()=>t=setInterval(run,130),380)});for(const n of ['pointerup','pointercancel','pointerleave'])x.addEventListener(n,end)}
   }
   function sync(){
-   b.back.disabled=!exit&&!h.steps.length&&!(main&&window.__dismantle?.open);
    if(b.lock.ariaPressed!==String(h.locked)){b.lock.setAttribute('aria-pressed',String(h.locked));b.lock.innerHTML=CIIcons.svg(h.locked?'lock':'unlock')}
    b.light.dataset.level=lamp.level;b.light.setAttribute('aria-pressed',String(lamp.level>0));b.light.setAttribute('aria-label','Свет: '+lamp.names[lamp.level]);
   }
@@ -492,5 +482,5 @@
   };
   return b;
  }
- Object.assign(MachineKit,{lamp,viewBar,basis,tween,glide,hand,guard,twice,sharp,board});
+ Object.assign(MachineKit,{lamp,whole,viewBar,basis,tween,glide,hand,guard,twice,sharp,board});
 })();
