@@ -22,7 +22,7 @@ TASK=os.getenv('E2E_TASK')
 TODO=[x for x in ITEMS if x['id']==(TASK or '').split(':')[0]]
 CHECKS=[COMMON]+[k for x in ITEMS for k in (['naryad:coil','naryad:quiet'] if x['id']=='naryad' else [x['id']])]
 # Примерная длительность в секундах: нужна только для порядка запуска.
-SECONDS={'naryad:coil':300,'naryad:quiet':160,'3051CD':121,'trex':120,'5300':112,'esd-ball-rp':110,'globe-manual':90,'tekflex':86,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'3051CFA':64,'advant':63}
+SECONDS={'naryad:coil':340,'naryad:quiet':160,'3051CD':121,'trex':120,'5300':112,'esd-ball-rp':110,'globe-manual':90,'tekflex':86,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'3051CFA':64,'advant':63}
 UNITS = ['komoto-lv','komoto-xzv','esd-ball-rp']
 
 # Видеокарты в тестовом браузере нет: кадр 3D рисует процессор, 50–150 мс, и всё остальное ждёт его.
@@ -1544,7 +1544,7 @@ def naryad(page,url):
         job.part(side,'coil')
         assert page.locator('#n-sheet [data-act]').all_inner_texts()==['Проверить катушку']
         job.act(side+'.coil.check')
-        assert page.locator('#n-sheet [data-act]').all_inner_texts()==['Заменить катушку','Вернуть на место']
+        page.wait_for_function("[...document.querySelectorAll('#n-sheet [data-act]')].map(b=>b.innerText).join()==='Заменить катушку,Вернуть на место'")
         job.measure(side+'.old','ohm','OL')
         if measured:
             job.measure(side+'.new','ohm','169')
@@ -1589,7 +1589,8 @@ def naryad(page,url):
         page.click('.nmZones [data-mode="ohm"]')
         page.wait_for_function(f"NaryadUI.job.view.fuse.{other}==='coil'")
         silent()
-        job.measure(other+'.term','V','24')
+        page.click('.nmZones button[aria-label^="Постоянное"]')
+        page.wait_for_function('document.querySelector("#n-meter").textContent.includes("24")')
         job.unprobe()
         page.click('#n-asuBtn')
         page.wait_for_selector('#n-asu.on')
@@ -1597,12 +1598,13 @@ def naryad(page,url):
         page.go_back()
         page.wait_for_selector('#n-asu',state='hidden')
         print('✓ Наряд: без подсказок',side,flush=True)
-        page.click('#n-exit')
-        page.click('.nBack') if page.evaluate("NaryadUI.layers.includes('node')") else None
         page.goto(url+'units/naryad/index.html')
+        page.wait_for_selector('.nTicket')
         return
     # Заявка целиком: катушка, предохранитель, адрес HART, проверка хода по просьбе.
-    job.start('coil',7,True)
+    # Сначала открываем во весь экран, затем без него: ниже меняется размер окна.
+    job.start('coil',5,True)
+    job.start('coil',7,False)
     side=page.evaluate(side_of)
     job.part(side,'head')
     job.act(side+'.box.open')

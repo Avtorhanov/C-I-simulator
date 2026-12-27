@@ -73,7 +73,7 @@
 - Крышка: действия `<узел>.screw.<n>`, `<узел>.cover.off|on`, `<узел>.panel`, части `screw<n>`, `cover`, `lcd`, `term`. Тогда «Открыть и работать с кнопок» и клавиши на 3D работают сами.
 - Регулируемое действие: `{id,label,kind:'range',min,max,step,value,unit,text?}` — ползунок с − и +. Экран зовёт `job.do(id,{value})`. `text` заменяет число, например «нейтраль». В `actions('arm')` тоже можно.
 - `setPanel({address, needTune, target, ctl, panel})`: `target(mA)` → 0..1, `ctl()` — настройки регулятора (только TS800), `panel` — сама панель, из неё можно читать `mode`, `online`, `screen`.
-- `job.air` при `sound:'esd'` — снимок esd-model; при `'fv'` — расходы для `CISound.set`: `{feed,relief,pos,posIn,leak,stem}` и необязательно `hit:'stop'|'click'` на один шаг.
+- `job.air` при `sound:'esd'` — снимок esd-model; при `'fv'` — расходы для `CISound.set`: `{feed,relief,pos,posIn,leak,stem}` и необязательно `hit:'stop'|'click'`: экран читает `air` раз в кадр, поэтому держите `hit` до чтения.
 - Сцена: `render, focus(узел|null|'panel'), inset, play, probe, lcd, redraw, canvas, camera, keys, anchor, stage`.
 
 ## `NaryadJobs` (jobs.js; грузится и в каталоге, без зависимостей)
