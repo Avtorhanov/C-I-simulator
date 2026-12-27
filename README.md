@@ -6,7 +6,7 @@
 
 | Раздел | Описание, источники, границы модели |
 |---|---|
-| Наряд: заявки на комплексе 10-XZV-103 | [docs/naryad.md](docs/naryad.md) |
+| Наряд: заявки на 10-XZV-103 и 10-FV-104 | [docs/naryad.md](docs/naryad.md) |
 | Клапаны, приводы, позиционеры | [docs/klapany.md](docs/klapany.md) |
 | Блоки концевых выключателей | [docs/koncevye.md](docs/koncevye.md) |
 | Приборы Rosemount 3051 | [docs/pribory.md](docs/pribory.md) |

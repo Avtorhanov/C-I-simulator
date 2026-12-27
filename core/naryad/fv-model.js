@@ -1,5 +1,6 @@
 /* C&I Simulator — «Наряд»: заявка на комплексе 10-FV-104 (клапан с ручным дублёром) поверх ManualValve.
  * Отказы живут в физике клапана и в калибровке позиционера, здесь — состояние разборки, АСУ ТП, замеры и отчёт.
+ * Факт на АРМ даёт отдельный датчик положения (условно): PV самого прибора при сбитой калибровке совпадает с заданием.
  * Детерминированно: физика 1 мс, логика АРМ и рук 5 мс, случайность только от seed.
  * Учебная модель, не заменяет РЭ производителя. Договор модулей — docs/naryad.md.
  */
@@ -22,6 +23,7 @@
   const SIG = [4, 8, 12, 16, 20];
   const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
   const num = (x, d) => x.toFixed(d).replace('.', ',').replace(/^-(0(?:,0+)?)$/, '$1');
+  const glue = (t) => t.replace(/ /g, '\u00a0');   // пара «задание → факт» и число с единицей не рвутся
   const pct = (x) => num(x, Math.abs(x - Math.round(x)) < 0.05 ? 0 : 1) + ' %';
 
   function random(seed) {   // mulberry32
@@ -113,13 +115,13 @@
       arm.program = null; arm.steps = arm.points.every((x) => x.ok) ? 'ok' : 'fail'; arm.dev = 0;
       event(arm.steps === 'ok' ? 'Пороги пройдены' : 'Пороги не пройдены', arm.steps === 'ok' ? 'ok' : 'alarm');
       s.asu.nudge = arm.steps !== 'ok';
-      if (s.asu.steps) { s.asu.steps = false; say('asu', 'Пороги: ' + arm.points.map((x) => pct(x.target) + ' → ' + pct(x.fact)).join(', ') + '. Допуск ±' + STEPS.tol + ' %' + (arm.steps === 'ok' ? ', пройдены.' : ', не пройдены.')); }
+      if (s.asu.steps) { s.asu.steps = false; say('asu', 'Пороги: ' + arm.points.map((x) => glue(pct(x.target) + ' → ' + pct(x.fact))).join(', ') + '. Допуск ±' + STEPS.tol + ' %' + (arm.steps === 'ok' ? ', пройдены.' : ', не пройдены.')); }
     }
     const ORDER = {
-      'asu.open': [20, 'Открыть клапан, 20 мА'], 'asu.close': [4, 'Закрыть клапан, 4 мА'],
+      'asu.open': [20, 'Открыть клапан, 20\u00a0мА'], 'asu.close': [4, 'Закрыть клапан, 4\u00a0мА'],
       'asu.ma12': [12, 'Подать 12 мА'], 'asu.ma18': [18, 'Подать 18 мА']
     };
-    const ASU = { ...Object.fromEntries(Object.entries(ORDER).map(([k, x]) => [k, x[1]])), 'asu.steps': 'Прогнать пороги 0–100 %', 'asu.fuse': 'Проверить предохранители в шкафу' };
+    const ASU = { ...Object.fromEntries(Object.entries(ORDER).map(([k, x]) => [k, x[1]])), 'asu.steps': 'Прогнать пороги 0–100\u00a0%', 'asu.fuse': 'Проверить предохранители в шкафу' };
     const asked = (k) => s.asu.todo.some((x) => x.id === k) || k === 'asu.steps' && s.asu.steps;
     function requests() { return s.closed ? [] : Object.keys(ASU).map((k) => ({ id: k, label: ASU[k], disabled: asked(k) })); }
     function answer() {
@@ -301,10 +303,10 @@
       return {
         t: s.t, id, set: v.set, wheel: v.wheel, x: v.x, p: v.p, pSup: v.pSup,
         o: { a: v.x, i: live() ? v.input : 0, powered: live(), pSup: v.pSup, pAct: v.p, qFr: o.qFr, qRelief: o.qRelief, qPos: o.qPos },
-        fuse: { ...s.fuse }, test: s.wait ? 'run' : null, open: { ...s.open }, screws: s.screws.slice(), coil: {}, air: v.air, pending: [...s.pending],
+        fuse: { ...s.fuse }, test: s.wait && v.input === 20 ? 'run' : null, open: { ...s.open }, screws: s.screws.slice(), coil: {}, air: v.air, pending: [...s.pending],
         arm: {
-          link: live() ? 'ok' : 'none', polling: false, pv: live() ? arm.pv : null, sp: sp(), mA: v.input, cmdOpen: v.input > 12, cmdText: 'ЗАДАНИЕ ' + pct(sp()), paz: false,
-          di: { closed: live() && arm.pv <= 0.5, open: live() && arm.pv >= 99, third: false }, alarms: alarms(),
+          link: live() ? 'ok' : 'none', polling: false, pv: live() ? arm.pv : null, sp: sp(), mA: v.input, cmdOpen: v.input > 12, cmdText: 'ЗАДАНИЕ ' + pct(sp()),
+          di: { closed: live() && arm.pv <= 0.5, open: live() && arm.pv >= 99 }, alarms: alarms(),
           program: p ? { name: p.name, i: p.i, n: p.n, target: p.target, phase: p.phase } : null,
           results: { steps: arm.steps, pst: null, points: arm.points.map((x) => ({ ...x })) }, events: arm.events, pollAddress: 0
         },

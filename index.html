@@ -139,9 +139,9 @@ footer{border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-s
 <button id="adMini" class="adMini" aria-expanded="false" aria-controls="ad" hidden></button>
 <div class="cards" id="cards">
 <nav id="naryad" aria-label="Наряды">
-<a class="unit" href="units/naryad/index.html" data-id="naryad" data-keywords="наряд заявка неисправность ремонт 10-XZV-103 HART соленоид катушка позиционер">
+<a class="unit" href="units/naryad/index.html" data-id="naryad" data-keywords="наряд заявка неисправность ремонт 10-XZV-103 10-FV-104 HART соленоид катушка позиционер">
 <div class="art"><img src="icons/units/naryad.webp" width="240" height="200" alt="" decoding="async"></div>
-<div class="copy"><div class="row">01 · Поиск неисправности <span class="arrow">→</span></div><h2>Наряды</h2><p>Заявки на комплекс 10-XZV-103 · осмотр, замеры, ремонт</p></div></a>
+<div class="copy"><div class="row">01 · Поиск неисправности <span class="arrow">→</span></div><h2>Наряды</h2><p>Заявки на 10-XZV-103 и 10-FV-104 · осмотр, замеры, ремонт</p></div></a>
 </nav>
 <nav id="instruments" aria-label="Приборы">
 <a class="unit" href="units/instruments/index.html#CD" data-id="3051CD">
@@ -223,6 +223,7 @@ footer{border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-s
 <script>
 // Баннер заявок. Тексты — core/naryad/jobs.js, выполненные — cis.naryad. Свёрнутый вид запоминается.
 const Ad=(()=>{
+ const PICS={'naryad-fv':"icons/units/naryad-fv.webp"};
  const KEY='cis.naryad.banner',$=id=>document.getElementById(id),box=$('ad'),mini=$('adMini'),list=[...window.NaryadJobs?.list||[]];
  const still=matchMedia('(prefers-reduced-motion:reduce)');
  let small=false,on=false,at=0,touched=false,track,dots;
@@ -238,8 +239,8 @@ const Ad=(()=>{
    const d=done[j.id],a=el('article','adCard'+(j.urgent?'':' calm')+(d?' done':''));a.dataset.job=j.id;a.setAttribute('aria-label','Заявка '+(i+1)+' из '+list.length);
    const no=el('div','adNo');no.append(el('i','adLamp'),el('span','','Наряд № '+j.no));if(j.urgent&&!d)no.append(el('span','adUrg','СРОЧНО'));
    const pic=el('div','adPic');pic.innerHTML='<img width="480" height="400" alt="" decoding="async">'+(d?'':gauge);
-   // Снимок берём с карточки стенда: в автономной сборке картинки вшиты в неё.
-   pic.firstChild.src=document.querySelector('.unit[data-id="'+(j.pic||'naryad')+'"] img').getAttribute('src');
+   // Свой снимок заявки или снимок с карточки «Наряды». В автономной сборке эти строки заменены вшитыми картинками.
+   pic.firstChild.src=PICS[j.pic]||document.querySelector('.unit[data-id="naryad"] img').getAttribute('src');
    const go=el('a','adGo',d?'Повторить':'Принять заявку');go.href='units/naryad/index.html#'+j.id;go.dataset.job=j.id;
    go.insertAdjacentHTML('beforeend','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(d?'M19.500 12a7.500 7.500 0 1 1-2.200-5.300L20 9.400M20 4.500v5h-5':'M4 12h15m-6-6 6 6-6 6')+'"/></svg>');
    a.append(no,pic,el('h2','',j.ad),el('p','',j.joke),el('i','adGap'),go);

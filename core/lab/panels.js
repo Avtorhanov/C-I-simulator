@@ -263,7 +263,8 @@ function TS800(){
   return c;
  }
  E.start=job=>{
-  resetRig(4);E.cfg=defaults();E.H=Object.assign(E.fresh(job),{stack:[],travel:0,last:s.x,vel:0,main:0});
+  // saved — память прибора до включения: в наряде он приходит со своей калибровкой.
+  resetRig(4);E.cfg=Object.assign(defaults(),root.Positioners?.saved);E.H=Object.assign(E.fresh(job),{stack:[],travel:0,last:s.x,vel:0,main:0});
   if(job==='hart')E.cfg.POLL=5;
   if(job==='stroke'){E.cfg.vz=.04;E.cfg.ve=.94}
  };

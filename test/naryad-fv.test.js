@@ -8,7 +8,7 @@ const src=fs.readFileSync(path.join(__dirname,'../core/lab/panels.js'),'utf8');
 function rig(seed=1,linked=true){
  const j=F.create('travel',{seed}),cl=(v,l=0,h=1)=>Math.min(h,Math.max(l,v));
  const env=vm.createContext({document:{getElementById:()=>null},s:{t:0,cmd:4,x:0,target:0,fault:'ok'},cl,resetRig(){}});vm.runInContext(src,env);
- const E=env.Positioners.makers.ts800();E.start('free');Object.assign(E.cfg,j.calibration);E.keep();Object.assign(E.H,{safe:true,offline:true});
+ const E=env.Positioners.makers.ts800();env.Positioners.saved=j.calibration;E.start('free');E.keep();Object.assign(E.H,{safe:true,offline:true});
  if(linked)j.setPanel({target:mA=>mA<3.6?0:E.target(mA),ctl:()=>E.ctl(),panel:{get mode(){return E.H.mode}}});
  const run=sec=>{for(let i=0;i<Math.round(sec*50);i++){j.step(.02);const p=j.panelInput();Object.assign(env.s,{t:p.t,x:p.x,cmd:p.mA,fault:p.supply<1.4?'fail':'ok'});E.tick()}return j.view};
  const r={j,E,run,
@@ -42,7 +42,7 @@ test('Неисправности открываются по очереди: д�
   if(up)assert.equal(d[4],0);else assert.ok(d[4]<=-3&&d[4]>=-4.2,seed+': '+d);
   assert.equal(r.j.view.ready,false);
   assert.ok(r.tune());r.until(()=>r.E.H.mode==='run');
-  const ok=r.steps();assert.equal(ok.steps,'ok',seed+': '+off(ok));assert.match(r.last(),/^Пороги: 0 % → .*пройдены\.$/);assert.equal(r.j.view.ready,true);
+  const ok=r.steps();assert.equal(ok.steps,'ok',seed+': '+off(ok));assert.match(r.last(),/^Пороги: 0\s%\s→\s.*пройдены\.$/);assert.equal(r.j.view.ready,true);
  }
 });
 test('Без воздуха калибровка прерывается и ничего не меняет',()=>{

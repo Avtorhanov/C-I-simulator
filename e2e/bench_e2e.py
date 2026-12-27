@@ -18,11 +18,11 @@ ITEMS = json.loads((ROOT / 'units/index.json').read_text())
 # Каждый стенд проверяет отдельный процесс (E2E_TASK), их запускает main(). COMMON — каталог, баннер, автономные страницы.
 COMMON='общее'
 TASK=os.getenv('E2E_TASK')
-# Наряд самый долгий, поэтому идёт двумя проверками: naryad:coil — заявка от начала до сдачи, naryad:quiet — неверные пути и связь с АСУ ТП.
+# Наряд самый долгий, поэтому идёт тремя проверками: naryad:coil — заявка от начала до сдачи, naryad:quiet — неверные пути и связь с АСУ ТП, naryad:travel — вторая заявка на 10-FV-104 и переход между комплексами.
 TODO=[x for x in ITEMS if x['id']==(TASK or '').split(':')[0]]
-CHECKS=[COMMON]+[k for x in ITEMS for k in (['naryad:coil','naryad:quiet'] if x['id']=='naryad' else [x['id']])]
+CHECKS=[COMMON]+[k for x in ITEMS for k in (['naryad:coil','naryad:quiet','naryad:travel'] if x['id']=='naryad' else [x['id']])]
 # Примерная длительность в секундах: нужна только для порядка запуска.
-SECONDS={'naryad:coil':340,'naryad:quiet':160,'3051CD':121,'trex':120,'5300':112,'esd-ball-rp':110,'globe-manual':90,'tekflex':86,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'3051CFA':64,'advant':63}
+SECONDS={'naryad:coil':340,'naryad:quiet':160,'naryad:travel':300,'3051CD':121,'trex':120,'5300':112,'esd-ball-rp':110,'globe-manual':90,'tekflex':86,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'3051CFA':64,'advant':63}
 UNITS = ['komoto-lv','komoto-xzv','esd-ball-rp']
 
 # Видеокарты в тестовом браузере нет: кадр 3D рисует процессор, 50–150 мс, и всё остальное ждёт его.
@@ -1515,10 +1515,13 @@ class Order:
         for w,h in [(360,780),(412,915),(430,932),(844,390),(390,844)]:
             self.page.set_viewport_size(dict(width=w,height=h))
             assert self.page.evaluate('document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll("#n-arm.on .aBody,#n-asu.on,#n-sLog,#n-sheet,#n-bar")].every(e=>e.scrollWidth<=e.clientWidth)'),('naryad',w,self.state('layers'))
-    def finish(self,remarks):
+    def slide(self,ident,value):
+        """Ползунок листа: винт редуктора, штурвал."""
+        self.page.locator(f'#n-sheet .nRange[data-act="{ident}"] input').fill(str(value))
+    def finish(self,remarks,*asks):
         page=self.page
         # Время модели идёт по кадрам: на медленной машине без видеокарты ремонт длится минуты.
-        self.asu(('asu.steps','Пороги пройдены'),('asu.pst','PST 15 % пройден'))
+        self.asu(*(asks or (('asu.steps','Пороги пройдены'),('asu.pst','PST 15 % пройден'))))
         page.wait_for_selector('#n-hand',timeout=600000)
         page.click('#n-hand')
         page.wait_for_selector('.nStamp')
@@ -1601,6 +1604,9 @@ def naryad(page,url):
         page.goto(url+'units/naryad/index.html')
         page.wait_for_selector('.nTicket')
         return
+    if TASK=='naryad:travel':
+        travel(page,job,silent)
+        return
     # Заявка целиком: катушка, предохранитель, адрес HART, проверка хода по просьбе.
     # Сначала открываем во весь экран, затем без него: ниже меняется размер окна.
     job.start('coil',5,True)
@@ -1660,6 +1666,96 @@ def naryad(page,url):
     job.finish(True)
     print('✓ Наряд Н-0413',side,flush=True)
     assert page.locator('.nTicket.done').count()==1 and page.locator('.nLog li').count()==1
+
+def travel(page,job,silent):
+    """Н-0414 на 10-FV-104: вентиль, ФР, калибровка при вкрученном штурвале не помогает, штурвал, ещё одна калибровка, пороги, сдача. Затем переход между комплексами."""
+    facts=lambda: job.state('job.view.arm.results.points.map(p=>p.fact)')
+    def steps(ok=False):
+        """Прогон порогов по просьбе: факт на 25, 50, 75 и 100 %."""
+        job.asu(('asu.steps','Пороги: '))
+        assert (job.state('job.view.arm.results.steps')=='ok')==ok,facts()
+        return facts()
+    def calibrate(*keys):
+        """Калибровка кнопками прибора: клавиша и сколько её держать."""
+        for key,hold in keys:
+            poskey(page,key,hold)
+        step="document.querySelector('#hmi .tsText').textContent.startsWith('STEP')"
+        page.wait_for_function(step)
+        page.wait_for_function('!'+step,timeout=600000)
+    job.start('travel',1,False)
+    assert 'Н-0414' in page.inner_text('#n-no') and page.inner_text('#n-tag')=='10-FV-104'
+    viewer_tools(page,'job')
+    job.arm()
+    assert page.is_hidden('#n-aDev') and page.locator('#n-aPst').count()==0 and page.text_content('#n-aPv')=='0 %'
+    job.widths()
+    job.off()
+    job.asu(('asu.open','Ход не подтверждён, положение 0 %'))
+    silent()
+    job.part('air','body')
+    job.act('air.toggle')
+    low=steps()
+    assert low[1]>20 and 58<low[4]<71,low
+    job.part('fr','body')
+    job.slide('fr.set',4.5)
+    page.wait_for_function("document.querySelector('.nRange output').textContent==='4,5 бар'")
+    job.widths()
+    stop=steps()
+    assert 78<stop[4]<84,stop
+    # Калибровка при вкрученном штурвале: 18 мА и UP 3 с. Прибор запоминает неполный ход.
+    job.asu(('asu.ma18','Задание'))
+    job.part('pos','cover')
+    job.act('lid.open')
+    page.wait_for_function("NaryadUI.layers.includes('panel')")
+    page.wait_for_timeout(1500)
+    dock_fits(page)
+    page.wait_for_timeout(1500)
+    calibrate(('U',3400))
+    page.click('#hmi .npBack')
+    page.wait_for_function("!NaryadUI.layers.includes('panel')")
+    job.part('wheel','body')
+    assert 'внутрь' in page.inner_text('.nRange output')
+    job.slide('wheel.turn',0)
+    page.wait_for_function("document.querySelector('.nRange output').textContent==='нейтраль'")
+    bad=steps()
+    assert 78<bad[4]<84 and bad[1]<24,bad
+    silent()
+    # Механика исправна: ENTER 3 с, TUNNING, AUTO RN1.
+    job.part('pos','lcd')
+    if FALLBACK:
+        job.act('pos.panel')
+    page.wait_for_function("NaryadUI.layers.includes('panel')")
+    page.wait_for_timeout(1500)
+    calibrate(('E',3400),('E',30),('E',30))
+    for _ in range(3):
+        poskey(page,'X',30)
+    page.click('#hmi .npBack')
+    page.wait_for_function("!NaryadUI.layers.includes('panel')")
+    page.click('.nBack')
+    # Крышка осталась снятой, калибровку делали при вкрученном штурвале — два замечания.
+    job.finish(True,('asu.steps','Пороги: '))
+    assert page.locator('.nTicket.done').count()==1
+    print('✓ Наряд Н-0414',low[4],stop[4],bad[4],flush=True)
+    # Другой комплекс и обратно: у каждого своя сцена и панель, прежняя видеопамять свободна.
+    for name,tag in (('coil','10-XZV-103'),('travel','10-FV-104'),('coil','10-XZV-103')):
+        old=None if FALLBACK else page.evaluate_handle('NaryadUI.scene?.stage.renderer')
+        page.click(f'.nTicket[data-job="{name}"]')
+        page.click('#n-go')
+        page.wait_for_selector('#n-scene.on')
+        job.idle()
+        assert page.inner_text('#n-tag')==tag
+        if FALLBACK:
+            assert page.is_visible('#n-nogl') and page.locator('#n-nogl [data-node="wheel"]').count()==(1 if name=='travel' else 0)
+        else:
+            assert page.locator('#n-stage canvas').count()==1 and page.locator('#n-stage .viewBar').count()==1
+            assert page.evaluate("()=>!NaryadUI.scene.stage.renderer.getContext().isContextLost()")
+            assert old.evaluate("r=>r===NaryadUI.scene.stage.renderer||r.getContext().isContextLost()")
+            job.spot('air')
+        assert page.locator('#hmi').count()==1 and page.locator('#hmi .tsLcd').count()==(1 if name=='travel' else 0)
+        page.click('#n-exit')
+        page.wait_for_selector('#n-scene:not(.on)',state='attached')
+        page.go_back()
+        page.wait_for_selector('.nTicket')
+    print('✓ Наряд: переход между комплексами',flush=True)
 
 def catalog(page,url):
     """Своя папка, перенос, название и тег карточки, переименование и удаление."""
@@ -2017,7 +2113,7 @@ def run(browser, url):
             naryad(page,url)
             page.click('.back')
             page.wait_for_url(url+'index.html')
-            assert page.get_attribute(folder(item),'aria-pressed')=='true' and page.locator('.adStamp').count()==(1 if TASK=='naryad:coil' else 0)
+            assert page.get_attribute(folder(item),'aria-pressed')=='true' and page.locator('.adStamp').count()==(0 if TASK=='naryad:quiet' else 1)
             continue
         if item['kind']=='communicator':
             hart_or_loop(page,item['id'])

@@ -2,7 +2,7 @@
  * Наряд: 3D-комплекс 10-FV-104 (клапан с ручным дублёром), вид только снаружи. Договор тот же, что у NaryadScene (docs/naryad.md).
  * Геометрия — buildManual из core/komoto/view3d.js (makeKomoto3D с job:'fv'), здесь камера, касания, анимации и щупы.
  * Миллиметры, y вверх, лицевая сторона +z. Состояние только читается из job.view, решений сцена не принимает.
- * onAct(id,{by}) — двойное касание вентиля и штурвала: вентиль на четверть, штурвал на четверть оборота.
+ * Двойное касание вентиля и штурвала приходит в onPick с act и arg: вентиль переключается, штурвал идёт на четверть оборота.
  * Условно: число оборотов винтов крышки, крышка на тросике под прибором, разрыв петли 4–20 мА на жиле IN+.
  */
 window.NaryadFvScene=(()=>{
@@ -11,7 +11,7 @@ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),lerp=(a,b,k)=>a+(b-a)*k;
 const soft=u=>{u=clamp(u);return Math.min(1,u*u*u*(u*(6*u-15)+10))},S=(t,a,b)=>soft((t-a)/(b-a));
 const PI=Math.PI;
 
-function create(canvas,{onPick,onReady,onAct}={}){
+function create(canvas,{onPick,onReady}={}){
  const st=makeKomoto3D(canvas,{job:'fv'}),{T,renderer,scene,camera,manual:rig3,kit:K}=st,{G,mat:C}=K,B=rig3.bits,root=rig3.root,P=rig3.pos;
  const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Y=V(0,1),calm=matchMedia('(prefers-reduced-motion:reduce)');
  let dirty=true,view=null;
@@ -82,14 +82,14 @@ function create(canvas,{onPick,onReady,onAct}={}){
  const glide=MachineKit.glide(1.15);let hop=0,home=null,touched=false,W=0,H=0;
  const cube=(x1,y1,z1,x2,y2,z2)=>new T.Box3(V(x1,y1,z1),V(x2,y2,z2));
  const mm=(...l)=>{const b=new T.Box3();for(const o of l)b.expandByObject(o);b.min.multiplyScalar(1000);b.max.multiplyScalar(1000);return b};
- const size={act:cube(-125,420,-125,125,600,125),valve:cube(-195,-90,-90,195,165,90),wheel:mm(B.wheel,B.dub),fr:mm(B.frG),air:mm(B.tapG).expandByScalar(16),pos:mm(B.posG),stem:cube(-75,180,-60,75,330,80)};
+ const size={act:cube(-125,420,-125,125,600,125),valve:cube(-195,-90,-90,195,165,90),wheel:mm(B.wheel,B.dub),fr:mm(B.frG),air:mm(B.tapG).expandByScalar(16),pos:mm(B.posG),stem:cube(-112,180,-60,75,330,80)};
  const goal=n=>busy.find(b=>b.name===n)?.to;
  function shot(node){
   switch(node){
    case 'air':return [size.air,-.35,.4,1.2];case 'fr':return [size.fr,-.25,.12];case 'wheel':return [size.wheel,.3,.34];
    case 'act':return [size.act,.3,.2];case 'valve':return [size.valve,.35,.2];case 'stem':return [size.stem,-.12,.08];
    case 'panel':return [cube(-6,226,92,146,318,112),0,.12,1.06];
-   case 'pos':return tracks.cover.u>.5||goal('cover')>0?[cube(-14,120,70,150,322,112),-.08,.18]:[cube(-14,214,70,176,330,124),-.2,.2];
+   case 'pos':return tracks.cover.u>.5||goal('cover')>0?[cube(-42,120,70,150,322,112),-.08,.18]:[cube(-56,214,70,176,330,124),-.2,.2];
   }
   return W<H-inset.top-inset.bottom?[[cube(-150,-85,-110,150,300,110),cube(-335,225,60,222,430,110),cube(-125,430,-125,125,745,125)],.2,.13,1.04]:[cube(-330,-90,-120,240,745,125),.2,.13];
  }
@@ -223,7 +223,7 @@ function create(canvas,{onPick,onReady,onAct}={}){
   if(twice&&h&&(/^screw/.test(h.part)||last.near===h.node&&['air','wheel'].includes(h.node))){
    last=null;flash(h);
    // Правая половина штурвала вкручивает, левая выкручивает — как на стенде.
-   if(h.node==='air')onAct?.('air.toggle');else if(h.node==='wheel')onAct?.('wheel.turn',{by:x>=px(B.wheel).x?-.25:.25});else onPick?.({...h,kind:'double'});
+   onPick?.({...h,kind:'double',...(h.node==='air'?{act:'air.toggle'}:h.node==='wheel'?{act:'wheel.turn',arg:{by:x>=px(B.wheel).x?-.25:.25}}:{})});
    return;
   }
   if(twice&&h&&last.key===key){last=null;return}

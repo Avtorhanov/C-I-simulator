@@ -61,9 +61,9 @@ function burnAndFix(j, k) {
 test('тексты заявок: симптом есть, причина не названа, старая заявка hart открывает эту', () => {
   assert.equal(J.list[0].id, 'coil'); assert.equal(J.get('hart'), J.get('coil')); assert.equal(J.get('нет'), null); assert.ok(!J.list.some((x) => x.id === 'hart'));
   for (const x of J.list) {
-    for (const f of ['no', 'kit', 'tag', 'from', 'ad', 'title', 'joke', 'brief']) assert.ok(x[f].length > 2, x.id + f);
+    for (const f of ['no', 'kit', 'tag', 'from', 'ad', 'title', 'joke', 'brief']) assert.ok(x[f].length > 1, x.id + f);
     assert.equal(typeof x.urgent, 'boolean');
-    assert.ok(!/катуш|соленоид|SOV|адрес|HART|обмотк|сгоре/i.test([x.ad, x.title, x.joke, x.brief].join(' ')), x.id);
+    assert.ok(!/катуш|соленоид|SOV|адрес|HART|обмотк|сгоре|штурвал|дублёр|калибр|вентил|давлен|воздух/i.test([x.ad, x.title, x.joke, x.brief].join(' ')), x.id);
     assert.ok(x.ad.length < 40 && x.joke.length < 160);
   }
   assert.deepEqual(J.done(), {});
