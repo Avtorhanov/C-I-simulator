@@ -1,5 +1,6 @@
 /* C&I Simulator — «Наряд»: модель заявки на комплексе 10-XZV-103 поверх CISimESD.
- * Отказ живёт в физике клапана (катушка, адрес прибора), здесь — состояние разборки, АРМ, замеры и отчёт.
+ * Отказ живёт в физике клапана (катушка, адрес прибора), здесь — состояние разборки, АРМ, связь с АСУ ТП, замеры и отчёт.
+ * Модель ничего не подсказывает: проверку хода и команды запускает обучаемый, ответы АСУ ТП — только факты.
  * Детерминированно: физика 1 мс, логика АРМ и рук 5 мс, случайность только от seed.
  * Учебная модель, не заменяет РЭ производителя. Договор модулей — docs/naryad.md.
  */
@@ -22,15 +23,15 @@
     period: 1, retry: 4, reply: 0.4, misses: 3,   // с, с, с; столько пропусков подряд — «Нет ответа»
     tMis: 15,                                     // с, контроль хода, как logic.tMis в esd-model
     tDev: 15, dev: 5,                             // с и %, отклонение задание/факт по HART
-    steps: [0, 25, 50, 75, 100], tol: 1, hold: 1.5, tStep: 20,   // %, %, с, с
-    pause: 3                                      // с, перед автоматическим запуском и перед PST
+    steps: [0, 25, 50, 75, 100], tol: 1, hold: 1.5, tStep: 20    // %, %, с, с
   };
   // Омметр в цепи под напряжением (задал user). Позиционер, БКВ: сгорает предохранитель цепи в шкафу АСУ ТП.
-  // Соленоид: сгорает катушка, 24 В на клеммах остаётся. В заявке coil так с самого начала.
-  // Питание цепи пропадает, когда соленоид собран с новой катушкой: это видно по команде с АРМ, на которую клапан не отвечает.
-  // Предохранитель один на цепь, у трёх датчиков БКВ общий — условно. Замена через 5 с после сообщения.
-  const FUSE_T = 5;
-  const TEST_T = 6;                               // с, ожидание хода по проверочной команде, условно; полный ход 3,2 с
+  // Соленоид: сгорает катушка, 24 В на клеммах остаётся. В заявке так с самого начала.
+  // Питание цепи пропадает, когда в соленоиде стоит исправная катушка: это видно по команде, на которую клапан не отвечает.
+  // Предохранитель один на цепь, у трёх датчиков БКВ общий — условно.
+  const FUSE_T = 5;                               // с, АСУ ТП проверяет и меняет предохранители
+  const ASU_T = 1;                                // с, от просьбы до исполнения
+  const TEST_T = 6;                               // с, ожидание хода по команде, условно; полный ход 3,2 с
   const FUSE = { sovR: 'SOV РСУ', sovP: 'SOV ПАЗ', pos: 'позиционер', bkv: 'БКВ' };
   const AIR_T = 0.8;                              // с, четверть оборота вентиля
   const SOV = ['sovR', 'sovP'];
@@ -52,17 +53,21 @@
   }
 
   function create(id, opt) {
-    if (id !== 'hart' && id !== 'coil') throw new Error('Неизвестная заявка: ' + id);
+    if (id !== 'coil') throw new Error('Неизвестная заявка: ' + id);
     const rnd = random(opt && opt.seed != null ? opt.seed : 1);
     const failed = rnd() < 0.5 ? 'sovR' : 'sovP';
+    const faults = opt && opt.faults || ['coil', 'address'];   // часть неисправностей оставляют только тесты
+    const burnt = faults.includes('coil');
     const wrong = 1 + Math.floor(rnd() * 15);     // короткие адреса HART 1…15
     const esd = E.createEsd({ supply: { p: 4.5 }, booster: { bypass: 0.35 } });   // как BASE в esd.js
 
     const s = {
       t: 0, n: 0, acc: 0, closed: false,
-      address: id === 'hart' ? wrong : 0,
-      fuse: {},                                   // цепь → {state, at}: ok; hidden — откажет при сборке, пока 24 В есть; coil — то же после замера под напряжением; out — питания нет, команду ещё не подавали; blown — клапан не ответил; wait — меняют
-      test: null, testAt: 0,                      // проверка командой: null | ask — пора подать | run — ждём хода | fail — хода нет
+      address: faults.includes('address') ? wrong : 0,
+      fuse: {},                                   // цепь → {state}: ok; hidden — откажет при сборке, пока 24 В есть; coil — то же после замера под напряжением; out — питания нет, команду ещё не подавали; blown — ещё и клапан не ответил; wait — меняют
+      wait: null,                                 // команда, ход по которой ещё ждут: {open, at, asu}
+      test: null,                                 // null | run — ждём ход | fail — хода нет
+      asu: { log: [], unread: 0, nudge: false, todo: [], steps: false, pst: false },
       sov: {}, open: { sovR: false, sovP: false, bkv: false, cover: false },
       screws: [false, false, false, false],
       air: 1, airOpen: true,
@@ -70,17 +75,18 @@
       opened: false,                              // ОТКР приходил после последней разборки
       notes: new Map(), steps: [], meas: [], lastMeas: ''
     };
-    for (const k of SOV) s.sov[k] = { stage: 'in', ok: !(id === 'coil' && k === failed), oldOk: null, work: false, measOld: false, measNew: false };
-    for (const c in FUSE) s.fuse[c] = { state: id === 'coil' && c === failed ? 'hidden' : 'ok', at: 0 };
+    for (const k of SOV) s.sov[k] = { stage: 'in', ok: !(burnt && k === failed), oldOk: null, work: false, measOld: false, measNew: false };
+    for (const c in FUSE) s.fuse[c] = { state: burnt && c === failed ? 'hidden' : 'ok' };
     const arm = {
       link: 'none', polling: false, pv: null, next: 0, manual: false, misses: 0,
-      program: null, auto: true, tAuto: null, tPst: null, sig: null, steps: null, pst: null,
+      program: null, sig: null, steps: null, pst: null, points: [],
       mis: 0, dev: 0, was: {}, events: []
     };
 
     const out = () => esd.state;
     const event = (text, kind) => { arm.events.push({ t: s.t, text, kind: kind || 'info' }); if (arm.events.length > 1000) arm.events.shift(); };
     const note = (key, text) => { if (!s.notes.has(key)) s.notes.set(key, text); };
+    const say = (who, text) => { s.asu.log.push({ t: s.t, who, text }); if (who === 'asu') s.asu.unread++; };
     const log = (text) => s.steps.push({ t: s.t, text });
     const signature = () => {
       const f = esd.cfg.posit.char;
@@ -92,10 +98,7 @@
     const latent = (c) => s.fuse[c].state === 'hidden' || s.fuse[c].state === 'coil';
     const dead = (c) => !intact(c) && !latent(c);
     // Соленоид собран. Под нагрузкой целой катушки негодный предохранитель цепь не держит; со сгоревшей на клеммах те же 24 В.
-    function assembled(c) {
-      if (s.sov[c].ok && latent(c)) s.fuse[c].state = 'out';
-      if (id === 'coil' || !SOV.every(intact)) s.test = 'ask';
-    }
+    function assembled(c) { if (s.sov[c].ok && latent(c)) s.fuse[c].state = 'out'; }
     function apply() {
       esd.cfg.fr.blocked = s.air < 0.15;
       for (const k of SOV) {
@@ -108,7 +111,7 @@
     }
     const fitted = (k) => s.sov[k].stage !== 'out' && !s.sov[k].work && s.sov[k].ok;
     // Разборка отменяет прежнюю проверку: ход и пороги подтверждаются заново.
-    function invalidate() { s.opened = false; arm.steps = arm.pst = null; arm.sig = null; arm.auto = true; arm.tAuto = arm.tPst = null; }
+    function invalidate() { s.opened = false; arm.steps = arm.pst = null; arm.points = []; arm.sig = null; }
     const verified = () => arm.steps === 'ok' && arm.pst === 'ok' && arm.sig === signature();
     const fixed = () => arm.link === 'ok' && s.opened && SOV.every(fitted) && Object.keys(FUSE).every(intact);
     const ready = () => fixed() && !arm.program && verified();
@@ -122,48 +125,84 @@
       abort(q ? 'клапан закрылся' : 'пропало питание цепи'); invalidate();
       apply(); esd.run(0.001);                    // снимок сразу видит отказ
     }
+    // Проверка в шкафу: негодный меняют. Под скрытым дефектом 24 В на выходе есть, поэтому он «цел».
     function fuses() {
-      for (const c in FUSE) {
-        const f = s.fuse[c];
-        if (f.state !== 'wait' || s.t < f.at) continue;
-        f.state = 'ok';
+      const bad = Object.keys(FUSE).filter(dead);
+      for (const c of bad) {
+        s.fuse[c].state = 'ok';
         log('АСУ ТП: предохранитель заменён, цепь: ' + FUSE[c]);
-        event('Предохранитель заменён, цепь: ' + FUSE[c], 'ok');
-        if (s.sov[c] && !out().pazTrip) { abort('команда оператора'); testOpen(); }   // АСУ ТП сразу даёт ход клапану
+        event('Предохранитель заменён, цепь: ' + FUSE[c]);
+        say('asu', 'Предохранитель цепи «' + FUSE[c] + '» был сгоревший, заменён.');
+      }
+      if (!bad.length) { log('АСУ ТП: предохранители целы'); say('asu', 'Предохранители целы, 24 В на выходе есть.'); }
+    }
+    // Команда клапану. Ответ клапана — ход до концевика, другого признака нет.
+    function order(open, asu) {
+      abort('команда оператора');
+      esd.setMa(null); esd.cmd(open); arm.mis = arm.dev = 0;
+      event(open ? 'Команда «Открыть»' : 'Команда «Закрыть»');
+      s.wait = { open, at: s.t + TEST_T, asu }; s.test = 'run'; s.asu.nudge = false;
+    }
+    function forget() { s.wait = null; s.test = null; }
+    function answer(o) {
+      const w = s.wait;
+      if (!w) {   // клапан дошёл позже, например когда вернулось питание
+        if (s.test && (o.desired ? o.diOpen : o.diClosed)) { s.test = null; s.asu.nudge = false; }
+        return;
+      }
+      if (w.open ? o.diOpen : o.diClosed) { if (w.asu) say('asu', (w.open ? 'ОТКР' : 'ЗАКР') + ' пришёл.'); forget(); return; }
+      if (s.t < w.at) return;
+      s.wait = null; s.test = 'fail'; s.asu.nudge = true;
+      event('Ход за ' + TEST_T + ' с не подтверждён', 'warn'); log('Ход по команде «' + (w.open ? 'Открыть' : 'Закрыть') + '» не подтверждён');
+      if (w.asu) say('asu', 'Команда подана, ход не подтверждён.');
+      if (w.open) for (const k of SOV) if (s.fuse[k].state === 'out') s.fuse[k].state = 'blown';
+    }
+    const REQUEST = {
+      'asu.open': 'Подать команду «Открыть»', 'asu.close': 'Подать команду «Закрыть»',
+      'asu.fuse': 'Проверить предохранители в шкафу', 'asu.steps': 'Прогнать пороги 0–100 %', 'asu.pst': 'PST 15 %'
+    };
+    const asked = (id) => s.asu.todo.some((x) => x.id === id) || id === 'asu.steps' && s.asu.steps || id === 'asu.pst' && s.asu.pst;
+    function duties(o) {
+      const now = s.asu.todo.filter((x) => s.t >= x.at);
+      if (!now.length) return;
+      s.asu.todo = s.asu.todo.filter((x) => s.t < x.at);
+      for (const { id } of now) {
+        const what = id.slice(4);
+        if (what === 'fuse') { fuses(); continue; }
+        if (what === 'open' || what === 'close') {
+          if (o.pazTrip) say('asu', 'ПАЗ сработала, команда не принимается.');
+          else { order(what === 'open', true); say('asu', 'Команда подана.'); }
+          continue;
+        }
+        const name = what === 'pst' ? 'PST' : 'пороги';
+        if (arm.program) say('asu', 'Уже идёт другая проверка.');
+        else if (arm.link !== 'ok') say('asu', 'Прибор не отвечает по HART, ' + name + ' не запустить.');
+        else if (o.pazTrip) say('asu', 'ПАЗ сработала, ' + name + ' не запустить.');
+        else if (what === 'steps') { startSteps(); s.asu.steps = true; say('asu', 'Пороги запущены.'); }
+        else if (!o.cmdOpen || !o.diOpen) say('asu', 'Нет сигнала ОТКР, PST не запустить.');
+        else if (startPst()) { s.asu.pst = true; say('asu', 'PST запущен.'); }
+        else say('asu', 'Прибор не готов, PST не запустить.');
       }
     }
-    // Проверка командой: клапан отвечает ходом либо нет. Тогда очередь предохранителя.
-    function testOpen() {
-      esd.setMa(null); esd.cmd(true); arm.mis = arm.dev = 0;
-      event('Команда «Открыть»');
-      if (SOV.some((k) => s.sov[k].work)) return;
-      s.test = 'run'; s.testAt = s.t + TEST_T;
-    }
-    function test(o) {
-      if (!s.test) return;
-      if (o.diOpen) { s.test = null; return; }
-      if (s.test !== 'run' || s.t < s.testAt) return;
-      s.test = 'fail';
-      event('Клапан не отвечает на команду', 'alarm'); log('Клапан не отвечает на команду «Открыть»');
-      for (const k of SOV) if (s.fuse[k].state === 'out') s.fuse[k].state = 'blown';
-    }
+    // Итог проверки сообщают тому, кто просил.
+    function reply(name, text) { if (s.asu[name]) { s.asu[name] = false; say('asu', text); } }
 
     // ---------- АРМ ----------
     function abort(why) {
       const p = arm.program; if (!p) return;
-      if (p.name === 'steps') { esd.setMa(null); arm.steps = 'fail'; event('Пороги прерваны: ' + why, 'warn'); }
-      else { arm.pst = 'fail'; event('PST прерван: ' + why, 'warn'); }
-      arm.program = null; arm.tPst = null;
+      if (p.name === 'steps') { esd.setMa(null); arm.steps = 'fail'; event('Пороги прерваны: ' + why, 'warn'); reply('steps', 'Пороги прерваны: ' + why + '.'); }
+      else { arm.pst = 'fail'; event('PST прерван: ' + why, 'warn'); reply('pst', 'PST прерван: ' + why + '.'); }
+      arm.program = null;
     }
     function startSteps() {
-      arm.steps = arm.pst = null; arm.tAuto = arm.tPst = null; arm.auto = false; arm.sig = signature();
+      arm.steps = arm.pst = null; arm.points = []; arm.sig = signature(); forget(); s.asu.nudge = false;
       esd.cmd(true);
       arm.program = { name: 'steps', i: 1, n: ARM.steps.length, target: ARM.steps[0], phase: 'move', t: 0, hold: 0 };
       esd.setMa(4 + 0.16 * ARM.steps[0]);
       event('Проверка хода: пороги 0, 25, 50, 75, 100 %');
     }
     function startPst() {
-      arm.pst = null; arm.tPst = null;
+      arm.pst = null;
       if (!esd.startPst()) { arm.pst = 'fail'; event('PST не запущен: прибор не готов', 'warn'); return false; }
       arm.program = { name: 'pst', i: 1, n: 1, target: 100 - esd.cfg.posit.pstSize, phase: 'down' };
       event('PST ' + esd.cfg.posit.pstSize + ' %: запуск');
@@ -179,6 +218,7 @@
         arm.pst = r && r.ok ? 'ok' : 'fail';
         if (r && r.ok) event('PST ' + esd.cfg.posit.pstSize + ' % пройден, мин. ' + num(r.minA * 90, 1) + '°', 'ok');
         else event('PST не пройден: ' + ({ NOT_REACHED: 'клапан не дошёл до точки', RETURN_TIMEOUT: 'клапан не вернулся в ОТКР' }[r && r.error] || 'прерван'), 'alarm');
+        reply('pst', arm.events[arm.events.length - 1].text + '.');
         return;
       }
       p.t += dt;
@@ -187,10 +227,12 @@
       p.hold = near ? p.hold + dt : 0;
       p.phase = near ? 'hold' : 'move';
       if (p.hold >= ARM.hold) {
+        arm.points.push({ target: p.target, fact: arm.pv, ok: true });
         event('Порог ' + p.target + ' %: ' + num(4 + 0.16 * p.target, 0) + ' мА, факт ' + pct(arm.pv), 'ok');
         if (p.i === p.n) {
           arm.program = null; arm.steps = 'ok'; esd.setMa(null);
-          event('Пороги пройдены', 'ok'); arm.tPst = s.t + ARM.pause;
+          event('Пороги пройдены', 'ok');
+          reply('steps', 'Пороги пройдены. Факт: ' + arm.points.map((x) => num(x.fact, 1)).join(' / ') + ' %.');
           return;
         }
         p.i++; p.target = ARM.steps[p.i - 1]; p.phase = 'move'; p.t = p.hold = 0;
@@ -198,6 +240,8 @@
       } else if (p.t > ARM.tStep) {
         event('Отклонение задание/факт: ' + p.target + ' % / ' + pct(arm.pv == null ? 0 : arm.pv), 'alarm');
         event('Пороги не пройдены', 'alarm');
+        arm.points.push({ target: p.target, fact: arm.pv, ok: false });
+        reply('steps', 'Пороги не пройдены: задание ' + p.target + ' %, факт ' + (arm.pv == null ? '—' : pct(arm.pv)) + '.');
         arm.program = null; arm.steps = 'fail'; esd.setMa(null);
       }
     }
@@ -226,7 +270,7 @@
       arm.link = 'none'; arm.pv = null;
       event('Нет ответа прибора по HART', 'alarm');
       abort('нет связи с прибором');
-      arm.steps = arm.pst = null; arm.auto = true; arm.tAuto = arm.tPst = null;
+      arm.steps = arm.pst = null; arm.points = [];
     }
     // Что АРМ знает: концевики, HART и свои же команды. Давления воздуха и состояния катушек он не видит.
     function alarms(o) {
@@ -257,23 +301,14 @@
       const sp = (o.i - 4) / 0.16;
       arm.dev = arm.pv != null && !arm.program && !o.pazTrip && Math.abs(arm.pv - sp) > ARM.dev ? arm.dev + dt : 0;
     }
-    function auto(o) {
-      if (arm.tPst != null && s.t >= arm.tPst) { if (o.cmdOpen && !o.pazTrip) startPst(); else arm.tPst = null; return; }
-      if (!arm.auto || arm.program) return;
-      // Сам АРМ запускает проверку, когда связь есть и клапан подтвердил открытие. Дальше — только кнопками.
-      if (!fixed() || o.pazTrip || arm.link !== 'ok') { arm.tAuto = null; return; }
-      if (arm.tAuto == null) arm.tAuto = s.t + ARM.pause;
-      else if (s.t >= arm.tAuto) startSteps();
-    }
-
     function tick(dt) {
       const goal = s.airOpen ? 1 : 0;
       s.air = goal > s.air ? Math.min(goal, s.air + dt / AIR_T) : Math.max(goal, s.air - dt / AIR_T);
-      fuses(); apply();
+      duties(out()); apply();
       const o = esd.run(dt);
       s.t = ++s.n * (TICK * 1000) / 1000;
       if (o.diOpen && SOV.every(fitted) && Object.keys(FUSE).every(intact)) s.opened = true;
-      test(o); poll(o); watch(o, dt); program(o, dt); auto(o);
+      answer(o); poll(o); watch(o, dt); program(o, dt);
     }
     function step(dt) {
       s.acc += Math.max(0, +dt || 0);
@@ -287,7 +322,8 @@
       'arm.steps': 'Пороги 0–100 %', 'arm.pst': 'PST 15 %', 'arm.poll': 'Опросить прибор'
     };
     const act = (id, label) => ({ id, label: label || LABEL[id] });
-    const dying = () => Object.values(s.fuse).some((f) => f.state === 'blown' || f.state === 'wait');
+    // Просьбы доступны всегда. Повторить ту же нельзя, пока на неё не ответили.
+    const requests = () => s.closed ? [] : Object.keys(REQUEST).map((id) => ({ id, label: REQUEST[id], disabled: asked(id) }));
     const busy = (node) => [...s.pending].some((x) => x.startsWith(node + '.'));
     function actions(node, part) {
       if (s.closed) return [];
@@ -301,8 +337,7 @@
         if (!arm.polling) a.push(act('arm.poll'));
         return a;
       }
-      if (node === 'fuse') return Object.values(s.fuse).some((f) => f.state === 'blown') ? [act('fuse.report', 'Сообщить в АСУ ТП')] : [];
-      if (node === 'test') return s.test && s.test !== 'run' && !o.pazTrip && !dying() ? [act('test.ask', 'Попросить команду «Открыть»')] : [];
+      if (node === 'asu') return requests().filter((x) => !x.disabled).map((x) => act(x.id, x.label));
       if (node === 'air') return busy('air') ? [] : [act('air.toggle', s.airOpen ? 'Закрыть вентиль' : 'Открыть вентиль')];
       if (s.sov[node]) {
         if (busy(node)) return [];
@@ -329,7 +364,7 @@
     // Место касания, которому принадлежит действие.
     function place(id) {
       const a = id.split('.');
-      if (a[0] === 'arm' || a[0] === 'fuse' || a[0] === 'test' || a[0] === 'air' || a[0] === 'bkv') return [a[0], 'body'];
+      if (a[0] === 'arm' || a[0] === 'asu' || a[0] === 'air' || a[0] === 'bkv') return [a[0], 'body'];
       if (a[0] === 'pos') return ['pos', a[1] === 'screw' ? 'screw' + a[2] : a[1] === 'panel' ? 'lcd' : 'cover'];
       return [a[0], a[1] === 'coil' ? 'coil' : 'head'];
     }
@@ -344,6 +379,7 @@
         return 'Клапан не открыт';
       }
       if (id === 'arm.open') return o.pazTrip ? 'ПАЗ не сброшена' : 'Команда «Открыть» уже подана';
+      if (id.startsWith('asu.')) return 'Эту просьбу уже выполняют';
       if (id === 'arm.close') return o.pazTrip ? 'ПАЗ сработала' : 'Команда «Закрыть» уже подана';
       if (id === 'arm.reset') return 'ПАЗ в норме';
       return 'Действие сейчас недоступно';
@@ -352,7 +388,7 @@
     const work = {};   // действие → [узел, анимация, в начале, когда анимация дошла]
     for (const k of SOV) {
       const N = NAME[k], q = s.sov[k];
-      const off = () => { if (moving()) note(k + '.drop', 'Работы на ' + N + ' начаты при открытом клапане: клапан закрылся без команды.'); q.work = true; s.test = null; };
+      const off = () => { if (moving()) note(k + '.drop', 'Работы на ' + N + ' начаты при открытом клапане: клапан закрылся без команды.'); q.work = true; forget(); };
       work[k + '.box.open'] = [k, 'box.open', () => log('Открыта коробка ' + N), () => { s.open[k] = true; }];
       work[k + '.box.close'] = [k, 'box.close', () => log('Закрыта коробка ' + N), () => { s.open[k] = false; }];
       // Порядок «снять питание → разобрать → собрать → подать питание» действие выполняет само. Условно: в РЭ ESV его нет.
@@ -363,12 +399,13 @@
       work[k + '.coil.back'] = [k, 'coil.back', () => log('Возвращена прежняя катушка ' + N), () => {
         q.known = !q.ok && q.measOld; q.stage = 'in'; q.oldOk = null; q.work = false; assembled(k);
       }];
+      // Новую проверяют до установки. Без замера попадается негодная, об этом никто не сообщает.
       work[k + '.coil.fit'] = [k, 'coil.fit', () => {
         if (q.ok) note(k + '.good', 'На ' + N + ' заменена исправная катушка.');
         if (!q.measOld) note(k + '.old', 'Обрыв снятой катушки ' + N + ' замером не подтверждён.');
         if (!q.measNew) note(k + '.new', 'Новая катушка ' + N + ' установлена без замера сопротивления.');
         log('Установлена новая катушка ' + N);
-      }, () => { q.stage = 'new'; q.ok = true; q.work = false; q.known = false; assembled(k); }];
+      }, () => { q.stage = 'new'; q.ok = q.measNew; q.work = false; q.known = false; assembled(k); }];
     }
     work['bkv.open'] = ['bkv', 'bkv.open', () => log('Открыта крышка БКВ'), () => { s.open.bkv = true; }];
     work['bkv.close'] = ['bkv', 'bkv.close', () => log('Закрыта крышка БКВ'), () => { s.open.bkv = false; }];
@@ -381,9 +418,9 @@
     }, () => {}];
 
     const command = {
-      'arm.open'() { abort('команда оператора'); if (s.test) { testOpen(); return; } esd.setMa(null); esd.cmd(true); event('Команда «Открыть»'); },
-      'arm.close'() { abort('команда оператора'); arm.tPst = null; if (s.test) s.test = 'ask'; esd.setMa(null); esd.cmd(false); event('Команда «Закрыть»'); },
-      'arm.trip'() { abort('сработала ПАЗ'); arm.tPst = null; if (s.test) s.test = 'ask'; esd.setMa(null); esd.paz(true); event('ПАЗ сработала', 'alarm'); },
+      'arm.open'() { order(true, false); },
+      'arm.close'() { order(false, false); },
+      'arm.trip'() { abort('сработала ПАЗ'); forget(); esd.setMa(null); esd.paz(true); event('ПАЗ сработала', 'alarm'); },
       'arm.reset'() { esd.paz(false); event('ПАЗ сброшена, команда «Открыть» снята'); },
       'arm.steps'() { startSteps(); },
       'arm.pst'() { return startPst(); },
@@ -392,6 +429,7 @@
 
     // Состояние разборки меняется в after(), чтобы 3D успело доиграть. Питание и воздух — сразу.
     function perform(id) {
+      if (id === 'asu.read') { s.asu.unread = 0; s.asu.nudge = false; return { ok: true, anim: null, node: 'asu', msg: '' }; }
       const [node, part] = place(String(id));
       if (!actions(node, part).some((a) => a.id === id)) return refuse(whyNot(id));
       if (command[id]) {
@@ -400,16 +438,11 @@
         apply(); esd.run(0.001);        // снимок сразу видит новую команду
         return { ok, anim: null, node: 'arm', msg: ok ? '' : 'Прибор не готов к PST' };
       }
-      if (id === 'fuse.report') {
-        const c = Object.keys(FUSE).filter((k) => s.fuse[k].state === 'blown');
-        for (const k of c) s.fuse[k] = { state: 'wait', at: s.t + FUSE_T };
-        log('Сообщено в АСУ ТП: проверить предохранитель, цепь: ' + c.map((k) => FUSE[k]).join(', '));
-        return { ok: true, anim: null, node: 'fuse', msg: '' };
-      }
-      if (id === 'test.ask') {
-        log('Оператор АРМ по просьбе подал команду «Открыть»');
-        testOpen(); apply(); esd.run(0.001);
-        return { ok: true, anim: null, node: 'test', msg: '' };
+      if (node === 'asu') {
+        if (id === 'asu.fuse') for (const c in FUSE) if (dead(c)) s.fuse[c].state = 'wait';
+        s.asu.todo.push({ id, at: s.t + (id === 'asu.fuse' ? FUSE_T : ASU_T) });
+        say('me', REQUEST[id]); log('Просьба в АСУ ТП: ' + REQUEST[id]);
+        return { ok: true, anim: null, node: 'asu', msg: '' };
       }
       if (id === 'pos.panel') { log('Открыто меню позиционера'); return { ok: true, anim: null, node: 'pos', msg: '' }; }
       const w = work[id], anim = typeof w[1] === 'function' ? w[1]() : w[1];
@@ -531,14 +564,15 @@
           link: arm.link, polling: arm.polling, pv: arm.pv, mA: o.i, cmdOpen: o.cmdOpen, paz: o.pazTrip,
           di: { closed: o.diClosed, open: o.diOpen, third: o.diPst }, alarms: alarms(o),
           program: p ? { name: p.name, i: p.i, n: p.n, target: p.target, phase: p.phase } : null,
-          results: { steps: arm.steps, pst: arm.pst }, events: arm.events, pollAddress: 0
+          results: { steps: arm.steps, pst: arm.pst, points: arm.points.map((x) => ({ ...x })) }, events: arm.events, pollAddress: 0
         },
+        asu: { log: s.asu.log, unread: s.asu.unread, nudge: s.asu.nudge },
         fixed: fixed(), ready: ready(), done: ready() || s.closed, closed: s.closed, remarks: final ? final.remarks : []
       };
     }
 
     const api = {
-      id, step, actions, do: perform, after, points, measure, setPanel, panelInput, report, finish,
+      id, step, actions, requests, do: perform, after, points, measure, setPanel, panelInput, report, finish,
       get view() { return view(); },
       get air() { return out(); },                // расходы и клапаны для звука
       get address() { return s.address; },
@@ -547,16 +581,20 @@
 
     // Предыстория: клапан отработал команду «Открыть» до прихода наладчика, АРМ уже показывает аварию.
     esd.cmd(true); apply();
-    if (id === 'coil') { arm.link = 'ok'; arm.pv = 0; }
+    if (!s.address) { arm.link = 'ok'; arm.pv = burnt ? 0 : 100; }
     const o0 = esd.run(20);
     arm.was = { desired: true, hit: o0.diOpen, open: o0.diOpen, closed: o0.diClosed, stroke: o0.lastStroke };
     s.opened = o0.diOpen;
     arm.next = 1;
     event('Команда «Открыть»');
-    if (id === 'hart') event('Нет ответа прибора по HART', 'alarm');
-    else { arm.mis = arm.dev = ARM.tMis + 1; event('Клапан не открылся за ' + ARM.tMis + ' с', 'alarm'); }
+    if (s.address) event('Нет ответа прибора по HART', 'alarm');
+    if (burnt) {
+      arm.mis = ARM.tMis + 1; if (!s.address) arm.dev = ARM.tDev + 1;
+      event('Клапан не открылся за ' + ARM.tMis + ' с', 'alarm');
+      s.test = 'fail'; s.asu.nudge = true;
+    }
     return api;
   }
 
-  return { create, FUSE, FUSE_T, TEST_T, COIL_OHM, ARM, LOOP, NAMUR };
+  return { create, FUSE, FUSE_T, ASU_T, TEST_T, COIL_OHM, ARM, LOOP, NAMUR };
 });
