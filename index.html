@@ -103,9 +103,6 @@ footer{border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-s
 .adPic img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 12px 12px #0007)}
 .adGauge{position:absolute;right:17%;top:-12%;width:29%;filter:drop-shadow(0 3px 5px #0008)}
 .adGauge .needle{transform-origin:32px 32px;animation:adNeedle 5.2s cubic-bezier(.45,.05,.4,1) infinite}
-.adSay{position:absolute;right:21%;top:-15%;display:flex;gap:5px;padding:10px 12px;border-radius:14px 14px 14px 3px;background:var(--ink);box-shadow:0 4px 12px #0006}
-.adSay i{width:7px;height:7px;border-radius:50%;background:var(--bg);animation:adDot 1.5s infinite}
-.adSay i:nth-child(2){animation-delay:.2s}.adSay i:nth-child(3){animation-delay:.4s}
 .adStamp{position:absolute;z-index:2;right:4%;top:41%;padding:6px 11px 5px;border:3px double var(--ok);border-radius:8px;color:var(--ok);background:color-mix(in srgb,var(--panel) 78%,transparent);font:850 13px/1.15 var(--f-ui);letter-spacing:.06em;text-align:center;text-transform:uppercase;transform:rotate(-11deg)}
 .adStamp small{display:block;font:650 11px var(--f-mono);letter-spacing:0;color:inherit}
 .adCard.done .adPic{opacity:.55}
@@ -122,9 +119,8 @@ footer{border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-s
 .unit[data-home=naryad]{--accent:var(--wire)}
 @keyframes adLamp{from{opacity:1}to{opacity:.28}}
 @keyframes adNeedle{0%,8%{transform:rotate(-118deg)}22%{transform:rotate(-40deg)}30%{transform:rotate(-58deg)}38%{transform:rotate(-46deg)}60%{transform:rotate(-50deg)}78%,100%{transform:rotate(-118deg)}}
-@keyframes adDot{0%,60%,100%{transform:none;opacity:.35}30%{transform:translateY(-4px);opacity:1}}
-@media(min-width:620px){.adCard{padding:16px 22px 38px}.adPic{right:5%;width:min(36%,275px);bottom:16px}.adCard p{width:52%;font-size:15px}.adCard h2{width:56%}.adGauge{top:0;right:-4%}.adSay{top:2%;right:4%}}
-@media(prefers-reduced-motion:reduce){.adLamp,.adGauge .needle,.adSay i{animation:none!important}.adGauge .needle{transform:rotate(-50deg)}.adSay i{opacity:.8}}
+@media(min-width:620px){.adCard{padding:16px 22px 38px}.adPic{right:5%;width:min(36%,275px);bottom:16px}.adCard p{width:52%;font-size:15px}.adCard h2{width:56%}.adGauge{top:0;right:-4%}}
+@media(prefers-reduced-motion:reduce){.adLamp,.adGauge .needle{animation:none!important}.adGauge .needle{transform:rotate(-50deg)}}
 </style></head>
 <body>
 <main>
@@ -233,7 +229,6 @@ const Ad=(()=>{
  try{small=localStorage.getItem(KEY)==='mini'}catch{}
  const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
  const gauge='<svg class="adGauge" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#c9d0d6"/><circle cx="32" cy="32" r="26" fill="#fbfbf7"/><path d="M13 43A22 22 0 1 1 51 43" fill="none" stroke="#1d2730" stroke-width="2.500" stroke-dasharray="1.500 5.300"/><path d="M44 14A22 22 0 0 1 51 43" fill="none" stroke="#d3392f" stroke-width="3"/><g class="needle"><path d="M32 37V13" stroke="#d3392f" stroke-width="2.600" stroke-linecap="round"/></g><circle cx="32" cy="32" r="3.500" fill="#1d2730"/></svg>';
- const say='<div class="adSay" aria-hidden="true"><i></i><i></i><i></i></div>';
  function build(){
   if(!list.length)return;
   let done={};try{done=NaryadJobs.done()||{}}catch{}
@@ -242,7 +237,9 @@ const Ad=(()=>{
   const cards=list.map((j,i)=>{
    const d=done[j.id],a=el('article','adCard'+(j.urgent?'':' calm')+(d?' done':''));a.dataset.job=j.id;a.setAttribute('aria-label','Заявка '+(i+1)+' из '+list.length);
    const no=el('div','adNo');no.append(el('i','adLamp'),el('span','','Наряд № '+j.no));if(j.urgent&&!d)no.append(el('span','adUrg','СРОЧНО'));
-   const pic=el('div','adPic');pic.innerHTML='<img src="icons/units/naryad.webp" width="480" height="400" alt="" decoding="async">'+(d?'':j.id==='hart'?say:gauge);
+   const pic=el('div','adPic');pic.innerHTML='<img width="480" height="400" alt="" decoding="async">'+(d?'':gauge);
+   // Снимок берём с карточки стенда: в автономной сборке картинки вшиты в неё.
+   pic.firstChild.src=document.querySelector('.unit[data-id="'+(j.pic||'naryad')+'"] img').getAttribute('src');
    const go=el('a','adGo',d?'Повторить':'Принять заявку');go.href='units/naryad/index.html#'+j.id;go.dataset.job=j.id;
    go.insertAdjacentHTML('beforeend','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(d?'M19.500 12a7.500 7.500 0 1 1-2.200-5.300L20 9.400M20 4.500v5h-5':'M4 12h15m-6-6 6 6-6 6')+'"/></svg>');
    a.append(no,pic,el('h2','',j.ad),el('p','',j.joke),el('i','adGap'),go);
