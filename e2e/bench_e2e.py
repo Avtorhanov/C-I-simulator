@@ -476,7 +476,7 @@ def instrument(page,unit):
     page.select_option('#part','oil')
     assert 'силиконов' in page.inner_text('#description')
     page.click('#v1')
-    page.wait_for_function("document.querySelector('#lp').innerText.startsWith('LP 93,33')")
+    page.wait_for_function("document.querySelector('#lp').innerText.startsWith('LP 33,33')")
     if not FALLBACK:
         page.click('[data-q="solid"]')
         page.click('[data-q="cell"]')

@@ -31,8 +31,12 @@ const Rose = (()=>{
   const dp=flow(s.k)?s.span*(s.input/100)**2*(s.gain||1):s.k==='L'?rho*g*s.input:s.input*1000-lp;
   return {hp:lp+dp,lp,dp};
  }
- // Lumped conductance / compliance [s^-1], classroom circuit, not valve Cv.
- const receiver=90000;
+ /* Камеры импульсных линий. Давления избыточные, сброс идёт в атмосферу: receiver = 0.
+  * Газ: dP/dt = a(Pотбора − P) + b(Pатм − P), пока открыты соответствующие вентили. a, b — учебные, с⁻¹, не Cv вентиля.
+  * Жидкость почти не сжимается: те же доли, но в STIFF раз быстрее. Вытекает она только туда, куда может войти воздух
+  * или давит процесс: из отсечённой полости с одним открытым отверстием уходят капли, полость остаётся полной.
+  */
+ const receiver=0,IN=3,OUT=6,STIFF=20,ATM=101325;
  const sides=['hp','lp'];
  function source(s){
   const {hp,lp}=process(s);
@@ -47,6 +51,38 @@ const Rose = (()=>{
   }
   return feed.map((p,i)=>s.dynamic[i]||blocked(s,i)?s.pressure[i]:p);
  }
+ /* Что стоит в камере процесса и на какую долю высоты она заполнена жидкостью.
+  * У 3051L сторона HP — запаянная мембрана фланца; полость с жидкостью появляется с промывочным кольцом. */
+ function content(s,i){
+  if(s.k==='L')return i?{medium:'gas',fill:0}:s.ring?{medium:'liquid',fill:s.fill}:{medium:'sealed',fill:1};
+  return s.wet?{medium:'liquid',fill:1}:{medium:'gas',fill:0};
+ }
+ // Число открытых отверстий камеры в атмосферу. Пока в отстойнике сухой линии конденсат, газ через него не выходит.
+ const outlets=(s,i)=>s.k!=='L'?+s.vent[i]:i?s.vent[1]+(s.drip&&!s.cond):s.ring?s.vent[0]+s.top:0;
+ const stiff=(s,i)=>content(s,i).medium==='liquid'&&!(s.ring&&s.fill<1)?STIFF:1;
+ // Промывочное кольцо 3051L: воздух входит только через верхний вентиль, при закрытом верхнем остаётся сжатый пузырь.
+ function cavity(s){
+  if(!s.ring)return;
+  const p=Math.max(0,s.pressure[0]),open=!blocked(s,0);
+  if(s.top){
+   if(open)s.fill=Math.min(1,s.fill+.001/2.5);
+   else if(s.vent[0]&&p<500)s.fill=Math.max(0,Math.sqrt(s.fill)-.001/6)**2;
+   s.air=(1-s.fill)*(1+p/ATM);
+  }else s.fill=1-s.air/(1+p/ATM);
+  if(s.air>0)s.dynamic[0]=true;
+ }
+ // Отстойник в нижней точке сухой линии: конденсат выдавливает газ, без давления он стекает, если воздух может войти сверху.
+ function pocket(s){
+  if(!s.drip||!s.cond)return;
+  const p=Math.max(0,s.pressure[1]),v=.5*Math.sqrt(p/1e5)+(s.vent[1]||!blocked(s,1)?.2:0);
+  s.cond=s.cond>.001*v?s.cond-.001*v:0;
+ }
+ // Фланец HP у 3051L: без кольца или с промывочным кольцом (код F2) и краном на штуцере.
+ function ring(s,on){
+  if(s.k!=='L')return s;
+  const p=ports(s);
+  return Object.assign(s,{ring:!!on,top:false,fill:1,air:0,vent:[false,s.vent[1]],block:[false,s.block[1]],dynamic:[false,s.dynamic[1]],pressure:[source(s)[0],p[1]]});
+ }
  // Уравнительный вентиль трёхвентильного блока соединяет камеры HP и LP за отсечными вентилями.
  function valve(s,type,i){
   if(type==='equal'){
@@ -58,8 +94,11 @@ const Rose = (()=>{
   }
   // Дренаж полости между двумя уравнительными, только у газового блока.
   if(type==='mid'){if(!s.gas)return;s.pressure=ports(s);s.mv=!s.mv;s.dynamic=[true,true];return}
+  // У 3051L: верхний вентиль кольца и дренаж в нижней точке сухой линии.
+  if(type==='top'){if(!s.ring)return;s.pressure=ports(s);s.top=!s.top;s.dynamic[0]=true;return}
+  if(type==='drip'){if(s.k!=='L')return;s.pressure=ports(s);s.drip=!s.drip;s.dynamic[1]=true;return}
   if(![0,1].includes(i)||!['vent','block'].includes(type))return;
-  if((type==='block'&&!manifold(s.k))||(s.k==='L'&&i===0))return;
+  if(s.k==='L'&&i===0&&!s.ring)return;
   s.pressure=ports(s);
   s[type][i]=!s[type][i];
   s.dynamic[i]=true;
@@ -76,8 +115,8 @@ const Rose = (()=>{
  }
  function balance(s,feed){
   const equal=s.fault==='equal';
-  const rate=i=>blocked(s,i)?0:3;
-  const vent=i=>s.vent[i]?6:0;
+  const rate=i=>blocked(s,i)?0:IN*stiff(s,i);
+  const vent=i=>outlets(s,i)*OUT*stiff(s,i);
   // Exact exponential for each 1 ms interval with piecewise constant inputs.
   for(let i=0;i<(equal?1:2);i++){
    const a=rate(i),b=equal?rate(1):0,v=vent(i)+(equal?vent(1):0),sum=a+b+v;
@@ -86,7 +125,7 @@ const Rose = (()=>{
    const next=s.pressure[i]+(target-s.pressure[i])*-Math.expm1(-.001*sum/(equal?2:1));
    s.pressure[i]=Math.abs(next-target)<.01?target:next;
    if(equal)s.pressure[1]=s.pressure[0];
-   else if(!v&&!s.eq&&!(s.gas&&(s.e[i]||s.mv))&&s.pressure[i]===target)s.dynamic[i]=false;
+   else if(!v&&!s.eq&&!(i&&s.drip)&&!(s.gas&&(s.e[i]||s.mv))&&s.pressure[i]===target)s.dynamic[i]=false;
   }
   if(s.gas){
    // Полость между уравнительными: каждый открытый вентиль выравнивает её со своей камерой, дренаж сбрасывает.
@@ -114,7 +153,7 @@ const Rose = (()=>{
   const span=specs[k][2],input=k==='CD'?120:k==='L'?1.5:50;
   const s={k,span,input,base:100,root:flow(k),fault:'ok',clock:0,tick:0,carry:0,trace:[],queue:[]};
   const d=process(s).dp;
-  return Object.assign(s,{pressure:source(s),vent:[false,false],block:[false,false],eq:false,mf:'',gas:false,e:[false,false],mv:false,mid:receiver,drift:0,trim:0,dynamic:[false,false],pv:d,cell:d,delayed:d,signal:d});
+  return Object.assign(s,{pressure:source(s),vent:[false,false],block:[false,false],eq:false,mf:'',gas:false,e:[false,false],mv:false,mid:receiver,wet:false,ring:false,top:false,fill:1,air:0,drip:false,cond:k==='L'?.6:0,drift:0,trim:0,dynamic:[false,false],pv:d,cell:d,delayed:d,signal:d});
  }
  function read(s){
   const [h,l]=ports(s), {hp,lp,dp}=process(s);
@@ -129,7 +168,7 @@ const Rose = (()=>{
   const a=-Math.expm1(-.001/.055), b=-Math.expm1(-.001/.4);
   while(s.carry>=1-1e-9){
    s.carry--;s.tick++;s.clock=s.tick/1000;
-   if(s.dynamic[0]||s.dynamic[1])target=balance(s,feed);
+   if(s.dynamic[0]||s.dynamic[1]){target=balance(s,feed);cavity(s);pocket(s)}
    s.queue.push(target);
    if(s.queue.length>45)s.delayed=s.queue.shift();
    s.cell+=(s.delayed-s.cell)*a;
@@ -143,6 +182,6 @@ const Rose = (()=>{
   }
   return read(s);
  }
- return {specs,flow,manifold,init,fit,valve,trimZero,receiver,blocked,profile,bow,source,process,ports,fault,step,read,current,transfer};
+ return {specs,flow,manifold,init,fit,valve,trimZero,receiver,content,outlets,ring,blocked,profile,bow,source,process,ports,fault,step,read,current,transfer};
 })();
 if(typeof module!=='undefined')module.exports=Rose;

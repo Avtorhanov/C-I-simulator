@@ -44,7 +44,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  glass=M.glass({transmission:0,opacity:.10,depthWrite:false}),ghost=new T.MeshStandardMaterial({color:0x70b6d2,transparent:true,opacity:.135,depthWrite:false,roughness:.35});
  const faultMat=new T.MeshBasicMaterial({color:0xff4732});
  const fixed=m=>{const x=m.clone();x.clippingPlanes=null;x.side=T.FrontSide;return x};
- const hot=fixed(gold),cold=fixed(cool),copper=fixed(brass),hotW=fixed(gold),coldW=fixed(cool),core=fixed(metal);
+ const hot=fixed(gold),cold=fixed(cool),copper=fixed(brass),core=fixed(metal);
  const tracer=new T.MeshBasicMaterial({color:0x49eccc});
  const liquid=new T.MeshStandardMaterial({color:0x0dcdb4,transparent:true,opacity:.55});
  const root=new T.Group();root.scale.setScalar(.001);scene.add(root);
@@ -69,7 +69,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  const shadow=texture(128,128), grad=shadow.g.createRadialGradient(64,64,2,64,64,64);
  grad.addColorStop(0,'#0009');grad.addColorStop(1,'#0000');shadow.g.fillStyle=grad;shadow.g.fillRect(0,0,128,128);
  shadow.m.transparent=true;shadow.m.depthWrite=false;
- let pausedBefore,k,U=null,cut=null,ticks=[],nodes={},parts=[],points,flex,water,arrows,pulses,last=null,mode='solid',explode=0;
+ let pausedBefore,k,opt,U=null,cut=null,ticks=[],nodes={},parts=[],points,flex,water,arrows,pulses,last=null,mode='solid',explode=0;
  face.m.clippingPlanes=rimText.m.clippingPlanes=tagPlate.m.clippingPlanes=headPlanes;
  const spread=MachineKit.tween(),swing=MachineKit.glide(),pivot=MachineKit.tween(),snug=MachineKit.tween();
  let az=.42,el=.17,ro=0,reach=1,zoom=1,dy=0,px=0,pz=0,seen=null,dirty=true,W,H,D,top,bottom,width,center;
@@ -391,7 +391,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   const first=parts.length;
   label(sheet('Чувствительная мембрана',copper,0,49,13,'x',[0,9,0],RoseCell.center),'Мембрана Δp',1,.49);
   for(let i=0;i<2;i++){
-   const d=i*2-1,x=d*27,sealed=k==='L'&&!i,ink=U?chamber(i):sealed?sealW:i?coldW:hotW;
+   const d=i*2-1,x=d*27,sealed=k==='L'&&!i,ink=sealed?sealW:chamber(i);
    disc('Электрод',core,12,1.5,d*9,49,0,'x',[d*16,9,0],false,2.6);
    sheet('Масляная полость',fill,0,49,13,'x',[d*8,9,0],RoseCell.center,
     (u,h)=>i?[h+.28,8.25]:[-8.25,h-.28]);
@@ -460,8 +460,29 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   st.mesh.position.set(0,0,0);
   pulses={mesh:st.mesh,update(q,back,dt){st.update(dt,q,path(back),{speed,swirl:wake,key:back})}};
  }
- function vessel(off){
-  const x=-246;
+ /* 3051L на закрытом сосуде. HP — мембрана фланца, полость за ней запаяна на заводе: сбрасывать в приборе нечего.
+  * LP — газ сосуда через копланарный фланец с дренажным клапаном (лист 00813-0100-4001, рис. 23, с. 107).
+  * С кольцом (код F2, рис. 24, с. 108): полость Ø61 × 25 перед мембраной, два порта ¼–18 NPT по вертикали
+  * (РЭ 00809-0100-4002, п. 3.3, с. 26). Вентили портов, кран штуцера, кран отбора и отстойник — типовая обвязка, условно. */
+ const RINGED={shift:109,x:-124,R:30.4,Y:-20};
+ // Вентиль в кубике: вход и выход по вертикали через боковое седло, шпиндель вдоль +x. up — вход снизу.
+ function cube({at:[x,y],type,i,feed,past,off,name,from,to}){
+  const d=Math.sign(to-from);
+  note(box('Корпус вентиля',bodySteel,22,22,22,x,y,0,off,true,2),type);
+  line('Канал к вентилю',feed,[[x-3,from,0],[x-3,y-d*3,0],[x-2,y,0],[x+1.5,y,0]],2.6,off).userData.note=type;
+  line('Канал за седлом',past,[[x+3,y,0],[x+6,y,0],[x+7,y+d*3,0],[x+7,to,0]],2.4,off).userData.note=type;
+  disc('Выход вентиля',metal,4.6,10,x+7,y+d*15,0,'y',off,true,2.6);
+  return needleValve({at:[x+2,y,0],dir:[1,0,0],face:9,long:36,grip:34,type,i,ring:'red',name,off});
+ }
+ const note=(q,type)=>{q.userData.note=type==='top'?'flush':type==='drip'?'vent':type==='vent'?'flush':type;return q};
+ // Часть круглой полости ниже (или выше) зеркала: u — доля высоты.
+ function segment(R,len,u,above){
+  const h=R*(2*u-1),a=Math.asin(Math.max(-1,Math.min(1,h/R))),q=new T.Shape();
+  if(above)q.absarc(0,0,R,a,pi-a,false);else q.absarc(0,0,R,pi-a,2*pi+a,false);
+  return new T.ExtrudeGeometry(q,{depth:len,curveSegments:40,bevelEnabled:false}).translate(0,0,-len/2).rotateY(pi/2);
+ }
+ function vessel(off,S){
+  const x=-246-S,floor=bottom+3;
   const volume=disc('Жидкость',liquid,100,1,x,-57,0,'y',off);
   water=volume;
   drilled('Стенка сосуда','tank',ghost,x,0,off,false);
@@ -470,56 +491,107 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   for(const y of [-56,222])disc('Шов днища',metal,107,7,x,y,0,'y',off,true,99);
   for(const d of [-1,1]){
    for(const z of [-52,52]){
-    disc('Опора ёмкости',dark,9,47,x+65*d,-93,z,'y',off,true);
-    disc('Пята',metal,16,5,x+65*d,-117,z,'y',off,true);
+    disc('Опора ёмкости',dark,9,-69-floor,x+65*d,(floor-69)/2,z,'y',off,true);
+    disc('Пята',metal,16,5,x+65*d,floor,z,'y',off,true);
    }
   }
-  disc('Штуцер сосуда',metal,33,24,-132,-20,0,'x',off,true,26);
-  flange('Ответный фланец DN50',cast,82.5,26,16,-118,-20,4,62.5,9,off);
-  for(let j=0;j<4;j++){
+  disc('Штуцер сосуда',metal,33,24,-132-S,-20,0,'x',off,true,26);
+  flange('Ответный фланец DN50',cast,82.5,26,16,-118-S,-20,4,62.5,9,off);
+  // Стяжки фланцев: [центр, длина, гайки].
+  for(const [c,len,...nuts] of S?[[-122,92,-161,-81],[-217,56,-241,-193]]:[[-106,58,-131,-81]])for(let j=0;j<4;j++){
    const a=(j+.5)*pi/2,cy=-20+62.5*Math.cos(a),z=62.5*Math.sin(a);
-   disc('Шпилька фланца',dark,7.8,58,-106,cy,z,'x',off,true);
-   for(const f of [-131,-81])disc('Гайка фланца',metal,12,10,f,cy,z,'x',off,true,0,6);
+   disc('Шпилька фланца',dark,7.8,len,c,cy,z,'x',off,true);
+   for(const f of nuts)disc('Гайка фланца',metal,12,10,f,cy,z,'x',off,true,0,6);
   }
-  label(disc('Отбор газа',metal,12,36,-126,197,0,'x',off,true,4),'Газ · LP',-1,.15);
-  disc('Муфта LP',dark,11,10,-106,197,0,'x',off,true,4,6);
-  for(const path of [[[27,0,0],[27,-20,0],[27,-39.5,0]],[[-101,197,0],[-120,197,0],[-142,197,0]]])line(path[0][0]>0?'Конец линии':'Конец отбора',cold,path,3.9,off);
-  line('Сухая линия LP',cold,[[27,-40,0],[27,-50,0],[42,-62,0],[96,-62,0],[106,-51,0],[106,187,0],[100,197,0],[94,197,-81],[78,197,-95],[-78,197,-95],[-91,197,-81],[-91,197,-9],[-94,197,-2],[-101,197,0]],4,off);
-  disc('Гайка LP',metal,12,12,27,-40,0,'y',off,true,5,6);
   for(let i=0;i<=12;i++)box('Риска уровня',core,i%4?8:20,2,2,x,-20+i*14.25,106,off);
  }
+ // Кран на отборе газа, сухая линия и отстойник в её нижней точке.
+ function dryLeg(off,S){
+  const X=-123-S,gas=fluid('gasL',(s,r)=>s.fault==='swap'?r.hp:r.lp,true),cam=fluid('dryL',(s,r)=>r.l,true),low=-104;
+  label(disc('Отбор газа',metal,12,10,-139-S,197,0,'x',off,true,4),'Отбор газа',-1,.15).userData.note='process';
+  note(box('Корпус крана отбора',bodySteel,22,24,24,X,197,0,off,true,2),'block');
+  line('Газ до крана',gas,[[-142-S,197,0],[X-8,197,0],[X-5,191,0],[X,191,0],[X,196.5,0]],3,off).userData.note='process';
+  line('Газ за краном',cam,[[X,201,0],[X+5,201,0],[X+8,197,0],[-101-S,197,0]],3,off).userData.note='process';
+  label(needleValve({at:[X,199,0],dir:[0,1,0],face:10,long:38,grip:40,type:'block',i:1,ring:'blue',name:'Кран отбора LP',off,spin:pi/2}),'Кран отбора',-1,.02);
+  disc('Муфта LP',dark,11,10,-106-S,197,0,'x',off,true,4,6);
+  line('Конец линии',cam,[[27,0,0],[27,-20,0],[27,-39.5,0]],3.9,off);
+  const way=[[27,-58,0],[60,-58,0],[96,-56,0],[106,-46,0],[106,187,0],[100,197,0],[94,197,-81],[78,197,-95],[-78-S,197,-95],[-91-S,197,-81],[-91-S,197,-9],[-94-S,197,-2],[-101-S,197,0]];
+  // Линия окрашена по давлению среды. При разборке среды нет, видна сама труба.
+  const tube=line('Сухая линия LP',metal,way,4,off);tube.userData.note='process';ticks.push(()=>{tube.visible=taken()});
+  label(line('Сухая линия LP',cam,way,4,off),'Сухая линия LP',1,.22).userData.note='process';
+  disc('Гайка LP',metal,12,12,27,-40,0,'y',off,true,5,6);
+  line('Ввод в отстойник',cam,[[27,-39,0],[27,-52,0],[27,-68,0]],4,off);
+  note(disc('Тройник линии',metal,9,17,27,-57,0,'y',off,true,4.2),'process');
+  note(disc('Отстойник',metal,12,28,27,-80,0,'y',off,true,9.4),'drip');
+  const pot=disc('Конденсат',fluid('cond',(s,r)=>r.l,true),9.2,1,27,-92,0,'y',off),air=disc('Газ в отстойнике',fluid('potL',(s,r)=>r.l,true),9.2,1,27,-92,0,'y',off);
+  // Жидкость темнее газа под тем же давлением: граница видна.
+  const ink=new T.Color(0x06222b);ticks.push(s=>{const m=nodes.cond.mat;m.color.lerp(ink,.55);const h=24*s.cond;pot.visible=h>.2;for(const [q,a,b] of [[pot,0,h],[air,h,24]]){q.scale.y=Math.max(.01,b-a);q.position.y+=(a+b)/2}});
+  label(cube({at:[27,low],type:'drip',i:1,feed:fluid('cond2',(s,r)=>r.l,true),past:fluid('outD',(s,r)=>s.drip?r.l:Rose.receiver,true),off,name:'Дренаж сухой линии',from:-92,to:-124}),'Дренаж линии',1,.93);
+  jet(1,[34,-124,0],[0,-1,0],s=>s.drip,s=>s.cond>0);
+  jet(1,[58,-2,0],[0,-1,0]);
+ }
+ // Кран на штуцере и промывочное кольцо между ответным фланцем и мембраной.
+ function flush(off){
+  const {x,R,Y}=RINGED,wet=chamber(0),proc=process(0),C=-184,A=[-30,-50,0];
+  note(disc('Корпус крана HP',bodySteel,52,34,C,Y,0,'x',off,true,29),'block');
+  for(const e of [-1,1]){flange('Фланец крана',bodySteel,82.5,18,14,C+e*23,Y,4,62.5,9,off).userData.note='block';note(disc('Седло крана',packing,28.6,3,C+e*18.5,Y,0,'x',off,false,18),'block')}
+  flange('Фланец кольца DN50',cast,82.5,26,16,-146,Y,4,62.5,9,off);
+  const e=Math.sqrt(27*27-18*18),arc=Array.from({length:25},(_,i)=>{const a=-Math.asin(e/27)+2*Math.asin(e/27)*i/24;return[27*Math.cos(a),27*Math.sin(a)]});
+  const ball=part('Шар крана',G.lathe([...arc,arc[0]].map(([a,b])=>[a,b]),64).rotateZ(pi/2),bright,C,Y,0,off,false),core_=part('Жидкость в шаре',G.disc(17.8,2*e,.2,40).rotateZ(-pi/2),wet,C,Y,0,off,false);
+  const lever=part('Рычаг крана',fuse([cyl(5.5,24,72,28),G.rbox(92,6,13,2,2).translate(-34,74,0)]),shine,C,Y,0,off,true);
+  for(const q of [ball,core_,lever]){q.userData.note='block';q.userData.valve='b0'}
+  label(lever,'Кран HP',-1,.42);
+  ticks.push(s=>{const a=(1-(s.turn?s.turn.at('b0'):+!s.block[0]))*pi/2;for(const q of [ball,core_,lever])q.rotation.y=a});
+  const run=(name,m,r,a,b)=>note(disc(name,m,r,b-a,(a+b)/2,Y,0,'x',off,false),'process');
+  run('Жидкость до крана',proc,25.8,-256,-204);run('Жидкость у седла',proc,17.8,-204,C-e);
+  run('Жидкость за седлом',wet,17.8,C+e,-164);
+  for(const g of [-110.5,-137.5])note(disc('Прокладка кольца',black,46,2,g,Y,0,'x',off,true,31),'flush');
+  label(note(flange('Промывочное кольцо',bodySteel,82.5,R+.2,25,x,Y,4,62.5,9,off),'top'),'Кольцо F2',-1,.9);
+  // Полость кольца и труба до крана опорожняются вместе: у них общая верхняя точка.
+  const liquidH=note(part('Полость кольца',segment(R,27,1),wet,x,Y,0,off),'top'),pipeH=note(part('Жидкость у кольца',segment(25.8,27,1),wet,-151,Y,0,off),'process');
+  const airMat=new T.MeshBasicMaterial({color:0xdcecf2,transparent:true,opacity:.22,depthWrite:false}),airH=part('Воздух в кольце',segment(R,27,.5,true),airMat,x,Y,0,off);
+  let shown=1;
+  const f=s=>{
+   airH.visible=s.fill<.995&&!taken();liquidH.visible=pipeH.visible=s.fill>.004;
+   const u=Math.round(s.fill*120)/120;if(u===shown)return;shown=u;
+   const v=Math.max(0,Math.min(1,(R*(2*u-1)+25.8)/51.6)),swap=(q,g)=>{q.geometry.dispose();q.geometry=g};
+   if(u>0){swap(liquidH,segment(R,27,u));swap(pipeH,segment(25.8,27,Math.max(.001,v)))}if(u<1)swap(airH,segment(R,27,u,true));
+  };
+  f.dispose=()=>airMat.dispose();ticks.push(f);
+  const port=(type,i,d,open)=>{
+   const y=Y+d*93.5,q=cube({at:[x,y],type,i,feed:fluid('port'+type,(s,r)=>r.h,true),past:fluid('past'+type,(s,r)=>open(s)?r.h:Rose.receiver,true),off,name:d>0?'Вентиль кольца, верх':'Вентиль кольца, низ',from:Y+d*30,to:y+d*20});
+   jet(0,[x+7,y+d*20,0],[0,d,0],s=>open(s)&&(d<0||!s.block[0]||s.fill>.98),s=>d<0||s.fill>.98);return q};
+  label(port('top',0,1,s=>s.top),'Верх кольца',-1,.52);label(port('vent',0,-1,s=>s.vent[0]),'Низ кольца',-1,.97);
+ }
  function lower(){
-  const off=[0,-50,0];
+  const off=[0,-50,0],ringed=opt==='ring',S=ringed?RINGED.shift:0;
   if(U){U.build(kit);return}
    box('Переходник HP',cast,96,39,56,0,-19.5,0,off,true,6);
    disc('Горловина',metal,25,40,-66,-20,0,'x',off,true,8);
    label(flange('Фланец DN50',metal,82.5,26,20,-96,-20,4,62.5,9,[-46,-50,0]),'Фланец',-1,.83);
-   sheet('Разделитель HP',core,-108,-20,29,'x',[-60,-50,0],(u,w)=>Rose.profile(u)*(w*5.6*(13/29)**2+.75*Math.cos(12*pi*u)));
+   note(sheet('Разделитель HP',core,-108,-20,29,'x',[-60,-50,0],(u,w)=>Rose.profile(u)*(w*5.6*(13/29)**2+.75*Math.cos(12*pi*u))),'seal');
    disc('Кольцо фланцевой мембраны',dark,38,4,-108,-20,0,'x',[-60,-50,0],true,29);
-   line('Заполнение HP',sealMat,[[-106,-20,0],[-35,-20,0],[-27,-14,0],[-27,0,0]],4,off);
-   vessel(off);
+   line('Заполнение HP',sealMat,[[-106,-20,0],[-35,-20,0],[-27,-14,0],[-27,0,0]],4,off).userData.note='seal';
+   vessel(off,S);dryLeg(off,S);
+   if(ringed)flush(off);else note(disc('Жидкость у мембраны',process(0),25.8,37,-128.5,-20,0,'x',off,false),'seal');
+  
  }
  // ---------- Набор для узлов core/instruments/units/*.js. Описание: docs/pribory-uzel.md
- const opened=(s,type,i)=>type==='equal'?s.eq:type==='equal0'?s.e[0]:type==='equal1'?s.e[1]:type==='mid'?s.mv:type==='vent'?s.vent[i]:!s.block[i];
+ const opened=(s,type,i)=>type==='equal'?s.eq:type==='equal0'?s.e[0]:type==='equal1'?s.e[1]:type==='mid'?s.mv:type==='top'?s.top:type==='drip'?s.drip:type==='vent'?s.vent[i]:!s.block[i];
  function body(key,set){
   const [n,,blob]=RoseBodies[set||k][key],raw=Uint8Array.from(atob(blob),v=>v.charCodeAt(0)).buffer;
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(Float32Array.from(new Int16Array(raw,0,n*3),v=>v/50),3));
   g.setIndex(new T.BufferAttribute(new Uint16Array(raw.slice(n*6)),1));g.computeVertexNormals();return g;
  }
- // Среда узла цепи: цвет по давлению. f(s,r) → Па. Янтарный — у HP процесса, синий — у LP, серый — сброшено.
- function fluid(name,f,side=.5){
+ // Среда узла цепи: цвет по давлению, шкала RoseCell.tone. f(s,r) → Па. whole — деталь не режется секущей плоскостью.
+ function fluid(name,f,whole){
   if(nodes[name])return nodes[name].mat;
-  const hi=new T.Color(0xf0a13a),lo=new T.Color(0x2f86e0),off=new T.Color(0x3d474e),c=new T.Color(),m=M.paint({color:0xffffff,roughness:.5,clearcoat:.1});
-  nodes[name]={mat:m,dispose:()=>m.dispose(),tint(s,r){
-   const p=f(s,r),top=Math.max(r.hp,r.lp),low=Math.min(r.hp,r.lp),gap=top-low,sure=Math.min(1,gap/(.02*s.span));
-   const x=Math.max(0,Math.min(1,(p-low)/Math.max(gap,1)));c.lerpColors(lo,hi,side+(x-side)*sure);
-   if(p<low-1)c.lerp(off,Math.min(1,(low-p)/Math.max(1,low-Rose.receiver))*.85);
-   m.color.copy(c);m.userData.capColor.copy(c);
-  }};
+  const paint=M.paint({color:0xffffff,roughness:.5,clearcoat:.1}),m=whole===true?fixed(paint):paint;
+  nodes[name]={mat:m,dispose:()=>m.dispose(),tint(s,r){m.color.set(RoseCell.tone(f(s,r),s,r));if(m.userData.capColor?.isColor)m.userData.capColor.copy(m.color)}};
   return m;
  }
- const chamber=i=>fluid(i?'camL':'camH',(s,r)=>i?r.l:r.h,i?0:1),process=i=>fluid(i?'tapL':'tapH',(s,r)=>i?r.lp:r.hp,i?0:1);
- const spent=i=>fluid(i?'outL':'outH',(s,r)=>s.vent[i]?(i?r.l:r.h):0,i?0:1);
+ const chamber=i=>fluid(i?'camL':'camH',(s,r)=>i?r.l:r.h),process=i=>fluid(i?'tapL':'tapH',(s,r)=>i?r.lp:r.hp);
+ const spent=i=>fluid(i?'outL':'outH',(s,r)=>s.vent[i]?(i?r.l:r.h):Rose.receiver);
  function orient(q,p,dir,spin=0){
   const Y=new T.Vector3(...dir).normalize(),ref=Math.abs(Y.y)>.9?new T.Vector3(0,0,1):new T.Vector3(0,1,0),X=ref.addScaledVector(Y,-ref.dot(Y)).normalize();
   q.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X,Y,X.clone().cross(Y))).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),spin));
@@ -529,7 +601,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  /* Запорный вентиль целиком: корпус с сальником, накидная гайка, кольцо, шпиндель с конусом, рукоятка.
   * at — центр седла, dir — ось наружу, face — от седла до грани корпуса, long — вылет рукоятки от грани. */
  function needleValve({at,dir,face,type,i=0,ring='blue',long=62,grip=62,name,off=[0,0,0],spin=0}){
-  const Y=new T.Vector3(...dir).normalize(),far=Y.clone().multiplyScalar(face).add(new T.Vector3(...at)).toArray(),note=type.startsWith('equal')?'equal':type==='mid'?'vent':type;
+  const Y=new T.Vector3(...dir).normalize(),far=Y.clone().multiplyScalar(face).add(new T.Vector3(...at)).toArray(),note=type.startsWith('equal')?'equal':type==='mid'||type==='drip'?'vent':type==='top'?'flush':type;
   const title=name||(type==='equal'?'Уравнительный вентиль':'Запорный вентиль'),add=(n,g,m,p,shell)=>{const q=placed(n,g,m,p,dir,off,shell,spin);q.userData.note=note;q.userData.valve=valveId(type,i);q.userData.depth=face;return q};
   add(title,body('bonnet','common'),metal,far,true);
   add('Гайка сальника',body('gland','common'),glandMat,far,true);
@@ -557,20 +629,31 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   const f=(s,r0,dt,c)=>{const q=c.live?+when(s,r0,c):0;f.live=!!q;st.update(dt,q,typeof path==='function'?l=>path(l,c):()=>path,{speed,swirl,key:c.mode+c.cut})};
   f.dispose=()=>st.mesh.dispose();ticks.push(f);return st;
  }
+ // Струя у открытого дренажа: видна и снаружи. Газ — широкий бледный факел, жидкость — плотная струя. Длина — по давлению в камере.
+ function jet(i,at,dir,when=s=>s.vent[i],wet=s=>Rose.content(s,i).medium==='liquid'){
+  const m=new T.MeshBasicMaterial({transparent:true,depthWrite:false,toneMapped:false}),q=new T.Mesh(G.lathe([[0,0],[.16,0],[1,1],[0,1]],20),m);
+  q.name='Струя';q.userData.flow=true;home.add(q);orient(q,at,dir);
+  const f=(s,r,dt,c)=>{
+   const p=Math.max(0,(i?r.l:r.h)-Rose.receiver),on=c.out&&!!when(s)&&p>20,w=wet(s),k=Math.sqrt(Math.min(1,p/1e5));
+   q.visible=on;if(!on)return;
+   const wide=w?1.9:4+4*k;q.scale.set(wide,w?14+22*k:14+26*k,wide);m.opacity=w?.85:.2+.25*k;m.color.set(RoseCell.tone(p,s,r)).lerp(white,w?.35:.7);
+  };
+  f.dispose=()=>m.dispose();ticks.push(f);return q;
+ }
  // Пробка отказа «закупорка».
  function plug(i,at,axis='y',r=4,h=4){const q=disc('Пробка',fixed(faultMat),r,h,...at,axis,[0,0,0]);q.userData.fault=i?'lp':'hp';return q}
  // Группа с поворотом: внутри неё труба идёт вдоль x, снаружи — вдоль нужной оси.
  function group(turn,fn,pos=[0,0,0]){const g=new T.Group(),was=home;g.rotation.y=turn;g.position.set(...pos);was.add(g);home=g;try{fn(g)}finally{home=was}return g}
- const bodySteel=M.stainless({color:[.73,.765,.81],metalness:.62,roughness:.36,cap:0x6f7d86}),bright=M.steel({color:[.8,.81,.82],metalness:.8,roughness:.27,finish:null,cap:0xf4f6f7}),glandMat=M.steelDark({roughness:.6,cap:0x59646b}),packing=M.ceramic({color:0xeeeade,cap:0xf3edc8});
+ const white=new T.Color(0xffffff),bodySteel=M.stainless({color:[.73,.765,.81],metalness:.62,roughness:.36,cap:0x6f7d86}),bright=M.steel({color:[.8,.81,.82],metalness:.8,roughness:.27,finish:null,cap:0xf4f6f7}),glandMat=M.steelDark({roughness:.6,cap:0x59646b}),packing=M.ceramic({color:0xeeeade,cap:0xf3edc8});
  const kit={T,G,M,Shell,pi,fuse,slab,crease,cyl,part,placed,disc,box,line,flange,sheet,label,stamp,body,solid:(name,key,mat,off=[0,0,0],shell=true)=>part(name,body(key),mat,0,0,0,off,shell),
-  fluid,chamber,process,spent,needleValve,drainValve,trickle,plug,group,pipeEnds,medium:(off,o)=>medium(off,o),
+  fluid,chamber,process,spent,needleValve,drainValve,trickle,jet,plug,group,pipeEnds,medium:(off,o)=>medium(off,o),
   tick(f){ticks.push(f)},note(q,key){q.userData.note=key;return q},
   mats:{steel:bodySteel,bright,metal,cast,grey,black,dark,brass,shine,zinc,navy,ringBlue,ringGreen,ringRed,hot,cold,core,oil:oilMat,tracer,glass,ghost}};
  // Детали для отдельного просмотра: одинаковые имена — один узел, платы первыми.
  let strip=null;
  const HIDE=/^(Тень|Сечение камер|Направление потока|Маркер)$/;
  const inspector=partInspector({canvas,scene,camera,root:()=>root,redraw(){dirty=true},mat:m=>parts.find(p=>p.obj===m)?.mat,list(){
-  return MachineKit.partList(parts.map(p=>p.obj).filter(obj=>obj.name&&!HIDE.test(obj.name)&&!obj.userData.fault&&!obj.userData.gas&&!(obj.userData.stroke&&!U)));
+  return MachineKit.partList(parts.map(p=>p.obj).filter(obj=>obj.name&&!HIDE.test(obj.name)&&!obj.userData.fault&&!obj.userData.gas&&!(obj.userData.stroke&&!U&&!obj.userData.depth)));
  },dismantle(){
   const id='3051'+k+(U?.mf||'');
   if(!parts.length)return null;
@@ -578,11 +661,11 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   return strip;
  }});
  const taken=id=>{const d=inspector.dismantle;return d?id?d.off(id):d.taken.length>0:false};
- function build(key,unit){
+ function build(key,unit,option){
   inspector.clear();if(k)hand.clear();
   root.traverse(o=>{if(!o.geometry)return;o.geometry.dispose();if(o.parent?.isGroup&&!parts.some(p=>p.obj===o))for(const m of [].concat(o.material)){if(m.map){m.map.dispose();m.dispose()}}});pulses?.mesh.dispose();for(const t of ticks)t.dispose?.();for(const n of Object.values(nodes))n.dispose();root.clear();
-  k=key;U=unit||globalThis.RoseUnits?.[k]||null;cut=null;ticks=[];nodes={};parts=[];points=[];pulses=null;water=null;last=null;explode=0;spread.set(0);pivot.set(0);home=root;
-  ({top,bottom,width,center=0}=U?U.frame:{top:290,bottom:-120,width:465,center:-120});
+  k=key;opt=option;U=unit||globalThis.RoseUnits?.[k]||null;cut=null;ticks=[];nodes={};parts=[];points=[];pulses=null;water=null;last=null;explode=0;spread.set(0);pivot.set(0);home=root;
+  ({top,bottom,width,center=0}=U?U.frame:opt==='ring'?{top:290,bottom:-172,width:575,center:-175}:{top:290,bottom:-150,width:465,center:-120});
   arrows=[];flex=[];lastBow=undefined;lastStamp='';
   head();lower();flex.forEach(f=>f(0));lastBow=0;
   cutFace=part('Сечение камер',new T.PlaneGeometry(192,96),cap.m,0,22,U?.5:2.3);
@@ -614,7 +697,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   for(let p of parts){
    const u=p.obj.userData;
    if(p.mat)p.obj.material=p.shell&&m==='xray'?ghost:p.mat;
-   p.obj.visible=!(open&&main&&([plate.m,glass,tagPlate.m].includes(p.mat)||u.stroke&&!U))&&!(m==='cell'&&u.upper)&&!(m==='xray'&&u.screen);
+   p.obj.visible=!(open&&main&&([plate.m,glass,tagPlate.m].includes(p.mat)||u.stroke&&!U&&!u.depth))&&!(m==='cell'&&u.upper)&&!(m==='xray'&&u.screen);
    if(p.obj===cutFace)p.obj.visible=open&&main;
    if(u.internal)p.obj.visible=!(open&&main);
    if(u.gas)p.obj.visible=open||m==='xray';
@@ -654,7 +737,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   const bare=taken(),str=s.fault==='open'||bare?'':(r.pv/1000).toFixed(2),shown=str+s.root+bare;
   const stamp=RoseCell.stamp(s,r);
   if(stamp!==lastStamp){dirty=true;lastStamp=stamp;if(cutFace.visible){RoseCell.draw(cap.g,s,r);cap.t.needsUpdate=true}}
-  if(!dirty&&!force&&pausedBefore===s.paused&&shown===last&&(!pulses&&!ticks.some(t=>t.live)||!U&&!flowing(s,r)||mode==='solid'||mode==='cell'||mode==='explode'||!dt))return;
+  if(!dirty&&!force&&pausedBefore===s.paused&&shown===last&&(!ticks.some(t=>t.live)&&(!pulses||!U&&!flowing(s,r))||mode==='solid'||mode==='cell'||mode==='explode'||!dt))return;
   dirty=false;
   if(last!==shown){
    // Лицевая панель ЖКИ: окно, перемычки ALARM и SECURITY сверху и снизу (РЭ, рис. 3-12).
@@ -696,14 +779,14 @@ function makeRose(canvas,onPick,onValve=()=>{}){
    arrow.rotation.z=k==='CD'&&r.dp<0?pi:0;
   }
   for(const n in nodes){nodes[n].tint(s,r);nodes[n].mat.visible=!bare}
-  hotW.visible=coldW.visible=sealW.visible=!bare;
+  sealW.visible=sealMat.visible=!bare;if(k==='L'){sealMat.color.set(RoseCell.seal(r.h,s,r));sealW.color.copy(sealMat.color)}
   if(water){water.scale.y=37+171*s.input/3;water.visible=!taken('flange');water.position.y+=water.scale.y/2}
   if(pulses){
    const seen=!bare&&!s.paused&&explode<.001&&(mode==='xray'||mode==='cut');
    pulses.update(seen?flowing(s,r):0,cut?.flow??(mode==='cut'?-1:0),dt||0);
   }
   const live=!bare&&!s.paused&&explode<.001&&(mode==='xray'||mode==='cut');
-  for(const t of ticks)t(s,r,dt||0,{live,mode,cut:cut?.id||null});
+  for(const t of ticks)t(s,r,dt||0,{live,out:!bare&&!s.paused&&explode<.001&&mode!=='cell',mode,cut:cut?.id||null});
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
   if(w!==W||h!==H||D!==sharp.ratio){W=w;H=h;D=sharp.ratio;renderer.setPixelRatio(D);renderer.setSize(w,h,false)}
   const close=mode==='cell',span=close?Math.max(108,161/(w/h)):Math.max(top-bottom+160*explode,(width*(.84+.16*tight)+155*explode)/(w/h));
@@ -741,7 +824,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  function valveAt(e){
   if(!U&&cutFace.visible){
    const b=canvas.getBoundingClientRect();ray.setFromCamera({x:2*(e.clientX-b.left)/b.width-1,y:1-2*(e.clientY-b.top)/b.height},camera);
-   const p=ray.intersectObject(cutFace)[0]?.point;return p&&p.x>0&&RoseCell.pick(p.x*1000,p.y*1000,k)==='vent'?'v1':null;
+   const p=ray.intersectObject(cutFace)[0]?.point;return p&&p.x>0&&RoseCell.pick(p.x*1000,p.y*1000,k)==='vent'?'v1':knobs.find(e);
   }
   return knobs.find(e);
  }
@@ -749,7 +832,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   if(!tap||Math.hypot(e.x-tap.x,e.y-tap.y)>6)return;
   // Под пальцем вентиль: первое касание показывает пояснение и не трогает камеру, второе крутит.
   const id=valveAt(e);
-  if(id){knobs.guard();if(mode==='cut'||mode==='cell')onPick(id[0]==='b'?'block':id[0]==='e'?'equal':'vent');return}
+  if(id){knobs.guard();if(mode==='cut'||mode==='cell')onPick(id[0]==='b'?'block':id[0]==='e'?'equal':id==='t0'||id==='v0'&&k==='L'?'flush':'vent');return}
   if(!(U?mode==='cut'||mode==='cell':cutFace.visible))return;
   const b=canvas.getBoundingClientRect();
   ray.setFromCamera({x:2*(e.x-b.left)/b.width-1,y:1-2*(e.y-b.top)/b.height},camera);
