@@ -1,6 +1,7 @@
 /*
  * Демонстрационный ролик, 15 с: сцена, камера, рентген, разрез, разборка и сборка по времени.
  * Модель — комплекс 10-XZV-103 из core/komoto/view3d.js, шаги разборки — его же план. Время и движения условные.
+ * Вид тот же, что в приложении: его материалы, свет, торцы среза, стекло рентгена и фон. От себя — камера, расписание и верный шаг зубьев.
  * Кадр рисует film.frame(i), снимает tools/film/render.js. Кадр зависит только от номера: рендер можно делить на части.
  */
 (()=>{
@@ -12,12 +13,12 @@ renderer.setPixelRatio(1);renderer.setSize(W*SS,H*SS,false);camera.aspect=W/H;ca
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),ramp=(t,a,b)=>clamp((t-a)/(b-a)),soft=(t,a,b)=>{const u=ramp(t,a,b);return u*u*(3-2*u)},mix=(a,b,k)=>a+(b-a)*k;
 
 // ---------- Рентген: плоскость идёт по прибору, за ней корпус становится стеклом
-const scan={value:new T.Vector4(1,0,0,-9)},edge={value:0},cutW={value:1e5},glassK={value:1};
-const GLSL='uniform vec4 uScan;uniform float uEdge;';
-// Метки среды вблизи: гладкие вытянутые штрихи вместо гранёных капель.
-{const dash=new T.SphereGeometry(1,18,14).scale(.62,.62,1.25);B.base.traverse(m=>{if(m.isInstancedMesh&&m.userData.flow)m.geometry=dash})}
+const scan={value:new T.Vector4(1,0,0,-9)},edge={value:0},cutW={value:1e5};
+const GLSL='uniform vec4 uScan;uniform float uEdge;',low={value:1e3};
+// Метки среды — той же формы, что в приложении, только без граней: камера подлетает вплотную.
+{const dash=new T.SphereGeometry(1,18,14);B.base.traverse(m=>{if(m.isInstancedMesh&&m.userData.flow)m.geometry=dash})}
 // Готовые грани среза корпуса крана: показываем, когда плоскость дошла до оси. Пока она движется, торец закрашивает материал.
-const faces=[];B.base.traverse(g=>{if(g.isGroup&&g.children.filter(c=>c.userData.wall).length===2){const front=g.children.find(c=>c.userData.wall&&c.scale.z<0),face=g.children.find(c=>c.isMesh&&!c.userData.wall);if(face){face.material.color.setRGB(.24,.066,.016);faces.push([front,face])}}});
+const faces=[];B.base.traverse(g=>{if(g.isGroup&&g.children.filter(c=>c.userData.wall).length===2){const front=g.children.find(c=>c.userData.wall&&c.scale.z<0),face=g.children.find(c=>c.isMesh&&!c.userData.wall);if(face)faces.push([front,face])}});
 // Верхний фланец горловины входит в литой корпус: общий торец двумя прямоугольниками.
 for(const k of [-1,1]){const q=new T.Mesh(new T.PlaneGeometry(103,11),faces[0][1].material);q.position.set(78.5*k,256.5,.3);q.visible=false;B.base.add(q);faces.push([{},q])}
 // Литые корпуса: вместо готовой половины с гранью среза — целое тело, срез закрашивает материал.
@@ -25,20 +26,18 @@ root.traverse(m=>{const full=m.userData.wall&&CUTOF.get(m.material);if(full){m.m
 const shells=new Set(esd.covers.map(([,m])=>m)),names=root.getObjectByName('Таблички');
 // Материалы корпусов общие с крепежом обвязки: метку ставим до первой компиляции.
 for(const m of shells){
- if(m.userData.capColor?.isColor)m.userData.capColor.setRGB(.78,.24,.05);// торец среза тёплый, чтобы спорил с голубым рентгеном
  m.userData.extraKey=(m.userData.extraKey||'')+'film';
  m.userData.extraShader=sh=>{sh.uniforms.uScan=scan;sh.uniforms.uEdge=edge;
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n'+GLSL)
    .replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n float sd=dot(uScan.xyz,vLabW)+uScan.w;if(sd>0.)discard;')
-   .replace('#include <opaque_fragment>','outgoingLight+=vec3(.25,.85,1.)*uEdge*(1.6*exp(sd*160.)+.35*exp(sd*22.));\n#include <opaque_fragment>')};
+   .replace('#include <opaque_fragment>','outgoingLight+=vec3(.10,.42,.40)*uEdge*exp(sd*260.);\n#include <opaque_fragment>')};
 }
-const glass=new T.ShaderMaterial({uniforms:{uScan:scan,uEdge:edge,uCutW:cutW,uK:glassK},transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false,
- vertexShader:'varying vec3 vW,vN;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}',
- fragmentShader:GLSL+`uniform float uCutW,uK;varying vec3 vW,vN;void main(){
-  float sd=dot(uScan.xyz,vW)+uScan.w;if(sd<=0.||vW.z>uCutW)discard;
-  float f=pow(1.-abs(dot(normalize(vN),normalize(cameraPosition-vW))),2.6);
-  vec3 c=vec3(.012,.04,.075)+vec3(.10,.42,.72)*f*.62+vec3(.4,.95,1.)*uEdge*(1.1*exp(-sd*160.)+.16*exp(-sd*16.));
-  gl_FragColor=vec4(c*uK,1.);}`});
+// Стекло рентгена — как в приложении (xglass), только по ту сторону волны.
+const glass=new T.MeshPhysicalMaterial({color:0x5997dd,transparent:true,opacity:.17,roughness:.32,depthWrite:false});
+glass.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uScan:scan,uEdge:edge,uCutW:cutW,uLow:low});
+ sh.vertexShader='varying vec3 vW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vW=(modelMatrix*vec4(transformed,1.)).xyz;');
+ sh.fragmentShader=GLSL+'uniform float uCutW,uLow;varying vec3 vW;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n float sd=dot(uScan.xyz,vW)+uScan.w;if(vW.y>uLow||vW.z>.155&&vW.y>.085&&uLow<9.||sd<=0.||vW.z>uCutW)discard;')
+  .replace('#include <opaque_fragment>','outgoingLight+=vec3(.10,.42,.40)*uEdge*exp(-sd*260.);\n#include <opaque_fragment>')};
 const twins=esd.covers.map(([m])=>{const g=new T.Mesh(m.geometry,glass);g.userData.skip=true;g.userData.film=true;g.renderOrder=4;m.add(g);return g});
 
 // Зацепление: эвольвентный зуб, модуль 6,667 мм, 18 зубьев на делительном радиусе 60 мм, угол 20°. У рейки тот же шаг 20,944 мм.
@@ -46,42 +45,12 @@ const twins=esd.covers.map(([m])=>{const g=new T.Mesh(m.geometry,glass);g.userDa
 {const {gear,rack}=FilmGear,put=(p,shape,h,m,y)=>{const g=new T.ExtrudeGeometry(shape,{depth:h-2.4,bevelEnabled:true,bevelThickness:1.2,bevelSize:.5,bevelOffset:-.5,bevelSegments:2,curveSegments:32});g.translate(0,0,-(h-2.4)/2);const a=new T.Mesh(g,m);a.rotation.x=pi/2;a.position.y=y;p.add(a)},
  shape=l=>new T.Shape(l.map(([x,y])=>new T.Vector2(x,y)));
  const teeth=B.shaft.children.filter(c=>c.isGroup),disc=B.shaft.children[0],m=disc.material;for(const c of [...teeth,disc])c.removeFromParent();put(B.shaft,shape(gear()),70,m,0);
- // Ступица со шпонкой: видны на крупном плане.
- const hub=new T.Mesh(MachineKit.GEO.disc(35,77,1.6,64),m),pin=new T.Mesh(MachineKit.GEO.rbox(9,79,12,.8,2),m);pin.position.set(0,0,24);B.shaft.add(hub,pin);
  // Рейка левого поршня спереди (z > 0), правого сзади: зеркально по обеим осям.
  for(const pg of B.inner.filter(o=>o.userData.part==='Поршни с рейками')){const rk=pg.children.find(c=>c.isGroup),k=Math.sign(rk.children[0].position.x)*-1;rk.clear();put(rk,shape(rack().map(([x,z])=>[-x*k,-z*k])),40,m,470)}}
-// Шестерня и рейки: сталь светлее, иначе на тёмном фоне зубья сливаются.
-{const own=new Map(),light=m=>{if(!own.has(m)){const c=m.clone();c.metalness=.78;c.color.setRGB(.40,.43,.47);c.roughness=.40;c.bumpMap=c.normalMap=c.roughnessMap=c.map=null;
- // Следы обработки: кольца от резца на торцах, риски на боках, потёртость и масло пятнами.
- c.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vP,vNo;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vP=position;vNo=normal;');
-  sh.fragmentShader=`varying vec3 vP,vNo;float h3(vec3 p){return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.5);}
-  float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 e=vec2(0,1);return mix(mix(mix(h3(i),h3(i+e.yxx),f.x),mix(h3(i+e.xyx),h3(i+e.yyx),f.x),f.y),mix(mix(h3(i+e.xxy),h3(i+e.yxy),f.x),mix(h3(i+e.xyy),h3(i+e.yyy),f.x),f.y),f.z);}
-  `+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-   float face=step(.7,abs(vNo.z)),ring=n3(vec3(length(vP.xy)*5.5,1.,3.)),cut=n3(vec3(vP.xy*.12,vP.z*7.)),oil=smoothstep(.5,.95,n3(vP*.035+5.));
-   float mark=mix(cut,ring,face);diffuseColor.rgb*=(.95+.10*mark)*mix(vec3(1.),vec3(.78,.75,.69),oil*.25);`)
-   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor+.10*(mark-.5)-.12*oil,.12,1.);')};c.customProgramCacheKey=()=>'filmGear';own.set(m,c)}return own.get(m)};
- const rack=B.inner.filter(o=>o.userData.part==='Поршни с рейками').flatMap(o=>o.children.filter(c=>c.isGroup));for(const g of [B.shaft,...rack])g.traverse(m=>{if(m.isMesh&&!m.userData.film)m.material=light(m.material)})}
-
-// ---------- Студия: тёмный фон, пол с сеткой, тени
-const back=new T.Mesh(new T.SphereGeometry(28,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,toneMapped:false,
- vertexShader:'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`varying vec3 p;void main(){float h=p.y;vec3 c=mix(vec3(.010,.022,.042),vec3(.035,.085,.15),exp(-pow((h+.02)*3.2,2.)));
-  c+=vec3(.03,.075,.12)*pow(max(0.,dot(p,normalize(vec3(-.6,.25,-.75)))),7.)+vec3(.02,.05,.10)*pow(max(0.,dot(p,normalize(vec3(.7,.2,.7)))),9.);
-  c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5)-.5)/255.;gl_FragColor=vec4(c,1.);
-  #include <colorspace_fragment>
- }`}));scene.add(back);
-const FLOOR=-.62,floor=new T.Mesh(new T.PlaneGeometry(26,26),new T.ShaderMaterial({transparent:true,depthWrite:false,toneMapped:false,
- vertexShader:'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
- fragmentShader:`varying vec3 p;float g(float s,float w){vec2 a=abs(fract(p.xz/s-.5)-.5)*s,d=fwidth(p.xz)*.8+w;vec2 l=1.-smoothstep(vec2(0.),d,a);return max(l.x,l.y)*min(1.,w*3./max(d.x,d.y));}
-  void main(){float r=length(p.xz),f=exp(-r*r*.05);float l=g(.25,.0012)*.35+g(1.,.002)*.9;gl_FragColor=vec4(vec3(.16,.42,.62),l*f*.55);
-  #include <colorspace_fragment>
- }`}));floor.rotation.x=-pi/2;floor.position.y=FLOOR;scene.add(floor);
-const shade=new T.Mesh(new T.PlaneGeometry(9,9),new T.ShadowMaterial({opacity:.5}));shade.rotation.x=-pi/2;shade.position.y=FLOOR-.002;shade.receiveShadow=true;scene.add(shade);
-const sun=scene.children.find(o=>o.isDirectionalLight);sun.position.set(1.6,4.2,2.6);sun.intensity=1.35;scene.children.filter(o=>o.isDirectionalLight)[1].intensity=.9;scene.environmentIntensity=.86;sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
-Object.assign(sun.shadow.camera,{left:-2.3,right:2.3,top:2.3,bottom:-2.3,near:.5,far:10});sun.shadow.bias=-.0006;sun.shadow.normalBias=.004;sun.shadow.radius=3;
-const lamp=new T.DirectionalLight(0xe8f4ff,.5);scene.add(lamp,lamp.target);// свет от камеры: у шестерни сильнее
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
-root.traverse(m=>{if(m.isMesh&&!m.isInstancedMesh&&!m.userData.film&&!m.material.transparent){m.castShadow=m.receiveShadow=true}});
+// ---------- Фон стенда: переменная --stage из core/shell.css, оформление navy
+const back=document.createElement('canvas');back.width=W;back.height=H;
+{const b=back.getContext('2d'),l=b.createLinearGradient(0,0,0,H);l.addColorStop(0,'#12263a');l.addColorStop(.62,'#0f2032');l.addColorStop(1,'#0c1b2a');b.fillStyle=l;b.fillRect(0,0,W,H);
+ b.translate(W/2,H*.42);b.scale(W*.78,H*.58);const g=b.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'rgba(32,63,91,1)');g.addColorStop(.72,'rgba(32,63,91,0)');b.fillStyle=g;b.fillRect(-3,-3,6,6)}
 
 // ---------- Разборка: план стенда, места деталей — в ряд по осям, обвязка уходит за кадр
 const plan=esd.dismantle,drop=new Set(plan.steps.filter(s=>/^(pos\.|bkv\.)/.test(s.id)||['lidScrews','lid','faceScrews','face'].includes(s.id)).map(s=>s.id));
@@ -112,7 +81,7 @@ function state(t){
 const wide=Math.max(1,(16/9)/(W/H)*.62);
 // Ритм: общий план — вплотную с остановкой — общий план. Остановки: шар (3,9–4,8), зубья (6,0–7,0), шар и седло (10,0–10,5), обвязка (13,0–13,6).
 const K=[[-1,-2.4,.5,4.3,0,.3,0],[0,-1.7,.4,3.4,0,.3,0],[1.25,-.66,.22,2.75,-.03,.3,0],[2.5,.3,.16,2.45,0,.3,0],[3.8,.42,.13,.76,.06,.01,0],[4.75,.1,.15,.66,.07,.01,0],
- [5.95,-.42,.8,.43,0,.47,.04],[6.75,-.6,.9,.31,.005,.475,.055],[7.02,-.7,.88,.33,.005,.475,.05],[8.25,-1.42,.34,2.6,-.05,.42,0],[9.3,-2.05,.26,3.05,-.1,.4,0],[10.0,-2.42,.2,1.3,-.4,.05,0],[10.5,-2.64,.2,1.18,-.42,.04,0],
+ [5.95,-.88,.92,.43,.01,.47,.035],[6.75,-1.04,1.0,.32,.015,.475,.045],[7.02,-1.09,.97,.34,.01,.475,.04],[8.25,-1.42,.34,2.6,-.05,.42,0],[9.3,-2.05,.26,3.05,-.1,.4,0],[10.0,-2.42,.2,1.3,-.4,.05,0],[10.5,-2.64,.2,1.18,-.42,.04,0],
  [11.35,-3.5,.36,3.2,.06,.42,0],[12.25,-4.65,.36,2.55,0,.36,0],[13.05,-5.85,.16,1.2,-.16,.24,.2],[13.6,-6.1,.14,1.08,-.1,.24,.2],[14.35,-6.5,.19,2.35,-.02,.3,0],[15,-6.85,.21,2.8,-.02,.29,0],[16,-7.1,.22,3.0,0,.3,0]];
 // Кубический сплайн с наклонами по соседям: скорость камеры без рывков.
 const slope=K.map((k,i)=>k.map((v,j)=>i&&i<K.length-1?(()=>{const a=(v-K[i-1][j])/(k[0]-K[i-1][0]),b=(K[i+1][j]-v)/(K[i+1][0]-k[0]);return a*b<=0&&j===3?0:(a*(K[i+1][0]-k[0])+b*(k[0]-K[i-1][0]))/(K[i+1][0]-K[i-1][0])})():0));
@@ -131,7 +100,6 @@ function type(t){
 }
 
 // ---------- Кадр
-const bloom=document.createElement('canvas');bloom.width=W/4|0;bloom.height=H/4|0;const bc=bloom.getContext('2d');
 const v=new T.Vector3(),CUT=MachineKit.CUTS[0];let now=-1/FPS,seen=null;
 function setCut(w){for(const p of CUT.planes)p.setComponents(0,0,-1,w);for(const u of CUT.uniforms)u.value.set(0,0,-1,w);cutW.value=w>9?1e5:w}
 function pose(t,dt){
@@ -153,21 +121,16 @@ function look(t,f){
  const c=t<3||t>8.3?1e5:t<6?mix(.36,.002,soft(t,3.0,4.0)):mix(.002,.36,soft(t,7.35,8.25));setCut(c);const fade=soft(t,3.96,4.3)*(1-soft(t,7.05,7.36));for(const [front,face] of faces){const m=face.material,see=fade<1;front.visible=c>.0022;face.visible=!front.visible&&fade>0;m.opacity=fade;if(m.transparent!==see){m.transparent=see;m.needsUpdate=true}}names.visible=t<2||t>8.25&&t<14.1;
  const wet=soft(t,3.75,4.3)*(1-soft(t,7.1,7.36));B.pool.visible=c<.05&&wet>0;B.pool.material.uniforms.side.value.multiplyScalar(wet);const open=soft(t,1.9,2.6)*(1-soft(t,7.2,7.6))+soft(t,14.0,14.5);
  for(const g of root.userData.ghosts){g.visible=open>.01&&(!g.isInstancedMesh||g.userData.on);g.material.userData.o??=g.material.opacity;g.material.opacity=g.material.userData.o*open}
- const x=t<8.2?soft(t,1.3,2.6)*(1-soft(t,7.3,8.1)):soft(t,13.85,14.7)*.6;sun.shadow.intensity=1-x*.85;
  const [,az,el,d,X,Y,Z]=shot(t),R=d*wide;camera.position.set(X+R*Math.sin(az)*Math.cos(el),Y+R*Math.sin(el),Z+R*Math.cos(az)*Math.cos(el));camera.lookAt(X,Y,Z);
- lamp.intensity=.5+1.5*soft(t,5.2,5.9)*(1-soft(t,7.1,7.8));lamp.position.copy(camera.position).add(v.set(-.5,.5,.2));lamp.target.position.set(X,Y,Z);
  // Лёгкий крен на виражах.
  const w=(shot(t+.05)[1]-shot(t-.05)[1])/.1;camera.rotateZ(clamp(-w*.035,-.07,.07));
- glassK.value=clamp(R/1.5,.42,1);
  f.gearDist=camera.position.distanceTo(v.set(0,.47,0));f.ballDist=camera.position.distanceTo(v.set(0,0,0));f.turn=w;f.cam=camera.position.toArray();
 }
-const low={value:1e3};
 // Предел высоты для финального рентгена: стеклом становится только кран.
 for(const m of shells){const old=m.userData.extraShader;m.userData.extraShader=sh=>{old(sh);sh.uniforms.uLow=low;sh.fragmentShader=sh.fragmentShader.replace(GLSL,GLSL+'uniform float uLow;').replace('if(sd>0.)discard;','if(vLabW.y>uLow||vLabW.z>.155&&vLabW.y>.085&&uLow<9.)sd=-1.;if(sd>0.)discard;')}}
 // Копии материалов (литая надпись на крышке) свой шейдер теряют: рентген добавляем отдельно.
 for(const m of shells)if(!m.userData.capColor?.isColor){const add=m.userData.extraShader;m.customProgramCacheKey=()=>'filmCopy';m.onBeforeCompile=sh=>{
  sh.vertexShader='varying vec3 vLabW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vLabW=(modelMatrix*vec4(transformed,1.)).xyz;');sh.fragmentShader='varying vec3 vLabW;\n'+sh.fragmentShader;add(sh)}}
-glass.uniforms.uLow=low;glass.fragmentShader=glass.fragmentShader.replace(GLSL,GLSL+'uniform float uLow;').replace('if(sd<=0.','if(vW.y>uLow||vW.z>.155&&vW.y>.085&&uLow<9.||sd<=0.');
 B.pool={visible:false};root.traverse(m=>{if(m.material?.uniforms?.side)B.pool=m});
 // Корпус целиком за волной рентгена или целиком срезан: лишнюю копию не рисуем, кадр от этого не меняется.
 const ball=new T.Sphere();
@@ -178,11 +141,8 @@ function cull(){
   m.layers.mask=gone||!part&&d-r>0?0:1;twins[i].layers.mask=gone||d+r<=0?0:1});
 }
 function draw(t){
- cull();renderer.render(scene,camera);C.globalCompositeOperation='source-over';C.filter='none';C.drawImage(canvas,0,0,W,H);
- // Свечение ярких мест.
- bc.filter='brightness(.72) contrast(2.3) blur(5px)';bc.drawImage(out,0,0,bloom.width,bloom.height);C.globalCompositeOperation='lighter';C.globalAlpha=.34;C.imageSmoothingQuality='high';C.drawImage(bloom,0,0,W,H);C.globalAlpha=1;C.globalCompositeOperation='source-over';
- const g=C.createRadialGradient(W/2,H/2,Math.min(W,H)*.45,W/2,H/2,Math.hypot(W,H)*.56);g.addColorStop(0,'rgba(2,6,12,0)');g.addColorStop(1,'rgba(2,6,12,.62)');C.fillStyle=g;C.fillRect(0,0,W,H);
- const b=C.createLinearGradient(0,H*.7,0,H);b.addColorStop(0,'rgba(2,6,12,0)');b.addColorStop(1,'rgba(2,6,12,.55)');C.fillStyle=b;C.fillRect(0,H*.7,W,H*.3);
+ cull();renderer.render(scene,camera);C.globalCompositeOperation='source-over';C.imageSmoothingQuality='high';C.drawImage(back,0,0);C.drawImage(canvas,0,0,W,H);
+ const b=C.createLinearGradient(0,H*.7,0,H);b.addColorStop(0,'rgba(2,6,12,0)');b.addColorStop(1,'rgba(2,6,12,.45)');C.fillStyle=b;C.fillRect(0,H*.7,W,H*.3);
  type(t);
  const k=1-soft(t,0,.35);if(k>0){C.fillStyle='rgba(3,8,15,'+k+')';C.fillRect(0,0,W,H)}
 }
