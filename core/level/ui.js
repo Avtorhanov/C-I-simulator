@@ -47,9 +47,7 @@
   function build() {
     const tek = k === 'tekflex';
     $('device').innerHTML = tek
-      ? '<h2>Индикатор прибора</h2><div id="lcd" role="img"></div><div id="keys">' +
-        [['ESC', 'ESC'], ['M', '−'], ['P', '+'], ['ENT', 'ENT']].map(([v, t]) => '<button data-a="key' + v + '" aria-label="' + { ESC: 'Выход', M: 'Минус, вниз', P: 'Плюс, вверх', ENT: 'Ввод' }[v] + '">' + t + '</button>').join('') +
-        '</div><p class="hint">ENT — вход, ESC — выход. «−» вниз, «+» вверх. В числе «−» выбирает разряд, «+» меняет цифру.</p>'
+      ? '<h2>Индикатор прибора</h2>' + TekLcd.frame + '<p class="hint">ENT — вход, ESC — выход. «−» вниз, «+» вверх. В числе «−» выбирает разряд, «+» меняет цифру.</p>'
       : '<h2>Настройки прибора</h2><div class="fields">' +
         fields.map(([id, t, u, , , , , get]) => '<label>' + t + ', ' + u + '<input id="' + id + '" type="text" inputmode="decimal" autocomplete="off" value="' + get() + '"></label>').join('') +
         '</div><p class="err" id="err" role="alert"></p><div class="acts"><button data-a="learn">Обучить порог</button><button class="main" data-a="trex">Настроить через AMS Trex</button></div><p class="tip">На приборе эти параметры записывают коммуникатором или программой. Полный порядок — в уроках AMS Trex.</p>';
@@ -68,27 +66,7 @@
     $('failure').value = a.fault;
     for (const [id, , , , , , , get] of fields) if ($(id) && document.activeElement !== $(id)) $(id).value = get();
   }
-  function lcd() {
-    const v = TekMenu.view(a),
-      key = JSON.stringify(v) + (v.screen === 'echo' || v.screen === 'graph' ? a.level + a.thr + a.hold + a.product + a.filter.mask.length : ''),
-      box = $('lcd');
-    if (box.dataset.key === key) return;
-    box.dataset.key = key;
-    const plot = () => EchoPlot(a, { ink: '#122019', muted: '#33463a', line: '#8fa392', wave: '#0b1a12', thr: '#3d5a45', good: '#0b1a12' });
-    let t = '';
-    if (v.screen === 'main') t = v.rows.map(([n, x]) => '<small>' + n + '</small><strong>' + x + '</strong>').join('') + '<p>' + v.status + '</p>';
-    else if (v.screen === 'echo') t = plot();
-    else if (v.screen === 'menu') t = '<h3>' + v.title + '</h3><ul>' + v.lines.map((l) => '<li' + (l.on ? ' class="on"' : '') + '><span>' + l.t + '</span><i>' + l.v + '</i></li>').join('') + '</ul>' + (v.msg ? '<p>' + v.msg + '</p>' : '');
-    else if (v.screen === 'num') t = '<h3>' + v.title + '</h3><div class="digits">' + v.ds.map((d, i) => '<b' + (i === v.i ? ' class="on"' : '') + '>' + d + '</b>').join('') + '</div><p>' + (v.msg || 'ESC — сохранить') + '</p>';
-    else if (v.screen === 'list') t = '<h3>' + v.title + '</h3><div class="pickv">' + v.v + '</div><p>«+» «−» выбор, ESC — сохранить</p>';
-    else if (v.screen === 'graph') {
-      const x = 34 + ((v.d + 0.15) / 3.55) * 320;
-      t = '<h3>' + v.title + ' · ' + c(v.d) + ' м' + (v.zoom ? ' · точно' : '') + '</h3>' + plot().replace('</svg>', '<path d="M' + x + ' 8V168" stroke="#0b1a12" stroke-width="2.5"/></svg>');
-    } else t = '<h3>' + v.title + '</h3><div class="pickv">' + v.t + '</div><div class="digits"><b class="' + (v.yes ? 'on' : '') + '">Да</b><b class="' + (v.yes ? '' : 'on') + '">Нет</b></div>';
-    box.innerHTML = t;
-    box.querySelector('.on')?.scrollIntoView?.({ block: 'nearest' });
-    box.setAttribute('aria-label', box.textContent.slice(0, 160));
-  }
+  const lcd = () => TekLcd.draw($('lcd'), a);
   function valves() {
     const box = $('valves'), on = k === '5300' && a.mount === 'chamber', set = (el, t) => el.textContent !== t && (el.textContent = t);
     if (box.hidden === on) box.hidden = !on;

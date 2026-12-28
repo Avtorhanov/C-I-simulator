@@ -55,7 +55,7 @@ function LevelScheme(a, amps) {
       : '<path d="M122 82Q130 70 166 68V60H194V68Q230 70 238 82V178Q180 194 122 178Z"/>') +
     '<path d="M158 58H202V64H158Z" fill="var(--steel2)"/><path d="M174 58V44H186V58" fill="var(--steel2)"/>' +
     (a.noProbe ? '' : '<path d="M180 64V' + y(0.1) + '" stroke="var(--ink)" stroke-width="' + probe + '"/>' + (pipe ? '<path d="M170 ' + y(0.16) + 'H190" stroke="var(--ink)" stroke-width="3"/>' : kind === 'rope' ? '<path d="M180 ' + y(0.42) + 'V' + y(0.1) + '" stroke="var(--ink)" stroke-width="7"/>' : '')) +
-    (a.obstacle && !pipe ? '<path d="M186 78h18v9h-18z" fill="var(--wire)" stroke="none"/>' : '') +
+    (a.obstacle && !a.obstacle.rim && !pipe ? '<path d="M186 78h18v9h-18z" fill="var(--wire)" stroke="none"/>' : '') +
     '<rect x="150" y="8" width="60" height="36" rx="9" fill="' + (a.kind === 'tekflex' ? 'var(--steel2)' : '#186bc3') + '"/><rect x="156" y="13" width="48" height="26" rx="3" fill="#b9c8ae" stroke="none"/></g>' +
     '<g font-family="Arial" text-anchor="middle" font-size="12" fill="var(--ink)"><text x="180" y="25" fill="#132528" font-weight="700">' + v + '</text><text x="180" y="36" fill="#132528" font-size="9">' + (u || '') + '</text>' +
     '<text x="276" y="' + Math.min(174, y(level) + 4) + '">' + level.toFixed(2).replace('.', ',') + ' м</text><text x="276" y="30">' + amps + '</text><text x="276" y="192">Схема 2D</text></g></svg>'

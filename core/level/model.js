@@ -154,6 +154,7 @@ const LevelModel = (() => {
     Math.max(a.thr, ...(a.atc || []).filter((p) => Math.abs(p.d - d) < 0.14).map((p) => p.mv + 500));
   function analyse(a) {
     const list = peaks(a);
+    if (a.boot > 0) return { status: 'boot', list };
     if (a.noProbe) return { status: 'probe', list };
     const H = depth(a),
       L = rod(a);
@@ -217,6 +218,8 @@ const LevelModel = (() => {
   }
   function step(a, dt) {
     stepValves(a, dt);
+    // Перезапуск: пока прибор стартует, выход стоит на токе аварии
+    if (a.boot > 0) a.boot -= dt;
     a.r = analyse(a);
     a.t += dt;
     if (!valid(a.r)) return;

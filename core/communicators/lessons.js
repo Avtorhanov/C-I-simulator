@@ -370,6 +370,8 @@ const TrexLessons = (() => {
       ],
       end: 'Перед вскрытием головки и снятием зонда нужны наряд, отсечение резервуара и требования взрывозащиты.',
     },
-  ];
+  ]
+    .concat(TrexMore, TrexCopy)
+    .sort((a, b) => parseInt(a.g) - parseInt(b.g));
 })();
 if (typeof module !== 'undefined') module.exports = TrexLessons;

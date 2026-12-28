@@ -85,6 +85,8 @@ const ConfigClone = (() => {
       ],
       init: () => {
         const a = Object.assign(Level.init('5300'), { tag: 'NEW-LT', tank: { H: 2.8, L: 2.7 }, nozzle: 0.3 });
+        // Патрубок выше, чем у исходного: отражение от его кромки отсекает только UNZ не меньше 0,3 м
+        a.obstacle = { d: 0.25, mv: 2600, rim: true };
         restore(a);
         return settle(a);
       },

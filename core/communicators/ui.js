@@ -86,6 +86,7 @@
       choose: () => choose(i),
     };
   if (typeof Trex644 !== 'undefined') plug[3] = Trex644(tools);
+  if (typeof TrexTek !== 'undefined') plug[4] = TrexTek(tools);
   for (const [j, x] of Object.entries(plug)) {
     names[j] = x.name;
     short[j] = x.short;
@@ -162,9 +163,11 @@
     dt *= slow ? 0.25 : 1;
     historyT += dt;
     P.forEach((q) => TrexLoop.advance(q, dt));
+    clone.advance(dt);
     loop = app.solve();
     if (i === 1) s.I = loop.i / 1000;
     for (const a of S) {
+      if (!a) continue;
       const calibrating = !!a.cal,
         sign = () => (plug[a.i] ? plug[a.i].sign?.(a) : a.i === 2 ? a.r?.status : a.alert),
         alarm = sign();
@@ -175,6 +178,7 @@
       } else if (a === s && alarm !== sign() && (plug[i] || ['alerts', 'record'].includes(page()))) render(true);
     }
     for (let a of S) {
+      if (!a) continue;
       a.hist ??= [];
       if (historyT - (a.time || 0) >= 0.1) {
         a.hist.push(plug[a.i] ? plug[a.i].hist(a) : a.i === 2 ? (a.pv / LevelModel.H) * 20 : a.i ? pos(a) * 100 : a.pv / 1e5);
@@ -333,7 +337,7 @@
         'points',
         (s.hist || []).map((x, j) => [j * 3, 128 - clamp(x / (i === 1 ? 100 : 20)) * 120].join(',')).join(' '),
       );
-    if (i === 2) s.view = level.bad() ? 'Err|' + (s.r.status === 'probe' ? 'PROBE' : 'NO ECHO') : F(s.pv, 3) + '|m';
+    if (i === 2) s.view = level.bad() ? 'Err|' + ({ probe: 'PROBE', boot: 'START' }[s.r.status] || 'NO ECHO') : F(s.pv, 3) + '|m';
     if (plug[i]) s.view = plug[i].view();
     if (!loop.powered) s.view = ' |';
     show();
@@ -375,6 +379,19 @@
         : null;
   const tools5300 = { ...tools, M: LevelModel, status };
   const level = TrexLevel(tools5300);
+  // Файлы конфигураций и второй прибор рядом, дополнительные операции 3051 и 5300
+  const clone = TrexClone({
+    ...tools,
+    i: () => i,
+    seconds: Object.fromEntries(Object.entries(plug).filter(([, x]) => x.second).map(([j, x]) => [j, x.second])),
+    swap(j, a, p) {
+      S[j] = a;
+      P[j] = p;
+      choose(j);
+    },
+    run: (a, dt) => (plug[a.i] || (a.i === 2 ? LevelModel : HartModel)).advance(a, dt),
+  });
+  const extra = TrexExtra({ ...tools5300, i: () => i, H: HartModel, U });
   const app = TrexLoopApp({
     ...tools5300,
     T: TrexLoop,
@@ -402,7 +419,7 @@
         ['cut2', 'Обрыв: коробка — прибор', P[i].cut === 2],
       ]),
   });
-  Object.assign(pages, level.pages, app.pages, ...Object.values(plug).map((x) => x.pages));
+  Object.assign(pages, level.pages, app.pages, clone.pages, extra.pages, ...Object.values(plug).map((x) => x.pages));
   // Номера сцен клеммников в HartView; заполняются, когда 3D построено
   const cups = {};
   // Щуп сняли или переставили: пересчитываем s.probes, связь и питание от Trex
@@ -546,8 +563,8 @@
         : 'Подайте эталонное нижнее давление. Нижняя подстройка сдвигает характеристику. Её всегда делают первой.',
     );
   function body(k) {
-    const extra = app.body(k) ?? (plug[i] ? plug[i].body(k) : i === 2 ? level.body(k) : null);
-    if (extra) return extra;
+    const own = app.body(k) ?? clone.body(k) ?? extra.body(k) ?? (plug[i] ? plug[i].body(k) : i === 2 ? level.body(k) : null);
+    if (own) return own;
     switch (k) {
       case 'dactrim':
         return dactrim();
@@ -569,7 +586,7 @@
           btn('comm', 'Communications<b>' + icon('link') + 'Polled</b>') +
           '</div><div class="dials">' +
           (i === 2
-            ? dial('Level', 1, 'm', 0, LevelModel.H, 'vars') + dial('Analog Output', 2, 'mA', 4, 20, 'rao')
+            ? dial('Level', 1, 'm', 0, LevelModel.depth(s), 'vars') + dial('Analog Output', 2, 'mA', 4, 20, 'rao')
             : i
             ? dial('Setpoint', 1, '%', 0, 100, 'vars') + dial('Travel', 2, '%', 0, 100, 'vars')
             : dial('Pressure', 1, s.u, s.l / U[s.u], s.h / U[s.u], 'pressure') +
@@ -622,7 +639,6 @@
           (i === 1 ? item('Задание «Клин на 32 %»', 'exercise') : '') +
           item('Неисправности стенда', 'faults') +
           item('Device Information', 'id', s.tag) +
-          item('Disconnect', 'disconnect') +
           item('Щупы на приборе', 'leads', s.look === 'leads' ? 'показаны' : '') +
           item('Поменять прибор', 'switch', names[(i + 1) % names.length]) +
           item('Журнал стенда', 'record') +
@@ -663,7 +679,7 @@
       case 'guided':
         return i
           ? item('Auto Calibration', 'auto')
-          : item('Basic Setup', 'range') + item('Zero Trim', 'zero');
+          : item('Basic Setup', 'range') + item('Damping', 'damp', s.d + ' s') + item('Zero Trim', 'zero');
       case 'manual':
         return i
           ? item('Mode and Protection', 'mode', modeStr()) +
@@ -696,7 +712,7 @@
           item('Lower Range Value', 'range', live('l')) +
           item('Pressure Units', 'units', s.u) +
           item('Damping', 'damp', s.d + ' s') +
-          info('AO Transfer Function', 'Linear')
+          item('AO Transfer Function', 'xfer', s.xf === 'sqrt' ? 'Square Root' : 'Linear')
         );
       case 'units':
         return Object.keys(U)
@@ -852,7 +868,7 @@
       btn(main ? 'disconnect' : 'back', icon(main ? 'exit' : 'back') + (main ? 'Exit' : 'Back')) +
       btn(
         s.online ? 'id' : 'switch',
-        '<small>' + names[i] + ' · ' + s.tag + '</small><strong>' + (plug[i]?.title?.(k) || pages[k]) + '</strong>',
+        '<small>' + names[i] + ' · ' + s.tag + '</small><strong>' + (clone.title(k) || plug[i]?.title?.(k) || pages[k]) + '</strong>',
         'title',
       ) +
       (s.online ? btn('alerts', icon('bell') + 'Alerts') : '') +
@@ -866,7 +882,7 @@
       prefix += '<div class="hold">Loop Test · ' + live('out') + btn('end', 'End Test') + '</div>';
     if (s.online && s.cal && k !== 'auto')
       prefix += '<div class="hold">' + live('phase') + btn('auto', 'AutoCal') + '</div>';
-    $('content').innerHTML = prefix + body(k);
+    $('content').innerHTML = prefix + clone.extend(k, extra.extend(k, body(k)));
     $('content').scrollTop = keep === true ? inner : 0;
     paint();
   }
@@ -940,7 +956,7 @@
     $('models').innerHTML = short.map((n, l) => btn('pick' + l, icon(rig[l].icon, 22) + n, i === l ? 'on' : '')).join('');
     $('tag').innerHTML = s.tag + '<small>' + g.kind + '</small>';
     $('label').textContent = g.name;
-    Object.assign($('slider'), { min: g.min, max: g.max, step: g.step });
+    Object.assign($('slider'), { min: g.min, max: i === 2 ? +(LevelModel.depth(s) - 0.05).toFixed(2) : g.max, step: g.step });
     $('slider').ariaLabel = g.name;
     faultButton();
     loop = app.solve();
@@ -1009,6 +1025,8 @@
   const hints = {
     ...Object.assign({}, ...Object.values(plug).map((x) => x.hints)),
     ...level.hints,
+    ...clone.hints,
+    ...extra.hints,
     ...app.hints,
     dactrim: 'Подстройка токового выхода',
     lower: 'Нижняя точка подстройки сенсора',
@@ -1071,6 +1089,7 @@
     if (a === 'close') return $('dialog').close();
     if (a === 'doreset') {
       $('dialog').close();
+      clone.reset(i);
       S[i] = fresh(i);
       P[i] = TrexLoop.init();
       paused = slow = false;
@@ -1108,6 +1127,8 @@
       if (mode === 'big') layout('split');
       return render(true);
     }
+    if (clone.action(a, { number, fail })) return;
+    if (a === 'cfsim') a = 'offline';
     if (app.action(a, number)) return void rewire();
     if (plug[i] && s.online && plug[i].action(a, { number, fail, set })) return;
     if (a.startsWith('flt:')) {
@@ -1188,7 +1209,9 @@
     }
     if ((a.startsWith('ma') && /^ma\d/.test(a)) || a === 'other') {
       let x = a === 'other' ? number('ma') : +a.slice(2);
-      if (!(x >= 4 && x <= 20)) return fail('Введите 4–20 мА');
+      // Датчику задают и ток аварии: так проверяют сигнализацию РСУ
+      const [lo, hi] = i === 1 ? [4, 20] : [3.6, 23];
+      if (!(x >= lo && x <= hi)) return fail('Введите ' + String(lo).replace('.', ',') + '–' + hi + ' мА');
       s.fix = x;
       log(s, 'Loop Test · ' + x + ' mA');
       return render();
@@ -1222,6 +1245,7 @@
         'upTrim',
       ].includes(a) ||
       (i === 2 && level.isSave(a)) ||
+      extra.isSave(a) ||
       (a.startsWith('unit') && a !== 'units') ||
       a.startsWith('go')
     ) {
@@ -1266,14 +1290,15 @@
         s.bias -= raw(s);
         t = 'Zero Trim · 0 bar';
       }
-      if (i === 2 && level.isSave(a)) {
-        t = level.save(a, number);
+      const page2 = extra.isSave(a);
+      if (page2 || (i === 2 && level.isSave(a))) {
+        t = (page2 ? extra : level).save(a, number);
         if (t.err) return fail(t.err);
         log(s, t);
         toast(t);
         // После записи прибор пересчитывает эхо сразу, показание идёт через демпфирование
-        s.r = LevelModel.analyse(s);
-        if (/^(rdc|ral|rlearn)/.test(a)) return render(true);
+        if (i === 2) s.r = LevelModel.analyse(s);
+        if (page2 || /^(rdc|ral|rlearn)/.test(a)) return render(true);
         s.stack.pop();
         return render();
       }
@@ -1364,9 +1389,10 @@
     lessons: TrexLessons,
     fold: true,
     ctx: () => ({
-      S, P, i, s, p: P[i], loop, page: page(), pages, digital: digital(), HartModel, LevelModel,
+      S, P, i, s, p: P[i], loop, page: page(), pages, digital: digital(), HartModel, LevelModel, ConfigClone, clone, tek: plug[4],
       // Чистый стенд для урока
       fresh(j, f) {
+        clone.reset(j);
         S[j] = fresh(j);
         P[j] = TrexLoop.init();
         paused = slow = false;

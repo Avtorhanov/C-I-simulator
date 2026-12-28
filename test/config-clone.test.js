@@ -23,6 +23,10 @@ test('5300 → 5300 · переносятся отмеченные настро�
   assert.deepEqual(b.vol, a.vol);
   assert.notEqual(b.vol, a.vol);
   run(b);
+  // Свой патрубок выше: Trex перенёс чужую UNZ, и прибор держит отражение от кромки
+  near(b.pv, 2.75);
+  b.hold = 0.3;
+  run(b);
   // Высота чужая: ошибка ровно на разницу ёмкостей
   near(b.pv, 1.6);
   b.H = 2.8;
@@ -35,8 +39,7 @@ test('5300 → 5300 · переносятся отмеченные настро�
 test('5300 · чужая длина зонда: пустой резервуар не узнан, прибор уходит в аварию', () => {
   const [a, b] = pair('5300');
   C.send(C.capture(a, 'x'), b);
-  b.H = 2.8;
-  b.level = 0;
+  Object.assign(b, { H: 2.8, hold: 0.3, level: 0 });
   run(b);
   assert.equal(b.r.status, 'lost');
   assert.equal(L.output(b), 3.75);
