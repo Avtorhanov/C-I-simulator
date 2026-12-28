@@ -67,8 +67,8 @@ const SOURCE={
   for(let n=0;n<2;n++)for(let i=0;i<d.length;i++){const x=w[i];a=.99765*a+x*.099046;b=.963*b+x*.2965164;c=.57*c+x*1.0526913;d[i]=a+b+c+x*.1848}
   scale(d,.36/level2(d));sway(d,.2,r)}],
  // Пузырёк радиуса r звучит на частоте Миннаерта f = 3,26/r (м, Гц), гаснет за 1/(0,13/r + 0,0072·r^−1,5) и, всплывая, повышает тон.
- bubble:[6.1,LOW,(d,rate)=>{const r=random(41),u=()=>(r()+1)/2;
-  for(let k=0;k<6.1*38;k++){
+ bubble:[4.7,LOW,(d,rate)=>{const r=random(41),u=()=>(r()+1)/2;
+  for(let k=0;k<4.7*38;k++){
    const f=300*Math.pow(5,Math.pow(u(),1.25)),a=3.26/f,fade=.13/a+.0072*Math.pow(a,-1.5),rise=.13*fade*u(),vol=(.15+.85*Math.pow(u(),3))*Math.pow(300/f,.35),at=Math.floor(u()*d.length),n=Math.min(d.length,Math.floor(5.5*rate/fade));
    for(let i=0,p=0;i<n;i++){const t=i/rate;p+=2*Math.PI*f*(1+Math.min(.8,rise*t))/rate;d[(at+i)%d.length]+=vol*Math.min(1,t*900)*Math.exp(-fade*t)*Math.sin(p)}
   }
