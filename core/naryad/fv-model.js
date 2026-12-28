@@ -53,7 +53,7 @@
       open: { cover: false }, screws: [false, false, false, false], pending: new Set(),
       fuse: { pos: 'ok' }, mode: null, was: 'run', needTune: false,
       asu: { log: [], unread: 0, nudge: false, todo: [], steps: false }, wait: null,
-      notes: new Map(), steps: [], meas: [], lastMeas: '', adjusted: {}, hit: false
+      notes: new Map(), steps: [], meas: [], lastMeas: '', adjusted: {}
     };
     const arm = { pv: 0, next: 0, program: null, steps: null, points: [], sig: null, dev: DEV.t + 1, events: [], rest: 0, x: 0 };
 
@@ -156,9 +156,7 @@
       s.was = m;
     }
     function tick(dt) {
-      const l = M.limits(v), x0 = v.x, speed = Math.abs(v.v);
       M.step(v, dt);
-      if (speed > 0.12 && (v.x >= l.hi && x0 < l.hi || v.x <= l.lo && x0 > l.lo)) s.hit = true;
       s.t = ++s.n * (TICK * 1000) / 1000;
       arm.rest = Math.abs(v.x - arm.x) < 0.0008 ? arm.rest + dt : 0; if (!arm.rest) arm.x = v.x;
       if (s.t >= arm.next) { arm.pv = pv(); arm.next = s.t + 0.5; }
@@ -320,11 +318,10 @@
       id, step, actions, requests, do: perform, after, points, measure, setPanel, panelInput, report, finish,
       calibration,                                // с чем позиционер пришёл в работу: { vz, ve }
       get view() { return view(); },
-      // Расходы для CISound.set; hit — шток дошёл до упора, держится до чтения.
+      // Расходы воздуха для звука: CISoundFlow.fv.
       get air() {
-        const o = v.out, a = { feed: o.qFr, relief: o.qRelief, pos: Math.max(0, -o.qPos), posIn: Math.max(0, o.qPos), leak: o.qLeak, stem: v.v };
-        if (s.hit) { a.hit = 'stop'; s.hit = false; }
-        return a;
+        const o = v.out;
+        return { feed: o.qFr, relief: o.qRelief, pos: Math.max(0, -o.qPos), posIn: Math.max(0, o.qPos) };
       },
       get address() { return 0; },
       get done() { return ready() || s.closed; }

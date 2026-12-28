@@ -5,7 +5,6 @@ const press=(b,v)=>{if(b.ariaPressed!==String(v))b.setAttribute('aria-pressed',S
 const fmt=(x,n=1)=>x.toFixed(n).replace('.',',');
 try{const skin=JSON.parse(localStorage.getItem('cis.skin')??'"navy"');if(skin)document.documentElement.dataset.skin=skin;else delete document.documentElement.dataset.skin}catch{}
 const states={},tasks=['','Канал CH₄. Задайте 15 % НКПР и дождитесь П1.','Задайте 50 % НКПР и дождитесь П2.','Отключите связь с сенсором CH₄. Сравните ток с рабочей шкалой.','Выберите обрыв петли CH₄. Сравните дисплей и ток у приёмника.','Практика пройдена. При потере связи — 1,5 мА, при обрыве внешней цепи — 0 мА.'];
-const snd=CISound.create(),hear=CISoundFlow.detector();
 let s,view,panel,stand=false,three=true,labels=false,mode='solid',lastTime=0,stamp='',traceTime=-1;
 function fallback(e){console.warn('2D',e);view=null;three=false;$('three').disabled=true;$('three').title='WebGL 2 недоступен'}
 try{view=gasView($('gl'))}catch(e){fallback(e)}
@@ -68,7 +67,6 @@ function update(dt){
  if(s.task===5&&old!==5)try{localStorage.setItem('cis.passed.'+s.id,'1')}catch{}
  if(s.chosen!==shownChannel)choose(s.chosen);
  const c=s.channels[s.chosen],r=Gas.observe(s),o=r.results[s.chosen];
- snd.play(hear(s,r.relays),{quiet:s.paused||s.slow||document.hidden});
  const key=three&&mode==='xray'?[s.id,mode,labels].join():[s.id,s.paused,s.chosen,mode,labels,r.light,r.leds.join(),JSON.stringify(GasHmi.screen(s)),s.time%1<.6,...s.channels.map(c=>[c.pv.toFixed(1),c.fault])].join();
  if(stand);else if(three){
   try{view.draw(s,r,mode,labels,dt,key)}catch(e){fallback(e);display(false)}

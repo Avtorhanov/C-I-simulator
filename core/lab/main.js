@@ -196,6 +196,6 @@ const snd=CISound.create(),hear=CISoundFlow.lab(id);
 function tick(t){let dt=oldTime?Math.min(.2,(t-oldTime)/1000):0;oldTime=t;
  if(!document.hidden){if(!s.paused){step(dt*(s.slow?.25:1));if(id==='asd'){(engine()?.tick||tickPanel)();globalThis.Tutor?.update()}}
   if(!s.paused||!['diagram','hmi'].includes(mode))refresh()}
- snd.play(hear(s),{quiet:s.paused||s.slow||document.hidden});
+ snd.set(hear(s),{quiet:s.paused||s.slow||document.hidden});
  requestAnimationFrame(tick)}
 init();requestAnimationFrame(tick)

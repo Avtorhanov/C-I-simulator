@@ -834,12 +834,17 @@ def reverse(page):
     page.wait_for_timeout(300)
     arrow();solid();page.wait_for_timeout(1200);whole()
 
-# Приборы без арматуры: звучать нечему, кнопки нет.
-MUTE=('sg004a','rzu420','h375','naryad')
 def sound(ctx,item,errors):
-    """Звук на отдельной странице без 3D: среда движется — голос громче нуля, закрыто и стоит — тишина. Без касания и при выключенном звуке Web Audio не трогаем."""
+    """Звук на отдельной странице без 3D: воздух впускают или выпускают — голос громче нуля, заслонка стоит — тишина. Без касания и при выключенном звуке Web Audio не трогаем."""
     unit=item['id']
-    if unit in MUTE or item['kind'] not in ('valve','pneumatic','on-off','control','dp','level','gas','switchbox','communicator'):
+    # У приборов без пневматики звука и кнопки нет. Наряд проверяется отдельно.
+    if unit=='naryad':
+        return
+    if unit!='trex' and item['kind'] not in ('valve','pneumatic','on-off','control'):
+        page=ctx.new_page()
+        page.goto(ctx.pages[0].url.split('/index.html')[0].rstrip('/')+'/'+item['path'])
+        assert page.locator('.soundBtn').count()==0 and page.evaluate('typeof CISound')=='undefined'
+        page.close()
         return
     page=ctx.new_page()
     page.on('pageerror',lambda e:errors.append('звук '+unit+': '+(e.stack or str(e))))
@@ -863,25 +868,24 @@ def sound(ctx,item,errors):
     # Стенд успевает отдать новый снимок: сразу после включения громкости ещё нулевые.
     page.wait_for_timeout(300)
     if unit in ('komoto-lv','komoto-xzv','ball'):
-        put('#drive',0);hush()
-        put('#drive',45);hear('gas' if unit=='ball' else 'water');hear('stem' if unit=='komoto-lv' else 'rack')
-        hush('stem','rack')
-        # Старая страница того же клапана: там есть и воздух.
+        on,off=('posIn','pos') if unit=='komoto-lv' else ('feed','sov')
+        put('#drive',0);hush();put('#drive',45);hear(on);hush();put('#drive',0);hear(off);hush()
+        # Старая страница того же клапана.
         if unit in UNITS:
             page.goto(page.url.split('units/')[0]+'units/drives/'+unit+'/index.html')
             rot=unit=='komoto-xzv'
             act=(lambda on:tap(f'#commands [data-set="{on}"]')) if rot else (lambda on:put('#demand',20 if on else 4))
-            act(0);hush();act(1);hear('feed','posIn');hear('water');act(0);hear('sov','pos');hush()
+            act(0);hush();act(1);hear(on);hush();act(0);hear(off);hush()
     elif unit=='fr':
         put('#drive',8);hear('feed');put('#drive',2);hear('relief');hush()
     elif unit=='booster':
-        put('#drive',6);hear('feed');hush('feed');put('#drive',0);hear('exhaust');hush()
+        put('#drive',6);hear('feed');hush();put('#drive',0);hear('exhaust');hush()
     elif unit=='sov':
         put('#drive',24);hear('feed');hush();put('#drive',0);hear('sov');hush()
     elif item['category']=='Позиционеры':
-        hush();put('#drive',20);hear('posIn');put('#drive',4);hear('pos')
+        hush();put('#drive',20);hear('posIn');hush();put('#drive',4);hear('pos');hush()
     elif unit=='esd-ball-rp':
-        hush('gas');tap('#commands [data-set="1"]');hear('exhaust','feed');hear('gas');hush('feed');tap('#paz');hear('exhaust');hush()
+        hush();tap('#commands [data-set="1"]');hear('feed');hush();tap('#paz');hear('exhaust');hush()
         # Стенд узла поверх сборки: выключили звук там — значок на сборке тоже сменился.
         tap('[data-part="fr"]')
         inner=page.frame_locator('#nest iframe')
@@ -892,23 +896,10 @@ def sound(ctx,item,errors):
         inner.locator('.back').click()
         inner.locator('.back').wait_for(state='detached')
     elif unit=='globe-manual':
-        hear('gas');put('#loop',4);hear('pos');hush('gas','stem')
-    elif item['kind']=='dp':
-        level=unit=='3051L'
-        put('#drive',100 if unit=='3051CD' else 0 if not level else 1.4);hush()
-        tap('#v1');hear('vent');tap('#b1');hush('vent');tap('#b1');hear('vent');tap('#v1');hush('vent')
-        put('#drive',2.5 if level else 100 if unit!='3051CD' else 130);hear('water' if level else 'gas')
-    elif item['kind']=='level':
-        hush();put('#slider',2);hear('water');hush()
-        if unit=='5300':
-            tap('[data-a="mount:chamber"]');tap('[data-a="valve:low"]');hear('screw');hush()
-    elif item['kind']=='gas':
-        hush();tap('[data-act="pgs"]');hear('bottle');tap('[data-act="pgs"]');hush()
-    elif item['kind']=='switchbox':
-        hush();put('#drive',90);hear('rack');hush()
+        hush();put('#loop',4);hear('pos');hush()
     elif unit=='trex':
-        hush();page.select_option('#mf','2');tap('#bleed');hear('screw');hear('spray');tap('#iso');hush('spray');tap('#bleed');hush()
-        tap('#models [data-a="pick1"]');hear('water');put('#slider',4);hear('pos');hush()
+        hush();page.select_option('#mf','2');tap('#bleed');page.wait_for_timeout(600);hush()
+        tap('#models [data-a="pick1"]');put('#slider',4);hear('pos');hush()
     # Выключенный звук не создаёт контекст и после касания.
     page.evaluate("localStorage.setItem('cis.sound','0')")
     page.reload();page.wait_for_selector('.soundBtn');page.mouse.click(180,300)
@@ -2093,13 +2084,13 @@ def travel(page,job,silent):
     job.off()
     job.asu(('asu.open','Ход не подтверждён, положение 0 %'))
     silent()
-    assert page.locator('#n-scene>.soundBtn').is_visible() and not page.evaluate('CISound.levels.gas||0')
+    assert page.locator('#n-scene>.soundBtn').is_visible() and not page.evaluate('Object.values(CISound.levels).some(Boolean)')
     job.node('air')
     job.act('air.toggle')
+    # Открыли вентиль — слышно, как воздух наполняет ФР и привод, до этого было тихо.
+    page.wait_for_function('CISound.levels.feed>0||CISound.levels.posIn>0')
     low=steps()
     assert low[1]>20 and 58<low[4]<71,low
-    # Клапан открыт — слышно этан, до открытия вентиля было тихо.
-    page.wait_for_function('CISound.levels.gas>0')
     job.node('fr')
     job.slide('fr.set',4.5)
     page.wait_for_function("document.querySelector('.nRange output').textContent==='4,5 бар'")

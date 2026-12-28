@@ -274,15 +274,12 @@
   scene ??= diagram();
   addEventListener('hashchange', () => choose(location.hash.slice(1)));
   choose(document.body.dataset.initial || location.hash.slice(1));
-  const snd = CISound.create(),
-    hear = CISoundFlow.level();
   let last = performance.now(),
     drawn = 0;
   (function frame(t) {
     const dt = Math.max(0, Math.min(0.5, (t - last) / 1000));
     last = t;
     M.advance(a, dt);
-    snd.play(hear(a), { quiet: document.hidden });
     // Сцена обновляется в каждом кадре, цифры и эхограмма — 30 раз в секунду.
     if (t - drawn > 30) {
       drawn = t;

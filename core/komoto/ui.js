@@ -9,7 +9,7 @@ const dock=window.PosDock&&$('dock')?PosDock({dev:'asd',title:'ASD-5000',lab:()=
   cover:{get:()=>s.cover||0,set:v=>{s.cover=v;render()}},
   note:()=>s.own.air<.15?'Коренной вентиль закрыт: воздуха нет. Дважды коснитесь жёлтой ручки перед ФР.':!s.o.powered?'':!s.o.sovR.pass||!s.o.sovP.pass?'Соленоид сброшен: воздух до крана не дойдёт. Подайте «Открыть».':''}):null;
 const snd=CISound.create(),hear={lv:CISoundFlow.drive(false),xzv:CISoundFlow.drive(true),esd:CISoundFlow.esd()};
-const sing=quiet=>snd.play(s.kind==='esd'?hear.esd(s.t,s.o,s.x):hear[tagOf(s)](s,model(s).observe(s)),{quiet});
+const sing=quiet=>snd.set(s.kind==='esd'?hear.esd(s.t,s.o,s.x):hear[tagOf(s)](s,model(s).observe(s)),{quiet});
 // Панель позиционера живёт на времени модели и задаёт положение вместо линейной шкалы 4–20 мА.
 const feed=()=>{if(dock&&s.kind==='esd')dock.panel.sync({x:s.o.a,mA:s.o.i,supply:s.o.pSupPos,t:s.t})};
 const attach=()=>{if(dock&&s.kind==='esd'&&!s.char){s.char=mA=>dock.panel.target(mA);s.sim.cfg.posit.char=s.char}};

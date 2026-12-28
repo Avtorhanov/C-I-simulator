@@ -4,7 +4,6 @@ try{const theme=JSON.parse(localStorage.getItem('cis.skin')??'"navy"');if(theme)
 // 3051L стоит в разделе «Уровнемеры» на своей странице: <html data-models="L">
 const only=document.documentElement.dataset.models,codes=Object.keys(Rose.specs).filter(k=>only?k===only:k!=='L'),states={};
 const units=globalThis.RoseUnits||{},blocks=globalThis.RoseManifolds,U=()=>s.mf&&blocks?.unit(s.k,s.mf)||units[s.k];
-const snd=CISound.create(),hear=CISoundFlow.rose(Rose);
 let view,s,turn,three=true,mode='solid',labels=false,dirty=true,lastScheme='',held=0;
 const hint='Вентиль на модели крутится двойным касанием.';
 const press=(node,on)=>{if(node.getAttribute('aria-pressed')!==String(on))node.setAttribute('aria-pressed',String(on))};
@@ -295,7 +294,6 @@ function told(r){
 function update(dt){
  if(turn.step(dt))dirty=true;
  const r=advance(dt);
- if(dt)snd.play(hear(s,r),{quiet:s.paused||s.slow||document.hidden});
  const set=(id,v)=>{if($(id).textContent!==v)$(id).textContent=v};
  if(!$('detail').hidden)controls(r,set);
  legend(r,set);

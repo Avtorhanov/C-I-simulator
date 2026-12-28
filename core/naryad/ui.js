@@ -265,7 +265,7 @@ const snd=CISound.create();let hear=null,heard=null;
 function sound(quiet){
  const a=job.air;if(!a)return;
  if(heard!==job){heard=job;hear=kit.sound==='esd'?CISoundFlow.esd():CISoundFlow.fv()}
- snd.play(kit.sound==='esd'?hear(a.t,a,a.a):hear(a,V),{quiet});
+ snd.set(kit.sound==='esd'?hear(a.t,a,a.a):hear(a,V),{quiet});
 }
 const aim=mode=>{turned=performance.now();if(point&&sc&&!noGL&&!/^off$/i.test(mode||'off'))sc.probe(point.id,{mode})};
 async function openMeter(p){

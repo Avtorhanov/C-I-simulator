@@ -79,11 +79,10 @@ function frame(t){
  if(prev!=null&&!document.hidden){
   owed+=Math.min(.25,(t-prev)/1000)*(s.slow?.25:1);const was=s.task;
   // Меню позиционера живёт на том же времени: панель получает ход каждые 20 мс модели.
-  while(owed>=.02){owed-=.02;const x=s.x,v=s.v;M.step(s,.02);pos.panel.sync({x:s.x,mA:M.current(s),supply:s.pSup,t:s.t});
-   const {lo,hi}=M.limits(s);if(!quiet&&Math.abs(v)>.12&&(s.x>=hi&&x<hi||s.x<=lo&&x>lo))snd.hit('stop')}
+  while(owed>=.02){owed-=.02;M.step(s,.02);pos.panel.sync({x:s.x,mA:M.current(s),supply:s.pSup,t:s.t})}
   if(was!==s.task&&s.task===M.GOALS.length)try{localStorage.setItem('cis.passed.globe-manual','1')}catch{}
  }
- prev=t;snd.play(hear(s),{quiet});
+ prev=t;snd.set(hear(s),{quiet});
  if(three||!s.paused)render();requestAnimationFrame(frame);
 }
 const setAir=v=>{s.set=Math.round(10*Math.min(8,Math.max(0,v)))/10;render()},setLoop=v=>{s.input=Math.round(10*Math.min(20,Math.max(4,v)))/10;render()};

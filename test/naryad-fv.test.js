@@ -84,10 +84,10 @@ test('Автокалибровка через меню: ENTER 3 с, TUNNING, AUT
  assert.equal(r.E.H.mode,'cal',r.E.crumb());r.until(()=>r.E.H.mode!=='cal',90);for(let i=0;i<4&&r.E.H.mode!=='run';i++)r.E.press('X');
  assert.equal(r.E.H.mode,'run');assert.equal(r.steps().steps,'ok');
 });
-test('Звук: воздух идёт, упор слышен один раз',()=>{
- const r=rig(1);r.go('air.toggle',{},0);let feed=0,hits=0;for(let i=0;i<500;i++){r.run(.02);const a=r.j.air;feed=Math.max(feed,a.feed);if(a.hit)hits++}
- assert.ok(feed>.05);r.go('fr.set',{value:6});r.run(15);r.j.air;r.go('asu.close');for(let i=0;i<800;i++){r.run(.02);if(r.j.air.hit)hits++}
- assert.ok(hits>=1&&hits<=3,'упоров: '+hits);r.run(1);assert.equal(r.j.air.hit,undefined);
+test('Звук: воздух идёт через ФР и позиционер',()=>{
+ const r=rig(1);r.go('air.toggle',{},0);let feed=0,fill=0,out=0;for(let i=0;i<500;i++){r.run(.02);const a=r.j.air;feed=Math.max(feed,a.feed);fill=Math.max(fill,a.posIn)}
+ r.go('asu.close');for(let i=0;i<800;i++){r.run(.02);out=Math.max(out,r.j.air.pos)}
+ assert.ok(feed>.05&&fill>.05&&out>.05);
 });
 test('Омметр в петле под током: предохранитель, АСУ ТП его меняет',()=>{
  const r=rig(2);r.repair();for(let n=0;n<4;n++)r.go('pos.screw.'+n,{},.2);r.go('pos.cover.off');

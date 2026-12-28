@@ -1629,7 +1629,7 @@
     last = t;
     s.turn?.step(dt);
     advance(dt);
-    snd.play(hear(s, i, historyT), { quiet: paused || slow || document.hidden });
+    snd.set(hear(s, i, historyT), { quiet: paused || slow || document.hidden });
     // Сцена обновляется в каждом кадре, экран Trex — 30 раз в секунду.
     if (t - drawn > 30) {
       drawn = t;
