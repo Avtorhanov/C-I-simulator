@@ -1604,7 +1604,9 @@ def naryad(page,url):
         assert 'call' in page.get_attribute('#n-asuBtn','class')
         job.arm()
         page.click('#n-aDev')
-        assert re.search(r'Адрес опроса\s+00',page.inner_text('#n-aInfo')) and page.text_content('#n-aLink')=='Нет ответа'
+        assert re.search(r'Адрес опроса\s+00',page.inner_text('#n-aInfo'))
+        # Каждые 4 с АРМ на 0,4 с пишет «Опрос…».
+        page.wait_for_function("document.querySelector('#n-aLink').textContent==='Нет ответа'")
         assert page.text_content('#n-aPv')=='—' and page.get_attribute('#n-aSteps','aria-disabled')=='true' and page.is_hidden('#n-aPoints')
         job.widths()
         # ПАЗ: после сброса клапан ждёт новой команды.
