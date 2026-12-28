@@ -405,8 +405,12 @@ def open_lid(page,x):
         page.evaluate("document.querySelector('#lid').click()")
         page.wait_for_selector('#dock',state='hidden')
         page.evaluate("CIFrame.open('view')")
+    # Порты по РЭ: питание у нижнего порта, выход выше.
+    page.evaluate("document.querySelector('[data-q=\\"labels\\"]').click()")
+    page.wait_for_function("['SUP · питание','OUT · выход'].every(t=>[...document.querySelectorAll('#marks span')].some(e=>e.textContent===t&&e.offsetWidth))")
+    page.evaluate("document.querySelector('[data-q=\\"labels\\"]').click()")
     for mode in ('cut','xray'):
-        page.evaluate("m=>document.querySelector(`[data-q=\"${m}\"]`).click()",mode)
+        page.evaluate("m=>document.querySelector(`[data-q=\\"${m}\\"]`).click()",mode)
         page.click('#lid')
         works()
         assert page.get_attribute(f'[data-q="{mode}"]','aria-pressed')=='true'

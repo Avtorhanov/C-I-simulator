@@ -53,14 +53,15 @@ window.WheelHint=({canvas,camera,wheel,on,text,left=6})=>{
   for(const s of SIDES)if(x>s.x-8&&x<s.x+s.w+8&&y>s.y-10&&y<s.y+s.h+10||s.pts.some(p=>Math.hypot(p[0]-x,p[1]-y)<16))return s.side;
   return 0;
  }
- // Обод занимает заметную часть экрана и виден в кадре.
- function near(){const g=look();if(!g?.ok)return false;const r=Math.hypot(g.a.x,g.a.y);return r>Math.min(g.W,g.H)*.23&&g.at.x>-r*.6&&g.at.x<g.W+r*.6&&g.at.y>0&&g.at.y<g.H}
+ // Штурвал в кадре: за краем экрана подписи только сбивали бы.
+ const inside=g=>{const r=.6*Math.hypot(g.a.x,g.a.y);return g.ok&&g.at.x>-r&&g.at.x<g.W+r&&g.at.y>0&&g.at.y<g.H};
+ // Обод занимает заметную часть экрана.
+ function near(){const g=look();return !!g&&inside(g)&&Math.hypot(g.a.x,g.a.y)>Math.min(g.W,g.H)*.14}
  const poke=ms=>{until=Math.max(until,performance.now()+ms)};
  function tick(){
-  const now=performance.now(),want=!!on(near,now<until);if(go&&now-goAt>1300)go=0;
+  const now=performance.now(),g=look(),want=!!g&&inside(g)&&!!on(near,now<until);if(go&&now-goAt>1300)go=0;
   if(want!==shown){shown=want;box.hidden=!want;key=''}
   if(!shown)return;
-  const g=look();if(!g?.ok){box.hidden=true;shown=false;return}
   const r=Math.hypot(g.a.x,g.a.y),big=r*1.35>g.W/2-8,k=big?.66:1.3,t=text(),id=[g.W,g.H,...[g.at,g.a,g.b].flatMap(p=>[p.x.toFixed(1),p.y.toFixed(1)]),t.mid,t.note,t.inOff,t.outOff,go].join();
   if(id===key)return;key=id;geo=g;
   svg.setAttribute('viewBox',`0 0 ${g.W} ${g.H}`);

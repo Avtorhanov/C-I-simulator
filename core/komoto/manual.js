@@ -35,7 +35,7 @@ function view(use3d){
   hint=WheelHint({canvas:lab.canvas,camera:()=>lab.camera,wheel:()=>lab.wheel(),
    on:(near,poked)=>three&&!lab.inspector.dismantle?.off('act')&&(poked||/^(Штурвал|Обойма дублёра|Колонка ручного дублёра)$/.test(lab.inspector.chosen?.name||'')||near()),
    text:()=>({mid:hold(),note:note||'двойное касание — 25 % хода',inOff:s.wheelTo<=-1,outOff:s.wheelTo>=1})});
-  lab.turn.wheel={tap:wheel,side:hint.side,at:hint.at};hint.poke(7000);
+  lab.turn.wheel={tap:wheel,side:hint.side,at:hint.at};
  }
  three=use3d&&!failed;
  for(const id of ['gl','modes','zoom','home'])$(id).hidden=!three;
