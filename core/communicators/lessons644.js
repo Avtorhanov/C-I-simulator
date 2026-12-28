@@ -34,7 +34,8 @@ const Trex644Lessons = (() => {
   };
   const amps = (c) => ru(c.loop.i);
   const lid = { t: 'Снимите крышку соединительной головки.', u: 'Во взрывоопасной зоне крышку под напряжением не снимают (РЭ, раздел «Предупреждения»).', path: ['rootmenu', 'disconnect', 'lid'], ok: (c) => c.s.lid && c.hooked };
-  const fault = (k, on, t, u) => ({ t, u, path: ['rootmenu', 'faults', 'flt:' + k], ok: on });
+  // Неисправность стенда: set — внести или снять. Когда она уже в нужном положении, шаг ждёт ответа прибора
+  const fault = (k, set, on, t, u) => ({ t, u, path: (c) => (!!c.s.s[k[1] - 1].fault === set ? [] : ['rootmenu', 'faults', 'flt:' + k]), ok: on });
   const PT = ['mo:PT100_385'];
   const fix = run('sensors', GUIDED, { t1: PT, w1: ['mo:3'], t2: PT, w2: ['mo:3'], un: ['mo:C'] }),
     hot = run('hot', GUIDED, { on: ['mo:1'], pv: ['mo:FIRST'] }),
@@ -202,10 +203,10 @@ const Trex644Lessons = (() => {
         { t: 'Прочитайте предупреждение, затем Enable.', path: hot, ok: at('hot', 'pv') },
         { t: 'PV: First Good Temperature.', path: hot, ok: (c) => c.s.backup },
         { t: 'Завершите: Next, Next.', path: hot, ok: (c) => !c.s.m },
-        fault('s1open', (c) => c.s.s[0].fault === 'open' && c.s.hot, 'Проверьте резерв: внесите обрыв датчика 1.', 'На объекте для проверки отсоединяют провод датчика 1 при выведенном контуре.'),
+        fault('s1open', true, (c) => c.s.s[0].fault === 'open' && c.s.hot, 'Проверьте резерв: внесите обрыв датчика 1.', 'На объекте для проверки отсоединяют провод датчика 1 при выведенном контуре.'),
         { t: (c) => 'Ток ' + amps(c) + ' мА. Откройте Active Alerts.', path: ['rootservice', 'alerts'], ok: page('alerts') },
         { t: 'Что произошло?', ask: { o: ['Выход идёт с датчика 2, авария не сработала', 'Ток ушёл на 21 мА', 'Прибор остановился'], a: 0, no: 'Hot Backup Active: ток держится, а сообщение о датчике 1 приходит по HART.' } },
-        fault('s1open', (c) => !c.s.s[0].fault, 'Датчик 1 починили: снимите неисправность.'),
+        fault('s1open', false, (c) => !c.s.s[0].fault, 'Датчик 1 починили: снимите неисправность.'),
         { t: 'Прибор всё ещё на датчике 2. Сбросьте Hot Backup.', u: 'Сам он не вернётся: нужен сброс или перезапуск питания (РЭ, с. 31).', path: [...CFG, 'tdiag', 'thot', 'hbreset'], ok: (c) => !c.s.hot },
       ],
       end: 'После ремонта всегда сбрасывайте Hot Backup, иначе резерва уже нет.',
@@ -219,12 +220,12 @@ const Trex644Lessons = (() => {
         { t: 'Limit 3 °C, Enter.', u: 'Больше 1 °C: малый порог даст ложные сообщения.', path: drift('WARN'), ok: at('drift', 'mode') },
         { t: 'Тип Warning: только сообщение.', path: drift('WARN'), ok: (c) => c.s.drift.on && c.s.drift.mode === 'WARN' },
         { t: 'Завершите метод.', path: drift('WARN'), ok: (c) => !c.s.m },
-        fault('s2drift', (c) => c.s.s[1].fault === 'drift', 'Датчик 2 стареет: внесите уход на 6 °C.'),
+        fault('s2drift', true, (c) => c.s.s[1].fault === 'drift', 'Датчик 2 стареет: внесите уход на 6 °C.'),
         { t: 'Подождите, пока разность превысит 3 °C, и откройте Active Alerts.', path: ['rootservice', 'alerts'], ok: (c) => c.page === 'alerts' && c.s.f.DIFF < -3 },
         { t: 'Ток изменился?', ask: { o: ['Нет, в режиме Warning ток следует за PV', 'Да, ушёл в аварию'], a: 0, no: 'Warning — только сообщение. В аварию ток уводит тип Alarm.' } },
         { t: 'Переключите тип на Alarm и посмотрите на ток.', path: drift('ALARM'), ok: (c) => c.s.drift.mode === 'ALARM' && c.loop.i > 20.9 },
         { t: 'Закончите метод.', path: drift('ALARM'), ok: (c) => !c.s.m },
-        fault('s2drift', (c) => !c.s.s[1].fault && c.loop.i < 20, 'Датчик 2 заменили: снимите неисправность. Ток вернулся.'),
+        fault('s2drift', false, (c) => !c.s.s[1].fault && c.loop.i < 20, 'Датчик 2 заменили: снимите неисправность. Ток вернулся.'),
       ],
       end: 'Alarm выбирают там, где неверное показание опаснее останова.',
     },
@@ -241,8 +242,8 @@ const Trex644Lessons = (() => {
         { t: 'Переставьте переключатель на L.', u: 'Он внизу слева, подписи L и H отлиты на корпусе.', path: ['back', 'dip'], ok: (c) => c.s.alarm === 'L' },
         { t: 'Подайте питание 24 В.', path: ['app', 'lext'], ok: (c) => c.p.ext },
         { t: 'Прибор запускается 5 с. Подключитесь: HART.', path: (c) => (c.page === 'app' ? ['back'] : c.s.boot > 0 ? [] : ['online']), ok: (c) => c.s.online },
-        fault('s1open', (c) => near(c.loop.i, 3.75, 0.02), 'Проверьте: внесите обрыв датчика 1. Ток должен стать 3,75 мА.'),
-        fault('s1open', (c) => !c.s.s[0].fault && c.loop.i > 4, 'Снимите неисправность, закройте крышку и сообщите оператору.'),
+        fault('s1open', true, (c) => near(c.loop.i, 3.75, 0.02), 'Проверьте: внесите обрыв датчика 1. Ток должен стать 3,75 мА.'),
+        fault('s1open', false, (c) => !c.s.s[0].fault && c.loop.i > 4, 'Снимите неисправность, закройте крышку и сообщите оператору.'),
       ],
       end: 'Вход РСУ должен принимать именно эти уровни за отказ, иначе вместо аварии он покажет температуру ниже шкалы.',
     },
@@ -355,20 +356,24 @@ const Trex644Lessons = (() => {
         { t: 'Что говорит прибор?', ask: { o: ['Sensor 1 Open', 'Analog Output Saturated', 'Terminal Temp Failure'], a: 0, no: 'Смотрите раздел Failed.' } },
         { t: 'Откройте Variables: какой вход без показания?', path: ['rootservice', 'vars'], ok: page('vars') },
         { t: 'Что проверить первым?', ask: { o: ['Провода на клеммах 1–3', 'Блок питания', 'Диапазон 4–20 мА'], a: 0, no: 'Ток аварии и связь есть, значит питание исправно. РЭ, с. 104: сначала подключение датчика, затем сам датчик.' } },
-        fault('s1open', (c) => !c.s.s[0].fault && c.s.f.S1 != null, 'Провод затянут. Снимите неисправность.'),
+        fault('s1open', false, (c) => !c.s.s[0].fault && c.s.f.S1 != null, 'Провод затянут. Снимите неисправность.'),
         { t: 'Проверьте, что сообщений больше нет.', path: ['rootservice', 'alerts'], ok: (c) => c.page === 'alerts' && !c.TempModel.read(c.s).alerts.length },
       ],
       end: 'Ток 21,0 мА — авария прибора, 20,5 мА — температура выше шкалы. Это разные причины.',
     },
     {
       id: 't-hart', t: 'Переменные HART, Burst, минимумы', goal: 'Variable Mapping, Burst, Min/Max, Processor Reset',
-      init: (c) => fresh(c),
+      init: (c) => {
+        const s = fresh(c);
+        Object.assign(s.track.max, { S1: 186, S2: 185 });
+        Object.assign(s.track.min, { S1: 14, S2: 14 });
+      },
       steps: [
         { t: 'HART → Variable Mapping. Second Variable — Sensor 2.', path: edits([[[...CFG, 'thart', 'tmap'], 'SV', 'S2']]), ok: (c) => c.s.map.SV === 'S2' },
         { t: 'HART → Burst Mode Config. Burst Message 1: On.', u: 'Прибор начнёт сам передавать значения без запроса.', path: edits([[[...CFG, 'thart', 'tburst'], 'burst', 'true']]), ok: (c) => c.s.ex.burst },
         { t: 'Выключите Burst.', path: edits([[[...CFG, 'thart', 'tburst'], 'burst', 'false']]), ok: (c) => !c.s.ex.burst },
         { t: 'Service Tools → Maintenance → Min/Max Tracking.', path: ['rootservice', 'maint', 'tmm'], ok: page('tmm') },
-        { t: 'Сбросьте минимумы и максимумы.', path: ['rootservice', 'maint', 'tmm', 'mmreset'], ok: (c) => near(c.s.track.max.S1 ?? 0, c.s.f.S1 ?? 1, 0.5) && c.page === 'tmm' && !c.s.lowMark },
+        { t: 'Был заброс до 186 °C. Запишите его и сбросьте минимумы и максимумы.', path: ['rootservice', 'maint', 'tmm', 'mmreset'], ok: (c) => c.s.track.max.S1 < 150 },
         { t: 'Перезапустите процессор: Maintenance → Reset/Restore → Processor Reset.', u: 'На время запуска ток уходит вниз, поэтому контур заранее в ручном режиме.', path: run('reset', [...MAINT, 'treset'], { yes: ['mo:1'] }), ok: at('reset', 'run') },
         { t: 'Дождитесь запуска и завершите метод.', path: (c) => (c.s.boot > 0 || !c.s.m ? [] : ['mn']), ok: (c) => !c.s.m && !c.s.boot },
       ],
