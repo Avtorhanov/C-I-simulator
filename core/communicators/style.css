@@ -1899,3 +1899,9 @@ body.lesson.big #right {
   outline-offset: 0;
   z-index: 0;
 }
+/* Телефон на боку: обозначение прибора есть в шапке Trex, на низкой сцене оно попадало под ток петли */
+@media (max-height: 540px) and (orientation: landscape) {
+  #scene > .tag {
+    display: none;
+  }
+}
