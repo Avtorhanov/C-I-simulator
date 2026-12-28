@@ -1,9 +1,11 @@
 // Уроки по состоянию стенда. Шаг закрыт, когда выполнено условие ok(ctx), путь к нему свободный.
-// Course({id, lessons, ctx, title, onstart, onstop}) строит полосу подсказки под шапкой и окно со списком.
+// Course({id, lessons, ctx, title, onstart, onstop, fold}) строит полосу подсказки под шапкой и окно со списком.
+// fold: true — пояснение шага сворачивается кнопкой «?», выбор запоминается. Пока его нет, пояснение открыто, если body без класса big и экран не ниже 700 px.
+// target — элемент, который сейчас подсвечен.
 // Шаг: {t, u, path, ok, ask}. t — действие, u — пояснение, path — селекторы от общего к конкретному:
 //   'имя' — кнопка [data-a="имя"], '#поле=значение' — ввод, '#список:значение' — выбор.
 //   Подсвечивается самый глубокий видимый пункт пути. Без ok и ask шаг закрывает кнопка «Дальше».
-function Course({ id, lessons, ctx, title, onstart, onstop }) {
+function Course({ id, lessons, ctx, title, onstart, onstop, fold }) {
   const KEY = 'cis.course.' + id,
     el = (tag, cls, text) => {
       const e = document.createElement(tag);
@@ -27,7 +29,36 @@ function Course({ id, lessons, ctx, title, onstart, onstop }) {
     acts = el('div', 'coachActs');
   quit.setAttribute('aria-label', 'Закончить урок');
   text.setAttribute('aria-live', 'polite');
-  head.append(name, slot, quit);
+  // Пояснение: своё решение важнее правила по размеру экрана
+  const TIP = 'cis.coach.why',
+    tip = fold ? button('?', () => tell(!open_())) : null;
+  let told = null;
+  try {
+    told = JSON.parse(localStorage.getItem(TIP));
+  } catch {}
+  const open_ = () => told ?? (!document.body.classList.contains('big') && innerHeight >= 700);
+  function tell(v) {
+    if (v !== undefined) {
+      told = v;
+      try {
+        localStorage.setItem(TIP, JSON.stringify(v));
+      } catch {}
+    }
+    if (!tip) return;
+    // Разбор ошибки и итог урока видны всегда
+    const on = open_() || miss || bar.classList.contains('ok');
+    if (why.hidden === on) why.hidden = !on;
+    const idle = !why.textContent || miss || bar.classList.contains('ok');
+    if (tip.hidden !== idle) tip.hidden = idle;
+    if (tip.getAttribute('aria-expanded') !== String(on)) tip.setAttribute('aria-expanded', on);
+  }
+  head.append(name, slot);
+  if (tip) {
+    tip.setAttribute('aria-label', 'Пояснение к шагу');
+    tip.className = 'coachTip';
+    head.append(tip);
+  }
+  head.append(quit);
   bar.append(head, text, why, acts);
   document.querySelector('header.shell').after(bar);
   const dlg = el('dialog', 'courseList');
@@ -114,6 +145,11 @@ function Course({ id, lessons, ctx, title, onstart, onstop }) {
   }
   const val = (v) => (typeof v === 'function' ? v(ctx()) : v);
   function show() {
+    draw();
+    tell();
+    bar.scrollTop = 0;
+  }
+  function draw() {
     acts.replaceChildren();
     slot.replaceChildren();
     const end = n >= cur.steps.length;
@@ -133,7 +169,7 @@ function Course({ id, lessons, ctx, title, onstart, onstop }) {
     why.textContent = val(s.u) || '';
     if (s.ask) {
       s.ask.o.forEach((o, j) => {
-        const b = button(o, () => (j === s.ask.a ? next() : ((miss = true), b.classList.add('bad'), (why.textContent = s.ask.no || 'Проверьте показания ещё раз.'))));
+        const b = button(o, () => (j === s.ask.a ? next() : ((miss = true), b.classList.add('bad'), (why.textContent = s.ask.no || 'Проверьте показания ещё раз.'), tell())));
         b.dataset.answer = j === s.ask.a ? 'yes' : 'no';
         acts.append(b);
       });
@@ -170,6 +206,7 @@ function Course({ id, lessons, ctx, title, onstart, onstop }) {
   }
   function tick() {
     if (!cur || n >= cur.steps.length) return;
+    tell();
     const s = cur.steps[n];
     if (s.ok && s.ok(ctx())) return next();
     if (typeof s.t === 'function') text.textContent = val(s.t);
@@ -194,5 +231,5 @@ function Course({ id, lessons, ctx, title, onstart, onstop }) {
       }
     }
   }
-  return { open, start, stop, tick, passed, count: lessons.length, get active() { return cur?.id || null; } };
+  return { open, start, stop, tick, passed, count: lessons.length, get active() { return cur?.id || null; }, get target() { return mark; } };
 }

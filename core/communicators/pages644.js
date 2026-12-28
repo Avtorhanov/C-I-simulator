@@ -649,7 +649,7 @@ function Trex644(h) {
     };
   };
   const canvasEvents = { 'temp:lid': 'lid', 'temp:dip': 'dip' };
-  if (typeof document !== 'undefined') for (const n in canvasEvents) document.addEventListener(n, () => h.act(canvasEvents[n]));
+  if (typeof document !== 'undefined') for (const n in canvasEvents) document.addEventListener(n, () => h.press(canvasEvents[n]));
   // Крышка головки и переключатель аварии — действия руками, прибор может быть и без связи
   function touch(k) {
     const a = s();
