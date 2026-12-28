@@ -11,40 +11,43 @@
    Браузер разрешает звук после первого касания. Молчащие голоса удаляются, без звука контекст засыпает. Тембр и громкость условные. */
 (function(root){
 'use strict';
+// Три группы. Воздух КИП звучит выхлопами («пш-пш»), пока воздух впускают или выпускают. Механика — пока узел движется.
+// Среда — еле слышный фон: много тише любого устройства, а рядом с работающим ещё тише (DUCK): вместе около 20 дБ и больше.
 // [частота, Гц; добротность; громкость; полный расход; как быстро растёт, с; источник; фильтр]. Без последних двух — белый шум через полосу.
 const TONE={
  // Воздух КИП, расход в л/с
- feed:[2100,.7,.05,2.5,.09],     // подача через ФР или бустер: мягкое шипение в трубе
- relief:[4300,1,.13,.5,.04],     // ФР сбрасывает лишнее давление
- pos:[5200,1.2,.10,.6,.03],      // выхлоп позиционера
- posIn:[3000,1.4,.035,.6,.03],   // позиционер наполняет привод
- sov:[3400,.8,.2,1.2,.015],      // выхлоп соленоида: резкий
- exhaust:[1250,.5,.34,7,.03],    // выхлоп бустера: глубокий, самый громкий
- leak:[6100,1.6,.12,.4,.12],     // утечка: ровный свист
+ feed:[2100,.7,.26,2.5,.006,'puff','bandpass'],    // подача через ФР или бустер: мягкий выхлоп
+ relief:[4300,1,.30,.5,.006,'puff','bandpass'],    // ФР сбрасывает лишнее давление
+ pos:[4600,1,.34,.6,.006,'puff','bandpass'],       // выхлоп позиционера
+ posIn:[2900,1.1,.28,.6,.006,'puff','bandpass'],   // позиционер наполняет привод
+ sov:[3400,.8,.42,1.2,.005,'puff','bandpass'],     // выхлоп соленоида: резкий
+ exhaust:[1250,.5,.55,7,.006,'puff','bandpass'],   // выхлоп бустера: глубокий, самый громкий
+ leak:[5200,1.4,.16,.4,.006,'puff','bandpass'],    // утечка, пока меняется давление
+ vent:[3600,.5,.30,1,.006,'puff','bandpass'],      // сброс газа из камеры в атмосферу
+ bottle:[4600,.9,.24,1,.006,'puff','bandpass'],    // подали газ из баллона на насадку
  // Среда. Расход — доля от полного 0…1
- water:[470,.4,.24,1,.22,'pink','bandpass'],    // вода: низкий ровный шум потока
- oil:[250,.6,.32,1,.3,'pink','bandpass'],       // нефтепродукт: то же, но глуше
- bubble:[1,0,.15,1,.2,'bubble'],                // журчание
- rush:[1500,.6,.07,1,.1,'gust','bandpass'],     // струя жидкости в щели
- cav:[1800,.5,.15,1,.08,'crackle','highpass'],  // кавитация: сухой треск
- spray:[2300,.45,.10,1,.05,'gust','bandpass'],  // струя жидкости из дренажа
- gas:[1700,.35,.085,1,.18,'gust','bandpass'],   // газ в трубе: широкое шипение
- jet:[4300,.6,.10,1,.08,'gust','bandpass'],     // газ в щели
- whistle:[2900,16,.22,1,.12,'gust','bandpass'], // свист при малом открытии
- vent:[3600,.5,.15,1,.03,'gust','bandpass'],    // сброс газа в атмосферу
- bottle:[5200,.9,.05,1,.25,'gust','bandpass'],  // подача газа из баллона через насадку
- // Механика. Вместо расхода — скорость, доля хода в секунду
- stem:[190,.9,.16,.35,.06],                     // шорох штока
- rack:[240,.8,.30,.5,.05,'scrape','bandpass'],  // шестерня и рейка, поворот вала
- screw:[1150,1.1,.13,1.3,.03,'scrape','bandpass']};// вентиль или винт идёт по резьбе
+ water:[470,.4,.022,1,.22,'pink','bandpass'],      // вода: низкий ровный шум потока
+ oil:[250,.6,.030,1,.3,'pink','bandpass'],         // нефтепродукт: то же, но глуше
+ bubble:[1,0,.012,1,.2,'bubble'],                  // журчание
+ rush:[1500,.6,.006,1,.1,'gust','bandpass'],       // струя жидкости в щели
+ cav:[1800,.5,.012,1,.08,'crackle','highpass'],    // кавитация: сухой треск
+ spray:[2300,.45,.010,1,.05,'gust','bandpass'],    // струя жидкости из дренажа
+ gas:[1700,.35,.006,1,.18,'gust','bandpass'],      // газ в трубе: широкое шипение
+ jet:[4300,.6,.005,1,.08,'gust','bandpass'],       // газ в щели
+ whistle:[2900,16,.010,1,.12,'gust','bandpass'],   // свист при малом открытии
+ // Механика. Вместо расхода — скорость, доля хода в секунду. Полоса от 500 Гц: ниже динамик телефона почти не звучит.
+ stem:[620,.7,.30,.35,.05,'scrape','bandpass'],    // шорох штока
+ rack:[520,.6,.42,.5,.05,'scrape','bandpass'],     // шестерня и рейка, поворот вала
+ screw:[1150,1.1,.26,1.3,.03,'scrape','bandpass']};// вентиль или винт идёт по резьбе
+const MEDIA=['water','oil','bubble','rush','cav','spray','gas','jet','whistle'],DUCK=.4;
 // Разовые звуки: слои [форма, частота в начале, в конце, длина с, громкость, задержка с].
 const HIT={
- click:[['square',1500,675,.035,.13]],                                        // соленоид
- stop:[['sine',95,43,.16,.3]],                                                // упор
- seat:[['sine',130,70,.12,.24],['triangle',610,560,.09,.05],['triangle',1490,1430,.05,.03]], // игла села на седло
- micro:[['square',3300,2200,.008,.10],['triangle',1900,1500,.014,.07,.006]],  // микровыключатель
- relay:[['square',1050,700,.014,.09],['sine',420,300,.03,.09,.004]],          // реле
- drop:[['sine',640,1050,.05,.10]]};                                           // капля: частота пузырька растёт
+ click:[['square',1500,675,.035,.22]],                                        // соленоид
+ stop:[['sine',95,43,.16,.3],['triangle',430,190,.09,.26]],                                                // упор
+ seat:[['sine',130,70,.12,.24],['triangle',610,560,.09,.14],['triangle',1490,1430,.05,.07]], // игла села на седло
+ micro:[['square',3300,2200,.008,.20],['triangle',1900,1500,.014,.14,.006]],  // микровыключатель
+ relay:[['square',1050,700,.014,.18],['sine',420,300,.03,.18,.004]],          // реле
+ drop:[['sine',640,1050,.05,.03]]};                                           // капля: частота пузырька растёт
 let ctx=null,play=null,idle=false,loud=0;const KEY='cis.sound',list=new Set();
 const on=()=>{try{return localStorage.getItem(KEY)!=='0'}catch{return true}};
 
@@ -77,6 +80,10 @@ const SOURCE={
  crackle:[4.3,0,(d,rate)=>{const r=random(59),u=()=>(r()+1)/2;
   for(let k=0;k<4.3*85;k++){const at=Math.floor(u()*d.length),fade=1/(.0002+.0006*u()),vol=.1+.9*Math.pow(u(),4),n=Math.floor(5*rate/fade);for(let i=0;i<n;i++)d[(at+i)%d.length]+=vol*r()*Math.exp(-fade*i/rate)}
   scale(d,.85/peak(d))}],
+ // Выхлопы сжатого воздуха: резкое начало, спад до тишины. Буфер начинается с выхлопа, поэтому первый звучит сразу.
+ puff:[2.6,0,(d,rate)=>{const r=random(97),n=8,step=d.length/n;
+  for(let k=0;k<n;k++){const at=Math.floor(step*k),end=Math.floor(step*(k+1)),vol=k?.8+.1*(r()+1):1.1,fade=1/(.05+.012*(r()+1));
+   for(let i=at;i<end;i++){const t=(i-at)/rate;d[i]=r()*vol*Math.min(1,t*250)*Math.exp(-fade*t)*Math.min(1,(end-i)/rate*100)}}}],
  // Трение в резьбе и зацеплении: шум, рубленный неровными срывами.
  scrape:[2.9,LOW,(d,rate)=>{const r=random(73),u=()=>(r()+1)/2;let next=0,start=0,vol=1,fade=60;
   for(let i=0;i<d.length;i++){if(i>=next){start=i;next=i+Math.floor(rate*(.022+.03*u()));vol=.45+.55*u();fade=40+60*u()}const t=(i-start)/rate;d[i]=r()*(.18+.82*vol*Math.min(1,t*700)*Math.exp(-fade*t))}
@@ -95,7 +102,7 @@ function rig(c){
   src.buffer=sound(source);src.loop=true;g.gain.value=0;
   let band=null;
   if(q){band=c.createBiquadFilter();band.type=type;band.frequency.value=f;band.Q.value=q;src.connect(band).connect(g)}else src.connect(g);
-  g.connect(out);src.start(0,(name.length*.37)%src.buffer.duration);
+  g.connect(out);src.start(0,source==='puff'?0:(name.length*.37)%src.buffer.duration);
   return v[name]={src,band,g,f,a:0,k:0,since:0};
  }
  return {v,
@@ -104,10 +111,12 @@ function rig(c){
    let n=v[name];const t=c.currentTime,tau=TONE[name][4];
    if(!a){
     if(!n)return;
-    if(n.a){n.a=0;n.since=t;n.g.gain.setTargetAtTime(0,t,tau)}
-    else if(t-n.since>9*tau+.1){n.src.stop();n.g.disconnect();delete v[name]}
+    if(n.a){n.a=0;n.since=t;n.g.gain.setTargetAtTime(0,t,Math.max(tau,.04))}
+    else if(t-n.since>9*Math.max(tau,.04)+.1){n.src.stop();n.g.disconnect();delete v[name]}
     return;
    }
+   // Новый впуск или сброс начинается со своего выхлопа, а не с середины прежнего.
+   if(n&&!n.a&&TONE[name][5]==='puff'){n.src.stop(t+.3);n=null}
    n||=voice(name);
    // Команды идут, только когда величина заметно изменилась.
    if(Math.abs(a-n.a)>.012*TONE[name][2]||!n.a){n.a=a;n.g.gain.setTargetAtTime(a,t,tau)}
@@ -143,9 +152,10 @@ function create(){
   set(flows,{quiet=false}={}){
    const mute=quiet||!on();let any=false;
    for(const name in flows)last[name]??=0;
+   const busy=!mute&&Object.keys(flows).some(n=>!MEDIA.includes(n)&&level(n,Array.isArray(flows[n])?flows[n][0]:flows[n])>0);
    for(const name in last){
     // Чем больше расход, тем выше шипение. Пара [расход, тембр 0…1] задаёт высоту отдельно.
-    const x=flows[name]??0,pair=Array.isArray(x),q=pair?x[0]:x,a=mute?0:level(name,q);last[name]=a;any||=a>0;
+    const x=flows[name]??0,pair=Array.isArray(x),q=pair?x[0]:x,a=mute?0:level(name,q)*(busy&&MEDIA.includes(name)?DUCK:1);last[name]=a;any||=a>0;
     if(ctx?.state==='running'&&play)play.put(name,a,pair?.7+.75*Math.min(1,Math.max(0,x[1])):.82+.36*Math.min(1,Math.abs(q)/TONE[name][3]));
    }
    if(!ctx)return;
@@ -169,6 +179,6 @@ function button(){
  root.addEventListener('storage',e=>{if(e.key===KEY||e.key===null)draw()});
  draw();return b;
 }
-const api={create,button,level,rig,TONE,HIT,get on(){return on()},get levels(){return Object.assign({},...[...list].map(a=>a.levels))},get state(){return ctx?.state||'none'},get voices(){return play?Object.keys(play.v):[]}};
+const api={create,button,level,rig,TONE,HIT,MEDIA,get on(){return on()},get levels(){return Object.assign({},...[...list].map(a=>a.levels))},get state(){return ctx?.state||'none'},get voices(){return play?Object.keys(play.v):[]}};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.CISound=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
