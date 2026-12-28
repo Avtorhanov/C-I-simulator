@@ -966,8 +966,8 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
           let x = document.createElement('div');
           x.className = 'call';
           x.textContent = lab.info.callName ? lab.info.callName(name, states) : name;
-          // Клеммы видны только на разрезе и в разносе.
-          x.hidden = !!hidden && !states.cut && !states.explode;
+          // Клеммы видны только на разрезе и в разносе; 'cut' — только на разрезе, 'whole' — только на целом приборе.
+          x.hidden = hidden === 'whole' ? !!(states.cut || states.explode) : !!hidden && !states.cut && (hidden === 'cut' || !states.explode);
           host.append(x);
           return x;
         })
@@ -1057,14 +1057,17 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     r.render(scene, cam);
     dirty = false;
     labels.forEach((el, j) => {
-      let [, x, y, z, off] = labs[which].info.calls[j],
+      let [, x, y, z, off, , side] = labs[which].info.calls[j],
         v = new T.Vector3(...V([x + off[0] * out, y + off[1] * out, z + off[2] * out])).project(cam);
-      el.style.left =
-        clamp(
-          ((v.x + 1) * host.clientWidth) / 2 + Math.min(host.clientWidth * 0.1, 48),
-          4,
-          host.clientWidth - el.offsetWidth - 42,
-        ) + 'px';
+      // side: −1 — подпись слева от детали, 0 — слева, если справа ей нет места. --lead — длина выноски до самой детали.
+      const X = ((v.x + 1) * host.clientWidth) / 2,
+        gap = Math.min(host.clientWidth * 0.1, 48),
+        far = host.clientWidth - el.offsetWidth - 42,
+        left = side < 0 || (side === 0 && X + 8 > far),
+        at = left ? clamp(X - gap - el.offsetWidth, 4, far + 38) : clamp(X + gap, 4, far);
+      el.classList.toggle('toLeft', left);
+      el.style.left = at + 'px';
+      el.style.setProperty('--lead', Math.max(0, left ? X - at - el.offsetWidth : at - X) + 'px');
       el.style.top = clamp(((1 - v.y) * host.clientHeight) / 2 - 10, 0, host.clientHeight - 21) + 'px';
     });
   }

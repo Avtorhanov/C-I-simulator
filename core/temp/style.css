@@ -1,0 +1,53 @@
+/* Стенд «Температура»: дополняет core/communicators/style.css, раскладка общая — core/frame.css */
+.reads{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 12px}
+.reads div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;min-width:0;padding-bottom:5px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.reads b{font-size:min(16px,4.1vw);color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+#state{margin:10px 0 0;padding:8px 10px;border-radius:9px;background:var(--chip);font-size:13.5px;line-height:1.35;color:var(--ink)}
+#state.ok{color:var(--ok)}
+#state.bad{color:var(--warn);background:color-mix(in srgb,var(--warn) 13%,var(--panel))}
+#alerts{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px;font-size:13px;line-height:1.35}
+#alerts li{padding-left:16px;position:relative;color:var(--ink)}
+#alerts li:before{content:"";position:absolute;left:2px;top:.45em;width:8px;height:8px;border-radius:50%;background:var(--muted)}
+#alerts .fail:before{background:#ff6b5e}#alerts .maint:before{background:var(--warn)}
+#device h2{margin:12px 0 6px;font-size:14px}#device h2:first-child{margin-top:0}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
+.fields label,.row2 label{min-width:0}
+.fields select,.fields input,.row2 input{width:100%;min-width:0;box-sizing:border-box}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.acts button,.grid3 button,#ohms button{min-height:44px;border:1px solid var(--line);background:var(--chip)}
+.acts button{flex:1 1 auto}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.grid3 button{padding:4px 5px;line-height:1.2;font-size:13px}
+#ohms{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#ohms button{padding:0 2px;font-variant-numeric:tabular-nums}
+#ohms button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+#ohm{margin:0 0 6px;padding:7px 10px;border-radius:9px;background:var(--chip);font-size:14px;line-height:1.35;color:var(--ink)}
+.err{margin:6px 0 0;color:var(--warn);font-size:13px}.err:empty,#findText:empty{display:none}
+.hint,#findText{margin:9px 0 0;color:var(--muted);font-size:12.5px;line-height:1.4}
+#findText{color:var(--ink);font-size:13.5px}
+body.lesson #findText{display:none}
+.fr #env .row2{margin-top:10px}
+.amb{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:13px;color:var(--muted)}
+.amb input{width:100%;min-width:0}
+.note0{margin:0;font-size:12.5px;line-height:1.45;color:var(--muted)}
+.dlgHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dlgHead h2{margin:0;font-size:19px}.dlgHead button{min-width:42px;min-height:42px}
+.src{margin:6px 0;padding-left:18px}.src li{margin:4px 0}
+[hidden]{display:none!important}
+/* Схема поверх сцены */
+#scheme{z-index:4;display:grid;place-items:center;background:var(--bg,#10212f)}
+#scheme svg,#view .tScheme{width:100%;height:100%;max-width:760px}
+[data-flat] #view{display:grid;place-items:center;padding:44px 6px 6px;box-sizing:border-box}
+.tScheme{background:none}
+.tScheme text{font:11.5px var(--f-ui,sans-serif);fill:#dbe7ee}.tScheme .b{font-weight:700;font-size:12.5px}.tScheme .s{font-size:10.5px;fill:#a9bdca}.tScheme .big{font-weight:700;font-size:21px;fill:#7be0ab}.tScheme .n{fill:#dbe7ee;font-size:17px}.tScheme .v{font-weight:700;fill:#ffd9a0}
+.tScheme rect{fill:#1d3446;stroke:#6f93a9;stroke-width:1.4}.tScheme .hot{stroke:#ff9a3d;stroke-width:3}.tScheme .case{fill:#17293855;stroke:#4d6b7e;stroke-dasharray:4 4}
+.tScheme .w{fill:none;stroke:#8fb4c9;stroke-width:1.8}.tScheme .loop{stroke:#5fe0a0}.tScheme .amp{fill:#1d3446;stroke:#5fe0a0;stroke-width:1.8}
+/* Выноска доходит до самой детали и кончается точкой */
+.call:before{width:var(--lead)}
+.call:after{content:"";position:absolute;right:calc(100% + var(--lead) - 3px);top:calc(50% - 2px);width:5px;height:5px;border-radius:50%;background:var(--fluid)}
+.call.toLeft{border-left:0;border-right:2px solid var(--fluid)}
+.call.toLeft:before{right:auto;left:100%}.call.toLeft:after{right:auto;left:calc(100% + var(--lead) - 3px)}
+#trend svg{display:block;width:100%}#trend text{font-size:10px;fill:var(--muted)}#trend .g{stroke:var(--line);stroke-width:1}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:4px 0 0;font-size:12px;color:var(--muted)}
+.legend i{font-style:normal}.legend i:before{content:"";display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:middle;background:var(--c)}

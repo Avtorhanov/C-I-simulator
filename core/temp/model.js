@@ -165,7 +165,6 @@ const TempModel = (() => {
   function element(s, i) {
     const q = s.s[i], { type, R0 } = q.real;
     if (q.fault === 'short') return 0.4;
-    if (q.fault === 'open') return Infinity;
     const R = resistance(type, q.body + (q.fault === 'drift' ? q.gone || 0 : 0), { R0: (TYPES[type]?.R0 || 100) * (R0 / 100) });
     return q.fault === 'leak' ? (R * LEAK) / (R + LEAK) : R;
   }
@@ -174,7 +173,8 @@ const TempModel = (() => {
     const q = s.s[i],
       R = element(s, i),
       [r1, r2, r3] = q.lead;
-    if (q.fault === 'comp' && q.wires > 2) return Infinity;
+    // Вторая жила вышла из-под винта: цепь датчика разомкнута при целом элементе
+    if (q.fault === 'open' || (q.fault === 'comp' && q.wires > 2)) return Infinity;
     // Одиночный провод стоит на месте одного из пары: прибор вычитает из датчика сам датчик
     if (q.fault === 'swap' && q.wires > 2) return isFinite(R) ? Math.max(0, r3 - r1) : Infinity;
     if (q.wires === 2) return R + r2 + r3 - q.offset;
@@ -193,7 +193,7 @@ const TempModel = (() => {
     }
     if (A.i !== B.i) return s.s.some((q) => q.fault === 'leak') ? LEAK * 1.8 : 1e9;
     const q = s.s[A.i],
-      gone = (k) => (q.fault === 'comp' && k === 0) || (q.real.wires < 3 && k === 0),
+      gone = (k) => (q.fault === 'comp' && k === 0) || (q.fault === 'open' && k === 1) || (q.real.wires < 3 && k === 0),
       // Перепутаны провода 2 и 3: одиночный провод на средней клемме
       wire = (k) => (q.fault === 'swap' ? [0, 2, 1][k] : k);
     if (gone(A.k) || gone(B.k)) return Infinity;
@@ -210,7 +210,7 @@ const TempModel = (() => {
     if (def.kind === 'tc' || def.kind === 'mv') {
       // На входе термопары термометр сопротивления: 0 мВ, прибор показывает температуру клемм
       const wrong = TYPES[q.real.type].kind === 'rtd';
-      if (!isFinite(element(s, i))) return { ...out, bad: 'OPEN' };
+      if (q.fault === 'open') return { ...out, bad: 'OPEN' };
       out.R = null;
       out.v = def.kind === 'mv' ? 0 : wrong ? s.amb : q.body;
     } else {
