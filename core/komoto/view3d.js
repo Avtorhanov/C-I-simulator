@@ -199,13 +199,13 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
   function hide(im,i){tmp.position.set(0,0,0);tmp.scale.setScalar(0);tmp.updateMatrix();im.setMatrixAt(i,tmp.matrix)}
   // Paired half-castings from tools/castings.py. Only the faces in z=0 carry
   // a section finish. Machined passages are part of the mesh, including in orbit.
-  const geometryCache=new Map(), sectionFinish=new T.MeshBasicMaterial({color:0x91aec6,toneMapped:false});
+  const geometryCache=new Map(), sectionFinish=new T.MeshBasicMaterial({color:MachineKit.WALL,toneMapped:false});
+  // Те же белый цвет и штриховка, что у срезов в kit.js.
   sectionFinish.onBeforeCompile=sh=>{
    sh.vertexShader="varying vec3 cutXYZ;\n"+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n cutXYZ=(modelMatrix*vec4(transformed,1.)).xyz;');
    sh.fragmentShader="varying vec3 cutXYZ;\n"+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-    float v=(cutXYZ.x+cutXYZ.y)/.009;
-    float w=max(.01,fwidth(v));
-    diffuseColor.rgb*=1.-.24*(1.-smoothstep(.0,.08+w,abs(fract(v)-.5)))*(1.-smoothstep(.35,1.,w));`);
+    float hs=(cutXYZ.x+cutXYZ.y)*.7071/.012;
+    diffuseColor.rgb*=.84+.16*smoothstep(0.,.08,abs(fract(hs)-.5)-.42);`);
   };
   function casting(p,key,m,x=0,y=0){
     if(!geometryCache.has(key)){

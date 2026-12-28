@@ -73,7 +73,7 @@ const LevelParts = (() => {
         wall = form.wall.map(([r, y]) => [r, BOT + y]);
       add('Резервуар', G.lathe(wall.map(([x, y]) => [mm(x), mm(y)]), 72, { phi0: from, phiLen: len }), shellM, [0, 0, 0], 'y', [0, 0, 0], true);
       const face = new T.Shape(wall.map(([x, y]) => new T.Vector2(mm(x), mm(y)))),
-        cutM = new T.MeshStandardMaterial({ color: 0xc75440, roughness: 0.55, side: T.DoubleSide });
+        cutM = new T.MeshBasicMaterial({ color: new T.Color(MachineKit.WALL).multiplyScalar(0.86), toneMapped: false, side: T.DoubleSide });
       for (const a of [from, from + len]) add('Срез стенки', new T.ShapeGeometry(face), cutM, [0, 0, 0], 'y', [0, 0, 0], true).rotation.y = a - Math.PI / 2;
       for (const a of [2.2, 4, 5.8]) {
         const x = 78 * Math.sin(a), z = 78 * Math.cos(a);

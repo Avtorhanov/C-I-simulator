@@ -72,7 +72,8 @@ const RoseCell=(()=>{
    g.strokeStyle=ink;g.globalAlpha=hatch;g.lineWidth=.26;g.stroke();g.restore();
    g.strokeStyle=key&&focus===key?'#ffe98a':ink;g.lineWidth=key&&focus===key?.9:.5;g.stroke(o);
   }
-  const CAST=['#747f87','#89949b','#98a2a9'],STEEL=['#8a959d','#a3aeb6','#b7c0c7'],BAR=['#66727b','#e6ebee','#fbfcfd','#aeb7bd','#5c6770'];
+  // Стенки того же белого, что срез в 3D (MachineKit.WALL).
+  const CAST=['#dcdedd','#e2e3e1','#e8e9e8'],STEEL=CAST,BAR=['#66727b','#e6ebee','#fbfcfd','#aeb7bd','#5c6770'];
   // Канал: расточка с тенью у стенок и мягким бликом по оси.
   // Участки копятся и рисуются слоями, чтобы на стыках не было внутренних контуров.
   let runs=[];
@@ -100,7 +101,7 @@ const RoseCell=(()=>{
   if(!unit)solid([[-51.5,0],[-51.5,25],[51.5,25],[51.5,0]],CAST,{dir:-1});
   else if(band)solid([[-51.5,11],[-51.5,25],[51.5,25],[51.5,11]],STEEL,{dir:-1});
   // Обойма ёмкостной ячейки вварена в модуль.
-  solid([[-15.5,35.5],[-15.5,62.5],[-12.5,65],[12.5,65],[15.5,62.5],[15.5,35.5],[12.5,33],[-12.5,33]],['#a9b3ba','#cbd3d8','#b3bcc2'],{dir:-1,hatch:.1});
+  solid([[-15.5,35.5],[-15.5,62.5],[-12.5,65],[12.5,65],[15.5,62.5],[15.5,35.5],[12.5,33],[-12.5,33]],CAST,{dir:-1,hatch:.1});
   const boundary=curve(u=>[center(u,w),49+13*u]),face=u=>1.5+6.4*(1-u*u);
   for(let i=0;i<2;i++){
    const d=i*2-1,seal=s.k==='L'&&!i,c=seal?shades(RoseCell.seal(r.h,s,r)):tint(s,r,i);

@@ -8,8 +8,7 @@
 // builders — дополнительные сцены (core/level/parts.js); base = false оставляет только их.
 function HartView(canvas, context, host, tools, refresh, { base = true, builders = [], onValve } = {}) {
   const T = THREE,
-    { MAT: M, GEO: G, studioEnvironment, clamp, section, setCaps } = MachineKit;
-  setCaps('red', 0xc75440);
+    { MAT: M, GEO: G, studioEnvironment, clamp, section } = MachineKit;
   const r = new T.WebGLRenderer({
     canvas,
     context,

@@ -15,7 +15,7 @@ function switchboxBody(parent,id,{dir=1,bracket=true,second=false,sensors=2,scal
  const T=THREE,{GEO:G,MAT:M}=MachineKit,pi=Math.PI,rad=pi/180,v0=[0,0,0];
  // Корпусные детали режутся плоскостью, начинка остаётся целой.
  const whole=m=>{m.clippingPlanes=null;m.side=T.FrontSide;return m};
- const steel=M.stainless({roughness:.42,cap:0xb9c6cf}),rubber=M.satin({color:0xb8321f,cap:0xd2503a}),black=M.plastic({color:0x15191e,cap:0x4a5866}),hose=M.rubber({cap:0x3b4650}),
+ const steel=M.stainless({roughness:.42}),rubber=M.satin({color:0xb8321f,cap:0xd2503a}),black=M.plastic({color:0x15191e,cap:0x4a5866}),hose=M.rubber({cap:0x3b4650}),
   glass=M.glass({transmission:0,color:0xdcecf5,opacity:.17,depthWrite:false,roughness:.08}),
   inSteel=whole(M.aluminium({color:[.74,.76,.78],roughness:.46})),inBlack=whole(M.plastic({color:0x171b20})),inGrey=whole(M.steelDark({})),inRed=whole(M.satin({color:0xc4261d})),inYellow=whole(M.satin({color:0xe9a912})),inRubber=whole(M.satin({color:0xb8321f})),inWhite=whole(M.satin({color:0xf0efe9})),grey=whole(M.aluminium({roughness:.5}));
  // Детали из конструктора плат без текстолита: клеммник и провода.
@@ -64,7 +64,7 @@ function switchboxBody(parent,id,{dir=1,bracket=true,second=false,sensors=2,scal
  }
  const lsb=id==='lsb3060',body=new T.Group();body.scale.setScalar(scale);parent.add(body);
   const parts=[],labels=[],live={levers:[],cams:[]};
-  const paint=M.paint({color:lsb?0x14181d:0x174a96,cap:0xaab8c2,roughness:lsb?.5:.36,clearcoat:lsb?.25:.6});
+  const paint=M.paint({color:lsb?0x14181d:0x174a96,roughness:lsb?.5:.36,clearcoat:lsb?.25:.6});
   // fuse — слить мелочь. move — смещение разноса, lid — деталь уходит вместе с крышкой, spin — вращается: 'shaft' | 'disc' | 'drive'.
   function part(name,move,list,o={}){
    const g=new T.Group();g.name=name;for(const m of list)g.add(m);if(o.fuse)fuse(g);body.add(g);const p={name,obj:g,move,...o};parts.push(p);return g;
@@ -102,7 +102,7 @@ function switchboxBody(parent,id,{dir=1,bracket=true,second=false,sensors=2,scal
   // ---------- LSB-3060
   function buildLsb(){
    const three=sensors===3,S0=SwitchBox.CAM.lsb3060.lobe+SwitchBox.GAP,floor=11,pitch=8.2,tz=27,ty=50; // торец датчика от оси вала; дно чаши; клеммник
-   const mach=M.aluminium({color:[.56,.57,.58],metalness:.72,roughness:.42,cap:0xb9c6cf}),bare=whole(M.stainless({color:[.6,.59,.57],metalness:.78,roughness:.36})),pin=whole(M.stainless({color:[.62,.62,.62],metalness:.75,roughness:.34})),
+   const mach=M.aluminium({color:[.56,.57,.58],metalness:.72,roughness:.42}),bare=whole(M.stainless({color:[.6,.59,.57],metalness:.78,roughness:.36})),pin=whole(M.stainless({color:[.62,.62,.62],metalness:.75,roughness:.34})),
     choc=whole(M.satin({color:0xdde0da,roughness:.42})),zinc=whole(M.steel({color:[.7,.74,.78],roughness:.34})),shine=whole(M.plastic({color:0x0c0e11,roughness:.18})),pvc=whole(M.satin({color:0x1a2fa8,roughness:.38}));
    // Контур фланца: оболочка круга 134 мм и четырёх углов под болты; reach(θ) — расстояние до неё от оси.
    const hull=(()=>{
@@ -334,14 +334,14 @@ function switchboxBody(parent,id,{dir=1,bracket=true,second=false,sensors=2,scal
   const cap=[mesh(glass,G.lathe([[w,b],[wt,t-3],[wt-3,t],[0,t],[0,t-2],[wt-4,t-2],[wt-2.2,t-4],[w-2.4,b]],96))];
   for(const a of [pi/4,5*pi/4])cap.push(mesh(black,G.lathe([[w+.25,b+1],[wt+.25,t-3],[wt-3,t+.2],[4,t+.2],[4,t-.2],[wt-3,t-.2],[wt-.2,t-3.2],[w-.2,b+1]],40,{phi0:a,phiLen:pi/2})));
   if(lsb)cap.push(mesh(black,G.tube(36,27,3.4),[0,96.6,0]));
-  else{const s=poly([[-20,-32],[20,-32],[32,-20],[32,20],[20,32],[-20,32],[-32,20],[-32,-20]]);s.holes.push(circle(0,0,26.4));cap.push(mesh(M.aluminium({roughness:.4,cap:0xb9c6cf}),plan(s,82,10,1)))}
+  else{const s=poly([[-20,-32],[20,-32],[32,-20],[32,20],[20,32],[-20,32],[-32,20],[-32,-20]]);s.holes.push(circle(0,0,26.4));cap.push(mesh(M.aluminium({roughness:.4}),plan(s,82,10,1)))}
   part('Колпак индикатора',capMove,cap,{lid:1,cap:1});
   screwsOf.cap=[0,1,2,3].map(i=>{const a=pi/4+i*pi/2;return screw([Math.cos(a)*(lsb?33:33.5),lsb?98.3:92.2,Math.sin(a)*(lsb?33:34)],{mat:steel,r:2.4,h:2,shank:1.4,len:lsb?9:8})});
   part('Винты колпака',[capMove[0],capMove[1]+14,0],screwsOf.cap,{lid:1,cap:1});
 
   // ---------- Кронштейн и муфта привода (условно). У LSB боковины с двумя длинными пазами, как на фотографии.
   if(bracket){
-   const metal=lsb?M.stainless({color:[.66,.64,.6],metalness:.6,roughness:.5,cap:0xb9a98a}):M.satin({color:0x14171b,cap:0x59636c}),bk=[],wide=lsb?32:54;
+   const metal=lsb?M.stainless({color:[.66,.64,.6],metalness:.6,roughness:.5}):M.satin({color:0x14171b}),bk=[],wide=lsb?32:54;
    const p0=lsb?poly([[-30,-32],[30,-32],[30,32],[-30,32]]):poly([[-54,-30],[54,-30],[54,30],[-54,30]]);p0.holes.push(circle(0,0,20));bk.push(mesh(metal,plan(p0,-2.6,2.5)));
    for(const d of [-1,1]){
     if(lsb){

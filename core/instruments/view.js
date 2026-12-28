@@ -33,10 +33,10 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  light(0xfff3df,2.1,-3,6,4);light(0xc1defe,2.5,4,2,-3);
  scene.add(new T.HemisphereLight(0xe4f6ff,0x768cae,.53));
  // Сечение показано цветом самого металла: нержавейка светлая, литьё темнее, окрашенный корпус — алюминий.
- const steelCut=0xb0afa9,castCut=0x9a958c,alCut=0xc6c1b7,BLUE=Shell.BLUE;
- const metal=M.stainless({color:[.73,.765,.81],metalness:.62,roughness:.36,cap:steelCut}),cast=M.aluminium({color:0xb8c3d1,roughness:.82,cap:castCut}),
- grey=M.satin({color:0x84898d,metalness:.35,roughness:.74,cap:castCut}),
- black=M.rubber(),dark=M.steelDark({roughness:.72,cap:castCut}),brass=M.brass(),shine=M.steel({color:[.8,.81,.82],metalness:.8,roughness:.27,finish:null,cap:steelCut}),
+ const BLUE=Shell.BLUE;
+ const metal=M.stainless({color:[.73,.765,.81],metalness:.62,roughness:.36}),cast=M.aluminium({color:0xb8c3d1,roughness:.82}),
+ grey=M.satin({color:0x84898d,metalness:.35,roughness:.74}),
+ black=M.rubber(),dark=M.steelDark({roughness:.72}),brass=M.brass(),shine=M.steel({color:[.8,.81,.82],metalness:.8,roughness:.27,finish:null}),
  zinc=M.brass({color:[.72,.6,.34],roughness:.34}),
  navy=M.paint({color:BLUE,roughness:.45,clearcoat:.3}),
  ringBlue=M.plastic({color:0x0a35c8,roughness:.4}),ringGreen=M.plastic({color:0x2ea55a,roughness:.42}),ringRed=M.plastic({color:0xb81f24,roughness:.4}),
@@ -52,8 +52,8 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  const headCut={value:new T.Vector4(1,0,0,1e5)},headPlane=new T.Plane(new T.Vector3(1,0,0),1e5),headPlanes=[headPlane];
  MachineKit.CUTS.push({planes:headPlanes,uniforms:[headCut]});
  const own=m=>{const patch=m.onBeforeCompile;m.onBeforeCompile=sh=>{patch(sh);sh.uniforms.uCutA=sh.uniforms.uCutB=headCut};m.clippingPlanes=headPlanes;return m};
- const paintH=own(M.paint({color:BLUE,roughness:.5,clearcoat:.3,clearcoatRoughness:.35,cap:alCut})),
- metalH=own(M.stainless({color:[.74,.75,.76],metalness:.75,roughness:.38,cap:steelCut})),darkH=own(M.steelDark({roughness:.72})),blackH=own(M.rubber()),bezelH=own(M.plastic({color:0x0b0d0f})),
+ const paintH=own(M.paint({color:BLUE,roughness:.5,clearcoat:.3,clearcoatRoughness:.35})),
+ metalH=own(M.stainless({color:[.74,.75,.76],metalness:.75,roughness:.38})),darkH=own(M.steelDark({roughness:.72})),blackH=own(M.rubber()),bezelH=own(M.plastic({color:0x0b0d0f})),
  steelF=fixed(metal),plugF=fixed(M.plastic({color:0x0c0e10})),sealF=fixed(M.ceramic()),jumpF=own(M.plastic({color:0x2a4a86}));
  const flat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.6});
  let home=root,headUnit,band,wiring,clip,front=0,yaw=0;
@@ -644,7 +644,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  function plug(i,at,axis='y',r=4,h=4){const q=disc('Пробка',fixed(faultMat),r,h,...at,axis,[0,0,0]);q.userData.fault=i?'lp':'hp';return q}
  // Группа с поворотом: внутри неё труба идёт вдоль x, снаружи — вдоль нужной оси.
  function group(turn,fn,pos=[0,0,0]){const g=new T.Group(),was=home;g.rotation.y=turn;g.position.set(...pos);was.add(g);home=g;try{fn(g)}finally{home=was}return g}
- const white=new T.Color(0xffffff),bodySteel=M.stainless({color:[.73,.765,.81],metalness:.62,roughness:.36,cap:0x6f7d86}),bright=M.steel({color:[.8,.81,.82],metalness:.8,roughness:.27,finish:null,cap:0xf4f6f7}),glandMat=M.steelDark({roughness:.6,cap:0x59646b}),packing=M.ceramic({color:0xeeeade,cap:0xf3edc8});
+ const white=new T.Color(0xffffff),bodySteel=M.stainless({color:[.73,.765,.81],metalness:.62,roughness:.36}),bright=M.steel({color:[.8,.81,.82],metalness:.8,roughness:.27,finish:null,cap:MachineKit.INNER}),glandMat=M.steelDark({roughness:.6,cap:MachineKit.INNER}),packing=M.ceramic({color:0xeeeade,cap:0xf3edc8});
  const kit={T,G,M,Shell,pi,fuse,slab,crease,cyl,part,placed,disc,box,line,flange,sheet,label,stamp,body,solid:(name,key,mat,off=[0,0,0],shell=true)=>part(name,body(key),mat,0,0,0,off,shell),
   fluid,chamber,process,spent,needleValve,drainValve,trickle,jet,plug,group,pipeEnds,medium:(off,o)=>medium(off,o),
   tick(f){ticks.push(f)},note(q,key){q.userData.note=key;return q},

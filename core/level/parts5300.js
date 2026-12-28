@@ -128,7 +128,7 @@ const Level5300 = (() => {
 
     // ───────── Резервуар и камера с вырезом к наблюдателю
     const shellM = M.stainless({ color: [0.6, 0.66, 0.71], roughness: 0.34 }),
-      cutM = new T.MeshStandardMaterial({ color: 0xc75440, roughness: 0.55, side: T.DoubleSide });
+      cutM = new T.MeshBasicMaterial({ color: new T.Color(MachineKit.WALL).multiplyScalar(0.86), toneMapped: false, side: T.DoubleSide });
     shellM.side = T.DoubleSide;
     const from = AZ + 1.16,
       len = Math.PI * 2 - 2.32;

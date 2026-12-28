@@ -52,6 +52,7 @@
 
 - «Разнести» идёт одинаково на всех 3D-стендах: 1,1 с по одной кривой, обратимо на ходу, вместе с доворотом камеры. Общий код — `MachineKit.tween()` и `MachineKit.glide()` в `core/komoto/pcb.js`.
 - Электроника собрана конструктором плат `MachineKit.board()`: корпуса микросхем, разъёмы с фишками и проводами, клеммы, реле, маркировка по назначению узла. Состав, расположение и порядок разборки взяты из РЭ. Типы и места микросхем, разводка, часть цветов жил условные: в РЭ их нет.
+- Срез стенок белый и одинаковый на всех стендах: `MachineKit.WALL` в `core/komoto/kit.js`. От света сцены он не зависит. Шпиндели, иглы и сальники — второй тон, `MachineKit.INNER`. Своим цветом (`cap`) показаны только уплотнения, обмотки, наполнители, пластик внутри приборов и среда.
 - Голова 3051 в «Разрезе» приближается нажатием, любое другое место — щипком.
 - Шар шарового крана в «Разрезе» остаётся целым, режется только корпус. Среда ускоряется в щели и завихряется за ней: `core/komoto/flow.js`. Скорость меток условная, по ней нельзя судить о расходе.
 - Источники Power-Genex: [ASD-5000](https://powergenex.com/files/manuals/ASD-5000-instruction-manual-English.pdf), [ESV-31/32](https://powergenex.com/files/manuals/ESV-31-32-instruction-manual-English.pdf), [FR20](https://powergenex.com/files/manuals/FR20-instruction-manual-English.pdf), [FR30](https://powergenex.com/files/manuals/FR30-instruction-manual-English.pdf), [AVB](https://powergenex.com/files/PG_Catalog_2026_AVB.pdf). Устройство позиционера DVC6200 показано упрощённо, без РЭ.

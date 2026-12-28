@@ -216,23 +216,24 @@ const CUT = {
   hatch: { value: 0.012 },
 }
 const ALL_MATS = new Set()
-/** section face style: 'red' (museum cutaway paint, the default) or 'metal' (the freshly machined material). Set before creating materials: setCaps('metal') */
-const CAPS = { style: 'red', red: new THREE.Color(0.27, 0.43, 0.60) }
-function setCaps(style, color) { CAPS.style = style; if (color) CAPS.red = col(color) }
+/** Срез стенки: один белый на всех стендах. Своим цветом (cap) показаны только уплотнения, обмотки, наполнители и среда. */
+const WALL = 0xf4f5f3
+/** Шпиндели, иглы и сальники: второй тон, чтобы механика не сливалась с белой стенкой. */
+const INNER = 0x8ea3b3
 
 /**
  * Patch a standard or physical material so that, while a section cut is open, the back faces
  * seen through the opening are drawn as a flat machined cap on the cut plane: plane normal,
  * plane depth, the cap colour and a faint hatch. Every solid stays closed, no cap geometry.
  */
-function capPatch(m, capColor, capRough = 0.38, capMetal = null) {
+function capPatch(m, capColor, capRough = 0.38, capMetal = null, wall = false) {
   m.userData.capColor = new THREE.Color(capColor)
   const uCap = { value: m.userData.capColor }
   const uCapR = { value: capRough }
-  const uCapM = { value: capMetal ?? m.metalness }
+  const uCapM = { value: capMetal ?? m.metalness }, uWall = { value: wall ? 1 : 0 }
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uCutA = CUT.a; sh.uniforms.uCutB = CUT.b; sh.uniforms.uCutProj = CUT.proj; sh.uniforms.uHatch = CUT.hatch
-    sh.uniforms.uCapColor = uCap; sh.uniforms.uCapRough = uCapR; sh.uniforms.uCapMetal = uCapM
+    sh.uniforms.uCapColor = uCap; sh.uniforms.uCapRough = uCapR; sh.uniforms.uCapMetal = uCapM; sh.uniforms.uCapWall = uWall
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLabW;')
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -245,7 +246,7 @@ function capPatch(m, capColor, capRough = 0.38, capMetal = null) {
       .replace('#include <common>', `#include <common>
       varying vec3 vLabW;
       uniform vec4 uCutA; uniform vec4 uCutB; uniform mat4 uCutProj; uniform float uHatch;
-      uniform vec3 uCapColor; uniform float uCapRough; uniform float uCapMetal;
+      uniform vec3 uCapColor; uniform float uCapRough; uniform float uCapMetal; uniform float uCapWall;
       void labClip(vec4 P, vec3 ro, vec3 rd, inout float t0, inout float t1, inout int id, int k) {
         float dn = dot(P.xyz, rd), d0 = dot(P.xyz, ro) + P.w;
         if (abs(dn) < 1e-8) { if (d0 >= 0.0) { t0 = 1.0; t1 = 0.0; } return; }
@@ -266,15 +267,23 @@ function capPatch(m, capColor, capRough = 0.38, capMetal = null) {
         labHit = vLabW - labN * (dot(labN, vLabW) + (id == 1 ? uCutB.w : uCutA.w));
       }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+      float labHatch = 0.0;
       if (labCap) {
         float hs = dot(labHit, vec3(0.7071, 0.7071, 0.0)) / uHatch;
         float hl = smoothstep(0.0, 0.08, abs(fract(hs) - 0.5) - 0.42);
+        labHatch = hl;
         diffuseColor.rgb = uCapColor * (0.84 + 0.16 * hl) * (abs(labN.y) > 0.5 ? 0.5 : 1.0);
       }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (labCap) roughnessFactor = uCapRough;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (labCap) metalnessFactor = uCapMetal;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       if (labCap) { vec3 nw = normalize(-labN); normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); if (dot(normal, normalize(vViewPosition)) > 0.0) normal = -normal; if (abs(labN.y) > 0.5) normal = -normal; }`)
+    // Стенка: цвет не зависит от света сцены и тональной кривой, поэтому он один на всех стендах. Подсветка детали остаётся видна.
+    sh.fragmentShader = sh.fragmentShader.replace('#include <colorspace_fragment>', `if (labCap && uCapWall > 0.5) {
+        float gl = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b));
+        gl_FragColor.rgb = mix(uCapColor * (0.84 + 0.16 * labHatch) * (abs(labN.y) > 0.5 ? 0.8 : 1.0), totalEmissiveRadiance / max(gl, 1e-4), clamp(gl * 1.1, 0.0, 0.6));
+      }
+      #include <colorspace_fragment>`)
     if (m.userData.extraShader) m.userData.extraShader(sh)
   }
   m.customProgramCacheKey = () => 'labcap' + (m.userData.extraKey || '')
@@ -339,10 +348,7 @@ function mat(o) {
     ALL_MATS.add(m)
     return m
   }
-  // cap colour: freshly machined face of the same material, a touch brighter and smoother
-  const metalCap = m.metalness > 0.5 ? m.color.clone().lerp(new THREE.Color(0.8, 0.8, 0.8), 0.35) : m.color.clone().multiplyScalar(0.9)
-  const capC = cap !== undefined ? col(cap) : CAPS.style === 'metal' ? metalCap : CAPS.red.clone()
-  return capPatch(m, capC, capRough ?? (CAPS.style === 'metal' ? 0.36 : 0.55), CAPS.style === 'metal' && m.metalness > 0.5 ? 1 : 0)
+  return capPatch(m, col(cap ?? WALL), capRough ?? 0.6, 0, cap === undefined || cap === INNER)
 }
 
 const GEO = {
@@ -461,5 +467,5 @@ function holdCuts(open){
   for(const c of CUTS){for(const p of c.planes)p.setComponents(0,0,-1,w);for(const u of c.uniforms)u.value.set(0,0,-1,w)}
   return ()=>CUTS.forEach((c,i)=>{c.planes.forEach((p,j)=>p.copy(saved[i][0][j]));c.uniforms.forEach((u,j)=>u.value.copy(saved[i][1][j]))})
 }
-return {GEO,MAT,CUTS,holdCuts,section,studioEnvironment,clamp,setCaps}
+return {GEO,MAT,CUTS,holdCuts,section,studioEnvironment,clamp,WALL,INNER}
 })()

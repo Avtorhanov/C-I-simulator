@@ -25,10 +25,10 @@ function gasView(canvas){
   const light=new T.DirectionalLight(color,power);light.position.set(x,y,z);scene.add(light);
  }
  scene.add(new T.HemisphereLight(0xe4f6ff,0x768cae,.55));
- const steel=M.stainless({roughness:.5,cap:0xb9c6cf}),dark=M.steelDark({cap:0x697f92}),gold=M.brass({cap:0xe0ab45}),
-  rubber=M.rubber({cap:0x3b4650}),white=M.satin({color:0xe9e9e6,cap:0xbfccd6}),black=M.plastic({color:0x14181f,cap:0x4a5866}),
+ const steel=M.stainless({roughness:.5}),dark=M.steelDark(),gold=M.brass({cap:0xe0ab45}),
+  rubber=M.rubber({cap:0x3b4650}),white=M.satin({color:0xe9e9e6}),black=M.plastic({color:0x14181f,cap:0x4a5866}),
   resin=M.satin({color:0x232c36,cap:0x5d6b78}),gel=M.satin({color:0x3f8fc4,cap:0x5db4e6}),ptfe=M.satin({color:0xf2f4f4,cap:0xf4f7f7}),
-  carbon=M.satin({color:0x0c0e10,cap:0x1b1f23}),tag=M.satin({color:0xb9c1c6,cap:0xd5dce0}),sinter=M.castIron({cap:0x8e8372}),
+  carbon=M.satin({color:0x0c0e10,cap:0x1b1f23}),tag=M.satin({color:0xb9c1c6}),sinter=M.castIron({cap:0x8e8372}),
   glass=M.glass({transmission:0,opacity:.11,depthWrite:false});
  const beam=new T.MeshBasicMaterial({color:0xff7a2e,transparent:true,opacity:.42,depthWrite:false,toneMapped:false});
  const {board}=MachineKit,models={},wire={red:0xd2322a,black:0x20252a,blue:0x2467c9,yellow:0xe8c51f,green:0x2f9e4f,white:0xe6e8e6,brown:0x7a4a26,grey:0x8a949b,orange:0xe07a1c,violet:0x7b4fb3};
@@ -60,7 +60,7 @@ function gasView(canvas){
  function build(id){
   const dual=id!=='atom',led=id==='dgs';
   const body=new T.Group();body.scale.setScalar(.001);scene.add(body);
-  const paint=M.paint({color:dual?0xffbd00:0x0072ce,cap:0xaab8c2,roughness:.52,clearcoat:.28});
+  const paint=M.paint({color:dual?0xffbd00:0x0072ce,roughness:.52,clearcoat:.28});
   const r=dual?52:47,ri=r-7,back=dual?-30:-29,front=dual?81:76,top=dual?61:60,bottom=dual?-171.5:-92;
   const parts=[],labels=[],bins=new Map(),v0=[0,0,0];
   let zone='';
