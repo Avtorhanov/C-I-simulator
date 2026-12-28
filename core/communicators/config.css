@@ -44,3 +44,9 @@
 }
 #tekBox #keys { grid-template-rows: repeat(4, 40px); }
 #tekBox #keys button { border: 1px solid var(--line); border-radius: 8px; background: var(--chip); color: var(--ink); font-weight: 700; }
+/* Пять приборов в узком экране: только названия */
+@media (max-width: 480px) {
+  #models { min-width: 0; }
+  #models button { flex: 1 1 auto; min-width: 0; padding: 0 5px; font-size: 13px; }
+  #models svg { display: none; }
+}

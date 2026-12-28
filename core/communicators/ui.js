@@ -344,7 +344,20 @@
     if (plug[i]) s.view = plug[i].view();
     if (!loop.powered) s.view = ' |';
     show();
-    if ((ticks = (ticks + 1) % 3) === 0) course.tick();
+    if ((ticks = (ticks + 1) % 3) === 0) {
+      course.tick();
+      stage();
+    }
+  }
+  // Урок при развёрнутом Trex: на шаг у прибора (щупы, крышка, ползунок) стенд открывается сам, потом Trex снова на весь экран
+  let later = false;
+  const handsOn = () => course.active && (course.target?.closest('#left') || (near() && (s.probes !== 3 || plug[i]?.closed?.())));
+  function stage() {
+    const need = handsOn();
+    if (need && mode === 'big') {
+      layout('split');
+      later = true;
+    } else if (later && !need && !near()) layout(course.active ? 'big' : mode);
   }
   // Щупы видно, пока Trex ищет прибор, и по пункту «Щупы на приборе»: тогда сцена показывает клеммник вплотную
   const near = () => (!s.online && ['connect', 'wiz'].includes(page())) || s.look === 'leads',
@@ -976,17 +989,19 @@
     Object.assign($('slider'), { min: g.min, max: i === 2 ? +(LevelModel.depth(s) - 0.05).toFixed(2) : g.max, step: g.step });
     $('slider').ariaLabel = g.name;
     faultButton();
+    for (const x of Object.values(plug)) x.leave?.();
     loop = app.solve();
     adjust(g.value());
     render();
   }
   function faultButton() {
-    const on = plug[i] ? plug[i].faults().some((x) => x[2]) : i === 2 ? s.fault !== 'ok' : s.fault;
+    const on = plug[i] ? plug[i].faults().some((x) => x[2] && x[0] !== 'ok') : i === 2 ? s.fault !== 'ok' : s.fault;
     $('fault').className = 'push' + (on ? ' bad' : '');
     $('fault').innerHTML = icon('warn', 16) + (i >= 2 ? 'Отказы' : on ? rig[i].on : rig[i].off);
   }
   function layout(m) {
     mode = m;
+    later = false;
     document.body.classList.remove('split', 'fold', 'big');
     document.body.classList.add(m);
     $('big').innerHTML = icon(m === 'big' ? 'small' : 'big', 17);
@@ -1411,7 +1426,7 @@
     lessons: TrexLessons,
     fold: true,
     ctx: () => ({
-      S, P, i, s, p: P[i], loop, page: page(), pages, digital: digital(), HartModel, LevelModel, ConfigClone, clone, tek: plug[4],
+      S, P, i, s, p: P[i], loop, page: page(), pages, digital: digital(), HartModel, LevelModel, TempModel, ConfigClone, clone, tek: plug[4],
       // Чистый стенд для урока
       fresh(j, f) {
         clone.reset(j);
@@ -1487,7 +1502,13 @@
     if (s.fault) toast(i ? 'Шток заблокирован. Измените ток.' : 'Смещение +0,25 bar');
   };
   $('fold').onclick = () => layout(mode === 'fold' ? 'split' : 'fold');
-  $('big').onclick = () => layout(mode === 'big' ? 'split' : 'big');
+  $('big').onclick = () => {
+    if (mode !== 'big' && handsOn()) {
+      later = !later;
+      return toast(later ? 'Этот шаг выполняют на приборе. Trex развернётся после него' : 'Trex останется рядом с прибором');
+    }
+    layout(mode === 'big' ? 'split' : 'big');
+  };
   let top = document.querySelector('.top');
   top.ontouchstart = (e) => (y0 = e.touches[0].clientY);
   top.ontouchend = (e) => {

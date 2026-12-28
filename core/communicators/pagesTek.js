@@ -168,6 +168,7 @@ function TrexTek(h) {
     fault: (k) => M.setFault(s(), k),
     scheme: (a) => LevelScheme(a, F(h.loop().i) + ' мА'),
     build: () => LevelParts.build('tekflex'),
+    leave: () => box && show(), // сменили прибор: индикатор прячется
     rig: { kind: 'Уровень', name: 'Уровень продукта', unit: 'м', min: 0, max: 2.75, step: 0.05, value: () => s().level, set: (v) => (s().level = v) },
     pages: { tset: 'Device Setup', tdiag: 'Diagnostics and Service', tbasic: 'Basic Setup', treview: 'Review', tsheet: 'Лист настроек' },
     hints: { tset: 'Настройка по общему описанию', tdiag: 'Диагностика и обслуживание', tbasic: 'Тег, единицы, демпфирование, диапазон', treview: 'Обзор параметров', tsheet: 'Таблица для переноса настроек вручную', tlcd: 'Экран прибора и клавиши ESC, −, +, ENT' },

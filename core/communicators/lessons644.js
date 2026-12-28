@@ -6,7 +6,16 @@ const Trex644Lessons = (() => {
   const near = (a, b, e = 0.02) => a != null && Math.abs(a - b) <= e;
   const ru = (x, n = 2) => x.toFixed(n).replace('.', ',');
   const CFG = ['rootconfig', 'manual'], RANGE = [...CFG, 'tao', 'tpv'];
-  const at = (k, n) => (c) => c.s.m?.k === k && c.s.m.at === n;
+  const GUIDED = ['rootconfig', 'guided'], SIM = ['rootservice', 'sim'], MAINT = ['rootservice', 'maint'], CAL = [...MAINT, 'tcal'], AOC = [...MAINT, 'taoc'];
+  // Окна методов по порядку: шаг закрыт, когда метод дошёл до окна n или дальше
+  const ORDER = { sensors: 'warn t1 w1 t2 w2 un ok back', hot: 'warn on pv ok back', drift: 'warn on lim mode ok back', cal: 'warn n act kind lo lov hi hiv ok back', ao: 'warn ref m4 m20 eq ok back', recall: 'n warn yes ok back', loop: 'warn set other fixed back', sim: 'warn n val run back', reset: 'warn yes run ok back' };
+  const at = (k, n) => (c) => c.s.m?.k === k && ORDER[k].split(' ').indexOf(c.s.m.at) >= ORDER[k].split(' ').indexOf(n);
+  // Путь внутри метода: ответы по окнам. Метод закрыли раньше времени — подсказка снова ведёт к его запуску
+  const run = (k, nav, map = {}) => (c) => {
+    if (c.s.m?.k !== k) return [...nav, 'm:' + k];
+    const x = map[c.s.m.at];
+    return (typeof x === 'function' ? x(c) : x) || ['mn'];
+  };
   const page = (k) => (c) => c.page === k;
   const manual = { t: 'Предупредите оператора и переведите контур в ручной режим.', u: 'Trex напомнит об этом сам, но в ручной режим контур переводит только оператор.' };
   // Правки параметров: карандаш, значение, OK, затем Send и список изменений
@@ -26,6 +35,17 @@ const Trex644Lessons = (() => {
   const amps = (c) => ru(c.loop.i);
   const lid = { t: 'Снимите крышку соединительной головки.', u: 'Во взрывоопасной зоне крышку под напряжением не снимают (РЭ, раздел «Предупреждения»).', path: ['rootmenu', 'disconnect', 'lid'], ok: (c) => c.s.lid };
   const fault = (k, on, t, u) => ({ t, u, path: ['rootmenu', 'faults', 'flt:' + k], ok: on });
+  const PT = ['mo:PT100_385'];
+  const fix = run('sensors', GUIDED, { t1: PT, w1: ['mo:3'], t2: PT, w2: ['mo:3'], un: ['mo:C'] }),
+    hot = run('hot', GUIDED, { on: ['mo:1'], pv: ['mo:FIRST'] }),
+    drift = (v) => run('drift', GUIDED, { on: ['mo:1'], lim: ['#mv=3', 'mn'], mode: ['mo:' + v] }),
+    levels = run('levels', [...CFG, 'tao', 'talm'], { set: ['mo:ROSEMOUNT'] }),
+    loop = (v) => run('loop', SIM, { set: ['mo:' + v], other: ['#mv=12', 'mn'] }),
+    sim = run('sim', SIM, { n: ['mo:1'], val: ['#mv=250', 'mn'] }),
+    cal = run('cal', CAL, { n: ['mo:1'], act: ['mo:0'], kind: ['mo:2'], lov: ['#mv=0', 'mn'], hi: (c) => (c.s.T === 100 ? ['mn'] : ['#slider=100']), hiv: ['#mv=100', 'mn'] }),
+    recall = run('recall', CAL, { n: ['mo:1'], yes: ['mo:1'] }),
+    meter = (c) => ['#mv=' + c.loop.i.toFixed(2), 'mn'],
+    ao = run('ao', AOC, { m4: meter, m20: meter, eq: ['mo:1'] });
   const LIST = [
     {
       id: 't-hook', t: 'Подключиться к таблетке', goal: 'Щупы на «+» и «−», поиск прибора',
@@ -103,14 +123,14 @@ const Trex644Lessons = (() => {
       init: (c) => fresh(c, null, { s1: { type: 'PT200_385', wires: 3 } }),
       steps: [
         { t: 'Датчик 1 показывает намного меньше датчика 2. В чём дело?', u: 'Service Tools → Variables: на входе 1 те же омы, что на входе 2.', path: ['rootservice', 'vars'], ok: page('vars') },
-        { t: 'Configure → Guided Setup → Configure Sensors.', u: 'Мастер сам проведёт по обоим датчикам.', path: ['rootconfig', 'guided', 'm:sensors'], ok: (c) => c.s.m?.k === 'sensors' },
-        { t: 'Прочитайте предупреждение и нажмите Next.', path: ['rootconfig', 'guided', 'm:sensors', 'mn'], ok: at('sensors', 't1') },
-        { t: 'Sensor 1 Type: на бирке Pt100 α=.00385.', path: ['rootconfig', 'guided', 'm:sensors', 'mn', 'mo:PT100_385'], ok: at('sensors', 'w1') },
-        { t: 'Sensor 1 Connection: 3-Wire.', path: ['rootconfig', 'guided', 'm:sensors', 'mn', 'mo:PT100_385', 'mo:3'], ok: at('sensors', 't2') },
-        { t: 'Sensor 2 Type: тоже Pt100.', path: ['mo:PT100_385'], ok: at('sensors', 'w2') },
-        { t: 'Sensor 2 Connection: 3-Wire.', path: ['mo:3'], ok: at('sensors', 'un') },
-        { t: 'Единицы: °C.', path: ['mo:C'], ok: (c) => at('sensors', 'ok')(c) || at('sensors', 'back')(c) },
-        { t: 'Датчики совпали. Завершите мастер: Next, Next.', path: ['mn'], ok: (c) => !c.s.m && c.s.s[0].type === 'PT100_385' },
+        { t: 'Configure → Guided Setup → Configure Sensors.', u: 'Мастер сам проведёт по обоим датчикам.', path: fix, ok: (c) => c.s.m?.k === 'sensors' },
+        { t: 'Прочитайте предупреждение и нажмите Next.', path: fix, ok: at('sensors', 't1') },
+        { t: 'Sensor 1 Type: на бирке Pt100 α=.00385.', path: fix, ok: at('sensors', 'w1') },
+        { t: 'Sensor 1 Connection: 3-Wire.', path: fix, ok: at('sensors', 't2') },
+        { t: 'Sensor 2 Type: тоже Pt100.', path: fix, ok: at('sensors', 'w2') },
+        { t: 'Sensor 2 Connection: 3-Wire.', path: fix, ok: at('sensors', 'un') },
+        { t: 'Единицы: °C.', path: fix, ok: (c) => at('sensors', 'ok')(c) || at('sensors', 'back')(c) },
+        { t: 'Датчики совпали. Завершите мастер: Next, Next.', path: fix, ok: (c) => !c.s.m && c.s.s[0].type === 'PT100_385' },
       ],
       end: 'Неверный тип даёт правдоподобное, но ложное показание. Прибор такую ошибку не заметит.',
     },
@@ -178,10 +198,10 @@ const Trex644Lessons = (() => {
       id: 't-hot', t: 'Hot Backup: резерв датчика', goal: 'Обрыв датчика 1 без скачка тока',
       init: (c) => fresh(c),
       steps: [
-        { t: 'Guided Setup → Config Hot Backup.', path: ['rootconfig', 'guided', 'm:hot'], ok: (c) => c.s.m?.k === 'hot' },
-        { t: 'Прочитайте предупреждение, затем Enable.', path: ['rootconfig', 'guided', 'm:hot', 'mn', 'mo:1'], ok: at('hot', 'pv') },
-        { t: 'PV: First Good Temperature.', path: ['rootconfig', 'guided', 'm:hot', 'mn', 'mo:1', 'mo:FIRST'], ok: (c) => c.s.backup },
-        { t: 'Завершите: Next, Next.', path: ['mn'], ok: (c) => !c.s.m },
+        { t: 'Guided Setup → Config Hot Backup.', path: hot, ok: (c) => c.s.m?.k === 'hot' },
+        { t: 'Прочитайте предупреждение, затем Enable.', path: hot, ok: at('hot', 'pv') },
+        { t: 'PV: First Good Temperature.', path: hot, ok: (c) => c.s.backup },
+        { t: 'Завершите: Next, Next.', path: hot, ok: (c) => !c.s.m },
         fault('s1open', (c) => c.s.s[0].fault === 'open' && c.s.hot, 'Проверьте резерв: внесите обрыв датчика 1.', 'На объекте для проверки отсоединяют провод датчика 1 при выведенном контуре.'),
         { t: (c) => 'Ток ' + amps(c) + ' мА. Откройте Active Alerts.', path: ['rootservice', 'alerts'], ok: page('alerts') },
         { t: 'Что произошло?', ask: { o: ['Выход идёт с датчика 2, авария не сработала', 'Ток ушёл на 21 мА', 'Прибор остановился'], a: 0, no: 'Hot Backup Active: ток держится, а сообщение о датчике 1 приходит по HART.' } },
@@ -194,16 +214,16 @@ const Trex644Lessons = (() => {
       id: 't-drift', t: 'Sensor Drift Alert', goal: 'Сообщение и авария, когда датчики расходятся',
       init: (c) => fresh(c),
       steps: [
-        { t: 'Guided Setup → Config Drift Alert.', path: ['rootconfig', 'guided', 'm:drift'], ok: (c) => c.s.m?.k === 'drift' },
-        { t: 'Next, затем Enable.', path: ['rootconfig', 'guided', 'm:drift', 'mn', 'mo:1'], ok: at('drift', 'lim') },
-        { t: 'Limit 3 °C, Enter.', u: 'Больше 1 °C: малый порог даст ложные сообщения.', path: ['#mv=3', 'mn'], ok: at('drift', 'mode') },
-        { t: 'Тип Warning: только сообщение.', path: ['mo:WARN'], ok: (c) => c.s.drift.on && c.s.drift.mode === 'WARN' },
-        { t: 'Завершите метод.', path: ['mn'], ok: (c) => !c.s.m },
+        { t: 'Guided Setup → Config Drift Alert.', path: drift('WARN'), ok: (c) => c.s.m?.k === 'drift' },
+        { t: 'Next, затем Enable.', path: drift('WARN'), ok: at('drift', 'lim') },
+        { t: 'Limit 3 °C, Enter.', u: 'Больше 1 °C: малый порог даст ложные сообщения.', path: drift('WARN'), ok: at('drift', 'mode') },
+        { t: 'Тип Warning: только сообщение.', path: drift('WARN'), ok: (c) => c.s.drift.on && c.s.drift.mode === 'WARN' },
+        { t: 'Завершите метод.', path: drift('WARN'), ok: (c) => !c.s.m },
         fault('s2drift', (c) => c.s.s[1].fault === 'drift', 'Датчик 2 стареет: внесите уход на 6 °C.'),
         { t: 'Подождите, пока разность превысит 3 °C, и откройте Active Alerts.', path: ['rootservice', 'alerts'], ok: (c) => c.page === 'alerts' && c.s.f.DIFF < -3 },
         { t: 'Ток изменился?', ask: { o: ['Нет, в режиме Warning ток следует за PV', 'Да, ушёл в аварию'], a: 0, no: 'Warning — только сообщение. В аварию ток уводит тип Alarm.' } },
-        { t: 'Переключите тип на Alarm и посмотрите на ток.', path: ['rootconfig', 'guided', 'm:drift', 'mn', 'mo:1', ...['#mv=3', 'mn', 'mo:ALARM']], ok: (c) => c.s.drift.mode === 'ALARM' && c.loop.i > 20.9 },
-        { t: 'Закончите метод.', path: ['mn'], ok: (c) => !c.s.m },
+        { t: 'Переключите тип на Alarm и посмотрите на ток.', path: drift('ALARM'), ok: (c) => c.s.drift.mode === 'ALARM' && c.loop.i > 20.9 },
+        { t: 'Закончите метод.', path: drift('ALARM'), ok: (c) => !c.s.m },
         fault('s2drift', (c) => !c.s.s[1].fault && c.loop.i < 20, 'Датчик 2 заменили: снимите неисправность. Ток вернулся.'),
       ],
       end: 'Alarm выбирают там, где неверное показание опаснее останова.',
@@ -213,9 +233,9 @@ const Trex644Lessons = (() => {
       init: (c) => fresh(c),
       steps: [
         manual,
-        { t: 'Analog Output → Alarm/Sat Levels → Config Alarm/Sat Levels.', u: 'Сейчас стоят уровни NAMUR: 3,6 и 21,0 мА.', path: [...CFG, 'tao', 'talm', 'm:levels'], ok: (c) => c.s.m?.k === 'levels' },
-        { t: 'Next, затем Rosemount Standard.', path: [...CFG, 'tao', 'talm', 'm:levels', 'mn', 'mo:ROSEMOUNT'], ok: (c) => c.s.levels.hiA === 21.75 },
-        { t: 'Завершите метод.', path: ['mn'], ok: (c) => !c.s.m },
+        { t: 'Analog Output → Alarm/Sat Levels → Config Alarm/Sat Levels.', u: 'Сейчас стоят уровни NAMUR: 3,6 и 21,0 мА.', path: levels, ok: (c) => c.s.m?.k === 'levels' },
+        { t: 'Next, затем Rosemount Standard.', path: levels, ok: (c) => c.s.levels.hiA === 21.75 },
+        { t: 'Завершите метод.', path: (c) => (c.s.m ? ['mn'] : []), ok: (c) => !c.s.m },
         { t: 'Направление аварии меняют на таблетке. Отключите питание 24 В.', u: 'Порядок из краткого руководства: контур в ручной, снять питание, переставить переключатель, подать питание.', path: ['rootmenu', 'app', 'lext'], ok: (c) => !c.p.ext },
         { t: 'Вернитесь и снимите крышку головки.', path: ['back', 'lid'], ok: (c) => c.s.lid },
         { t: 'Переставьте переключатель на L.', u: 'Он внизу слева, подписи L и H отлиты на корпусе.', path: ['back', 'dip'], ok: (c) => c.s.alarm === 'L' },
@@ -231,14 +251,14 @@ const Trex644Lessons = (() => {
       init: (c) => fresh(c),
       steps: [
         manual,
-        { t: 'Service Tools → Simulate → Perform Loop Test.', path: ['rootservice', 'sim', 'm:loop'], ok: (c) => c.s.m?.k === 'loop' },
-        { t: 'Trex напоминает вывести контур из автоматики. Next.', path: ['rootservice', 'sim', 'm:loop', 'mn'], ok: at('loop', 'set') },
-        { t: 'Выберите 4 mA.', path: ['rootservice', 'sim', 'm:loop', 'mn', 'mo:4'], ok: (c) => c.s.fix === 4 },
+        { t: 'Service Tools → Simulate → Perform Loop Test.', path: loop('4'), ok: (c) => c.s.m?.k === 'loop' },
+        { t: 'Trex напоминает вывести контур из автоматики. Next.', path: loop('4'), ok: at('loop', 'set') },
+        { t: 'Выберите 4 mA.', path: loop('4'), ok: (c) => c.s.fix === 4 },
         { t: (c) => 'В петле ' + amps(c) + ' мА. Что должна показать РСУ?', ask: { o: ['0 % шкалы', '100 % шкалы', 'Аварию'], a: 0, no: '4 мА — нижний предел диапазона.' } },
-        { t: 'Next, затем 20 mA.', path: ['rootservice', 'sim', 'm:loop', 'mn', 'mo:20'], ok: (c) => c.s.fix === 20 },
-        { t: 'Next → Other. Задайте 12 мА.', u: 'Средняя точка покажет нелинейность входа РСУ.', path: (c) => ['rootservice', 'sim', 'm:loop', 'mn', 'mo:x', ...(c.s.m?.at === 'other' ? ['#mv=12', 'mn'] : [])], ok: (c) => c.s.fix === 12 },
-        { t: 'Next → End. Выход снова следует за температурой.', path: ['mn', 'mo:end'], ok: (c) => c.s.fix === null },
-        { t: 'Контур можно вернуть в автоматику: Next.', path: ['mn'], ok: (c) => !c.s.m },
+        { t: 'Next, затем 20 mA.', path: loop('20'), ok: (c) => c.s.fix === 20 },
+        { t: 'Next → Other. Задайте 12 мА.', u: 'Средняя точка покажет нелинейность входа РСУ.', path: loop('x'), ok: (c) => c.s.fix === 12 },
+        { t: 'Next → End. Выход снова следует за температурой.', path: loop('end'), ok: (c) => c.s.fix === null && (!c.s.m || c.s.m.at === 'back') },
+        { t: 'Контур можно вернуть в автоматику: Next.', path: (c) => (c.s.m ? ['mn'] : []), ok: (c) => !c.s.m },
       ],
       end: 'Уровень аварии проверяют так же: Other, 21,0 или 3,6 мА.',
     },
@@ -247,11 +267,11 @@ const Trex644Lessons = (() => {
       init: (c) => fresh(c),
       steps: [
         manual,
-        { t: 'Service Tools → Simulate → Device Variables.', u: 'Есть только в HART 7. Меняется не ток, а показание датчика.', path: ['rootservice', 'sim', 'm:sim'], ok: (c) => c.s.m?.k === 'sim' },
-        { t: 'Next, затем Sensor 1.', path: ['rootservice', 'sim', 'm:sim', 'mn', 'mo:1'], ok: at('sim', 'val') },
-        { t: 'Введите 250 °C.', path: ['#mv=250', 'mn'], ok: (c) => c.s.sim[0] === 250 && near(c.s.f.PV, 250, 3) },
+        { t: 'Service Tools → Simulate → Device Variables.', u: 'Есть только в HART 7. Меняется не ток, а показание датчика.', path: sim, ok: (c) => c.s.m?.k === 'sim' },
+        { t: 'Next, затем Sensor 1.', path: sim, ok: at('sim', 'val') },
+        { t: 'Введите 250 °C.', path: sim, ok: (c) => c.s.sim[0] === 250 },
         { t: (c) => 'PV ' + ru(c.s.f.PV ?? 0, 0) + ' °C, ток ' + amps(c) + ' мА. Чем это отличается от Loop Test?', ask: { o: ['Проверяется и HART, и расчёт тока', 'Ничем', 'Датчик нагревается'], a: 0, no: 'Loop Test задаёт только ток. Имитация проходит через весь расчёт прибора.' } },
-        { t: 'Завершите имитацию: Next, Next.', path: ['mn'], ok: (c) => !c.s.m && c.s.sim[0] === null },
+        { t: 'Завершите имитацию: Next, Next.', path: (c) => (c.s.m ? ['mn'] : []), ok: (c) => !c.s.m && c.s.sim[0] === null },
       ],
       end: 'Пока имитация включена, прибор сообщает Simulation Active.',
     },
@@ -262,19 +282,18 @@ const Trex644Lessons = (() => {
         s.T = 0;
         s.s[0].body = s.s[1].body = 0;
         c.TempModel.settle(s);
-        c.sync();
       },
       steps: [
-        { t: (c) => 'Датчики в термостате. Эталон ' + ru(c.s.T, 1) + ' °C, датчик 1 показывает ' + ru(c.s.f.S1 ?? 0, 2) + '. Откройте Calibrate Sensors.', u: 'На термостате время нагрева сжато.', path: ['rootservice', 'maint', 'tcal', 'm:cal'], ok: (c) => c.s.m?.k === 'cal' },
-        { t: 'Next → Sensor 1.', path: ['rootservice', 'maint', 'tcal', 'm:cal', 'mn', 'mo:1'], ok: at('cal', 'act') },
-        { t: 'Активный калибратор? No: к клеммам подключён сам датчик.', path: ['mo:0'], ok: at('cal', 'kind') },
-        { t: 'Two-Point Trim.', u: 'Одна точка исправит только сдвиг.', path: ['mo:2'], ok: at('cal', 'lo') },
-        { t: 'Показание ровное. Next.', path: ['mn'], ok: at('cal', 'lov') },
-        { t: 'Введите температуру эталона: 0.', path: ['#mv=0', 'mn'], ok: at('cal', 'hi') },
-        { t: 'Нагрейте термостат до 100 °C и дождитесь ровного показания.', path: ['#slider=100'], ok: (c) => c.s.T === 100 && c.s.raw[0].v != null && near(c.s.f.S1, c.s.raw[0].v, 0.05) },
-        { t: 'Next.', path: ['mn'], ok: at('cal', 'hiv') },
-        { t: 'Введите 100.', path: ['#mv=100', 'mn'], ok: at('cal', 'ok') },
-        { t: (c) => 'Датчик 1 показывает ' + ru(c.s.f.S1 ?? 0, 2) + ' °C. Завершите метод.', path: ['mn'], ok: (c) => !c.s.m && near(c.s.f.S1, c.s.T, 0.15) },
+        { t: (c) => 'Датчики в термостате. Эталон ' + ru(c.s.T, 1) + ' °C, датчик 1 показывает ' + ru(c.s.f.S1 ?? 0, 2) + '. Откройте Calibrate Sensors.', u: 'На термостате время нагрева сжато.', path: cal, ok: (c) => c.s.m?.k === 'cal' },
+        { t: 'Next → Sensor 1.', path: cal, ok: at('cal', 'act') },
+        { t: 'Активный калибратор? No: к клеммам подключён сам датчик.', path: cal, ok: at('cal', 'kind') },
+        { t: 'Two-Point Trim.', u: 'Одна точка исправит только сдвиг.', path: cal, ok: at('cal', 'lo') },
+        { t: 'Показание ровное. Next.', path: cal, ok: at('cal', 'lov') },
+        { t: 'Введите температуру эталона: 0.', path: cal, ok: at('cal', 'hi') },
+        { t: 'Нагрейте термостат до 100 °C и дождитесь ровного показания.', path: ['#slider=100'], ok: (c) => c.s.T === 100 && c.s.raw[0].v > 95 && near(c.s.f.S1, c.s.raw[0].v, 0.05) },
+        { t: 'Next.', path: cal, ok: at('cal', 'hiv') },
+        { t: 'Введите 100.', path: cal, ok: at('cal', 'ok') },
+        { t: (c) => 'Датчик 1 показывает ' + ru(c.s.f.S1 ?? 0, 2) + ' °C. Завершите метод.', path: cal, ok: (c) => !c.s.m && near(c.s.f.S1, c.s.T, 0.15) },
       ],
       end: 'Точку далеко от показания прибор не примет и сообщит Calibration Error.',
     },
@@ -288,9 +307,9 @@ const Trex644Lessons = (() => {
       steps: [
         { t: (c) => 'Датчик 1 показывает ' + ru(c.s.f.S1, 1) + ' °C, датчик 2 — ' + ru(c.s.f.S2, 1) + '. Откройте Sensor Calibration.', path: ['rootservice', 'maint', 'tcal'], ok: page('tcal') },
         { t: 'Что не так?', ask: { o: ['Датчик 1 сдвинут подстройкой на +6 °C', 'Обрыв датчика 1', 'Неверный диапазон'], a: 0, no: 'Смотрите строку «Подстройка датчика 1».' } },
-        { t: 'Restore Factory Cal → Sensor 1.', path: ['rootservice', 'maint', 'tcal', 'm:recall', 'mo:1'], ok: at('recall', 'warn') },
-        { t: 'Next, затем Yes.', path: ['rootservice', 'maint', 'tcal', 'm:recall', 'mn', 'mo:1'], ok: (c) => near(c.s.s[0].trim.z, 0, 1e-6) },
-        { t: 'Показания сошлись. Завершите метод.', path: ['mn'], ok: (c) => !c.s.m },
+        { t: 'Restore Factory Cal → Sensor 1.', path: recall, ok: at('recall', 'warn') },
+        { t: 'Next, затем Yes.', path: recall, ok: (c) => near(c.s.s[0].trim.z, 0, 1e-6) },
+        { t: 'Показания сошлись. Завершите метод.', path: (c) => (c.s.m ? ['mn'] : []), ok: (c) => !c.s.m },
       ],
       end: 'После возврата проверьте датчик по эталону: своя погрешность у него осталась.',
     },
@@ -299,13 +318,13 @@ const Trex644Lessons = (() => {
       init: (c) => fresh(c, 'dac'),
       steps: [
         manual,
-        { t: 'Прибор считает 10,40 мА, а в петле другое число. Maintenance → Analog Calibration → Analog Trim.', path: ['rootservice', 'maint', 'taoc', 'm:ao'], ok: (c) => c.s.m?.k === 'ao' },
-        { t: 'Next. Включите эталонный миллиамперметр в петлю и снова Next.', path: ['rootservice', 'maint', 'taoc', 'm:ao', 'mn'], ok: at('ao', 'm4') },
-        { t: (c) => 'Эталон показывает ' + amps(c) + ' мА. Впишите это число.', u: 'Вводят показание эталона, а не 4,00.', path: (c) => ['#mv=' + c.loop.i.toFixed(2), 'mn'], ok: at('ao', 'm20') },
-        { t: (c) => 'Теперь 20 мА, эталон ' + amps(c) + '. Впишите.', path: (c) => ['#mv=' + c.loop.i.toFixed(2), 'mn'], ok: at('ao', 'eq') },
-        { t: (c) => 'Эталон: ' + amps(c) + ' мА. Совпало? Yes.', path: ['mo:1'], ok: (c) => c.s.m?.d.eq === 1 },
-        { t: (c) => 'Вторая точка: ' + amps(c) + ' мА. Yes.', path: ['mo:1'], ok: at('ao', 'ok') },
-        { t: 'Завершите метод и сообщите оператору.', path: ['mn'], ok: (c) => !c.s.m && c.s.fix === null && near(c.loop.i, 10.4) },
+        { t: 'Прибор считает 10,40 мА, а в петле другое число. Maintenance → Analog Calibration → Analog Trim.', path: ao, ok: (c) => c.s.m?.k === 'ao' },
+        { t: 'Next. Включите эталонный миллиамперметр в петлю и снова Next.', path: ao, ok: at('ao', 'm4') },
+        { t: (c) => 'Эталон показывает ' + amps(c) + ' мА. Впишите это число.', u: 'Вводят показание эталона, а не 4,00.', path: ao, ok: at('ao', 'm20') },
+        { t: (c) => 'Теперь 20 мА, эталон ' + amps(c) + '. Впишите.', path: ao, ok: at('ao', 'eq') },
+        { t: (c) => 'Эталон: ' + amps(c) + ' мА. Совпало? Yes.', path: ao, ok: (c) => c.s.m?.d.eq === 1 },
+        { t: (c) => 'Вторая точка: ' + amps(c) + ' мА. Yes.', path: ao, ok: at('ao', 'ok') },
+        { t: 'Завершите метод и сообщите оператору.', path: ao, ok: (c) => !c.s.m && c.s.fix === null && near(c.loop.i, 10.4) },
       ],
       end: 'Если эталон вольтметр на резисторе, берут Scaled Trim и вводят вольты.',
     },
@@ -350,8 +369,8 @@ const Trex644Lessons = (() => {
         { t: 'Выключите Burst.', path: edits([[[...CFG, 'thart', 'tburst'], 'burst', 'false']]), ok: (c) => !c.s.ex.burst },
         { t: 'Service Tools → Maintenance → Min/Max Tracking.', path: ['rootservice', 'maint', 'tmm'], ok: page('tmm') },
         { t: 'Сбросьте минимумы и максимумы.', path: ['rootservice', 'maint', 'tmm', 'mmreset'], ok: (c) => near(c.s.track.max.S1 ?? 0, c.s.f.S1 ?? 1, 0.5) && c.page === 'tmm' && !c.s.lowMark },
-        { t: 'Перезапустите процессор: Maintenance → Reset/Restore → Processor Reset.', u: 'На время запуска ток уходит вниз, поэтому контур заранее в ручном режиме.', path: ['rootservice', 'maint', 'treset', 'm:reset', 'mn', 'mo:1'], ok: at('reset', 'run') },
-        { t: 'Дождитесь запуска и завершите метод.', path: (c) => (c.s.boot > 0 ? [] : ['mn']), ok: (c) => !c.s.m && !c.s.boot },
+        { t: 'Перезапустите процессор: Maintenance → Reset/Restore → Processor Reset.', u: 'На время запуска ток уходит вниз, поэтому контур заранее в ручном режиме.', path: run('reset', [...MAINT, 'treset'], { yes: ['mo:1'] }), ok: at('reset', 'run') },
+        { t: 'Дождитесь запуска и завершите метод.', path: (c) => (c.s.boot > 0 || !c.s.m ? [] : ['mn']), ok: (c) => !c.s.m && !c.s.boot },
       ],
       end: 'Настройка после перезапуска сохраняется, а фиксация тока, имитация и Hot Backup снимаются.',
     },
