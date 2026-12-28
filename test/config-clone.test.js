@@ -169,3 +169,11 @@ test('644 · файл проходит через проверки прибор�
   assert.deepEqual([b.lrv, b.urv, b.damp, b.tag], [0, 150, 3, 'NEW-TT']);
   assert.ok(C.diff(f, b).every((x) => x.same || x.p.k === 'tag'));
 });
+
+test('ТЭКФЛЕКС · файла нет, лист повторяют вручную, базовое смещение своё', () => {
+  const M = require('../core/level/model.js');
+  const a = M.init('tekflex');
+  assert.equal(C.kindOf(a), null);
+  const b = Object.assign(M.init('tekflex'), { tank: { H: 2.8, L: 2.7 } });
+  assert.ok(Math.abs(M.rod(b) - M.depth(b) + 0.1) < 1e-9);
+});
