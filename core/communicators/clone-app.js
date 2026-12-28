@@ -221,7 +221,8 @@ function TrexClone(h) {
   // true — действие своё
   function action(a, { number, fail }) {
     const s = h.s();
-    if (st.job && !['help', 'close', 'lessons', 'pause', 'speed', 'doreset'].includes(a)) return (h.toast('Дождитесь конца передачи'), true);
+    // Обрыв кабеля во время передачи задают кнопкой «Отказы» на стенде
+    if (st.job && !/^(help|close|lessons|pause|speed|doreset|faults|flt:.*)$/.test(a)) return (h.toast('Дождитесь конца передачи'), true);
     if (a === 'offline') return (go('hoff'), true);
     if (a === 'cfconnect') return ((s.stack = ['connect']), h.render(), true);
     if (a === 'cfpair') return (pair(), h.toast('Рядом новый прибор с заводскими настройками'), h.render(true), true);
