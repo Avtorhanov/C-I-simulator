@@ -154,3 +154,18 @@ test('3051 · корень с отсечкой малого расхода, св
   assert.match(H.levelsBad({ la: 3.75, ls: 3.8, hs: 20.8, ha: 21.75 }), /0,1/);
   assert.match(H.levelsBad({ la: 3.5, ls: 3.8, hs: 20.8, ha: 21.75 }), /Low/);
 });
+
+test('644 · файл проходит через проверки прибора, блокировка его не пускает', () => {
+  const T = require('../core/temp/model.js');
+  const a = T.init({ tag: '10TT105' }),
+    b = T.init({ tag: 'NEW-TT' });
+  assert.ok(T.write(a, { lrv: 0, urv: 150, unit: 'C', damp: 3 }).ok);
+  const f = C.capture(a, 'TT');
+  f.m.tag = false;
+  b.lock = true;
+  assert.match(C.send(f, b).err, /Write Protected/);
+  b.lock = false;
+  assert.equal(C.send(f, b).err, '');
+  assert.deepEqual([b.lrv, b.urv, b.damp, b.tag], [0, 150, 3, 'NEW-TT']);
+  assert.ok(C.diff(f, b).every((x) => x.same || x.p.k === 'tag'));
+});

@@ -12,7 +12,8 @@
 const ConfigClone = (() => {
   const node = typeof module !== 'undefined',
     Level = node ? require('../level/model.js') : LevelModel,
-    Hart = node ? require('./model.js') : HartModel;
+    Hart = node ? require('./model.js') : HartModel,
+    Temp = node ? require('../temp/model.js') : typeof TempModel === 'undefined' ? null : TempModel;
   const U = { bar: 1e5, kPa: 1000, MPa: 1e6 };
   const c = (x, n = 2) => String(+Number(x).toFixed(n)).replace('.', ',').replace('-', '−');
   const copy = (v) => (v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v);
@@ -105,6 +106,31 @@ const ConfigClone = (() => {
       why: 'Автокалибровка хода остаётся своей у каждого клапана.',
     },
   };
+  // 644: запись идёт через проверки модели. Датчики и PV связаны, поэтому уходят одним набором
+  if (Temp) {
+    const own = (q) => Object.fromEntries(['on', 'type', 'wires', 'offset', 'damp', 'cvd'].filter((k) => k in q).map((k) => [k, copy(q[k])])),
+      put = (f) => (a, v) => Temp.write(a, f(copy(v))),
+      deg = (v, all) => c(Temp.toUnit(v, all.unit), 1) + ' ' + Temp.UNITS[all.unit];
+    kinds['644'] = {
+      name: 'Rosemount 644', maker: 'Rosemount', revs: [7], now: 7,
+      list: [
+        { ...tag, set: put((v) => ({ tag: v })) },
+        { k: 'longTag', t: 'Long Tag', ru: 'Длинный тег', kind: 'set', own: 'у каждого прибора свой', get: (a) => a.longTag, set: put((v) => ({ longTag: v })), show: (v) => v || '—' },
+        {
+          k: 'sens', t: 'Sensors, Primary Variable', ru: 'Датчики, главная переменная, резервирование и контроль дрейфа', kind: 'set', own: 'по подключённому датчику',
+          get: (a) => ({ s1: own(a.s[0]), s2: own(a.s[1]), pv: a.pv, backup: a.backup, drift: { ...a.drift } }), set: put((v) => v),
+          show: (v) => [v.s1, v.s2].map((q, j) => j + 1 + ': ' + (q.on === false ? 'Not Used' : Temp.TYPES[q.type].name + ', ' + q.wires + ' W')).join('; ') + '; PV ' + v.pv,
+        },
+        { k: 'unit', t: 'Engineering Units', ru: 'Единицы температуры', kind: 'list', opts: Object.entries(Temp.UNITS), get: (a) => a.unit, set: put((v) => ({ unit: v })), show: (v) => Temp.UNITS[v] },
+        { k: 'range', t: 'Range Values', ru: 'Температура для 4 и 20 мА', kind: 'set', get: (a) => ({ lrv: a.lrv, urv: a.urv }), set: put((v) => v), show: (v, all) => deg(v.lrv, all) + ' … ' + deg(v.urv, all) },
+        { ...num('PV Damping', 'damp', 's', 0, 32, { ru: 'Демпфирование' }), set: put((v) => ({ damp: v })) },
+        { k: 'levels', t: 'Alarm/Saturation Levels', ru: 'Уровни насыщения и аварии, мА', kind: 'set', get: (a) => ({ ...a.levels }), set: put((v) => ({ levels: v })), show: (v) => c(v.loS) + '/' + c(v.hiS) + ' · ' + c(v.loA) + '/' + c(v.hiA) },
+        { k: 'hz', t: 'AC Power Filter', ru: 'Частота сети', kind: 'list', opts: [[50, '50 Hz'], [60, '60 Hz']], get: (a) => a.hz, set: put((v) => ({ hz: v })), show: (v) => v + ' Hz' },
+      ],
+      init: () => Temp.init(),
+      why: 'Подстройка датчика и сторона аварии (переключатель на приборе) в файл не входят.',
+    };
+  }
   // Уровнемер с настройками, но с прежним показанием: сразу поставить установившееся
   function settle(a) {
     a.r = Level.analyse(a);
@@ -120,7 +146,7 @@ const ConfigClone = (() => {
     return settle(a);
   }
   const register = (kind, spec) => (kinds[kind] = spec);
-  const kindOf = (a) => (a.kind === '5300' ? '5300' : a.kind && kinds[a.kind] ? a.kind : a.i === 0 ? '3051' : a.i === 1 ? 'dvc' : null);
+  const kindOf = (a) => (a.kind === '5300' ? '5300' : a.model === '644' && kinds['644'] ? '644' : a.kind && kinds[a.kind] ? a.kind : a.i === 0 ? '3051' : a.i === 1 ? 'dvc' : null);
   const revOf = (a) => a.rev || kinds[kindOf(a)]?.now;
   const params = (cfg) => kinds[cfg.kind].list.filter((p) => !p.since || cfg.rev >= p.since);
   function capture(a, name) {
@@ -150,7 +176,7 @@ const ConfigClone = (() => {
     return '';
   }
   function busy(a) {
-    if (a.protected) return 'Write Protected. Снимите защиту от записи и повторите.';
+    if (a.protected || a.lock || a.ex?.wp) return 'Write Protected. Снимите защиту от записи и повторите.';
     if (a.fix != null || a.dt) return 'Выход зафиксирован. Завершите Loop Test и повторите.';
     if (a.cal) return 'Идёт калибровка.';
     return '';

@@ -18,7 +18,7 @@ Rosemount 644, РЭ 00809-0200-4728 SF: рис. 2-1, с. 14–15, 74–77.
 
 Модель:   check(spec, leads, {wires, on}) → {ok, reversed, probes, why}
 Урок:     off(s) — щупы сняты, экран Connect - Select; steps(n) — готовые шаги «красный, чёрный, HART»
-Экран:    view({host, get, move, jack}) → {update()}; кнопки data-a: 'lead:red', 'lead:black', 'pin:<id>', 'jack:hart', 'jack:pwr'
+Экран:    view({host, get, move, jack}) → {update()}; кнопки data-a: 'lead:red', 'lead:black', 'pin:<id>', 'jack:hart', 'jack:pwr', 'dip'
 */
 const TrexHookup = (() => {
   const loop = (p) => p?.kind === 'plus' || p?.kind === 'minus';
@@ -93,6 +93,7 @@ const TrexHookup = (() => {
         head.map((p) => screw(p.x, p.y, 9, p.a)).join('') +
         head.slice(0, 6).map((p) => word(180 + (p.x - 180) * 0.68, 128 + (p.y - 128) * 0.66 + 5, p.label, 11, '#22292d')).join(''),
       pins: head,
+      dip: { x: 140, y: 202, at: [-12, -18.5, 31] }, // переключатель аварии H / L
     },
   };
   specs.tekflex = { ...specs[5300], name: 'Клеммы индикатора' };
@@ -111,6 +112,7 @@ const TrexHookup = (() => {
         (st.flat ? `<svg class="hkFace" viewBox="0 0 360 240" aria-hidden="true">${st.spec.svg}</svg>` : '') +
         '<svg class="hkWires" aria-hidden="true"></svg>' +
         st.spec.pins.map((p) => btn('pin:' + p.id, 'hkPin ' + p.kind, `<b>${p.label}</b>`, p.name)).join('') +
+        (st.spec.dip ? btn('dip', 'hkDip', '<b></b>', 'Переключатель аварии') : '') +
         btn('lead:red', 'hkLead red', '', 'Красный щуп') + btn('lead:black', 'hkLead black', '', 'Чёрный щуп') +
         '<div class="hkJack"><span>Гнёзда Trex</span>' + btn('jack:hart', '', 'HART', 'Гнёзда HART') + btn('jack:pwr', '', 'HART + pwr', 'Гнёзда HART + pwr') + '</div>';
     }
@@ -119,11 +121,14 @@ const TrexHookup = (() => {
       const W = box.clientWidth, H = box.clientHeight - 38, k = Math.min(W / 360, H / 240);
       spots = {};
       for (const p of st.spec.pins) spots[p.id] = st.at?.(p) || [W / 2 + (p.x - 180) * k, H / 2 + (p.y - 120) * k];
+      const d = st.spec.dip;
+      if (d) spots.dip = st.at?.(d) || [W / 2 + (d.x - 180) * k, H / 2 + (d.y - 120) * k];
       return [W, H + 38];
     }
     const nearest = (x, y, far = 34) => {
       let best = null, d = far;
       for (const id in spots) {
+        if (id === 'dip') continue;
         const q = Math.hypot(spots[id][0] - x, spots[id][1] - y);
         if (q < d) ((d = q), (best = id));
       }
@@ -161,6 +166,12 @@ const TrexHookup = (() => {
         b.style.transform = `translate(${(x - 20).toFixed(1)}px,${(y - 20).toFixed(1)}px)`;
         b.classList.toggle('used', st.leads.red === p.id || st.leads.black === p.id);
       }
+      if (spots.dip) {
+        const b = box.querySelector('.hkDip');
+        b.style.transform = `translate(${(spots.dip[0] - 22).toFixed(1)}px,${(spots.dip[1] - 20).toFixed(1)}px)`;
+        b.firstChild.textContent = st.dip;
+        b.classList.toggle('low', st.dip === 'L');
+      }
       box.classList.toggle('taking', !!taken || !!drag?.moved);
       // Клемма ждёт щуп, пока он не взят, подсказка урока ведёт к щупу
       for (const b of box.querySelectorAll('.hkPin')) b.setAttribute('aria-disabled', !taken);
@@ -182,7 +193,7 @@ const TrexHookup = (() => {
         seen = '';
       }
       const shot = st.at ? st.spec.pins.slice(-2).map((p) => st.at(p).map(Math.round)).join() : '',
-        now = [box.clientWidth, box.clientHeight, st.leads.red, st.leads.black, st.wires, st.on, st.ext, taken, shot].join();
+        now = [box.clientWidth, box.clientHeight, st.leads.red, st.leads.black, st.wires, st.on, st.ext, st.dip, taken, shot].join();
       if (now === seen && !force && !drag?.moved) return;
       seen = now;
       draw(st);
@@ -238,7 +249,7 @@ const TrexHookup = (() => {
     for (const n of ['pointerup', 'pointercancel']) box.addEventListener(n, drop);
     box.addEventListener('click', (e) => {
       const b = e.target.closest('button');
-      if (!b) return;
+      if (!b || b.dataset.a === 'dip') return;
       e.stopPropagation();
       if (!skip) press(b.dataset.a, ...(e.detail ? spot(e) : []));
     });

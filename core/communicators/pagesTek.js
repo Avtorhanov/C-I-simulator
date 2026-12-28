@@ -37,7 +37,7 @@ function TrexTek(h) {
       Object.assign(a, { L: 2.7, base: 0, hold: 0, thr: 700, l: 0, h: 2.7, d: 1, alarm: 'hi', eps: 80 });
       return settle(a);
     },
-    source: () => TekMenu.prepare(settle(Object.assign(M.init('tekflex'), { tag: 'LT-302', eps: 80, l: 0.3, h: 2.5, d: 5, alarm: 'lo', thr: 1500, hold: 0.2 }))),
+    source: () => TekMenu.prepare(settle(Object.assign(M.init('tekflex'), { tag: 'LT-302', eps: 80, l: 0.3, h: 2.5, d: 2, alarm: 'lo', thr: 1500, hold: 0.2 }))),
   };
   // Выписанное держим у стенда: между приборами переходят с листом в руках
   const note1 = { rows: null };
