@@ -22,7 +22,7 @@ TASK=os.getenv('E2E_TASK')
 TODO=[x for x in ITEMS if x['id']==(TASK or '').split(':')[0]]
 CHECKS=[COMMON]+[k for x in ITEMS for k in (['naryad:coil','naryad:quiet','naryad:travel'] if x['id']=='naryad' else [x['id']])]
 # Примерная длительность в секундах: нужна только для порядка запуска.
-SECONDS={'naryad:coil':340,'naryad:quiet':160,'naryad:travel':300,'3051CD':121,'trex':120,'5300':112,'esd-ball-rp':110,'globe-manual':90,'tekflex':86,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'3051CFA':64,'advant':63}
+SECONDS={'naryad:coil':340,'naryad:quiet':160,'naryad:travel':300,'3051CD':121,'trex':120,'5300':112,'esd-ball-rp':110,'globe-manual':90,'tekflex':86,'tt644':120,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'3051CFA':64,'advant':63}
 UNITS = ['komoto-lv','komoto-xzv','esd-ball-rp']
 
 # Видеокарты в тестовом браузере нет: кадр 3D рисует процессор, 50–150 мс, и всё остальное ждёт его.
@@ -1175,7 +1175,7 @@ def gas_ops(page,item):
     page.click('.courseList[open] [aria-label="Закрыть"]')
 
 def folder(item):
-    return '[data-dir="'+{'Наряды':'naryad','Позиционеры':'positioners','Клапаны':'valves','Приводы':'drives','Приборы':'instruments','Уровнемеры':'level','Газоанализаторы':'gas','Коммуникаторы':'communicators'}[item['category']]+'"]'
+    return '[data-dir="'+{'Наряды':'naryad','Позиционеры':'positioners','Клапаны':'valves','Приводы':'drives','Приборы':'instruments','Уровнемеры':'level','Температура':'temperature','Газоанализаторы':'gas','Коммуникаторы':'communicators'}[item['category']]+'"]'
 
 def sov_parts(page):
     """Соленоид по узлам: кнопки ведут ту же разборку, штекер рвёт цепь катушки, снятая катушка — уже разобранный клапан."""
@@ -1549,6 +1549,57 @@ def level(lab,item):
     openin(lab,'#reset').click()
     lab.locator('#vLevel',has_text='1,400').wait_for(state='attached')
 
+def temperature(lab,item):
+    """Температура: модель следует за процессом, крышка, переключатель аварии, омметр, отказ с откатом."""
+    pressed=lambda key,on='true':lab.locator(f'#{key}[aria-pressed="{on}"]').wait_for(state='attached')
+    lab.locator('#vAmp',has_text='12,00').wait_for(state='attached')
+    assert lab.locator('#title').inner_text()==item['title']
+    assert lab.locator('#view canvas').count()==int(not FALLBACK) and lab.locator('#view .tScheme').count()==int(FALLBACK)
+    # По умолчанию прибор закрыт крышкой: омметр и переключатель недоступны.
+    pressed('lid2','false')
+    openin(lab,'#dip').click()
+    lab.locator('#toast',has_text='крышкой').wait_for()
+    pressed('dip')
+    lab.locator('#ohm',has_text='Снимите крышку').wait_for()
+    lab.locator('#lid2').click()
+    pressed('lid2')
+    lab.locator('#dip').click()
+    lab.locator('#toast',has_text='Снимите питание').wait_for()
+    lab.locator('#power').click()
+    lab.locator('#vAmp',has_text='0,00').wait_for(state='attached')
+    lab.locator('#dip').click()
+    pressed('dip','false')
+    lab.locator('[data-a="ohm:2-3"]').click()
+    lab.locator('#ohm',has_text='157,').wait_for()
+    # Отказ открывает нужное место и возвращается целиком.
+    openin(lab,'#failure').select_option('open1')
+    openin(lab,'#ohm')
+    lab.locator('#ohm',has_text='обрыв').wait_for()
+    lab.locator('#power').click()
+    lab.locator('#state',has_text='Авария').wait_for(state='attached')
+    lab.locator('#vAmp',has_text='3,60').wait_for(state='attached')
+    openin(lab,'#failure').select_option('ok')
+    # Шкала пишется в прибор, неверная — нет.
+    openin(lab,'#sUrv').fill('200')
+    lab.locator('#sUrv').blur()
+    lab.locator('#vAmp',has_text='16,00').wait_for(state='attached')
+    lab.locator('#sUrv').fill('0')
+    lab.locator('#sUrv').blur()
+    lab.locator('#err').filter(has_text=re.compile('.')).wait_for()
+    # Схема с живыми числами и режимы 3D.
+    if not FALLBACK:
+        openin(lab,'#two').click()
+        lab.locator('#scheme .tScheme').wait_for()
+        for key in ('cut','xray','explode','solid'):
+            openin(lab,'#tools #'+key).click()
+            assert not lab.locator('#scheme').is_visible()
+            assert lab.locator('#tools [aria-pressed="true"]').evaluate_all('x=>x.map(b=>b.id).filter(x=>x!=="lid")')==[key]
+        lab.locator('.viewBar [data-view="back"]').first.evaluate('b=>b.click()')
+        pressed('lid2','false')
+    openin(lab,'#reset').click()
+    lab.locator('#vAmp',has_text='12,00').wait_for(state='attached')
+    pressed('lid2','false')
+
 def loop_app(page):
     """Приложение петли: ток на клеммах мА и отказ подать питание в запитанную петлю."""
     def tap(key):
@@ -1571,7 +1622,8 @@ def steps(page,unit):
         page.wait_for_timeout(200)
         hint=page.evaluate("(e=>e?e.dataset.a||e.id:'')(document.querySelector('.courseHint'))")
         # Шаг с ползунком или списком отказа делают на стенде, а не клавишами прибора. Эхограмма и «Показания» сами показывают нужное, угол сцены там не проверяем.
-        beside(page,*(lcd if unit=='tekflex' and (not hint or hint.startswith('key')) else [] if unit=='tekflex' or hint in ('echo','state') else ['.fRead b']))
+        # Без WebGL показания температурника стоят на схеме.
+        beside(page,*(['#view .tScheme'] if unit=='tt644' and FALLBACK else lcd if unit=='tekflex' and (not hint or hint.startswith('key')) else [] if unit=='tekflex' or hint in ('echo','state') else ['.fRead b']))
         page.evaluate("""async name=>{
           for(const end=performance.now()+60000;performance.now()<end;await new Promise(r=>setTimeout(r,60))){
             const c=document.querySelector('.coach');
@@ -1586,7 +1638,7 @@ def course(page,unit=None):
     ids=page.locator('[data-lesson]').evaluate_all('x=>x.map(b=>b.dataset.lesson)')
     page.locator('.courseList [aria-label="Закрыть"]').click()
     if unit:
-        ids=[x for x in ids if x[0]==('t' if unit=='tekflex' else 'r')]
+        ids=[x for x in ids if unit=='tt644' or x[0]==('t' if unit=='tekflex' else 'r')]
     assert len(ids)>=(4 if unit else 28)
     for n,key in enumerate(ids):
         if not unit:
@@ -2066,7 +2118,7 @@ def catalog(page,url):
     page.fill('#f_name','Установка 4150')
     page.click('#catOk')
     new=page.evaluate("Cat.state().dirs[0].id")
-    assert page.locator('#folders [data-dir]').count()==10 and page.is_visible(f'#{new} .empty')
+    assert page.locator('#folders [data-dir]').count()==11 and page.is_visible(f'#{new} .empty')
     assert page.evaluate("document.getElementById('folders').scrollWidth > document.getElementById('folders').clientWidth")
     page.click('[data-dir="positioners"]')
     page.click('a[data-id="ts800"]')
@@ -2423,9 +2475,20 @@ def run(browser, url):
             page.wait_for_url(url+'index.html')
             assert page.get_attribute(folder(item),'aria-pressed')=='true'
             continue
-        if item['kind']=='level':
+        if item['kind'] in ('level','temperature'):
             screen(page)
-            level(page,item)
+            (level if item['kind']=='level' else temperature)(page,item)
+            if unit=='tt644' and not FALLBACK:
+                # Крышка отворачивается и заворачивается двойным касанием по ней.
+                page.evaluate("CIFrame.open('view')")
+                page.wait_for_timeout(1200)
+                r=page.locator('#view canvas').bounding_box()
+                double(page,r['x']+r['width']*.66,r['y']+r['height']*.28)
+                page.wait_for_selector('#lid[aria-pressed="true"]')
+                assert page.evaluate('TempStand.state.lid')
+                page.click('#lid')
+                page.wait_for_selector('#lid[aria-pressed="false"]')
+                page.wait_for_timeout(1500)
             faults(page)
             details(page)
             dismantle(page)
@@ -2489,9 +2552,9 @@ def run(browser, url):
         banner(page,url)
         catalog(page,url)
         names(page,url)
-        for unit in UNITS+['drives/globe-manual','instruments','gas','communicators','level','switchbox','naryad']:
+        for unit in UNITS+['drives/globe-manual','instruments','gas','communicators','level','temperature','switchbox','naryad']:
             page.goto(url+'units/'+unit+'/?offline')
-            target='#view' if unit in ('communicators','level') else '#n-list' if unit=='naryad' else '#stage'
+            target='#view' if unit in ('communicators','level','temperature') else '#n-list' if unit=='naryad' else '#stage'
             page.wait_for_selector(target)
             page.goto((ROOT/'dist'/(unit.split('/')[-1]+'.html')).as_uri())
             page.wait_for_selector(target)
@@ -2506,6 +2569,8 @@ def run(browser, url):
             hart_or_loop(lab,item['id'])
         elif item['kind']=='level':
             level(lab,item)
+        elif item['kind']=='temperature':
+            temperature(lab,item)
         elif item['kind']=='job':
             lab.locator('[data-job="coil"]').click()
             lab.locator('#n-go').click()

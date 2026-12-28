@@ -220,6 +220,16 @@
     "status": "beta"
   },
   {
+    "id": "tt644",
+    "title": "Rosemount 644",
+    "subtitle": "12 уроков · датчик 0065 с двумя Pt100, Hot Backup, 4–20 мА",
+    "kind": "temperature",
+    "category": "Температура",
+    "path": "units/temperature/index.html",
+    "status": "beta",
+    "version": "0.44.0"
+  },
+  {
     "id": "atom",
     "title": "АТОМ",
     "subtitle": "Меню магнитным ключом, калибровка, пороги и 14 уроков",
