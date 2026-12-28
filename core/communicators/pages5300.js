@@ -6,11 +6,12 @@ function TrexLevel(h) {
     ok: ['No active alerts', '', 'success'],
     lost: ['No surface echo found', 'Прибор не нашёл отражение от поверхности. Откройте Echo Curve и сравните пик с порогом. По РЭ порог ставят примерно на 1/3 самого слабого эхосигнала.', 'warn'],
     probe: ['Probe missing', 'Зонд не обнаружен. Проверьте, правильно ли закреплён и подключён зонд.', 'warn'],
+    boot: ['Device is starting', 'Прибор перезапускается и ищет поверхность. Выход стоит на токе аварии.', 'warn'],
     empty: ['Empty tank', 'Поверхность ниже конца зонда. Прибор показывает уровень по длине зонда.', ''],
     full: ['Full tank', 'Поверхность ближе расстояния Hold Off / UNZ.', ''],
   };
   const st = () => s().r?.status || 'ok';
-  const bad = () => ['lost', 'probe'].includes(st());
+  const bad = () => ['lost', 'probe', 'boot'].includes(st());
   function vals() {
     const a = s(),
       hit = a.r?.hit;
@@ -21,13 +22,14 @@ function TrexLevel(h) {
       out: F(M.output(a)) + ' mA',
       percent: F(100 * M.pct(a), 1) + ' %',
       real: F(a.level, 3).replace('.', ',') + ' м',
-      reald: F(M.H - a.level, 3).replace('.', ',') + ' м',
+      reald: F(M.depth(a) - a.level, 3).replace('.', ',') + ' м',
       status: h.status(),
       l: F(a.l, 2) + ' m',
       h: F(a.h, 2) + ' m',
     };
   }
   const span = () => F(s().l, 2) + ' … ' + F(s().h, 2) + ' m';
+  const probe = (a) => ConfigClone.probes.find((x) => x[0] === a.ptype)[1];
   const thrText = () => (s().auto ? 'Auto · ' : 'User · ') + s().thr + ' mV';
   function body(k) {
     const a = s();
@@ -39,7 +41,7 @@ function TrexLevel(h) {
         return put('Level', 'level') + put('Distance', 'dist') + put('Signal Strength', 'sig') + put('Analog Output', 'out') + put('Percent of Range', 'percent') + item('Device Information', 'id');
       case 'id':
         return (
-          info('Manufacturer', 'Rosemount') + info('Model', '5300 · волноводный') + info('HART Tag', a.tag) + info('Probe Type', 'Single rigid lead') + info('Probe Length', F(a.L, 2) + ' m') +
+          info('Manufacturer', 'Rosemount') + info('Model', '5300 · волноводный') + info('HART Tag', a.tag) + info('Probe Type', probe(a)) + info('Probe Length', F(a.L, 2) + ' m') +
           note('Учебный профиль. Меню воспроизведено по РЭ, оригинальный DD не загружен.') + item('Документация', 'help')
         );
       case 'config':
@@ -50,7 +52,7 @@ function TrexLevel(h) {
         return item('HART Tag', 'tag', a.tag) + info('Length Unit', 'm') + item('Write Protection', 'protect', a.protected ? 'Protected' : 'Not Protected');
       case 'rprobe':
         return (
-          info('Probe Type', 'Single rigid lead') +
+          item('Probe Type', 'rptype', probe(a)) +
           form(inpt('Probe Length', 'rL', F(a.L, 2), 'm') + inpt('Hold Off Distance / UNZ', 'rhold', F(a.hold, 2), 'm') + act('Send', 'rsaveProbe')) +
           note('Hold Off / UNZ отсекает помехи у верха резервуара. Прибор не ищет поверхность ближе этого расстояния, поэтому точка 20 мА должна лежать ниже.')
         );
@@ -116,7 +118,7 @@ function TrexLevel(h) {
       ok = (v, lo, hi) => v >= lo && v <= hi;
     if (a === 'rsaveProbe') {
       const L = number('rL'), u = number('rhold');
-      if (!ok(L, 0.4, 3)) return { err: 'Длина зонда 0,4–3 м' };
+      if (!ok(L, 0.4, 5)) return { err: 'Длина зонда 0,4–5 м' };
       if (!ok(u, 0, 2)) return { err: 'UNZ 0–2 м' };
       x.L = L;
       x.hold = u;
@@ -148,7 +150,7 @@ function TrexLevel(h) {
       return 'Calibration Distance · ' + F(v * 1000, 0) + ' mm';
     }
     if (a === 'rlearn') {
-      if (M.H - x.level < 0.5) return { err: 'Опустите уровень: до продукта нужно не менее 0,5 м' };
+      if (M.depth(x) - x.level < 0.5) return { err: 'Опустите уровень: до продукта нужно не менее 0,5 м' };
       M.learn(x);
       return 'Measure and Learn · ATC';
     }

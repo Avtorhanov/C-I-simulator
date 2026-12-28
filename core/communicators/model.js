@@ -21,6 +21,19 @@ const HartModel = (() => {
     pre = 1600,
     ps = 300000,
     eq = (x) => (pre + K * x) / A;
+  // Насыщение и авария, мА: 3051, РЭ 00809-0100-4007 ред. BG, табл. 2-6…2-8
+  const levels = {
+    std: { la: 3.75, ls: 3.9, hs: 20.8, ha: 21.75 },
+    namur: { la: 3.6, ls: 3.8, hs: 20.5, ha: 22.5 },
+  };
+  // Свои уровни: границы табл. 2-8, авария отстоит от насыщения не меньше чем на 0,1 мА
+  function levelsBad({ la, ls, hs, ha }) {
+    const ok = (v, a, b) => v >= a && v <= b;
+    if (!ok(la, 3.6, 3.8) || !ok(ls, 3.7, 3.9)) return 'Low Alarm 3,6–3,8 мА, Low Saturation 3,7–3,9 мА';
+    if (!ok(ha, 20.2, 23) || !ok(hs, 20.1, 22.9)) return 'High Alarm 20,2–23,0 мА, High Saturation 20,1–22,9 мА';
+    if (ls - la < 0.0999 || ha - hs < 0.0999) return 'Авария должна отстоять от насыщения не меньше чем на 0,1 мА';
+    return '';
+  }
   function init(i) {
     return {
       i,
@@ -74,6 +87,12 @@ const HartModel = (() => {
             // dac — погрешность выходного каскада, trim — подстройка аналогового выхода
             dac: { z: 0, g: 1 },
             trim: { z: 0, g: 1 },
+            // Передаточная функция выхода, уровни насыщения и аварии, расчётная переменная
+            xf: 'lin',
+            zeroed: false,
+            sat: 'std',
+            lim: { ...levels.std },
+            sv: { p1: 0, s1: 0, p2: 1e6, s2: 100, u: '%', xf: 'lin' },
           }),
     };
   }
@@ -98,7 +117,9 @@ const HartModel = (() => {
   const sensor = (a) => (felt(a) + (a.fault ? 25000 : 0)) * a.span,
     raw = (a) => sensor(a) * a.sg + a.bias,
     pct = (a) => (a.pv - a.l) / (a.h - a.l),
-    output = (a) => a.fix ?? clamp(4 + 16 * pct(a), 3.9, 20.8),
+    // Корень для расхода: ниже 4 % выхода ноль, возврат выше 5 % (РЭ 00809-0100-4007, §2.5.4, рис. 2-4)
+    share = (a) => (a.xf === 'sqrt' ? (a.zeroed ? 0 : Math.sqrt(Math.max(0, pct(a)))) : pct(a)),
+    output = (a) => a.fix ?? clamp(4 + 16 * share(a), a.lim?.ls ?? 3.9, a.lim?.hs ?? 20.8),
     pos = (a) => (a.x - a.lo) / (a.hi - a.lo);
   const input = (a) => clamp((a.I - 0.004) / 0.016),
     target = (a) => (a.rev ? 1 - input(a) : input(a));
@@ -138,6 +159,10 @@ const HartModel = (() => {
     if (!a.i) {
       if (a.mf) chamber(a, dt);
       a.pv = approach(a.pv, raw(a), a.d, dt);
+      if (a.xf === 'sqrt') {
+        const y = Math.sqrt(Math.max(0, pct(a)));
+        a.zeroed = y < (a.zeroed ? 0.05 : 0.04);
+      }
       return;
     }
     let c = a.cal;
@@ -189,6 +214,13 @@ const HartModel = (() => {
     }
   }
 
+  // Scaled Variable: прямая или корень через две точки «давление — величина»
+  function scaled(a) {
+    const { p1, s1, p2, s2, xf } = a.sv,
+      x = (a.pv - p1) / (p2 - p1);
+    return s1 + (s2 - s1) * (xf === 'sqrt' ? Math.sqrt(Math.max(0, x)) : x);
+  }
+
   function advance(a, seconds) {
     while (seconds > 1e-8) {
       const dt = Math.min(0.001, seconds);
@@ -196,6 +228,6 @@ const HartModel = (() => {
       seconds -= dt;
     }
   }
-  return { init, fit, felt, advance, sensor, lowerTrim, upperTrim, amps, analogTrim, raw, pct, output, pos, clamp, log, L, eq, ps };
+  return { init, levels, levelsBad, share, scaled, fit, felt, advance, sensor, lowerTrim, upperTrim, amps, analogTrim, raw, pct, output, pos, clamp, log, L, eq, ps };
 })();
 if (typeof module !== 'undefined') module.exports = HartModel;

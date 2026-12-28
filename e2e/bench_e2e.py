@@ -20,7 +20,9 @@ COMMON='общее'
 TASK=os.getenv('E2E_TASK')
 # Наряд самый долгий, поэтому идёт тремя проверками: naryad:coil — заявка от начала до сдачи, naryad:quiet — неверные пути и связь с АСУ ТП, naryad:travel — вторая заявка на 10-FV-104 и переход между комплексами.
 TODO=[x for x in ITEMS if x['id']==(TASK or '').split(':')[0]]
-CHECKS=[COMMON]+[k for x in ITEMS for k in (['naryad:coil','naryad:quiet','naryad:travel'] if x['id']=='naryad' else [x['id']])]
+# У Trex 66 уроков, каждый идёт в темпе прибора: trex:base — сам стенд и разделы 1–6, trex:644 — экран урока и раздел 7, trex:clone — копирование настроек и ТЭКФЛЕКС, разделы 8 и дальше.
+PARTS={'naryad':['naryad:coil','naryad:quiet','naryad:travel'],'trex':['trex:base','trex:644','trex:clone']}
+CHECKS=[COMMON]+[k for x in ITEMS for k in PARTS.get(x['id'],[x['id']])]
 # Примерная длительность в секундах: нужна только для порядка запуска.
 SECONDS={'naryad:coil':340,'naryad:quiet':160,'naryad:travel':300,'3051CD':121,'trex':120,'5300':112,'esd-ball-rp':110,'globe-manual':90,'tekflex':86,'tt644':120,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'3051CFA':64,'advant':63}
 UNITS = ['komoto-lv','komoto-xzv','esd-ball-rp']
@@ -1632,40 +1634,100 @@ def steps(page,unit):
           }
           throw Error('шаг не пройден: '+name)}""",name)
 
+TREX=[(360,640),(390,844),(844,390),(412,915),(430,932),(390,780)]
+
+# Полоса шага, прибор и Trex не накрывают друг друга и помещаются в окно без прокрутки.
+APART='''()=>{
+ const box=q=>{const e=document.querySelector(q),r=e?.getBoundingClientRect();return r?.width&&r.height?r:null};
+ const over=(a,b)=>a&&b&&a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1;
+ const k=box('.coach'),t=box('#trex'),q=box('#screen'),sc=box('#scene'),nav=box('#nav'),go=[...document.querySelectorAll('.coachGo button')].map(b=>b.getBoundingClientRect()),bad=[];
+ if(!k||k.top<0||k.bottom>innerHeight)bad.push('полоса вне экрана');
+ for(const [n,x,y] of [['полоса и Trex',k,t],['полоса и прибор',k,sc],['прибор и Trex',sc,t]])if(over(x,y))bad.push('накрывают: '+n);
+ for(const x of [t,nav])if(x&&(x.top<0||x.bottom>innerHeight+1||x.right>innerWidth+1))bad.push('Trex вне экрана');
+ if(q&&q.height<120)bad.push('экран Trex низкий '+q.height);
+ for(const g of go)if(g.top<k.top||g.bottom>k.bottom+1||g.right>k.right)bad.push('кнопка шага не видна');
+ if(document.documentElement.scrollWidth>innerWidth)bad.push('ширина');
+ return bad.length?bad.join('; ')+' '+[k,t,sc].map(r=>r&&[r.left,r.top,r.right,r.bottom].map(Math.round)):''}'''
+
+def coachroom(page):
+    """Экран урока Trex: на всех размерах, рядом с прибором и развёрнутым, обычным и крупным шрифтом."""
+    for size in TREX+[(740,360),(1280,800)]:
+        page.set_viewport_size(dict(zip(('width','height'),size)))
+        for font in ('','20px'):
+            page.evaluate("f=>{document.documentElement.style.fontSize=f;document.getElementById('bigFont')?.remove();if(f){const s=document.createElement('style');s.id='bigFont';s.textContent=`body,.coachText,.coachWhy,.coach button{font-size:${f}!important}`;document.head.append(s)}}",font)
+            for key,n in (('t-hook',1),('t-on',1)):
+                page.evaluate("k=>{document.querySelector('#lessons').click();document.querySelector(`[data-lesson=\"${k}\"]`).click()}",key)
+                name=lambda: page.inner_text('.coachHead b')
+                for _ in range(n):
+                    was=name()
+                    page.locator('.coachGo button').last.click()
+                    page.wait_for_function("w=>document.querySelector('.coachHead b').innerText!==w",arg=was)
+                page.wait_for_timeout(150)
+                assert page.evaluate(APART)=='',(size,font,key,page.evaluate(APART))
+                if key=='t-hook':
+                    # Щупы ставят на приборе: разворот Trex откладывается, стенд остаётся
+                    if size==(390,844):
+                        page.locator('#big').click()
+                        assert not page.evaluate("document.body.classList.contains('big')") and page.is_visible('#hook')
+                    continue
+                page.locator('#big').click()
+                for _ in range(2):
+                    page.wait_for_timeout(100)
+                    assert page.evaluate("document.body.classList.contains('big')") and page.evaluate(APART)=='',(size,font,'big',page.evaluate(APART))
+                    page.locator('.coachTip').click()
+                page.locator('#big').click()
+            page.locator('.coach [aria-label="Закончить урок"]').click()
+    page.evaluate("document.documentElement.style.fontSize='';document.getElementById('bigFont')?.remove();localStorage.removeItem('cis.coach.why')")
+    print('✓ Экран урока Trex',flush=True)
+
 def course(page,unit=None):
-    """Каждый урок проходится до конца кнопкой «Показать», «Дальше» и верными ответами."""
+    """Каждый урок проходится до конца кнопкой «Показать», «Дальше» и верными ответами. Уроки Trex идут на разных экранах, через один — с развёрнутым Trex."""
     page.click('#lessons')
     ids=page.locator('[data-lesson]').evaluate_all('x=>x.map(b=>b.dataset.lesson)')
     page.locator('.courseList [aria-label="Закрыть"]').click()
     if unit:
         ids=[x for x in ids if unit=='tt644' or x[0]==('t' if unit=='tekflex' else 'r')]
-    assert len(ids)>=(4 if unit else 28)
+    else:
+        group=page.evaluate("()=>{const m={};let g=0;for(const e of document.querySelectorAll('.courseBox>*')){if(e.tagName==='H4')g=parseInt(e.textContent);if(e.dataset.lesson)m[e.dataset.lesson]=g}return m}")
+        assert len(ids)>=66
+        ids=[x for x in ids if {'trex:base':group[x]<7,'trex:644':group[x]==7,'trex:clone':group[x]>7}[TASK]]
+    assert len(ids)>=4
     for n,key in enumerate(ids):
+        t0=time.time()
         if not unit:
-            page.set_viewport_size(dict(zip(('width','height'),PHONES[n%3])))
+            page.set_viewport_size(dict(zip(('width','height'),TREX[n%len(TREX)])))
         page.click('#lessons')
         page.click(f'[data-lesson="{key}"]')
         if unit:
             steps(page,unit)
-        passed=page.evaluate("""async()=>{
+        elif n%2:
+            page.evaluate("document.querySelector('#big').click()")
+        passed=page.evaluate("""async apart=>{
+          const trex=document.querySelector('#trex'),check=trex&&eval(apart);
           let shown='';
           for(const end=performance.now()+90000;performance.now()<end;await new Promise(r=>setTimeout(r,60))){
             const c=document.querySelector('.coach');
             if(c.classList.contains('ok'))return true;
             if(document.documentElement.scrollWidth>innerWidth)return 'ширина: '+c.innerText;
             // Trex: шаг, экран и подсвеченная кнопка видны вместе, без прокрутки страницы.
-            const t=document.querySelector('#trex #screen'),k=c.getBoundingClientRect(),h=document.querySelector('.courseHint')?.getBoundingClientRect();
-            if(t&&!document.body.matches('.fold,.big,.wide')){const q=t.getBoundingClientRect();
-              if(k.top<0||k.bottom>innerHeight||q.top<k.bottom-1||innerHeight-q.top<180)return 'не видно вместе: '+[k.top,k.bottom,q.top].map(Math.round)+' '+c.innerText;
+            if(trex){
+              const bad=check();
+              if(bad)return bad+' '+c.innerText;
               // Кнопку проверяем, когда шаг только появился: после нажатия список экрана может уйти.
-              const step=c.querySelector('.coachHead')?.innerText;
-              if(h&&h.height&&step!==shown){shown=step;if(h.top<k.bottom-1||h.top>innerHeight-20)return 'кнопка вне экрана: '+c.innerText}}
+              const k=c.getBoundingClientRect(),h=document.querySelector('.courseHint')?.getBoundingClientRect(),step=c.querySelector('.coachHead')?.innerText;
+              if(h&&h.height&&step!==shown){shown=step;if(h.top<k.bottom-1&&h.bottom>k.top+1&&h.left<k.right-1&&h.right>k.left+1||h.top>innerHeight-20)return 'кнопка вне экрана: '+c.innerText}}
             (c.querySelector('[data-answer=yes]')||c.querySelector('.coachGo button'))?.click();
           }
           return document.querySelector('.coach').innerText;
-        }""")
+        }""",APART)
         assert passed is True,(key,passed)
-    print('✓ Уроки',unit or 'trex',len(ids),flush=True)
+        if os.getenv('E2E_TIMES'):
+            print(key,round(time.time()-t0,1),flush=True)
+        if not unit:
+            page.locator('.coach [aria-label="Закончить урок"]').click()
+            if page.evaluate("document.body.classList.contains('big')"):
+                page.locator('#big').click()
+    print('✓ Уроки',unit or TASK,len(ids),flush=True)
 
 def banner(page,url):
     """Баннер заявок: листание, точки, свёрнутый вид, где виден и где нет."""
@@ -2458,18 +2520,24 @@ def run(browser, url):
             assert page.get_attribute(folder(item),'aria-pressed')=='true' and page.locator('.adStamp').count()==(0 if TASK=='naryad:quiet' else 1)
             continue
         if item['kind']=='communicator':
-            hart_or_loop(page,item['id'])
+            if TASK in ('trex:644','trex:clone'):
+                page.locator('#num2').wait_for()
+            else:
+                hart_or_loop(page,item['id'])
             if item['id'] in ('rzu420','h375'):
                 for w,h in [(320,568),(360,780),(390,844),(412,915),(430,932),(844,390),(1280,800),(390,844)]:
                     page.set_viewport_size({'width':w,'height':h})
                     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), (unit,w)
-            if item['id']=='trex':
+            if TASK=='trex:base':
                 page.click('#models [data-a="pick0"]')
                 block306(page)
                 details(page,'Плата электроники')
                 viewer_tools(page,item['kind'])
                 widths(page,unit)
                 loop_app(page)
+            if TASK=='trex:644':
+                coachroom(page)
+            if item['id']=='trex':
                 course(page)
             page.click('.back')
             page.wait_for_url(url+'index.html')
@@ -2683,7 +2751,7 @@ def main():
     camera={}
     for x in ITEMS:
         if any(k.split(':')[0]==x['id'] for k in every) and x['id'] not in POS_PANEL:
-            camera.setdefault(x['kind'],'naryad:quiet' if x['id']=='naryad' else x['id'])
+            camera.setdefault(x['kind'],{'naryad':'naryad:quiet','trex':'trex:base'}.get(x['id'],x['id']))
     runs=int(os.getenv('E2E_RUNS','1'))
     jobs=int(os.getenv('E2E_JOBS') or min(4,os.cpu_count() or 2))
     print(f'Проверок: {len(todo)}, прогонов: {runs}, одновременно: {jobs}',flush=True)

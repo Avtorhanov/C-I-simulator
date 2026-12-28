@@ -1,6 +1,8 @@
 // Уроки AMS Trex. Порядок действий — по руководству Trex (гл. 3–4), РЭ 3051, DVC6200 HW2 и 5300.
 // path: 'имя' — кнопка, '#поле=значение' — ввод. Подсвечивается самый глубокий видимый пункт.
 const TrexLessons = (() => {
+  // Уроки других приборов лежат в своих файлах
+  const own = typeof Trex644Lessons !== 'undefined' ? Trex644Lessons : require('./lessons644.js');
   const near = (a, b, e = 0.02) => Math.abs(a - b) <= e;
   const APP = ['rootmenu', 'app'];
   const LOOP = ['rootservice', 'sim', 'loop'];
@@ -28,14 +30,9 @@ const TrexLessons = (() => {
   return [
     {
       id: 'connect', g: g1, t: 'Подключение по HART', goal: 'Щупы, поиск прибора, обзорный экран',
-      init: (c) => {
-        const s = c.fresh(0);
-        Object.assign(s, { online: false, probes: 0, stack: ['connect'] });
-      },
+      init: (c) => TrexHookup.off(c.fresh(0)),
       steps: [
-        { t: 'Подключите первый щуп к клемме COMM.', u: 'Для связи в петле нужно не менее 250 Ом. На стенде резистор стоит в шкафу.', path: ['rootmenu', 'disconnect', 'probe1'], ok: (c) => !!(c.s.probes & 1) },
-        { t: 'Подключите второй щуп.', u: 'Для HART полярность щупов не важна.', path: ['rootmenu', 'disconnect', 'probe2'], ok: (c) => c.s.probes === 3 },
-        { t: 'Нажмите Connect.', u: 'Одиночный прибор обычно имеет адрес опроса 0.', path: ['online'], ok: (c) => c.s.online },
+        ...TrexHookup.steps({ black: 'Для связи HART на запитанной петле полярность щупов не важна.' }),
         { t: 'Стрелки показывают давление и ток. Какой ток соответствует 5 bar при шкале 0–10 bar?', u: 'I = 4 + 16 × (PV − LRV) / (URV − LRV).', ask: { o: ['8 мА', '12 мА', '20 мА'], a: 1, no: '5 bar — половина шкалы: 4 + 16 × 0,5.' } },
         { t: 'Откройте сведения о приборе.', u: 'Сверьте модель и HART Tag с биркой до любой записи.', path: ['rootmenu', 'id'], ok: opened('id') },
       ],
@@ -84,7 +81,7 @@ const TrexLessons = (() => {
         c.fresh(0);
       },
       steps: [
-        wire('pwr', 'В приложении петли переставьте щупы на HART + pwr.', 'Эти клеммы питают прибор. Резистор 250 Ом для связи уже внутри.'),
+        wire('pwr', 'В приложении петли переставьте щупы на HART + pwr.', 'Эти гнёзда питают прибор. Резистор для связи (167 Ом) уже внутри коммуникатора.'),
         { t: 'Попробуйте включить «Питание петли».', u: 'Источник РСУ ещё подключён.', path: [...APP, 'lpower'], ok: (c) => /уже/.test(c.p.trip) || !c.p.ext },
         { t: 'Почему питание не подано?', ask: { o: ['На клеммах уже есть 8 В или больше', 'Прибор неисправен', 'Нет связи HART'], a: 0, no: 'Прочитайте сообщение на экране.' } },
         { t: 'Отключите внешнее питание 24 В.', path: [...APP, 'lext'], ok: (c) => !c.p.ext },
@@ -135,7 +132,7 @@ const TrexLessons = (() => {
       id: 'cable', g: g2, t: 'Поиск обрыва по точкам', goal: 'Напряжение в шкафу, коробке и у прибора',
       init: (c) => {
         const s = c.fresh(0, 'cut2');
-        Object.assign(s, { online: false, probes: 0, stack: ['connect'] });
+        Object.assign(s, { online: false, stack: ['connect'] });
       },
       steps: [
         { t: 'Прибор не отвечает. Откройте приложение токовой петли.', path: ['app'], ok: opened('app') },
@@ -375,6 +372,8 @@ const TrexLessons = (() => {
       ],
       end: 'Перед вскрытием головки и снятием зонда нужны наряд, отсечение резервуара и требования взрывозащиты.',
     },
-  ];
+  ]
+    .concat(own, TrexMore, TrexCopy)
+    .sort((a, b) => parseInt(a.g) - parseInt(b.g));
 })();
 if (typeof module !== 'undefined') module.exports = TrexLessons;

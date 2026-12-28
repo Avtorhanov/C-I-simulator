@@ -570,7 +570,7 @@ const Level5300 = (() => {
           if (u.only || u.probe) obj.visible = (!u.only || u.only.includes(k)) && !(u.probe && s.noProbe);
           u.hidden = !obj.visible && !!u.only && !u.only.includes(k);
         }
-        beam.visible = !!s.obstacle && !narrow;
+        beam.visible = !!s.obstacle && !s.obstacle.rim && !narrow;
         // Вводы: до затвора уровень камеры, за ним — уровень ёмкости. В разносе труб нет на местах, продукт в них скрыт
         const size = [narrow, cutaway, top.toFixed(2), s.level.toFixed(3)].join();
         if (size !== filled) {

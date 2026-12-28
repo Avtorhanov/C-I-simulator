@@ -108,6 +108,14 @@ const LevelModel = (() => {
       fix: null,
       dac: { z: 0, g: 1 },
       trim: { z: 0, g: 1 },
+      // Тип зонда, монтаж, объём, подстройка ближней зоны и расчёт по концу зонда
+      ptype: 'rs',
+      mnt: 'unknown',
+      mid: 0,
+      mh: 0,
+      vol: { type: 'none', w: 2, len: 3, add: 0 },
+      tnz: false,
+      pep: { on: false, dc: 2.2 },
       pv: 1.4,
       held: 12,
     };
@@ -116,17 +124,22 @@ const LevelModel = (() => {
     a.events.unshift(t);
     a.events.length = Math.min(25, a.events.length);
   };
+  // Настоящие высота ёмкости и длина зонда. Свои есть у второго прибора (копирование настроек), иначе — размеры стенда
+  const depth = (a) => a.tank?.H ?? H,
+    rod = (a) => a.tank?.L ?? L;
   const refl = (eps) => (Math.sqrt(eps) - 1) / (Math.sqrt(eps) + 1);
   const amp = (eps, d) => 8000 * refl(eps) * Math.exp(-0.1 * d);
   // Пики эхограммы: d — измеренная прибором дальность от привалочной плоскости
   function peaks(a) {
     if (a.noProbe) return [{ k: 'ref', d: 0, mv: 6200 }];
     const list = [{ k: 'ref', d: 0, mv: -4200 }],
-      off = a.shift + a.cd;
+      off = a.shift + a.cd,
+      H = depth(a),
+      L = rod(a);
     const masked = (d) => a.filter.mask.some((x) => Math.abs(x - d) < 0.06);
     // Коаксиальный зонд не видит предметы снаружи трубы (РЭ, табл. выбора зонда, §2.5)
     if (a.obstacle && a.mount !== 'coax' && a.obstacle.d < H - seen(a))
-      list.push({ k: 'false', d: a.obstacle.d + off, mv: masked(a.obstacle.d + off) ? 60 : a.obstacle.mv });
+      list.push({ k: 'false', d: a.obstacle.d + off, mv: masked(a.obstacle.d + off) ? 60 : a.obstacle.mv * (a.tnz && a.obstacle.d < NEAR ? 0.15 : 1) });
     const d = H - seen(a);
     if (d < L) list.push({ k: 'surface', d: d + off, mv: amp(products[a.product].eps, d) * (masked(d + off) ? 0.1 : 1) });
     // Конец стержня виден под слабым отражателем и в пустом резервуаре
@@ -141,12 +154,55 @@ const LevelModel = (() => {
     Math.max(a.thr, ...(a.atc || []).filter((p) => Math.abs(p.d - d) < 0.14).map((p) => p.mv + 500));
   function analyse(a) {
     const list = peaks(a);
+    if (a.boot > 0) return { status: 'boot', list };
     if (a.noProbe) return { status: 'probe', list };
+    const H = depth(a),
+      L = rod(a);
     const hit = list.find((p) => p.mv > 0 && p.d >= a.hold && p.mv > threshold(a, p.d));
     if (hit) return { status: 'ok', hit, d: hit.d, list };
-    if (H - seen(a) >= L) return { status: 'empty', d: L + a.shift + a.cd, list };
+    // Пустой резервуар 5300 узнаёт по отражению от конца зонда там, где его ждёт: у Probe Length. Допуск 0,1 м учебный
+    if (H - seen(a) >= L && (a.kind === 'tekflex' || Math.abs(a.L - L) <= 0.1)) return { status: 'empty', d: L + a.shift + a.cd, list };
     if (H - seen(a) + a.shift + a.cd < a.hold) return { status: 'full', d: a.hold, list };
+    const d = projected(a, list);
+    if (d !== undefined) return { status: 'ok', d, pep: true, list };
     return { status: 'lost', list };
+  }
+  /*
+  Probe End Projection (РЭ 00809-0100-4530, прил. C.3): поверхности не видно, но виден конец зонда. В продукте импульс идёт
+  медленнее, поэтому конец кажется дальше: D' = d + (L − d)·√ДП. Отсюда d = (L·√ДП − D') / (√ДП − 1).
+  */
+  function projected(a, list) {
+    const end = a.pep?.on && list.find((p) => p.k === 'end');
+    if (!end) return;
+    const n = Math.sqrt(a.pep.dc);
+    return n > 1.05 ? clamp((a.L * n - end.d) / (n - 1), 0, a.L) : undefined;
+  }
+  // Trim Near Zone гасит постоянную помеху в пределах 1 м от фланца. Нужен продукт ниже этой зоны (РЭ, §7.9.1)
+  const NEAR = 1;
+  function trimNear(a) {
+    const d = depth(a) - seen(a);
+    if (a.mount === 'coax') return 'Для коаксиального зонда Trim Near Zone недоступна';
+    if (d >= rod(a)) return 'В резервуаре должен быть продукт';
+    if (d < NEAR) return 'Опустите уровень: продукт должен быть ниже 1 м от фланца';
+    a.tnz = true;
+    return '';
+  }
+  // Объём по типовой форме (РЭ, прил. B.2.4): w — диаметр, len — высота или длина без днищ, add — Volume Offset. Метры, м³
+  const shapes = { none: 'None', vcyl: 'Vertical Cylinder', hcyl: 'Horizontal Cylinder', vbul: 'Vertical Bullet', hbul: 'Horizontal Bullet', sph: 'Sphere' };
+  function volume(a, level = a.pv) {
+    const { type, w, len, add } = a.vol || {};
+    if (!type || type === 'none') return null;
+    const R = w / 2,
+      ball = (h) => ((h = clamp(h, 0, w)), Math.PI * h * h * (R - h / 3)),
+      part = (h) => ((h = clamp(h, 0, w)), R * R * Math.acos((R - h) / R) - (R - h) * Math.sqrt(Math.max(0, 2 * R * h - h * h)));
+    const v = {
+      vcyl: () => Math.PI * R * R * clamp(level, 0, len),
+      hcyl: () => part(level) * len,
+      vbul: () => ball(Math.min(level, R)) + Math.PI * R * R * clamp(level - R, 0, len) + (level > R + len ? ball(level - len) - ball(R) : 0),
+      hbul: () => part(level) * len + ball(level),
+      sph: () => ball(level),
+    }[type]();
+    return v + add;
   }
   const levelOf = (a, d) => (a.kind === 'tekflex' ? a.L - (d + a.base) : a.H - d);
   const valid = (r) => r.d !== undefined;
@@ -162,6 +218,8 @@ const LevelModel = (() => {
   }
   function step(a, dt) {
     stepValves(a, dt);
+    // Перезапуск: пока прибор стартует, выход стоит на токе аварии
+    if (a.boot > 0) a.boot -= dt;
     a.r = analyse(a);
     a.t += dt;
     if (!valid(a.r)) return;
@@ -219,6 +277,6 @@ const LevelModel = (() => {
   }
   const codes = { ok: 0, empty: 0, full: 0, probe: 3, lost: 22 };
   const code = (a) => codes[(a.r || analyse(a)).status];
-  return { H, L, init, advance, analyse, peaks, threshold, amp, refl, pct, output, limits, products, ranges, faults, mounts, setMount, setValve, locked, seen, setFault, learn, teach, setRange, curve, code, levelOf, log, clamp };
+  return { H, L, NEAR, depth, rod, shapes, volume, trimNear, init, advance, analyse, peaks, threshold, amp, refl, pct, output, limits, products, ranges, faults, mounts, setMount, setValve, locked, seen, setFault, learn, teach, setRange, curve, code, levelOf, log, clamp };
 })();
 if (typeof module !== 'undefined') module.exports = LevelModel;

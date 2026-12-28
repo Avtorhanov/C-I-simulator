@@ -35,6 +35,10 @@
     link: 'M4 8h16l-4-4M20 16H4l4 4',
     bell: 'M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3zM10 20q2 3 4 0',
     exit: 'M5 5l14 14M5 19 19 5',
+    volt: 'M12 2.500a9.500 9.500 0 1 0 .01 0M13 6l-5 7h4l-1 5 5-7h-4z',
+    send: 'M4 11v9h16v-9M12 15V3M8 7l4-4 4 4',
+    pen: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',
+    wand: 'M4 20 15 9M17 3v4m-2-2h4M20 10v2m-1-1h2M11 3v2m-1-1h2',
     pause: 'M8 4v16m8-16v16',
     play: 'M6 4v16l13-8z',
   };
@@ -57,16 +61,54 @@
       '<div class="row">' + vs.map((v) => btn(a + v, v, on === v ? 'on' : '')).join('') + '</div>';
   let toastTime;
   function toast(t) {
-    $('toast').textContent = t;
+    const e = $('toast'), host = mode === 'fold' ? document.body : mode === 'big' ? $('trex') : $('scene');
+    if (e.parentNode !== host) host.append(e);
+    e.classList.toggle('near', host !== document.body);
+    e.textContent = t;
     clearTimeout(toastTime);
     toastTime = setTimeout(() => ($('toast').textContent = ''), 1900);
   }
+  // Приборы-дополнения. Каждый — отдельный файл, ui.js о них знает только через эту таблицу:
+  // plug[j] = {key, name, short, icon, init(), advance(a, dt), output(a), current(a), status(), vals(), body(k), action(a, {number, fail, set}),
+  //   paint(), hist(a), view(), scheme(s), faults(), fault(k), rig: {kind, name, min, max, step, unit, value(), set(v)}, pages, hints}
+  // По желанию: build() сцена HartView, cup и face — имя и сцена клеммника для щупов, lid() крышка снята, closed() клеммы ещё не видны, touch(a) действия руками
+  //   ('lid' крышка, 'dip' переключатель на приборе), dip() его положение, changed() есть что отправить, title(k), offline() связь закрыта,
+  //   sign(a) строка состояния (сменилась — экран перерисуется), mute() почему прибор молчит, start() прибор дождался запуска от Trex.
+  // output — ток, который прибор считает верным, current — действительный ток до ограничений петли, оба в мА. hist — точка графика 0–20.
+  // body возвращает разметку или null (тогда общая страница), action — true, если действие своё. key — клеммник в TrexHookup.specs.
+  const plug = {},
+    tools = {
+      btn, live, item, info, note, act, form, row, icon, F, Q, toast, pages: () => pages,
+      dial: (...x) => dial(...x),
+      inpt: (...x) => inpt(...x),
+      put: (...x) => put(...x),
+      needle: (...x) => needle(...x),
+      s: () => s,
+      p: () => P[i],
+      pOf: (a) => P[a.i],
+      page: () => page(),
+      loop: () => loop,
+      log: (t) => log(s, t),
+      render: (keep) => render(keep),
+      choose: () => choose(i),
+      press: (a) => action(a),
+    };
+  if (typeof Trex644 !== 'undefined') plug[3] = Trex644(tools);
+  if (typeof TrexTek !== 'undefined') plug[4] = TrexTek(tools);
+  for (const [j, x] of Object.entries(plug)) {
+    names[j] = x.name;
+    short[j] = x.short;
+    if (x.iconPath) icons[x.icon] = x.iconPath;
+  }
   const fresh = (j) => {
-    const a = j === 2 ? LevelModel.init('5300') : init(j);
+    const a = plug[j] ? Object.assign(plug[j].init(), { i: j }) : j === 2 ? LevelModel.init('5300') : init(j);
     if (j === 1) a.dcs = 16;
+    a.leads = TrexHookup.on();
+    a.probes = 3;
     return a;
   };
-  let S = [0, 1, 2].map(fresh),
+  const specOf = (j) => TrexHookup.specs[plug[j]?.key || ['3051', 'dvc', '5300'][j]];
+  let S = names.map((_, j) => fresh(j)),
     P = S.map(TrexLoop.init),
     i = 0,
     s = S[i],
@@ -106,7 +148,8 @@
     alertset: 'Alert Setup',
     dev: 'Travel Deviation',
     record: 'Alert Record',
-    connect: 'Connect',
+    connect: 'Connect - Select',
+    wiz: 'Connect - Select',
     tag: 'HART Tag',
     direction: 'Input Characterization',
     comm: 'Communication',
@@ -119,8 +162,8 @@
   };
   let page = () => s.stack.at(-1);
   // Команда на выходной каскад и действительный ток датчика до ограничений петли
-  const digital = () => (i === 2 ? LevelModel.output(s) : output(s)),
-    want = () => HartModel.amps(s, digital());
+  const digital = () => (plug[i] ? plug[i].output(s) : i === 2 ? LevelModel.output(s) : output(s)),
+    want = () => (plug[i] ? plug[i].current(s) : HartModel.amps(s, digital()));
   // Ток, который сейчас течёт через прибор, и есть ли у него питание
   let loop = { i: 0, v: 0, powered: true, points: [0, 0, 0], dcs: 0 };
   function advance(dt) {
@@ -128,27 +171,30 @@
     dt *= slow ? 0.25 : 1;
     historyT += dt;
     P.forEach((q) => TrexLoop.advance(q, dt));
+    clone.advance(dt);
     loop = app.solve();
     if (i === 1) s.I = loop.i / 1000;
     for (const a of S) {
       const calibrating = !!a.cal,
-        alarm = a.i === 2 ? a.r?.status : a.alert;
-      (a.i === 2 ? LevelModel : HartModel).advance(a, dt);
+        sign = () => (plug[a.i] ? plug[a.i].sign?.(a) : a.i === 2 ? a.r?.status : a.alert),
+        alarm = sign();
+      (plug[a.i] || (a.i === 2 ? LevelModel : HartModel)).advance(a, dt);
       if (a === s && calibrating && !a.cal) {
         render();
         toast(a.last === 'Success' ? 'Калибровка завершена' : 'Не достигнуты упоры');
-      } else if (a === s && alarm !== (a.i === 2 ? a.r?.status : a.alert) && ['alerts', 'record'].includes(page())) render(true);
+      } else if (a === s && alarm !== sign() && (plug[i] || ['alerts', 'record'].includes(page()))) render(true);
     }
     for (let a of S) {
       a.hist ??= [];
       if (historyT - (a.time || 0) >= 0.1) {
-        a.hist.push(a.i === 2 ? (a.pv / LevelModel.H) * 20 : a.i ? pos(a) * 100 : a.pv / 1e5);
+        a.hist.push(plug[a.i] ? plug[a.i].hist(a) : a.i === 2 ? (a.pv / LevelModel.H) * 20 : a.i ? pos(a) * 100 : a.pv / 1e5);
         if (a.hist.length > 120) a.hist.shift();
         a.time = historyT;
       }
     }
   }
   function status() {
+    if (plug[i]) return plug[i].status();
     if (i === 2) return s.fix != null ? 'Fixed' : level.bad() ? 'Failure' : LevelModel.pct(s) > 1.001 || LevelModel.pct(s) < -0.001 ? 'Range' : 'Good';
     return i
       ? s.alert
@@ -167,6 +213,7 @@
   const P1 = (v) => F(v / U[s.u], s.u === 'MPa' ? 3 : 2),
     pv = () => P1(s.pv) + ' ' + s.u;
   function vals() {
+    if (plug[i]) return { ...plug[i].vals(), ...app.vals() };
     if (i === 2) return { ...level.vals(), ...app.vals() };
     const more = app.vals();
     return i
@@ -255,12 +302,13 @@
         t = status();
       if (b.dataset.s !== t) {
         b.dataset.s = t;
-        const red = s.alert || t === 'Range' || t === 'Failure';
+        const red = s.alert || ['Range', 'Failure', 'Failed'].includes(t);
         b.className = t === 'Good' ? '' : red ? 'bad' : 'notice';
         $('statIcon').innerHTML = icon(t === 'Good' ? 'check' : red ? 'warn' : 'link');
       }
     }
-    if (i === 2) {
+    if (plug[i]) plug[i].paint();
+    else if (i === 2) {
       needle(1, s.pv, 0, LevelModel.H, 3);
       needle(2, digital(), 4, 20, 2);
       const plot = $('echo');
@@ -288,17 +336,56 @@
     let mini = s.online ? s.tag + ' · ' + r + ' ' + u : 'Offline';
     if ($('mini').textContent !== mini) $('mini').textContent = mini;
     let bell = $('bar').querySelector('[data-a=alerts]');
-    if (bell) bell.classList.toggle('bad', !!s.alert || ['Range', 'Failure'].includes(status()));
+    if (bell) bell.classList.toggle('bad', !!s.alert || ['Range', 'Failure', 'Failed'].includes(status()));
     if ($('progress')) $('progress').style.width = 100 * clamp(pos(s)) + '%';
     if ($('plot'))
       $('plot').setAttribute(
         'points',
         (s.hist || []).map((x, j) => [j * 3, 128 - clamp(x / (i === 1 ? 100 : 20)) * 120].join(',')).join(' '),
       );
-    if (i === 2) s.view = level.bad() ? 'Err|' + (s.r.status === 'probe' ? 'PROBE' : 'NO ECHO') : F(s.pv, 3) + '|m';
+    if (i === 2) s.view = level.bad() ? 'Err|' + ({ probe: 'PROBE', boot: 'START' }[s.r.status] || 'NO ECHO') : F(s.pv, 3) + '|m';
+    if (plug[i]) s.view = plug[i].view();
     if (!loop.powered) s.view = ' |';
-    scene?.update(i, s);
-    if ((ticks = (ticks + 1) % 3) === 0) course.tick();
+    show();
+    if ((ticks = (ticks + 1) % 3) === 0) {
+      course.tick();
+      stage();
+    }
+  }
+  // Урок при развёрнутом Trex: на шаг у прибора (щупы, крышка, ползунок) стенд открывается сам, потом Trex снова на весь экран
+  let later = false;
+  const handsOn = () => course.active && (course.target?.closest('#left') || (near() && (s.probes !== 3 || plug[i]?.closed?.())));
+  function stage() {
+    const need = handsOn();
+    if (need && mode === 'big') {
+      layout('split');
+      later = true;
+    } else if (later && !need && !near()) layout(course.active ? 'big' : mode);
+  }
+  // Щупы видно, пока Trex ищет прибор, и по пункту «Щупы на приборе»: тогда сцена показывает клеммник вплотную
+  const near = () => (!s.online && ['connect', 'wiz'].includes(page())) || s.look === 'leads',
+    hooked = () => near() && !plug[i]?.closed?.();
+  const lidKey = document.createElement('button');
+  lidKey.id = 'lidKey';
+  lidKey.dataset.a = 'lid';
+  $('scene').append(lidKey);
+  // Решение одно на кадр: крышка уходит по времени, и два вопроса подряд могли дать разный ответ — кнопки клемм для ещё не показанной сцены
+  let clipsOpen = false;
+  function show() {
+    clipsOpen = hooked();
+    const lid = plug[i]?.closed && near() && mode !== 'big';
+    if (lidKey.hidden === !!lid) lidKey.hidden = !lid;
+    if (lid && lidKey.className !== (clipsOpen ? 'open' : '')) lidKey.className = clipsOpen ? 'open' : '';
+    if (lid) {
+      const t = plug[i].lid() ? 'Закрыть крышку' : 'Снять крышку';
+      if (lidKey.textContent !== t) lidKey.textContent = t;
+    }
+    const spec = specOf(i),
+      n = clipsOpen ? cups[spec.view] : i;
+    if (plug[i]) s.near = near();
+    document.body.classList.toggle('clips', near());
+    scene?.update(n ?? i, s);
+    hook.update();
   }
   let ticks = 0;
   const inpt = (t, id, v, unit = '') =>
@@ -326,8 +413,21 @@
       : s.protected
         ? note('Активна защита от записи.', 'warn') + item('Write Protection', 'protect')
         : null;
-  const tools5300 = { btn, item, info, note, act, form, inpt, put, dial, F, Q, M: LevelModel, s: () => s, status };
+  const tools5300 = { ...tools, M: LevelModel, status };
   const level = TrexLevel(tools5300);
+  // Файлы конфигураций и второй прибор рядом, дополнительные операции 3051 и 5300
+  const clone = TrexClone({
+    ...tools,
+    i: () => i,
+    seconds: Object.fromEntries(Object.entries(plug).filter(([, x]) => x.second).map(([j, x]) => [j, x.second])),
+    swap(j, a, p) {
+      S[j] = a;
+      P[j] = p;
+      choose(j);
+    },
+    run: (a, dt) => (plug[a.i] || (a.i === 2 ? LevelModel : HartModel)).advance(a, dt),
+  });
+  const extra = TrexExtra({ ...tools5300, i: () => i, H: HartModel, U });
   const app = TrexLoopApp({
     ...tools5300,
     T: TrexLoop,
@@ -339,7 +439,9 @@
     log: (t) => log(s, t),
     render: (keep) => render(keep),
     faults: () =>
-      (i === 2
+      (plug[i]
+        ? plug[i].faults()
+        : i === 2
         ? Object.entries(LevelModel.faults).map(([k, t]) => [k, t, s.fault === k])
         : i
           ? [['stick', 'Клин штока', s.fault]]
@@ -353,12 +455,124 @@
         ['cut2', 'Обрыв: коробка — прибор', P[i].cut === 2],
       ]),
   });
-  Object.assign(pages, level.pages, app.pages);
+  Object.assign(pages, level.pages, app.pages, clone.pages, extra.pages, ...Object.values(plug).map((x) => x.pages));
+  // Номера сцен клеммников в HartView; заполняются, когда 3D построено
+  const cups = {};
+  // Щуп сняли или переставили: пересчитываем s.probes, связь и питание от Trex
+  function rewire() {
+    const p = P[i],
+      c = TrexHookup.check(specOf(i), s.leads, { wires: p.wires, on: p.on });
+    s.probes = c.probes;
+    p.wrong = c.reversed;
+    return c;
+  }
+  function clip(c, id) {
+    const other = c === 'red' ? 'black' : 'red';
+    if (id && s.leads[other] === id) s.leads[other] = null;
+    s.leads[c] = id;
+    const r = rewire(),
+      p = P[i],
+      gone = !(s.probes === 3 && s.leads.red !== s.leads.black);
+    if (gone && p.on) {
+      Object.assign(p, { on: false, src: null, goal: null, quiet: false, ask: '' });
+      toast('Щуп снят: Trex выключил питание прибора');
+    }
+    if (gone && s.online) {
+      drop();
+      toast('Связь потеряна: щуп снят с клеммы');
+    } else if (id && r.why && s.leads.red && s.leads.black) toast(r.why);
+    loop = app.solve();
+    render(true);
+  }
+  // Связи нет: экран Connect - Select
+  function drop() {
+    s.online = false;
+    s.fix = s.dt = null;
+    plug[i]?.offline?.();
+    s.stack = ['connect'];
+  }
+  const hook = TrexHookup.view({
+    host: $('scene'),
+    get: () => ({
+      open: clipsOpen && mode !== 'big',
+      key: i + '|' + (plug[i]?.key || ''),
+      spec: specOf(i),
+      leads: s.leads,
+      wires: P[i].wires,
+      on: P[i].on,
+      ext: P[i].ext,
+      dip: plug[i]?.dip?.(),
+      flat: !scene || scene.flat || cups[specOf(i).view] === undefined,
+      at: scene && !scene.flat && cups[specOf(i).view] !== undefined ? (p) => scene.at(cups[specOf(i).view], p.at) : null,
+    }),
+    move: clip,
+    jack(k) {
+      if (P[i].on) return toast('Сначала выключите питание прибора от Trex');
+      P[i].wires = k;
+      rewire();
+      render(true);
+    },
+  });
+  // Что показывает Connect - Select (руководство Trex, с. 56, 58–60)
+  function found() {
+    const c = rewire(),
+      p = P[i],
+      volts = c.probes === 3 && s.leads.red !== s.leads.black && loop.v > 0.5 && p.wires !== 'ma',
+      where = p.wires === 'pwr' ? 'HART + pwr' : 'HART',
+      why = c.why || (!loop.powered ? 'На клеммах нет напряжения: прибор без питания, HART молчит.' : plug[i]?.mute?.() || (p.wires === 'pwr' && !p.on ? 'Петля запитана снаружи, а провода стоят в гнёздах HART + pwr. Переставьте их в HART.' : ''));
+    return { ok: !why, why, power: p.on ? 'Voltage Provided from HART + pwr' : volts ? 'Voltage Detected on ' + where : 'No Voltage Detected', comm: why ? 'No Communications' : 'HART Detected' };
+  }
+  const wizard = {
+    power: { t: 'Do you intend to provide power from the Trex unit?', u: 'Trex будет сам питать прибор? «No», если петлю питает шкаф.', o: [['yes', 'Yes'], ['no', 'No']] },
+    kind: { t: 'Are you providing power to a transmitter or positioner?', u: 'Датчик или позиционер?', o: [['tx', 'Transmitter'], ['pos', 'Positioner']] },
+    lead: { t: 'Leads are attached to:', u: 'К чему подключены щупы?', o: [['tx', 'Transmitter'], ['pos', 'Positioner']] },
+    poll: { t: 'Change Polling Option?', u: 'Прибор с адресом опроса 0 искать по-другому не нужно.', o: [['yes', 'Yes'], ['no', 'No']] },
+    addr: { t: 'Poll by Address', u: 'Адрес опроса 0–63.' },
+  };
+  // Ответы мастера подключения. Возвращает текст отказа или пусто
+  function link() {
+    const p = P[i],
+      w = s.wiz || {};
+    loop = app.solve();
+    if (w.power) {
+      const c = rewire();
+      if (c.probes !== 3 || s.leads.red === s.leads.black) return c.why;
+      if (p.wires !== 'pwr') return 'Для питания прибора переставьте провода в гнёзда HART + pwr.';
+      if (loop.v >= 8) return 'Voltage detected. Петля уже запитана: ' + F(loop.v, 1) + ' В. Trex не даст питание, пока прибор не отключён от петли.';
+      if (c.reversed) return 'Питания нет: красный щуп нужен на «+», чёрный на «−».';
+      if ((w.kind === 'pos') !== (i === 1)) return i === 1 ? 'К Trex подключён позиционер, выберите Positioner.' : 'К Trex подключён датчик, выберите Transmitter.';
+      const no = TrexLoop.power(p, loop);
+      if (no) return no;
+      if (i === 1) p.src = p.goal = 4;
+      plug[i]?.start?.();
+      loop = app.solve();
+      return loop.powered ? '' : 'Прибор не запустился.';
+    }
+    const f = found();
+    if (!f.ok) return f.why;
+    if ((s.poll || 0) !== (w.addr || 0)) return 'По адресу ' + (w.addr || 0) + ' никто не отвечает. У прибора другой адрес опроса: выберите Change Polling Option → Yes.';
+    return '';
+  }
+  function connect() {
+    const no = link();
+    if (no) {
+      s.wiz = { ...(s.wiz || {}), q: 'fail', no };
+      s.stack = ['connect', 'wiz'];
+      return render();
+    }
+    s.wiz = null;
+    s.online = true;
+    s.look = null;
+    s.stack = ['overview'];
+    log(s, P[i].on ? 'HART · питание от Trex' : 'HART · связь установлена');
+    render();
+  }
   function fault(k) {
     if (k.startsWith('cut')) {
       const n = +k.slice(3);
       P[i].cut = P[i].cut === n ? null : n;
-    } else if (i === 2) LevelModel.setFault(s, k);
+    } else if (plug[i]) plug[i].fault(k);
+    else if (i === 2) LevelModel.setFault(s, k);
     else if (k === 'span') s.span = s.span === 1 ? 1.02 : 1;
     else if (k === 'dac') s.dac = s.dac.z ? { z: 0, g: 1 } : { z: 0.12, g: 0.99 };
     else s.fault = !s.fault;
@@ -387,8 +601,8 @@
         : 'Подайте эталонное нижнее давление. Нижняя подстройка сдвигает характеристику. Её всегда делают первой.',
     );
   function body(k) {
-    const extra = app.body(k) ?? (i === 2 ? level.body(k) : null);
-    if (extra) return extra;
+    const own = app.body(k) ?? clone.body(k) ?? extra.body(k) ?? (plug[i] ? plug[i].body(k) : i === 2 ? level.body(k) : null);
+    if (own) return own;
     switch (k) {
       case 'dactrim':
         return dactrim();
@@ -410,7 +624,7 @@
           btn('comm', 'Communications<b>' + icon('link') + 'Polled</b>') +
           '</div><div class="dials">' +
           (i === 2
-            ? dial('Level', 1, 'm', 0, LevelModel.H, 'vars') + dial('Analog Output', 2, 'mA', 4, 20, 'rao')
+            ? dial('Level', 1, 'm', 0, LevelModel.depth(s), 'vars') + dial('Analog Output', 2, 'mA', 4, 20, 'rao')
             : i
             ? dial('Setpoint', 1, '%', 0, 100, 'vars') + dial('Travel', 2, '%', 0, 100, 'vars')
             : dial('Pressure', 1, s.u, s.l / U[s.u], s.h / U[s.u], 'pressure') +
@@ -463,38 +677,37 @@
           (i === 1 ? item('Задание «Клин на 32 %»', 'exercise') : '') +
           item('Неисправности стенда', 'faults') +
           item('Device Information', 'id', s.tag) +
-          item('Disconnect', 'disconnect') +
-          item('Поменять прибор', 'switch', names[(i + 1) % 3]) +
+          item('Щупы на приборе', 'leads', s.look === 'leads' ? 'показаны' : '') +
+          item('Поменять прибор', 'switch', names[(i + 1) % names.length]) +
           item('Журнал стенда', 'record') +
           item('Режим стенда', 'speed', slow ? '× 0.25' : '× 1') +
           item(paused ? 'Продолжить расчёт' : 'Пауза', 'pause') +
           item('Справка и источники', 'help')
         );
-      case 'connect':
+      case 'connect': {
+        const f = found();
         return (
-          note(
-            loop.powered
-              ? 'Виртуальная петля уже запитана. Нажмите на обе клеммы COMM, затем Connect. Это учебная схема.'
-              : 'Прибор без питания, связи HART нет. Проверьте напряжение в приложении токовой петли.',
-            loop.powered ? '' : 'warn',
-          ) +
+          '<div class="linkState"><div class="' + (/^No/.test(f.power) ? '' : 'yes') + '"><small>Power Status:</small>' + icon('volt', 34) + '<b>' + f.power + '</b></div><div class="' + (f.ok ? 'yes' : '') + '"><small>Communication Status:</small>' + icon('link', 34) + '<b>' + f.comm + '</b></div></div>' +
+          '<p class="linkAsk">Connect leads or<br>select below to continue:</p><div class="linkKeys">' +
+          btn('online', '<i>HART</i>HART', f.ok ? 'ready' : '') +
+          btn('offline', '<i>HART</i>HART Offline') +
+          '</div>' +
+          (f.why ? note(f.why, 'warn') : '') +
           item('Диагностика токовой петли', 'app') +
-          '<div class="form"><div class="row">' +
-          [1, 2]
-            .map((x, j) =>
-              btn(
-                'probe' + x,
-                (j ? '−' : '＋') + ' COMM ' + (s.probes & x ? '✓' : '○'),
-                s.probes & x ? 'on' : '',
-              ),
-            )
-            .join('') +
-          '</div>' +
-          act('Connect · HART', 'online') +
-          btn('offline', 'HART Offline → Simulate') +
-          '</div>' +
           item('Неисправности стенда', 'faults')
         );
+      }
+      case 'wiz': {
+        const w = s.wiz || {},
+          q = wizard[w.q];
+        if (w.q === 'fail') return note('HART device not found', 'warn') + note(w.no) + form(act('Retry', 'online') + btn('wz:back', 'Cancel', 'soft'));
+        return (
+          '<div class="wizAsk">' + q.t + '</div>' + note(q.u) +
+          (w.q === 'addr'
+            ? form(inpt('Address', 'wzAddr', w.addr || 0) + act('Next', 'wz:addr'))
+            : '<div class="wizKeys">' + q.o.map(([k, t]) => btn('wz:' + k, t)).join('') + '</div>')
+        );
+      }
       case 'config':
         return (
           item('Guided Setup', 'guided') +
@@ -504,7 +717,7 @@
       case 'guided':
         return i
           ? item('Auto Calibration', 'auto')
-          : item('Basic Setup', 'range') + item('Zero Trim', 'zero');
+          : item('Basic Setup', 'range') + item('Damping', 'damp', s.d + ' s') + item('Zero Trim', 'zero');
       case 'manual':
         return i
           ? item('Mode and Protection', 'mode', modeStr()) +
@@ -537,7 +750,7 @@
           item('Lower Range Value', 'range', live('l')) +
           item('Pressure Units', 'units', s.u) +
           item('Damping', 'damp', s.d + ' s') +
-          info('AO Transfer Function', 'Linear')
+          item('AO Transfer Function', 'xfer', s.xf === 'sqrt' ? 'Square Root' : 'Linear')
         );
       case 'units':
         return Object.keys(U)
@@ -693,20 +906,21 @@
       btn(main ? 'disconnect' : 'back', icon(main ? 'exit' : 'back') + (main ? 'Exit' : 'Back')) +
       btn(
         s.online ? 'id' : 'switch',
-        '<small>' + names[i] + ' · ' + s.tag + '</small><strong>' + pages[k] + '</strong>',
+        '<small>' + names[i] + ' · ' + s.tag + '</small><strong>' + (clone.title(k) || plug[i]?.title?.(k) || pages[k]) + '</strong>',
         'title',
       ) +
-      (s.online ? btn('alerts', icon('bell') + 'Alerts') : '');
+      (s.online ? btn('alerts', icon('bell') + 'Alerts') : '') +
+      (s.online && plug[i]?.changed?.() ? btn('snd', icon('send') + 'Send', 'sendKey') : '');
     $('nav').innerHTML = ['menu', 'overview', 'service', 'config']
       .map((n) => btn('root' + n, icon(n, 24) + pages[n], s.stack[0] === n ? 'active' : ''))
       .join('');
     $('nav').style.display = s.online ? '' : 'none';
     let prefix = paused ? '<div class="hold">Пауза ' + btn('pause', 'Продолжить') + '</div>' : '';
-    if (s.online && !['loop', 'dactrim', 'app'].includes(k) && s.fix != null)
+    if (s.online && !['loop', 'dactrim', 'app', 'method'].includes(k) && s.fix != null)
       prefix += '<div class="hold">Loop Test · ' + live('out') + btn('end', 'End Test') + '</div>';
     if (s.online && s.cal && k !== 'auto')
       prefix += '<div class="hold">' + live('phase') + btn('auto', 'AutoCal') + '</div>';
-    $('content').innerHTML = prefix + body(k);
+    $('content').innerHTML = prefix + clone.extend(k, extra.extend(k, body(k)));
     $('content').scrollTop = keep === true ? inner : 0;
     paint();
   }
@@ -714,11 +928,12 @@
     const slider = $('slider');
     slider.value = v;
     v = +slider.value;
-    if (i === 2) s.level = v;
+    if (plug[i]) rig[i].set(v);
+    else if (i === 2) s.level = v;
     else if (i) s.dcs = v;
     else s.p = v * 1e5;
     if (i === 1) s.I = (loop = app.solve()).i / 1000;
-    $('val').textContent = F(v) + (i === 2 ? ' м' : i ? ' мА' : ' бар');
+    $('val').textContent = rig[i].unit ? F(v, 1) + ' ' + rig[i].unit : F(v) + (i === 2 ? ' м' : i ? ' мА' : ' бар');
     paint();
   }
   // Наладка панели стенда под прибор
@@ -727,6 +942,7 @@
     { icon: 'fv', kind: 'Позиционер', name: 'Входной ток', min: 4, max: 20, step: 0.1, on: 'Снять клин', off: 'Заклинить', value: () => s.dcs },
     { icon: 'lt', kind: 'Уровень', name: 'Уровень продукта', min: 0, max: 2.95, step: 0.05, value: () => s.level },
   ];
+  for (const [j, x] of Object.entries(plug)) rig[j] = { icon: x.icon, ...x.rig };
   // Вентильный блок Rosemount 306 под датчиком давления
   function valves() {
     $('blockRow').hidden = i !== 0;
@@ -778,20 +994,22 @@
     $('models').innerHTML = short.map((n, l) => btn('pick' + l, icon(rig[l].icon, 22) + n, i === l ? 'on' : '')).join('');
     $('tag').innerHTML = s.tag + '<small>' + g.kind + '</small>';
     $('label').textContent = g.name;
-    Object.assign($('slider'), { min: g.min, max: g.max, step: g.step });
+    Object.assign($('slider'), { min: g.min, max: i === 2 ? +(LevelModel.depth(s) - 0.05).toFixed(2) : g.max, step: g.step });
     $('slider').ariaLabel = g.name;
     faultButton();
+    for (const x of Object.values(plug)) x.leave?.();
     loop = app.solve();
     adjust(g.value());
     render();
   }
   function faultButton() {
-    const on = i === 2 ? s.fault !== 'ok' : s.fault;
+    const on = plug[i] ? plug[i].faults().some((x) => x[2] && x[0] !== 'ok') : i === 2 ? s.fault !== 'ok' : s.fault;
     $('fault').className = 'push' + (on ? ' bad' : '');
-    $('fault').innerHTML = icon('warn', 16) + (i === 2 ? 'Отказы' : on ? rig[i].on : rig[i].off);
+    $('fault').innerHTML = icon('warn', 16) + (i >= 2 ? 'Отказы' : on ? rig[i].on : rig[i].off);
   }
   function layout(m) {
     mode = m;
+    later = false;
     document.body.classList.remove('split', 'fold', 'big');
     document.body.classList.add(m);
     $('big').innerHTML = icon(m === 'big' ? 'small' : 'big', 17);
@@ -810,16 +1028,20 @@
     'https://www.emerson.com/is/content/emerson/en/final-control/flow-controls/documents/instruction-manual-fieldvue-dvc6200-hw2-digital-valve-controller-en.pdf',
     'https://www.emerson.com/is/content/emerson/en/final-control/flow-controls/documents/im-supplement-fieldvue-dvc6200-digital-valve-controller-hart-field-device-specification-d103639x012.pdf',
   ];
-  const paper = ['AMS Trex, руководство пользователя, ред. 3, гл. 4 «Диагностика токовой петли»', 'Rosemount 5300, РЭ 00809-0107-4530, ред. ЕА, меню HART ревизии 3, гл. 6–7, прил. C'];
+  const paper = ['AMS Trex, руководство пользователя, ред. 3, гл. 4 «Диагностика токовой петли»', 'Rosemount 5300, РЭ 00809-0107-4530, ред. ЕА, меню HART ревизии 3, гл. 6–7, прил. C', 'AMS Trex User Guide, ред. 8, §3.3, 3.8, 3.14, 3.15: Save Config, Send Config, Offline Config', 'Rosemount 3051 · 00809-0100-4007 ред. BG и 00809-0100-4001 ред. KB: диапазон, корень, уровни аварии, подстройки', 'ТЭКФЛЕКС, РЭ ГРВТ.407629.001, версия 11, §1.5.15, 2.3–2.5, прил. В', 'Rosemount 644, РЭ 00809-0200-4728, ред. SF: с. 14–54 и 74–108, деревья меню с. 119–124', 'Rosemount 644, лист 00813-0100-4728, ред. WH, и краткое руководство 00825-0200-4728, ред. LI, §6.3'];
   function help() {
     dialog(
       'Как работает стенд',
       `<p>Вкладки сверху меняют прибор. Вращайте модель пальцем, масштабируйте двумя. Кнопки под моделью включают разрез, рентген, разнесение, подписи и исходный ракурс. В меню Trex можно замедлить расчёт или поставить его на паузу.</p>
-<p>Удерживайте строку меню для русской подсказки. Оба стенда работают в пределах открытой страницы. Сверните коммуникатор стрелкой или потяните его шапку вниз. При выходе через Exit можно подключить виртуальные щупы заново.</p>
+<p>Удерживайте строку меню для русской подсказки. Настройки приборов хранятся, пока открыта страница. Сверните коммуникатор стрелкой или потяните его шапку вниз. При выходе через Exit можно подключить виртуальные щупы заново.</p>
 <h3>Rosemount 3051T</h3><p>При 5 bar нажмите на правую шкалу → Set Range Points → 20 → Send. Ток изменится с 12 до 8 мА. Для фиксации тока откройте Service Tools → Simulate → Loop Test. Для коррекции сдвига подайте 0 bar и выберите Configure → Guided Setup → Zero Trim.</p>
 <p>Под датчик можно поставить вентильный блок Rosemount 306. Вентиль на модели закрывается и открывается двойным касанием или кнопкой. Закройте входной и откройте дренаж: камера сбросится до 0 bar при рабочем давлении в трубе, и можно делать Zero Trim. Перед возвратом закройте дренаж, затем откройте входной. Наружная форма блока по каталогу изготовителя, ход каналов внутри условный.</p>
 <h3>Fisher DVC6200</h3><p>Откройте Menu → Задание «Клин на 32 %» или нажмите «Заклинить» в произвольном положении и измените ток. Проверьте Alerts и Pressure Variables. Для автокалибровки снимите клин. В Configure → Manual Setup → Mode and Protection выберите Out of Service. Затем Configure → Calibration → Travel Calibration → Auto Calibration. Верните In Service вручную.</p>
 <h3>Rosemount 5300</h3><p>Стержневой зонд в резервуаре высотой 3 м. Ползунок меняет настоящий уровень. Echo Curve показывает отражения, порог и мёртвую зону. В «Отказах» есть потеря эха, помеха от патрубка, отключённый зонд, сдвиг дальности, неверная высота и погрешность тока. Амплитуды эха и время отклика учебные.</p>
+<h3>Rosemount 644</h3><p>Два Pt100 в одной гильзе, диапазон 0–300 °C. Снимите крышку, поставьте щупы на «+» и «−» справа внизу, нажмите HART. Щуп берут касанием и касанием ставят на клемму, можно и перетащить. Включить или выключить датчик: Configure → Manual Setup → Sensor 2 → Sensor 2 Type, затем Send. Переключатель аварии H / L стоит на «таблетке» внизу слева.</p><p>Названия и порядок меню взяты из РЭ. Условно сделаны пункт Not Used для входа датчика, состав Configure Device, часть текстов внутри методов и место Reset/Restore. Единицы одни на весь прибор. В режиме «Датчики в калибраторе» время нагрева сжато.</p>
+<h3>Копирование настроек</h3><p>Menu → Save Config читает настройки прибора в файл на Trex, Send Config отправляет файл в прибор. Порядок: снять файл с исходного прибора, отключиться, в HART Offline → Offline Config → Edit Existing снять галочки со своего у нового прибора, перенести щупы на второй прибор и отправить. Кнопки «исходный» и «новый» на экране подключения переводят вас между приборами. Send Config принимает прибор той же модели с той же или более новой Dev Rev. Подстройки датчика и выхода файл не переносит. Перед отправкой контур переводят в ручной режим.</p>
+<h3>ТЭКФЛЕКС</h3><p>Прибор отвечает по HART 7, но описания (DD) для коммуникатора в его РЭ нет. Поэтому Trex показывает общее меню: переменные, ток, тег. Save Config и Send Config недоступны. Настройки меняют с индикатора прибора или программой Конфигуратор ТЭКФЛЕКС на ПК, она же сохраняет их в файл. На стенде их выписывают на лист и повторяют на новом приборе. «+» и «−» у контактов 1 и 3 условные.</p>
+<h3>Уроки</h3><p>Полоса шага стоит над прибором и Trex и ничего не закрывает. Кнопка «?» сворачивает пояснение. Trex можно развернуть на весь экран: полоса остаётся сверху, на телефоне боком — слева. Если шаг выполняют на приборе, стенд откроется сам, потом Trex снова развернётся.</p>
 <h3>Токовая петля</h3><p>Menu → Диагностика токовой петли. Источник РСУ 24 В, 250 Ом, два участка кабеля по 20 Ом. Питание с клемм HART + pwr: 22,9 В без нагрузки, 16,4 В при 22,5 мА. Коммуникатор отказывает в питании, если на клеммах уже 8 В.</p>
 <h3>Границы модели</h3><p>Учебная реконструкция части меню. Стенд не заменяет РЭ производителя. Команды не выходят за пределы страницы. Оригинальные DD, обмен пакетами HART и алгоритмы прошивки не исполняются. Геометрия и внутренние детали схематичны. Для работы на объекте используйте документацию конкретной ревизии.</p>
 <p>Датчик. I = 4 + 16 × (PV − LRV)/(URV − LRV), мА. PV следует за давлением через фильтр первого порядка. На стенде насыщение 3,9–20,8 мА, вносимый сдвиг +0,25 bar. Снятие сдвига сохраняет внесённую коррекцию нуля.</p>
@@ -845,7 +1067,10 @@
     );
   }
   const hints = {
+    ...Object.assign({}, ...Object.values(plug).map((x) => x.hints)),
     ...level.hints,
+    ...clone.hints,
+    ...extra.hints,
     ...app.hints,
     dactrim: 'Подстройка токового выхода',
     lower: 'Нижняя точка подстройки сенсора',
@@ -908,6 +1133,7 @@
     if (a === 'close') return $('dialog').close();
     if (a === 'doreset') {
       $('dialog').close();
+      clone.reset(i);
       S[i] = fresh(i);
       P[i] = TrexLoop.init();
       paused = slow = false;
@@ -935,18 +1161,28 @@
       return;
     }
     if (a === 'switch' || a.startsWith('pick')) {
-      let j = a === 'switch' ? (i + 1) % 3 : +a.slice(4);
+      let j = a === 'switch' ? (i + 1) % names.length : +a.slice(4);
       if (j !== i) choose(j);
       return;
     }
     if (a === 'lessons') return course.open();
-    if (app.action(a, number)) return;
+    if (a === 'leads') {
+      s.look = s.look === 'leads' ? null : 'leads';
+      if (mode === 'big') layout('split');
+      return render(true);
+    }
+    if (clone.action(a, { number, fail })) return;
+    if (a === 'cfsim') a = 'offline';
+    if (app.action(a, number)) return void rewire();
+    if (plug[i]?.touch?.(a)) return;
+    if (plug[i] && s.online && plug[i].action(a, { number, fail, set })) return;
     if (a.startsWith('flt:')) {
       fault(a.slice(4));
       choose(i);
       return a.startsWith('flt:cut') ? lost() : undefined;
     }
     if (a === 'back') {
+      s.wiz = null;
       if (page() === 'dactrim' && s.dt) stopTrim();
       if (s.stack.length > 1) s.stack.pop();
       return lost() || render();
@@ -960,19 +1196,45 @@
     if (a === 'disconnect') {
       if (s.cal) return toast('Остановите Auto Calibration');
       if (s.fix != null) return toast('Завершите Loop Test');
-      s.online = false;
-      s.probes = 0;
-      return set('connect');
-    }
-    if (a.startsWith('probe')) {
-      s.probes ^= +a.slice(5);
+      // Trex перестаёт и питать прибор (руководство, с. 66). Щупы остаются на клеммах
+      if (P[i].on) TrexLoop.power(P[i], loop);
+      drop();
       return render();
     }
-    if (['offline', 'online'].includes(a)) {
-      if (a === 'online' && s.probes !== 3) return toast('Выберите обе клеммы COMM');
-      if (a === 'online' && !loop.powered) return toast('Прибор не отвечает: нет питания петли');
+    if (a === 'probe1' || a === 'probe2') {
+      const c = a === 'probe1' ? 'red' : 'black';
+      return clip(c, s.leads[c] ? null : c === 'red' ? 'plus' : 'minus');
+    }
+    // Прибор на запитанной петле с адресом 0 Trex находит сам, иначе спрашивает мастер подключения (с. 54–58)
+    if (a === 'online') {
+      const f = found();
+      if (!s.wiz && f.ok && !(s.poll > 0)) return connect();
+      if (plug[i]?.mute?.()) return toast(f.why);
+      s.wiz = { q: 'power' };
+      s.stack = ['connect', 'wiz'];
+      return render();
+    }
+    if (a === 'offline') {
       s.online = true;
+      s.look = null;
       return set('overview');
+    }
+    if (a.startsWith('wz:')) {
+      const w = s.wiz || {},
+        k = a.slice(3);
+      if (k === 'back') return ((s.wiz = null), set('connect'));
+      if (k === 'addr') {
+        const v = number('wzAddr');
+        if (!(v >= 0 && v <= 63 && v === Math.round(v))) return fail('Адрес 0–63');
+        w.addr = v;
+        return connect();
+      }
+      if (w.q === 'power') Object.assign(w, { power: k === 'yes', q: k === 'yes' ? 'kind' : 'lead' });
+      else if (w.q === 'poll') {
+        if (k === 'no') return connect();
+        w.q = 'addr';
+      } else Object.assign(w, { kind: k, q: 'poll' });
+      return render();
     }
     if (a === 'pause') {
       paused = !paused;
@@ -994,7 +1256,9 @@
     }
     if ((a.startsWith('ma') && /^ma\d/.test(a)) || a === 'other') {
       let x = a === 'other' ? number('ma') : +a.slice(2);
-      if (!(x >= 4 && x <= 20)) return fail('Введите 4–20 мА');
+      // Датчику задают и ток аварии: так проверяют сигнализацию РСУ
+      const [lo, hi] = i === 1 ? [4, 20] : [3.6, 23];
+      if (!(x >= lo && x <= hi)) return fail('Введите ' + String(lo).replace('.', ',') + '–' + hi + ' мА');
       s.fix = x;
       log(s, 'Loop Test · ' + x + ' mA');
       return render();
@@ -1028,6 +1292,7 @@
         'upTrim',
       ].includes(a) ||
       (i === 2 && level.isSave(a)) ||
+      extra.isSave(a) ||
       (a.startsWith('unit') && a !== 'units') ||
       a.startsWith('go')
     ) {
@@ -1072,14 +1337,15 @@
         s.bias -= raw(s);
         t = 'Zero Trim · 0 bar';
       }
-      if (i === 2 && level.isSave(a)) {
-        t = level.save(a, number);
+      const page2 = extra.isSave(a);
+      if (page2 || (i === 2 && level.isSave(a))) {
+        t = (page2 ? extra : level).save(a, number);
         if (t.err) return fail(t.err);
         log(s, t);
         toast(t);
         // После записи прибор пересчитывает эхо сразу, показание идёт через демпфирование
-        s.r = LevelModel.analyse(s);
-        if (/^(rdc|ral|rlearn)/.test(a)) return render(true);
+        if (i === 2) s.r = LevelModel.analyse(s);
+        if (page2 || /^(rdc|ral|rlearn)/.test(a)) return render(true);
         s.stack.pop();
         return render();
       }
@@ -1129,10 +1395,7 @@
   // Нет питания — нет связи: экран прибора закрывается, приложение петли остаётся
   function lost() {
     if (loop.powered || !s.online || ['app', 'lhelp', 'faults'].includes(page())) return false;
-    s.online = false;
-    s.probes = 0;
-    s.fix = s.dt = null;
-    s.stack = ['connect'];
+    drop();
     render();
     toast('Связь потеряна: у прибора нет питания');
     return true;
@@ -1171,16 +1434,19 @@
     id: 'trex',
     title: 'Уроки · AMS Trex',
     lessons: TrexLessons,
+    fold: true,
     ctx: () => ({
-      S, P, i, s, p: P[i], loop, page: page(), pages, digital: digital(), HartModel, LevelModel,
+      S, P, i, s, p: P[i], loop, page: page(), pages, digital: digital(), hooked: hooked(), HartModel, LevelModel, TempModel, ConfigClone, clone, tek: plug[4],
       // Чистый стенд для урока
       fresh(j, f) {
+        clone.reset(j);
         S[j] = fresh(j);
         P[j] = TrexLoop.init();
         paused = slow = false;
         layout(mode === 'fold' ? 'split' : mode);
         choose(j);
         for (const k of [f || []].flat()) fault(k);
+        s.look = null;
         choose(j);
         return S[j];
       },
@@ -1239,14 +1505,20 @@
   $('add').onclick = () => adjust(Q(+$('slider').value + rig[i].step));
   $('slider').oninput = (e) => adjust(+e.target.value);
   $('fault').onclick = () => {
-    if (i === 2) return action('faults');
+    if (i >= 2) return action('faults');
     s.fault = !s.fault;
     log(s, (s.fault ? '＋ ' : '− ') + (i ? 'Клин штока' : 'Сдвиг +0,25 bar'));
     choose(i);
     if (s.fault) toast(i ? 'Шток заблокирован. Измените ток.' : 'Смещение +0,25 bar');
   };
   $('fold').onclick = () => layout(mode === 'fold' ? 'split' : 'fold');
-  $('big').onclick = () => layout(mode === 'big' ? 'split' : 'big');
+  $('big').onclick = () => {
+    if (mode !== 'big' && handsOn()) {
+      later = !later;
+      return toast(later ? 'Этот шаг выполняют на приборе. Trex развернётся после него' : 'Trex останется рядом с прибором');
+    }
+    layout(mode === 'big' ? 'split' : 'big');
+  };
   let top = document.querySelector('.top');
   top.ontouchstart = (e) => (y0 = e.touches[0].clientY);
   top.ontouchend = (e) => {
@@ -1272,7 +1544,7 @@
     localStorage.setItem('cis.viewed.trex', '1');
   } catch {}
   function diagram() {
-    const host = $('view');
+    const host = $('view'); // схема прибора; клеммник поверх неё рисует hookup.js
     $('tools').replaceChildren();
     let prev = '';
     return {
@@ -1281,10 +1553,15 @@
         prev = '';
       },
       update(i, s) {
+        if (typeof i !== 'number') return;
         let v = vals(),
-          key = i === 2 ? [s.level, s.r?.status, loop.i.toFixed(2)].join('|') : i ? [v.mm, v.pa, v.sp].join('|') : v.p + v.out + s.mf + s.iso + s.bleed;
+          key = plug[i] ? i + plug[i].key + Object.values(v).join('|') : i === 2 ? [s.level, s.r?.status, loop.i.toFixed(2)].join('|') : i ? [v.mm, v.pa, v.sp].join('|') : v.p + v.out + s.mf + s.iso + s.bleed;
         if (key === prev) return;
         prev = key;
+        if (plug[i]) {
+          host.innerHTML = plug[i].scheme(s);
+          return;
+        }
         if (i === 2) {
           host.innerHTML = LevelScheme(s, F(loop.i) + ' мА');
           return;
@@ -1303,6 +1580,24 @@
       },
     };
   }
+  // Сцены: 0 — 3051, 1 — DVC6200, 2 — 5300, дальше приборы-дополнения и клеммники крупным планом
+  function builders() {
+    const list = [LevelParts.build('5300')];
+    for (const [j, x] of Object.entries(plug)) {
+      while (list.length < j - 1) list.push(TerminalFace.build('3051'));
+      list[j - 2] = x.build?.() || TerminalFace.build('5300');
+    }
+    for (const x of Object.values(plug))
+      if (x.face) {
+        list.push(x.face);
+        cups[x.cup] = list.length + 1;
+      }
+    for (const [cup, key] of [['cup3', '3051'], ['cup4', 'dvc'], ['cup2', '5300'], ['cup5', 'tekflex']]) {
+      list.push(TerminalFace.build(key));
+      cups[cup] = list.length + 1;
+    }
+    return list;
+  }
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
   if (!context) {
@@ -1310,7 +1605,7 @@
     paint();
   } else
     try {
-      scene = HartView(canvas, context, $('view'), $('tools'), () => paint(), { builders: [LevelParts.build('5300')], onValve: twist });
+      scene = HartView(canvas, context, $('view'), $('tools'), () => paint(), { builders: builders(), onValve: twist });
       paint();
       $('view')
         .querySelector('canvas')
@@ -1339,7 +1634,7 @@
     if (t - drawn > 30) {
       drawn = t;
       paint();
-    } else scene?.update(i, s);
+    } else show();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
