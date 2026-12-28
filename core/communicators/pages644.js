@@ -627,7 +627,7 @@ function Trex644(h) {
   function scheme(a) {
     const r = read(a), i = h.loop().i;
     const probe = (x, n) => '<path d="M' + x + ' 112v66" stroke="' + (a.s[n - 1].on ? (a.raw[n - 1].bad ? '#e2533f' : '#ffac46') : '#7c8892') + '" stroke-width="5" stroke-linecap="round"/><text x="' + (n === 1 ? 118 : 242) + '" y="170">T' + n + ' ' + T(r['S' + n], 1) + '</text>';
-    return '<svg width="100%" height="100%" viewBox="0 0 360 200" xmlns="http://www.w3.org/2000/svg"><g stroke-width="2" stroke="var(--steel)" fill="var(--steel2)"><path d="M60 178h240v14H60z"/><path d="M164 96h32v88h-32z" fill="var(--panel)"/><path d="M150 84h60v14h-60z"/><path d="M124 58a56 30 0 0 1 112 0v28H124z" fill="#4b82b5"/><path d="M112 40a68 22 0 0 1 136 0l-6 18H118z" fill="#5c93c5"/><path d="M236 70h34v-14" fill="none" stroke="#4ccf99"/></g><g font-family="Arial" font-size="13" fill="var(--ink)" text-anchor="middle">' + probe(174, 1) + probe(186, 2) + '<text x="180" y="76" fill="#fff" font-weight="bold">' + T(pvn(a), 1, isDiff()) + '</text><text x="296" y="54">' + ru(i) + ' мА</text><text x="304" y="20">Схема 2D</text></g></svg>';
+    return '<svg width="100%" height="100%" viewBox="0 0 360 200" xmlns="http://www.w3.org/2000/svg"><g stroke-width="2" stroke="var(--steel)" fill="var(--steel2)"><path d="M60 178h240v14H60z"/><path d="M164 96h32v88h-32z" fill="var(--panel)"/><path d="M150 84h60v14h-60z"/><path d="M124 58a56 30 0 0 1 112 0v28H124z" fill="#4b82b5"/><path d="M112 40a68 22 0 0 1 136 0l-6 18H118z" fill="#5c93c5"/><path d="M236 76h34v-6" fill="none" stroke="#4ccf99"/></g><g font-family="Arial" font-size="13" fill="var(--ink)" text-anchor="middle">' + probe(174, 1) + probe(186, 2) + '<text x="180" y="76" fill="#fff" font-weight="bold">' + T(pvn(a), 1, isDiff()) + '</text><text x="298" y="68">' + ru(i) + ' мА</text><text x="268" y="18">Схема 2D</text></g></svg>';
   }
   // ---------- 3D: прибор целиком и «таблетка» крупным планом для щупов. Рисует core/temp/parts.js
   const D3 = typeof TempParts !== 'undefined';
@@ -651,10 +651,12 @@ function Trex644(h) {
   const canvasEvents = { 'temp:lid': 'lid', 'temp:dip': 'dip' };
   if (typeof document !== 'undefined') for (const n in canvasEvents) document.addEventListener(n, () => h.press(canvasEvents[n]));
   // Крышка головки и переключатель аварии — действия руками, прибор может быть и без связи
+  let turned = 0;
   function touch(k) {
     const a = s();
     if (k === 'lid') {
       a.lid = !a.lid;
+      turned = a.lid ? performance.now() : 0;
       h.toast(a.lid ? 'Крышка снята' : 'Крышка закрыта и затянута до упора');
     } else if (k === 'dip') {
       a.alarm = a.alarm === 'H' ? 'L' : 'H';
@@ -665,7 +667,8 @@ function Trex644(h) {
     return true;
   }
   return {
-    touch, closed: () => !s().lid, dip: () => s().alarm, cup: D3 ? 'puck' : '', face: D3 ? face : null, build: D3 ? () => TempParts.build : undefined,
+    // Клеммник вплотную показываем, когда крышка в 3D уже снята
+    touch, lid: () => s().lid, closed: () => !s().lid || performance.now() - turned < 1100, dip: () => s().alarm, cup: D3 ? 'puck' : '', face: D3 ? face : null, build: D3 ? () => TempParts.build : undefined,
     key: '644', name: 'Rosemount 644', short: '644', icon: 'tt', iconPath: 'M7 2h10v6H7zM9 8h6v3H9zM11 11v9a1 1 0 0 0 2 0v-9M4 4h3M4 6h3',
     init, advance, body, action, paint, vals, status, faults, fault, scheme, mute, start: () => M.step(s(), 6),
     output: digital,

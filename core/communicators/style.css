@@ -1812,11 +1812,11 @@ body.lesson.big #right {
     min-height: 0;
     height: clamp(96px, 24dvh, 240px);
   }
-  /* Щупы на клеммах: верхняя половина — прибор */
-  body.lesson:not(.fold):not(.big):not(.wide) #left:has(> #scene.hooked) {
+  /* Щупы и крышка (body.clips): верхняя половина — прибор */
+  body.lesson.clips:not(.fold):not(.big):not(.wide) #left {
     flex: 1 1 0;
   }
-  body.lesson:not(.fold):not(.big):not(.wide) #left > #scene.hooked {
+  body.lesson.clips:not(.fold):not(.big):not(.wide) #left > #scene {
     flex: 1 1 0;
     height: auto;
   }
@@ -1851,6 +1851,9 @@ body.lesson.big #right {
   body.lesson.big:not(.wide) > .coach {
     max-height: calc(100dvh - 8px);
   }
+  body.lesson.big .dial svg {
+    max-height: 25dvh;
+  }
   body.lesson:not(.fold):not(.wide) #left {
     grid-area: left;
     min-height: 0;
@@ -1865,5 +1868,11 @@ body.lesson.big #right {
     flex: 1 1 0;
     min-height: 0;
     height: auto;
+  }
+}
+/* Низкий экран: шапку страницы на время шагов убираем, место отдаём прибору и Trex. Выход из урока — в полосе шага */
+@media (max-width: 820px) and (max-height: 700px) and (orientation: portrait) {
+  body.lesson:not(:has(> .coach.ok)) > header {
+    display: none !important;
   }
 }

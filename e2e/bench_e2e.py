@@ -1360,39 +1360,92 @@ def steps(page,unit):
           }
           throw Error('шаг не пройден: '+name)}""",name)
 
+TREX=[(360,640),(390,844),(844,390),(412,915),(430,932),(390,780)]
+
+# Полоса шага, прибор и Trex не накрывают друг друга и помещаются в окно без прокрутки.
+APART='''()=>{
+ const box=q=>{const e=document.querySelector(q),r=e?.getBoundingClientRect();return r?.width&&r.height?r:null};
+ const over=(a,b)=>a&&b&&a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1;
+ const k=box('.coach'),t=box('#trex'),q=box('#screen'),sc=box('#scene'),nav=box('#nav'),go=[...document.querySelectorAll('.coachGo button')].map(b=>b.getBoundingClientRect()),bad=[];
+ if(!k||k.top<0||k.bottom>innerHeight)bad.push('полоса вне экрана');
+ for(const [n,x,y] of [['полоса и Trex',k,t],['полоса и прибор',k,sc],['прибор и Trex',sc,t]])if(over(x,y))bad.push('накрывают: '+n);
+ for(const x of [t,nav])if(x&&(x.top<0||x.bottom>innerHeight+1||x.right>innerWidth+1))bad.push('Trex вне экрана');
+ if(q&&q.height<120)bad.push('экран Trex низкий '+q.height);
+ for(const g of go)if(g.top<k.top||g.bottom>k.bottom+1||g.right>k.right)bad.push('кнопка шага не видна');
+ if(document.documentElement.scrollWidth>innerWidth)bad.push('ширина');
+ return bad.length?bad.join('; ')+' '+[k,t,sc].map(r=>r&&[r.left,r.top,r.right,r.bottom].map(Math.round)):''}'''
+
+def coachroom(page):
+    """Экран урока Trex: на всех размерах, рядом с прибором и развёрнутым, обычным и крупным шрифтом."""
+    for size in TREX+[(740,360),(1280,800)]:
+        page.set_viewport_size(dict(zip(('width','height'),size)))
+        for font in ('','20px'):
+            page.evaluate("f=>{document.documentElement.style.fontSize=f;document.getElementById('bigFont')?.remove();if(f){const s=document.createElement('style');s.id='bigFont';s.textContent=`body,.coachText,.coachWhy,.coach button{font-size:${f}!important}`;document.head.append(s)}}",font)
+            for key,n in (('t-hook',1),('t-on',1)):
+                page.evaluate("k=>{document.querySelector('#lessons').click();document.querySelector(`[data-lesson=\"${k}\"]`).click()}",key)
+                name=lambda: page.inner_text('.coachHead b')
+                for _ in range(n):
+                    was=name()
+                    page.locator('.coachGo button').last.click()
+                    page.wait_for_function("w=>document.querySelector('.coachHead b').innerText!==w",arg=was)
+                page.wait_for_timeout(150)
+                assert page.evaluate(APART)=='',(size,font,key,page.evaluate(APART))
+                if key=='t-hook':
+                    # Щупы ставят на приборе: разворот Trex откладывается, стенд остаётся
+                    if size==(390,844):
+                        page.locator('#big').click()
+                        assert not page.evaluate("document.body.classList.contains('big')") and page.is_visible('#hook')
+                    continue
+                page.locator('#big').click()
+                for _ in range(2):
+                    page.wait_for_timeout(100)
+                    assert page.evaluate("document.body.classList.contains('big')") and page.evaluate(APART)=='',(size,font,'big',page.evaluate(APART))
+                    page.locator('.coachTip').click()
+                page.locator('#big').click()
+            page.locator('.coach [aria-label="Закончить урок"]').click()
+    page.evaluate("document.documentElement.style.fontSize='';document.getElementById('bigFont')?.remove();localStorage.removeItem('cis.coach.why')")
+    print('✓ Экран урока Trex',flush=True)
+
 def course(page,unit=None):
-    """Каждый урок проходится до конца кнопкой «Показать», «Дальше» и верными ответами."""
+    """Каждый урок проходится до конца кнопкой «Показать», «Дальше» и верными ответами. Уроки Trex идут на разных экранах, через один — с развёрнутым Trex."""
     page.click('#lessons')
     ids=page.locator('[data-lesson]').evaluate_all('x=>x.map(b=>b.dataset.lesson)')
     page.locator('.courseList [aria-label="Закрыть"]').click()
     if unit:
         ids=[x for x in ids if x[0]==('t' if unit=='tekflex' else 'r')]
-    assert len(ids)>=(4 if unit else 28)
+    assert len(ids)>=(4 if unit else 49)
     for n,key in enumerate(ids):
         if not unit:
-            page.set_viewport_size(dict(zip(('width','height'),PHONES[n%3])))
+            page.set_viewport_size(dict(zip(('width','height'),TREX[n%len(TREX)])))
         page.click('#lessons')
         page.click(f'[data-lesson="{key}"]')
         if unit:
             steps(page,unit)
-        passed=page.evaluate("""async()=>{
+        elif n%2:
+            page.evaluate("document.querySelector('#big').click()")
+        passed=page.evaluate("""async apart=>{
+          const trex=document.querySelector('#trex'),check=trex&&eval(apart);
           let shown='';
           for(const end=performance.now()+90000;performance.now()<end;await new Promise(r=>setTimeout(r,60))){
             const c=document.querySelector('.coach');
             if(c.classList.contains('ok'))return true;
             if(document.documentElement.scrollWidth>innerWidth)return 'ширина: '+c.innerText;
             // Trex: шаг, экран и подсвеченная кнопка видны вместе, без прокрутки страницы.
-            const t=document.querySelector('#trex #screen'),k=c.getBoundingClientRect(),h=document.querySelector('.courseHint')?.getBoundingClientRect();
-            if(t&&!document.body.matches('.fold,.big,.wide')){const q=t.getBoundingClientRect();
-              if(k.top<0||k.bottom>innerHeight||q.top<k.bottom-1||innerHeight-q.top<180)return 'не видно вместе: '+[k.top,k.bottom,q.top].map(Math.round)+' '+c.innerText;
+            if(trex){
+              const bad=check();
+              if(bad)return bad+' '+c.innerText;
               // Кнопку проверяем, когда шаг только появился: после нажатия список экрана может уйти.
-              const step=c.querySelector('.coachHead')?.innerText;
-              if(h&&h.height&&step!==shown){shown=step;if(h.top<k.bottom-1||h.top>innerHeight-20)return 'кнопка вне экрана: '+c.innerText}}
+              const k=c.getBoundingClientRect(),h=document.querySelector('.courseHint')?.getBoundingClientRect(),step=c.querySelector('.coachHead')?.innerText;
+              if(h&&h.height&&step!==shown){shown=step;if(h.top<k.bottom-1&&h.bottom>k.top+1&&h.left<k.right-1&&h.right>k.left+1||h.top>innerHeight-20)return 'кнопка вне экрана: '+c.innerText}}
             (c.querySelector('[data-answer=yes]')||c.querySelector('.coachGo button'))?.click();
           }
           return document.querySelector('.coach').innerText;
-        }""")
+        }""",APART)
         assert passed is True,(key,passed)
+        if not unit:
+            page.locator('.coach [aria-label="Закончить урок"]').click()
+            if page.evaluate("document.body.classList.contains('big')"):
+                page.locator('#big').click()
     print('✓ Уроки',unit or 'trex',len(ids),flush=True)
 
 def banner(page,url):
@@ -2186,6 +2239,7 @@ def run(browser, url):
                 viewer_tools(page,item['kind'])
                 widths(page,unit)
                 loop_app(page)
+                coachroom(page)
                 course(page)
             page.click('.back')
             page.wait_for_url(url+'index.html')
