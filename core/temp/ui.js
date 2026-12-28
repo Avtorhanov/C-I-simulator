@@ -2,7 +2,7 @@
 (() => {
   const M = TempModel,
     $ = (id) => document.getElementById(id),
-    num = (x, n = 1) => (x == null || !isFinite(x) ? '—' : Number(x).toFixed(n).replace('.', ',').replace('-', '−')),
+    num = (x, n = 1) => (x == null || !isFinite(x) ? '—' : Number(x).toFixed(n).replace(/^-(0(\.0+)?)$/, '$1').replace('.', ',').replace('-', '−')),
     parse = (v) => Number(String(v).trim().replace(',', '.').replace('−', '-'));
   const fresh = () => Object.assign(M.init({ T: 150 }), { lid: false, near: false, ohm: null, failure: 'ok' });
   let s = fresh(),
@@ -244,6 +244,7 @@
     if (x === 'two') return principle();
     if (x === 'power') {
       s.power = s.power > 0 ? 0 : parse($('supply').value) || 24;
+      M.step(s, 0.001); // запуск начинается сразу, без мелькнувшей аварии
       return paint();
     }
     if (x.startsWith('ohm:')) {
@@ -343,8 +344,9 @@
     if (two) principle(false);
     paint();
   });
-  document.addEventListener('temp:lid', () => lid());
-  document.addEventListener('temp:dip', () => dip());
+  // Плашка выбранной детали от первого касания больше не нужна
+  document.addEventListener('temp:lid', (e) => (e.target.ciInspector?.clear(), lid()));
+  document.addEventListener('temp:dip', (e) => (e.target.ciInspector?.clear(), dip()));
 
   build();
   // ---------- Сцена
