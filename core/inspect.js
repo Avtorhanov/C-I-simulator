@@ -125,7 +125,7 @@
    for(const b of q('.parts').children){const on=b.item===item;b.setAttribute('aria-pressed',String(on));if(on)b.scrollIntoView({block:'nearest',inline:'center'})}
    // Одинаковые микросхемы — одной кнопкой: повторное касание ведёт к следующей.
    const groups=new Map();for(const c of chips)if(c.role)groups.set(c.title,[...(groups.get(c.title)||[]),c]);
-   q('.chips').replaceChildren(...[...groups].map(([n,list])=>{const b=el('button','',n+(list.length>1?' ×'+list.length:''));let i=-1;b.onclick=()=>{const c=list[i=(i+1)%list.length];b.chip=c;focus(c)};return b}));
+   q('.chips').replaceChildren(...[...groups].map(([n,list])=>{const b=el('button','',n+(list.length>1?' ×'+list.length:''));let i=-1;b.onclick=()=>{if(list.length===1&&b.ariaPressed==='true')return hand.home();const c=list[i=(i+1)%list.length];b.chip=c;focus(c)};return b}));
    q('.chips').hidden=!groups.size;q('.chips').scrollLeft=0;mark(null);home();
   }
   // Камера подлетает к узлу платы лицом к маркировке.
@@ -135,7 +135,7 @@
   hand=MachineKit.hand(canvas,{wake:draw,
    rig:{camera,unit:1,seen:.004,root:()=>holder,base:()=>reach,span:()=>R*1.2,home:()=>{mark(null);home()},
     get:()=>({az,el:el0,ro,zoom,x:target.x,y:target.y,z:target.z}),set(p){({az,el:el0,ro,zoom}=p);target.set(p.x,p.y,p.z);draw()}}});
-  const bar=MachineKit.viewBar(hand,{main:false,exit:()=>dlg.close()});q('.view').append(bar,bar.note);
+  const bar=MachineKit.viewBar(hand,{back:{name:'Показать целиком',run(){if(cut)btn('cut').click();hand.home()}}});q('.view').append(bar,bar.note);
   canvas.onpointerdown=e=>{if(e.isPrimary)down=0;tap=down++?null:e};
   canvas.onpointermove=e=>{if(tap&&Math.hypot(e.x-tap.x,e.y-tap.y)>7)tap=null};
   canvas.onpointercancel=()=>{down=Math.max(0,down-1);tap=null};
@@ -156,8 +156,8 @@
   return box={open(src,item){
    source=src;items=src.items();cut=false;back=document.activeElement;
    item=items.find(i=>i.name===item?.name)||items.find(i=>i.objs.some(o=>{let c=false;o.traverse(m=>c||=!!m.userData.chips);return c}))||items[0];if(!item)return;
-   q('.parts').replaceChildren(...items.map(i=>{const b=el('button','',i.name);b.item=i;b.onclick=()=>{const was=now;if(was===i)return;hand.mark(()=>show(was));show(i)};return b}));
-   hand.clear();layer=CILayers.open(()=>dlg.close());
+   q('.parts').replaceChildren(...items.map(i=>{const b=el('button','',i.name);b.item=i;b.onclick=()=>{if(now!==i)show(i)};return b}));
+   layer=CILayers.open(()=>dlg.close());
    dlg.showModal();MachineKit.inspecting=true;document.documentElement.classList.add('inspecting');show(item)}};
  }
 

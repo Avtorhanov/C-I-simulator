@@ -65,6 +65,7 @@ $('power').onclick=()=>{say(B.power(s,!s.power));sync()};$('cover').onclick=()=>
  // Под крышкой ракурс другой: возвращаем отказ в кадр.
  if(s.open!==was&&$('fault').value!=='ok')CIFrame.showFault();
 };
+addEventListener('cis:assemble',()=>{if(s.open){say(B.cover(s,false));sync()}});
 for(const k of ['camC','camO','gap']){$(k).oninput=()=>{say(B.tune(s,k,+$(k).value));tuned()}}
 $('fault').onchange=()=>{const k=$('fault').value;if(k==='ok'&&B.healthy(s))return;B.fault(s,k);say('');sync()};
 $('hold').onclick=()=>{s.paused=!s.paused;update(0)};$('reset').onclick=()=>select(s.id);$('info').onclick=()=>$('methods').showModal();

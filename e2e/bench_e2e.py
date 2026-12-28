@@ -442,9 +442,13 @@ def instrument(page,unit):
                 assert cuts.count()>=6,unit
                 page.evaluate("CIFrame.open('ctl')")
                 for i in range(cuts.count()):
-                    cuts.nth(i).click()
+                    if cuts.nth(i).get_attribute('aria-pressed')!='true':
+                        cuts.nth(i).click()
                     assert cuts.nth(i).get_attribute('aria-pressed')=='true'
                     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(unit,'cuts')
+                # Повторное нажатие плоскости выключает разрез.
+                cuts.last.click()
+                page.wait_for_function("document.querySelector('[data-q=solid]').ariaPressed==='true'&&document.querySelector('#cuts').hidden")
     # На весь экран открытый раздел с регулятором остаётся под рукой.
     page.evaluate("CIFrame.open('ctl')")
     page.click('.fFull')
@@ -528,8 +532,9 @@ def manifolds(page,unit):
     # Выбор вентильного блока: штатный первый, у каждого исполнения свои вентили на схеме и в 3D.
     ids=page.evaluate("[...document.querySelectorAll('#mf option')].map(o=>o.value)")
     assert ids==(['','t3','g5'] if unit=='3051CD' else ['','t3']),ids
-    # Показ отказа включает 3D: возвращаемся к схеме.
-    page.click('[data-q="two"]')
+    # Показ отказа включает 3D: возвращаемся к схеме. Отказ могли снять раньше показа, тогда схема уже открыта, и нажатие её закрыло бы.
+    if page.get_attribute('[data-q="two"]','aria-pressed')!='true':
+        page.click('[data-q="two"]')
     for id in ids[1:]:
         page.select_option('#mf',id)
         valves=['b0','b1','eq','v0','v1']+(['eq2','vm'] if id=='g5' else [])
@@ -549,7 +554,8 @@ def manifolds(page,unit):
             cuts=page.locator('#cuts button')
             page.evaluate("CIFrame.open('ctl')")
             for i in range(cuts.count()):
-                cuts.nth(i).click()
+                if cuts.nth(i).get_attribute('aria-pressed')!='true':
+                    cuts.nth(i).click()
                 assert cuts.nth(i).get_attribute('aria-pressed')=='true'
             page.click('[data-q="two"]')
     page.click('#reset')
@@ -627,6 +633,40 @@ def dismantle(page):
         page.evaluate('__dismantle.reset()')
     page.click('.dmPanel [data-d="close"]')
     assert page.is_hidden('.dmPanel')
+    reverse(page)
+
+def reverse(page):
+    """Повторное нажатие режима возвращает 3D, стрелка собирает разобранный прибор и ставит главный ракурс."""
+    pick=lambda k: f'[data-q="{k}"], #tools #{k}'
+    on=lambda k: page.locator(pick(k)).first.get_attribute('aria-pressed')=='true'
+    solid=lambda: page.wait_for_function("s=>document.querySelector(s).ariaPressed==='true'",arg=pick('solid'))
+    if not on('solid'):
+        page.evaluate('s=>document.querySelector(s).click()',pick('solid'))
+        solid()
+    keys=[k for k in ('two','panel','cut','cell','xray','explode') if page.locator(pick(k)).count()]
+    assert {'cut','xray','explode'}<=set(keys),keys
+    for k in keys:
+        for want in (True,False):
+            page.evaluate('s=>document.querySelector(s).click()',pick(k))
+            page.wait_for_function("([s,v])=>document.querySelector(s).ariaPressed===String(v)",arg=[pick(k),want])
+        solid()
+    assert page.locator('.viewBar [data-view="home"]').count()==0
+    arrow=lambda: page.evaluate("document.querySelector('.viewBar [data-view=back]').click()")
+    whole=lambda: page.wait_for_function("(()=>{const h=MachineKit.viewer,d=__dismantle,p=h.rig.get();return !d.active&&!d.open&&!d.taken.length&&!h.moving&&Math.abs(h.grown-1)<.02&&Math.abs(p.ro||0)<.01&&document.querySelector('.partPick').hidden})()")
+    page.evaluate('s=>document.querySelector(s).click()',pick('dismantle'))
+    page.evaluate('__dismantle.take(__dismantle.steps.at(-1).id)')
+    page.wait_for_function('__dismantle.taken.length>1')
+    page.evaluate('MachineKit.viewer.nudge(2)')
+    arrow();whole();solid()
+    # «Разобрать» повторно — тоже сборка.
+    page.evaluate('s=>document.querySelector(s).click()',pick('dismantle'))
+    page.evaluate('__dismantle.next()')
+    page.wait_for_function('__dismantle.taken.length===1&&!__dismantle.active')
+    page.evaluate('s=>document.querySelector(s).click()',pick('dismantle'))
+    whole()
+    page.evaluate('s=>document.querySelector(s).click()',pick('explode'))
+    page.wait_for_timeout(300)
+    arrow();solid();page.wait_for_timeout(1200);whole()
 
 def feed(page,v):
     page.evaluate("v=>{const d=document.querySelector('#drive');d.value=v;d.dispatchEvent(new Event('input'))}",v)
@@ -942,7 +982,8 @@ def mechanism(page,item):
         details(page)
         dismantle(page)
         page.click('[data-q="focus"]')
-        page.click('.viewBar [data-view="home"]')
+        page.click('.viewBar [data-view="back"]')
+        page.wait_for_function("document.querySelector('[data-q=solid]').ariaPressed==='true'&&document.querySelector('[data-q=focus]').ariaPressed!=='true'")
         page.click('#pause')
     page.click('[data-q="two"]')
     page.fill('#drive',page.get_attribute('#drive','max'))
@@ -2023,7 +2064,7 @@ def no_overlap(page,selector):
     page.evaluate("document.documentElement.style.removeProperty('-webkit-text-size-adjust')")
 
 def viewer_tools(page,kind):
-    # Камера на одном стенде каждого типа: свет, фиксация, «+», «Назад», «Общий вид».
+    # Камера на одном стенде каждого типа: свет, фиксация, «+», стрелка «Собрать и показать целиком».
     if FALLBACK or not os.getenv('E2E_CAMERA'):
         return
     rail=page.locator('[data-q="solid"]')
@@ -2037,48 +2078,42 @@ def viewer_tools(page,kind):
         if page.get_attribute('.fCam','aria-pressed')=='false':
             page.click('.fCam')
     tool=lambda k: page.click(f'.viewBar [data-view="{k}"]')
-    pose=lambda: page.evaluate('(()=>{const h=MachineKit.viewer,p=h.rig.get();return {...p,grown:h.grown,steps:h.steps.length}})()')
+    pose=lambda: page.evaluate('(()=>{const h=MachineKit.viewer,p=h.rig.get();return {...p,grown:h.grown}})()')
     # Покой: нет перелёта и масштаб не меняется несколько кадров подряд. На медленной машине «+» доезжает уже после нажатия.
     still=lambda: page.evaluate("""async()=>{const h=MachineKit.viewer;let was=0,n=0;
       for(const end=performance.now()+20000;performance.now()<end&&n<8;await new Promise(r=>requestAnimationFrame(r))){
         const g=h.grown;n=!h.moving&&!h.held&&Math.abs(g-was)<1e-5?n+1:0;was=g}}""")
     page.wait_for_function('!!MachineKit.viewer&&MachineKit.viewer.grown>0')
     page.wait_for_timeout(1300);still()
-    page.evaluate('MachineKit.viewer.clear()')
     # Trex в портрете: на низкой сцене фиксации и масштаба нет, они доступны на весь экран.
     wide=not page.is_visible('.viewBar [data-view="lock"]')
     if wide:
-        page.click('#wide');page.wait_for_timeout(700);page.evaluate('MachineKit.viewer.clear()')
-    # Полный экран — тоже шаг: последнее «Назад» его сворачивает.
-    base=int(wide)
-    assert pose()['steps']==base
+        page.click('#wide');page.wait_for_timeout(700)
     level=page.get_attribute('.viewBar [data-view="light"]','data-level')
     tool('light')
     assert page.get_attribute('.viewBar [data-view="light"]','data-level')!=level and page.evaluate("localStorage.getItem('cis.light')")!=level
     tool('light');tool('light')
     tool('plus')
-    page.wait_for_function('n=>MachineKit.viewer.grown>1.25&&MachineKit.viewer.steps.length===n',arg=base+1);still()
+    page.wait_for_function('MachineKit.viewer.grown>1.25');still()
     tool('lock')
     a=pose()
     box=page.locator('canvas:visible').first.bounding_box()
     x,y=box['x']+box['width']*.6,box['y']+box['height']*.5
     page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+30,y+20,steps=4);page.mouse.up()
-    page.wait_for_function('n=>MachineKit.viewer.steps.length===n',arg=base+2)
+    still()
     b=pose()
     assert abs(a['az']-b['az'])<1e-9 and abs(a['el']-b['el'])<1e-9 and abs(a['x']-b['x'])+abs(a['z']-b['z'])>0
     tool('lock')
-    tool('back');still()
-    tool('back');still()
+    assert page.locator('.viewBar [data-view="home"]').count()==0
+    tool('back');page.wait_for_timeout(900);still()
     c=pose()
-    assert c['steps']==base and abs(c['grown']-1)<.02,(kind,c)
+    assert abs(c['grown']-1)<.02,(kind,c)
     if wide:
-        tool('back');page.wait_for_function("!document.body.classList.contains('wide')")
-    assert page.is_disabled('.viewBar [data-view="back"]')
+        page.click('#wide');page.wait_for_function("!document.body.classList.contains('wide')")
     if page.query_selector('.fCam[aria-pressed="true"]'):
         page.click('.fCam')
     if was and was!='solid':
         page.click(f'[data-q="{was}"]')
-    page.evaluate('MachineKit.viewer.clear()')
     print('✓ Камера',kind,flush=True)
 
 def run(browser, url):

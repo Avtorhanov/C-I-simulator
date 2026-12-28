@@ -21,6 +21,8 @@ window.PosDock=({dev,title,lab,stage,cover,note})=>{
  function turn(on){if(on===cover.get()>.5&&on===opened)return;const l=lab();if(l&&stage())l.twist('cover');else put(on?1:0)}
  // Разборка двигает те же детали: крышку возвращаем на место.
  addEventListener('cis:dismantle',()=>{if(cover.get())put(0)});
+ // «Собрать и показать целиком»: крышка закрывается.
+ addEventListener('cis:assemble',()=>turn(false));
  return {get panel(){return panel},put,turn,reset,get open(){return opened},
   tick(){const t=opened&&note?.()||'';if(hint.textContent!==t)hint.textContent=t;hint.hidden=!t}};
 };

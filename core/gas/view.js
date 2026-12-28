@@ -443,6 +443,13 @@ function gasView(canvas){
   const from={az,el,ro,zoom:zoom/reach,x:fit.cx+ox,y:fit.cy+oy,z:fit.cz+oz};
   spread.set(+(mode==='explode'));reset();again();start=from;near(objs,pad);start=null;again();
  };
+ // Общий вид тоже могут попросить посреди смены режима: кадр fit ставим сразу конечный, камера летит из текущего места.
+ const main=hand.home;
+ hand.home=()=>{
+  if(!aim.active)return main();
+  const from={az,el,ro,zoom:zoom/reach,x:fit.cx+ox,y:fit.cy+oy,z:fit.cz+oz};
+  reset();again();start=from;main();start=null;again();
+ };
  new ResizeObserver(()=>dirty=true).observe(canvas);
  MachineKit.guard(canvas,{renderer,scene,light:'night',redraw(){dirty=true}});
  function draw(s,r,m,labels,dt,key){

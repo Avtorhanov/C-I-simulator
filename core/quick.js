@@ -22,17 +22,16 @@
  const only=q('#views')?.hidden,made=[];
  const flat=()=>[q('[data-v=diagram]'),q('#two')].some(b=>b?.ariaPressed==='true');
  const board=()=>[q('[data-v=hmi]'),q('#board')].some(b=>b?.ariaPressed==='true');
- const LAYER=/^(labels|focus|dismantle|parts)$/,viewer=()=>q('#gl')?.ciHand;let cam=null;
+ const BACK=/^(two|panel|cut|cell|xray|explode)$/,viewer=()=>q('#gl')?.ciHand;let cam=null;
  for(const [key,name,find] of only?[]:list){
   if(key!=='parts'&&key!=='dismantle'&&!q(find)||key==='panel'&&q(find).hidden)continue;
   const b=document.createElement('button');b.dataset.q=key;b.innerHTML=CIIcons.svg(key)+'<span>'+name+'</span>';
   // В газоанализаторах и клапанах режимы 3D доступны после возврата из схемы.
   b.act=()=>{if(q(find).dataset.mode&&(flat()||board()))q('#three').click();q(find).click();sync()};
   b.onclick=()=>{
-   // Режим — шаг для «Назад»: возвращаются прежний режим и ракурс. Слой выключается повторным нажатием.
-   const was=made.find(([k,,x])=>!LAYER.test(k)&&x.ariaPressed==='true')?.[2],prev=/^(labels|focus)$/.test(key)?b:LAYER.test(key)||was===b?null:was;
-   if(prev)viewer()?.mark(prev.act);
-   b.act();
+   // Повторное нажатие выключает режим: прибор собирается обратно в обычный 3D-вид. Слои стенд выключает сам.
+   const solid=BACK.test(key)&&b.ariaPressed==='true'&&made.find(([k])=>k==='solid')?.[2];
+   (solid&&!solid.disabled?solid:b).act();
   };
   row.append(b);made.push([key,find,b]);
  }

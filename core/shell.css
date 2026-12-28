@@ -102,18 +102,17 @@ body:not(.big) #quick .quickHide{display:none!important}
 /* Масштаб и полный экран лежат поверх сцены */
 .quickRail:not(.quickOnly):not(.big) :is(#scene,#studio)>.tools:first-child{position:absolute;right:9px;top:9px;z-index:6;width:auto;min-height:0;margin:0;padding:0;gap:4px;border:0;background:none}
 .quickRail :is(#scene,#studio)>.tools:first-child button,#wide{background:color-mix(in srgb,var(--chip) 84%,transparent)!important;border:1px solid var(--line)!important;width:38px;min-width:38px!important;height:38px;min-height:38px;padding:0}
-/* Кнопки камеры (MachineKit.viewBar): назад и исходный ракурс слева, свет, фиксация и масштаб справа. Пустое место между ними пропускает касание к сцене. */
+/* Кнопки камеры (MachineKit.viewBar): «Собрать и показать целиком» слева, свет, фиксация и масштаб справа. Пустое место между ними пропускает касание к сцене. */
 .viewBar{display:flex;gap:2px;flex:1;min-width:0;pointer-events:none}
 .viewBar button[data-view]{pointer-events:auto;flex:none!important;display:grid;place-items:center;width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--r-btn);background:color-mix(in srgb,var(--chip) 84%,transparent);color:var(--ink);touch-action:manipulation}
 .viewBar [data-view=light]{margin-left:auto!important}
 /* «Выровнять» — на приборах и в «Деталях»: в наряде кадр не наклоняется, на Trex мало места. */
 #n-stage>.viewBar [data-view=level],body:has(#trex) #scene>.viewBar [data-view=level]{display:none!important}
 .viewBar svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.viewBar button:disabled{opacity:.38}
 :is(#scene,#studio,#n-stage,.partView) .viewBar button[data-view][aria-pressed=true]{color:var(--accent);background:color-mix(in srgb,var(--accent) 26%,var(--chip))!important;border-color:var(--accent)!important}
 :is(#scene,#studio,#n-stage,.partView) .viewBar button[data-view=light][data-level="1"]{color:#ffe08a;background:color-mix(in srgb,#ffd24d 14%,var(--chip))!important;border-color:#ffd24d88!important}
 :is(#scene,#studio,#n-stage,.partView) .viewBar button[data-view=light][data-level="2"]{color:#2b2100;background:#ffd24d!important;border-color:#ffd24d!important}
-.viewBar.flat button:not([data-view=back]){display:none}
+.viewBar.flat{display:none!important}
 .viewNote{position:absolute;z-index:8;left:0;right:0;top:62px;width:fit-content;max-width:calc(100% - 24px);box-sizing:border-box;margin:0 auto!important;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 13px/1.3 var(--f-ui);text-align:center;pointer-events:none}
 .viewNote[hidden]{display:none!important}
 #scene>.viewBar,.partView .view>.viewBar{position:absolute;z-index:5;left:6px;right:6px;top:6px}

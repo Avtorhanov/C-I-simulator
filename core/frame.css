@@ -27,8 +27,6 @@ body.fr{margin:0;padding:0;height:100dvh;max-width:none;overflow:hidden;backgrou
 .fr .fScene .viewBar{display:flex;gap:6px;width:auto;pointer-events:none;margin:0;padding:0;background:none;border:0}
 .fr .fScene>.viewBar{position:absolute;inset:8px 8px auto!important;z-index:3}
 .fr .fScene :is(.viewBar,.fRight) button{pointer-events:auto;flex:none;width:44px;height:44px;min-width:0;min-height:0;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--panel) 82%,transparent);color:var(--ink)}
-.fr .viewBar button:disabled{visibility:hidden}
-.fr .viewBar [data-view=back]{order:2}
 .fr .viewBar button:is([data-view=light],[data-view=lock],[data-view=plus],[data-view=minus]){display:none!important}
 .fr.fCamOn .viewBar button:is([data-view=light],[data-view=lock],[data-view=plus],[data-view=minus]){display:grid!important;position:absolute;right:0}
 .fr .viewBar button[data-view=light]{margin:0!important}

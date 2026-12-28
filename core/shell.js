@@ -18,7 +18,7 @@
 //   CILayers.full(on,close) — то же для полного экрана
 //   CILayers.after(fn) — выполнить, когда история браузера освободится (core/nest.js добавляет в неё свою запись)
 (()=>{
- const list=[],later=[],leave=[];let waiting=0;
+ const list=[],later=[];let waiting=0,leave=null;
  const at=()=>history.state?.ciLayer||0;
  function sync(){
   if(waiting||history.state?.ciNest)return;
@@ -36,8 +36,7 @@
  window.CILayers={get size(){return list.length},get busy(){return !!waiting},
   open(close){const l={close};list.push(l);sync();return ()=>{const i=list.indexOf(l);if(i>=0){list.splice(i,1);sync()}}},
   after(fn){waiting?later.push(fn):fn()},
-  // Полный экран — слой и шаг для кнопки «Назад» у камеры.
-  full(on,close){leave.splice(0).forEach(f=>f?.());if(on)leave.push(this.open(close),typeof MachineKit==='undefined'?null:MachineKit.viewer?.enter(close))}};
+  full(on,close){leave?.();leave=on?this.open(close):null}};
 })();
 // Единый набор иконок режимов: core/quick.js и core/communicators/view.js.
 window.CIIcons={
@@ -53,7 +52,6 @@ window.CIIcons={
  home:'M19.500 12a7.500 7.500 0 1 1-2.200-5.300L20 9.400M20 4.500v5h-5',
  parts:'M4 4h7v7H4zM13 13h7v7h-7zM16.500 4v7M13 7.500h7M4 16.500h7',
  dismantle:'M14.500 6.500a4.500 4.500 0 0 1 5.500-3.500l-3 3 1 2 2 1 3-3a4.500 4.500 0 0 1-6 5.500L9 19.500a2 2 0 0 1-3-3ZM3 3h7M6.500 3v9M4.500 5.500h4M4.500 8h4',
- house:'M3.500 11.500 12 4l8.500 7.500M6 9.500V20h12V9.500M10 20v-6h4v6',
  light:'M8 3h8v3.500l-1.500 3V21h-5V9.500L8 6.500ZM8 6.500h8M12 12v2.500M4.500 3.500l-1.500-1M4 6.500H2M19.500 3.500l1.500-1M20 6.500h2',
  lock:'M6 11h12v9H6zM8.500 11V7.500a3.500 3.500 0 0 1 7 0V11M12 14.500v2',
  unlock:'M6 11h12v9H6zM8.500 11V6.500a3.500 3.500 0 0 1 6.700-1.400M12 14.500v2',

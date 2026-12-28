@@ -69,7 +69,7 @@ function details(){
  const list=mode==='cut'&&three?view.cuts():[],row=$('cuts');
  row.hidden=list.length<2;
  if(!row.hidden){
-  if(row.dataset.k!==s.k+s.mf){row.dataset.k=s.k+s.mf;row.replaceChildren(...list.map(c=>{const b=document.createElement('button');b.textContent=c.name;b.dataset.cut=c.id;b.onclick=()=>{view.setCut(c.id);if(c.note)highlight(c.note);details()};return b}))}
+  if(row.dataset.k!==s.k+s.mf){row.dataset.k=s.k+s.mf;row.replaceChildren(...list.map(c=>{const b=document.createElement('button');b.textContent=c.name;b.dataset.cut=c.id;b.onclick=()=>{if(b.ariaPressed==='true')return setMode('solid');view.setCut(c.id);if(c.note)highlight(c.note);details()};return b}))}
   for(const b of row.children)press(b,b.dataset.cut===view.cut());
  }
  const shot=list.find(c=>c.id===view?.cut());
