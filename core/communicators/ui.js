@@ -1559,7 +1559,7 @@
         list.push(x.face);
         cups[x.cup] = list.length + 1;
       }
-    for (const [cup, key] of [['cup3', '3051'], ['cup4', 'dvc'], ['cup2', '5300']]) {
+    for (const [cup, key] of [['cup3', '3051'], ['cup4', 'dvc'], ['cup2', '5300'], ['cup5', 'tekflex']]) {
       list.push(TerminalFace.build(key));
       cups[cup] = list.length + 1;
     }

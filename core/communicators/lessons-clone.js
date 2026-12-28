@@ -11,7 +11,7 @@ const TrexCopy = (() => {
     TANK = ['rootconfig', 'rbasic'];
   const hook = (o) => TrexHookup.steps(o);
   const free = (what) => [
-    { t: 'Отсоедините Trex: Menu → Disconnect.', u: 'Дальше прибор работает без нас, файл остался в Trex.', path: ['rootmenu', 'disconnect'], ok: (c) => !c.s.online },
+    { t: 'Отсоедините Trex: Menu → Disconnect.', u: 'Настройки уже у вас, дальше исходный прибор работает без Trex.', path: ['rootmenu', 'disconnect'], ok: (c) => !c.s.online },
     { t: 'Снимите красный щуп: коснитесь его.', path: ['lead:red'], ok: (c) => !c.s.online && !c.s.leads.red },
     { t: 'Снимите чёрный щуп.', path: ['lead:black'], ok: (c) => !c.s.leads.red && !c.s.leads.black },
     ...(what || []),
@@ -192,7 +192,7 @@ const TrexCopy = (() => {
       id: 'tk1', g: g9, t: 'ТЭКФЛЕКС: что видит Trex без DD', goal: 'Общее описание: переменные, тег, отказ в Save Config',
       init: (c) => TrexHookup.off((c.clone.clear(), c.fresh(4))),
       steps: [
-        ...hook({ red: 'Клеммы 4–20 мА + HART уровнемера ТЭКФЛЕКС.' }),
+        ...hook({ red: 'Питание и выход 4–20 мА + HART — контакты 1 и 3 колодки, контакт 2 — экран кабеля. Знаки на рисунке условные: сверьтесь со схемой в РЭ, приложение Г.' }),
         { t: 'Прочитайте экран. Что значит generic DD?', u: 'DD — файл описания прибора, его загружают в Trex. В РЭ ТЭКФЛЕКС такого файла нет.', ask: { o: ['У Trex нет описания именно этого прибора', 'Прибор неисправен', 'Нет питания'], a: 0, no: 'Связь есть, но меню общее, одно на все незнакомые приборы.' } },
         { t: 'Configure → Device Setup → Basic Setup.', u: 'Общее меню: тег, единицы, демпфирование, диапазон.', path: ['rootconfig', 'tset', 'tbasic'], ok: at('tbasic') },
         { t: 'Запишите тег LT-305.', u: 'Запись тега — универсальная команда HART, она работает и без DD.', path: ['rootconfig', 'tset', 'tbasic', 'tag', '#tagEdit=LT-305', 'saveTag'], ok: (c) => c.s.tag === 'LT-305' },
@@ -205,7 +205,7 @@ const TrexCopy = (() => {
       id: 'tk2', g: g9, t: 'ТЭКФЛЕКС: выписать и повторить', goal: 'Лист настроек, клавиши индикатора, своё базовое смещение',
       init: tekSrc,
       steps: [
-        ...hook({ red: 'Исходный уровнемер LT-302.' }),
+        ...hook({ red: 'Исходный уровнемер LT-302. Питание и HART — контакты 1 и 3 колодки.' }),
         { t: 'Откройте «Лист настроек» и нажмите «Выписать настройки».', u: 'На объекте это таблица на бумаге: значения читают с индикатора по одному.', path: ['rootconfig', 'tsheet', 'twrite'], ok: (c) => !!c.tek.noted.rows },
         ...free(),
         { ...move, path: ['cdev:1'] },

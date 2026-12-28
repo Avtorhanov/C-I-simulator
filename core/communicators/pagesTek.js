@@ -83,7 +83,7 @@ function TrexTek(h) {
     if (b.hidden) return;
     const open = a.look === 'lcd';
     b.classList.toggle('open', open);
-    const t = open ? 'Показать прибор' : 'Индикатор и клавиши';
+    const t = open ? 'Показать прибор' : 'Индикатор';
     if (b.firstChild.textContent !== t) b.firstChild.textContent = t;
     if (open) TekLcd.draw(b.querySelector('#lcd'), a);
   }

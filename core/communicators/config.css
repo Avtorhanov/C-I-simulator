@@ -36,7 +36,11 @@
 #tekBox[hidden], #tekBox .tekLcd { display: none; }
 #tekBox .tekSwap { position: absolute; right: 8px; bottom: 8px; min-height: 40px; padding: 0 12px; pointer-events: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); font-size: 13px; }
 #tekBox.open { pointer-events: auto; background: var(--panel); }
-#tekBox.open .tekLcd { position: absolute; inset: 8px 8px 52px; display: grid; grid-template-columns: minmax(0, 1fr) 58px; gap: 8px; align-content: center; justify-content: center; }
-#tekBox #lcd { max-width: 420px; }
-#tekBox #keys { grid-template-rows: repeat(4, minmax(38px, 44px)); }
+#tekBox.open .tekLcd { position: absolute; inset: 8px 8px 50px; display: grid; grid-template-columns: minmax(0, 1fr) 58px; gap: 8px; align-content: center; justify-content: center; }
+#tekBox #lcd { max-width: 420px; height: 178px; }
+/* Сцена вырастает под индикатор: экран и четыре клавиши видны целиком */
+@media (max-width: 820px) and (orientation: portrait) {
+  body:not(.wide) #left#left#left > #scene:has(#tekBox.open:not([hidden])) { flex: none; height: 240px; min-height: 0; }
+}
+#tekBox #keys { grid-template-rows: repeat(4, 40px); }
 #tekBox #keys button { border: 1px solid var(--line); border-radius: 8px; background: var(--chip); color: var(--ink); font-weight: 700; }
