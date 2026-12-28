@@ -8,7 +8,7 @@ let s,lab,mode='solid',three=true,labels=false,failed=false,prev=null,drawn=null
 try{localStorage.setItem('cis.viewed.globe-manual','1')}catch{}
 const pos=PosDock({dev:'ts800',title:'Tissin TS800',lab:()=>three?lab:null,stage:()=>mode==='solid',cover:{get:()=>s.cover,set:v=>{s.cover=v;render()}},
  note:()=>s.air<.15?'Коренной вентиль закрыт: воздуха нет. Дважды коснитесь жёлтой ручки перед ФР.':s.set<1.4&&s.fault!=='loop'?'После ФР нет давления: позиционеру нечем двигать клапан.':M.observe(s).held==='stop'?'Штурвал вкручен и держит ход.':''}),cover=pos.turn;
-const snd=CISound.create();
+const snd=CISound.create(),hear=CISoundFlow.manual();
 function fresh(practice){
  pos.reset();s=M.initial();s.posit={target:mA=>pos.panel.target(mA),ctl:()=>pos.panel.ctl()};if(practice)s.task=0;
  $('fault').value='ok';last=s.x;prev=null;pos.panel.sync({x:s.x,mA:s.input,supply:s.pSup,t:s.t});
@@ -66,16 +66,15 @@ function render(force=false){
 }
 let owed=0;
 function frame(t){
- const quiet=s.paused||document.hidden;
+ const quiet=s.paused||s.slow||document.hidden;
  if(prev!=null&&!document.hidden){
   owed+=Math.min(.25,(t-prev)/1000)*(s.slow?.25:1);const was=s.task;
   // Меню позиционера живёт на том же времени: панель получает ход каждые 20 мс модели.
   while(owed>=.02){owed-=.02;const x=s.x,v=s.v;M.step(s,.02);pos.panel.sync({x:s.x,mA:M.current(s),supply:s.pSup,t:s.t});
-   const {lo,hi}=M.limits(s);if(!s.paused&&Math.abs(v)>.12&&(s.x>=hi&&x<hi||s.x<=lo&&x>lo))snd.hit('stop')}
+   const {lo,hi}=M.limits(s);if(!quiet&&Math.abs(v)>.12&&(s.x>=hi&&x<hi||s.x<=lo&&x>lo))snd.hit('stop')}
   if(was!==s.task&&s.task===M.GOALS.length)try{localStorage.setItem('cis.passed.globe-manual','1')}catch{}
  }
- prev=t;const q=s.out;
- snd.set({feed:q.qFr,relief:q.qRelief,pos:Math.max(0,-q.qPos),posIn:Math.max(0,q.qPos),leak:q.qLeak,stem:s.v},{quiet});
+ prev=t;snd.play(hear(s),{quiet});
  if(three||!s.paused)render();requestAnimationFrame(frame);
 }
 const setAir=v=>{s.set=Math.round(10*Math.min(8,Math.max(0,v)))/10;render()},setLoop=v=>{s.input=Math.round(10*Math.min(20,Math.max(4,v)))/10;render()};

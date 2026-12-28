@@ -8,7 +8,8 @@ const pressed=(el,b)=>{if(el && el.getAttribute('aria-pressed')!==String(b))el.s
 const dock=window.PosDock&&$('dock')?PosDock({dev:'asd',title:'ASD-5000',lab:()=>three?lab:null,stage:()=>mode==='solid'&&!s.part,
   cover:{get:()=>s.cover||0,set:v=>{s.cover=v;render()}},
   note:()=>s.own.air<.15?'Коренной вентиль закрыт: воздуха нет. Дважды коснитесь жёлтой ручки перед ФР.':!s.o.powered?'':!s.o.sovR.pass||!s.o.sovP.pass?'Соленоид сброшен: воздух до крана не дойдёт. Подайте «Открыть».':''}):null;
-const snd=window.CISound?.create(),sing=snd&&CISound.esd(snd);
+const snd=CISound.create(),hear={lv:CISoundFlow.drive(false),xzv:CISoundFlow.drive(true),esd:CISoundFlow.esd()};
+const sing=quiet=>snd.play(s.kind==='esd'?hear.esd(s.t,s.o,s.x):hear[tagOf(s)](s,model(s).observe(s)),{quiet});
 // Панель позиционера живёт на времени модели и задаёт положение вместо линейной шкалы 4–20 мА.
 const feed=()=>{if(dock&&s.kind==='esd')dock.panel.sync({x:s.o.a,mA:s.o.i,supply:s.o.pSupPos,t:s.t})};
 const attach=()=>{if(dock&&s.kind==='esd'&&!s.char){s.char=mA=>dock.panel.target(mA);s.sim.cfg.posit.char=s.char}};
@@ -216,10 +217,10 @@ function advance(dt){
 }
 function frame(t){
   // Сборка под открытым стендом узла стоит: вернулись — продолжили с той же точки.
-  if(window.CINest?.active){prev=null;if(sing)sing(s.o,s.x,s.t,true);requestAnimationFrame(frame);return}
+  if(window.CINest?.active){prev=null;sing(true);requestAnimationFrame(frame);return}
   if(prev!=null && !document.hidden)advance(Math.min(.25,(t-prev)/1000)*(s.slow?.25:1));
   prev=t;
-  if(sing&&s.kind==='esd')sing(s.o,s.x,s.t,s.paused||document.hidden);
+  sing(s.paused||s.slow||document.hidden);
   if(three || !s.paused)render();
   requestAnimationFrame(frame);
 }

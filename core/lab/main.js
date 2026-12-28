@@ -192,8 +192,10 @@ function fromNest(){
  const part=(s.cmd-m[4])/(m[5]-m[4]);
  if(valve)s.x=part;else if(id==='asd'){s.x=part;s.p=1+3*part}else s.p=id==='sov'?(part?s.sup:0):s.cmd;
 }
+const snd=CISound.create(),hear=CISoundFlow.lab(id);
 function tick(t){let dt=oldTime?Math.min(.2,(t-oldTime)/1000):0;oldTime=t;
  if(!document.hidden){if(!s.paused){step(dt*(s.slow?.25:1));if(id==='asd'){(engine()?.tick||tickPanel)();globalThis.Tutor?.update()}}
   if(!s.paused||!['diagram','hmi'].includes(mode))refresh()}
+ snd.play(hear(s),{quiet:s.paused||s.slow||document.hidden});
  requestAnimationFrame(tick)}
 init();requestAnimationFrame(tick)

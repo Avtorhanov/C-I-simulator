@@ -19,7 +19,7 @@ const files = [
   ...['model.js','hmi.js','signals.js','lessons.js','oled.js','diagram.js','view.js','panel.js','ui.js','panel.css'].map(x=>'core/gas/'+x),
   'units/switchbox/index.html', ...['model.js','body.js','view.js','diagram.js','ui.js','style.css'].map(x=>'core/switchbox/'+x),
   'units/naryad/index.html', ...['jobs.js','model.js','scene.js','kit-esd.js','fv-model.js','fv-scene.js','kit-fv.js','panel.js','meter.js','ui.js','style.css','devices.css'].map(x=>'core/naryad/'+x),
-  'core/theme.css', 'core/actions.css', 'core/actions.js', 'core/ops.js', 'core/book.js', 'core/shell.css', 'core/shell.js', 'core/sim-core.js', 'core/sound.js',
+  'core/theme.css', 'core/actions.css', 'core/actions.js', 'core/ops.js', 'core/book.js', 'core/shell.css', 'core/shell.js', 'core/sim-core.js', 'core/sound.js', 'core/sound-flow.js',
   // Снимки стендов для карточек каталога (tools/thumbs.js)
   ...['naryad','naryad-fv','komoto-lv','komoto-xzv','ball','fr','asd','ts800','samson','maxonic','booster','sov','esd-ball-rp','globe-manual','lsb3060','by2m11','3051CD','3051L','3051CFA','3051CFC','3051CFP','5300','tekflex','atom','advant','dgs','trex','sg004a','rzu420','h375'].map(x=>'icons/units/'+x+'.webp')
 ];

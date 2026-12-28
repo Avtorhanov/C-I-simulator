@@ -175,7 +175,7 @@ function enter(){
   put($('n-no'),'Наряд № '+task.no);put($('n-tag'),task.tag);
   full(true);look(null,{instant:true});fallback();running=true;prev=null;sheetKey='';requestAnimationFrame(frame);
  },close(){
-  running=false;$('n-scene').classList.remove('on');$('n-scene').setAttribute('aria-hidden','true');$('n-page').inert=false;
+  running=false;snd.set({});$('n-scene').classList.remove('on');$('n-scene').setAttribute('aria-hidden','true');$('n-page').inert=false;
   document.documentElement.classList.remove('nFull');full(false);news(null);if(task&&!handed)order();
  }});
 }
@@ -261,11 +261,11 @@ function openPanel(){
 // ── Мультиметр ──
 // Для тока щупы встают в разрыв цепи, поэтому сцена знает режим прибора.
 let turned=0;
-const snd=CISound.create(),sing=CISound.esd(snd);
+const snd=CISound.create();let hear=null,heard=null;
 function sound(quiet){
  const a=job.air;if(!a)return;
- if(kit.sound==='esd'){sing(a,a.a,a.t,quiet);return}
- const {hit,...flows}=a;snd.set(flows,{quiet});if(hit&&!quiet)snd.hit(hit);
+ if(heard!==job){heard=job;hear=CISoundFlow.esd()}
+ snd.play(kit.sound==='esd'?hear(a.t,a,a.a):CISoundFlow.fv(a,V.x),{quiet});
 }
 const aim=mode=>{turned=performance.now();if(point&&sc&&!noGL&&!/^off$/i.test(mode||'off'))sc.probe(point.id,{mode})};
 async function openMeter(p){
