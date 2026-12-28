@@ -1,7 +1,7 @@
 /* Принципиальная схема температурника: датчики → коммутатор и АЦП → процессор → ЦАП и HART → петля 4–20 мА.
    Структура — 12.5323.000.00 РЭ, п. 1.4 (с. 21–22), клеммы — рис. И.2 (с. 51). Обозначения блоков условные. */
 const TempScheme = (() => {
-  const n = (v, d = 1) => (v == null ? '—' : v.toFixed(d).replace('.', ',').replace('-', '−'));
+  const n = (v, d = 1) => (v == null ? '—' : v.toFixed(d).replace(/^-(0(\.0+)?)$/, '$1').replace('.', ',').replace('-', '−'));
   const RED = '#ff7468', WHITE = '#eef3f6', YEL = '#ffd65a', BLK = '#8fa0ad';
   return (s, r, M) => {
     const u = { C: '°C', F: '°F', R: '°R', K: 'K' }[s.unit] || '°C',

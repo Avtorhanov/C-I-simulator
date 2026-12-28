@@ -1402,7 +1402,8 @@ def steps(page,unit):
         page.wait_for_timeout(200)
         hint=page.evaluate("(e=>e?e.dataset.a||e.id:'')(document.querySelector('.courseHint'))")
         # Шаг с ползунком или списком отказа делают на стенде, а не клавишами прибора. Эхограмма и «Показания» сами показывают нужное, угол сцены там не проверяем.
-        beside(page,*(lcd if unit=='tekflex' and (not hint or hint.startswith('key')) else [] if unit=='tekflex' or hint in ('echo','state') else ['.fRead b']))
+        # Без WebGL показания температурника стоят на схеме.
+        beside(page,*(['#view .tScheme'] if unit=='tt644' and FALLBACK else lcd if unit=='tekflex' and (not hint or hint.startswith('key')) else [] if unit=='tekflex' or hint in ('echo','state') else ['.fRead b']))
         page.evaluate("""async name=>{
           for(const end=performance.now()+60000;performance.now()<end;await new Promise(r=>setTimeout(r,60))){
             const c=document.querySelector('.coach');
@@ -2245,6 +2246,17 @@ def run(browser, url):
         if item['kind'] in ('level','temperature'):
             screen(page)
             (level if item['kind']=='level' else temperature)(page,item)
+            if unit=='tt644' and not FALLBACK:
+                # Крышка отворачивается и заворачивается двойным касанием по ней.
+                page.evaluate("CIFrame.open('view')")
+                page.wait_for_timeout(1200)
+                r=page.locator('#view canvas').bounding_box()
+                double(page,r['x']+r['width']*.66,r['y']+r['height']*.28)
+                page.wait_for_selector('#lid[aria-pressed="true"]')
+                assert page.evaluate('TempStand.state.lid')
+                page.click('#lid')
+                page.wait_for_selector('#lid[aria-pressed="false"]')
+                page.wait_for_timeout(1500)
             faults(page)
             details(page)
             dismantle(page)
