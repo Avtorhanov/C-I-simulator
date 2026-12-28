@@ -2,6 +2,7 @@
 const B=SwitchBox,$=id=>document.getElementById(id),all=q=>document.querySelectorAll(q);
 const put=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t},press=(b,v)=>{if(b.getAttribute('aria-pressed')!==String(v))b.setAttribute('aria-pressed',String(v))},ru=(x,n=0)=>x.toFixed(n).replace('.',',');
 const TITLE={lsb3060:'LSB-3060',by2m11:'Ямал BY-2M11'};
+const snd=CISound.create(),hear=CISoundFlow.box();
 let s,view,three=true,labels=false,mode='solid',old=0,stamp='',traced=-1;
 function fallback(e){console.warn('2D',e);view=null;three=false;$('three').disabled=true;$('three').title='WebGL 2 недоступен'}
 try{view=switchboxView($('gl'))}catch(e){fallback(e)}
@@ -41,6 +42,7 @@ function trend(){
 }
 function update(ms){
  if(ms)B.step(s,ms);
+ snd.play(hear(s),{quiet:s.paused||document.hidden});
  const o=B.observe(s),key=[s.angle,s.power,s.open,s.camC,s.camO,s.gap,Object.values(s.bad)].join();
  if(three)try{view.draw(s,mode,labels)}catch(e){fallback(e);display(false)}
  if(!three&&key!==stamp)switchboxDiagram($('scheme'),s,o);

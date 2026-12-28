@@ -119,6 +119,7 @@
 <script src="../../../core/komoto/keys3d.js"></script>
 <script src="../../../core/komoto/posdock.js"></script>
 <script src="../../../core/sound.js"></script>
+<script src="../../../core/sound-flow.js"></script>
 <script src="../../../core/komoto/ui.js"></script>
 <script src="../../../core/compact.js"></script>
 <script src="../../../core/quick.js"></script>
@@ -157,7 +158,7 @@
   // Отдельно показанный узел (#inChain) деталей всей сборки не содержит: отметка остаётся на сборке.
   faults:k=>{const f=F[k];return f&&($('inChain').value?{text:f.text}:{...f,objs:f.objs?.()})}
  });
- document.querySelector('.fScene').after($('dock'));document.querySelector('.fRight').prepend(CISound.button());
+ document.querySelector('.fScene').after($('dock'));
 }
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../../sw.js').catch(()=>{});</script>

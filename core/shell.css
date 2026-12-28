@@ -15,6 +15,12 @@ header.shell .headTitle :is(b,strong){display:block;margin:0;padding:0;border:0;
 header.shell .headTitle small{display:block;font:500 12px/1.3 var(--f-ui);letter-spacing:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header.shell .headTools{display:flex;gap:4px;justify-content:flex-end}
 header :is(.back,#info){min-height:42px;min-width:42px;margin:0}
+/* Кнопка «Звук» (core/sound.js): на стендах с каркасом она в углу сцены, на остальных — в шапке слева от уроков */
+.soundBtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+header .soundBtn{display:grid;place-items:center;grid-row:1;min-width:42px;min-height:42px;margin:0;padding:0;border:0;background:none;color:var(--ink)}
+header .soundBtn[aria-pressed=false]{color:var(--muted)}
+header:has(>.soundBtn):has(#bookBtn:not([hidden])){grid-template-columns:42px minmax(0,1fr) repeat(3,42px)!important}
+header:has(>.soundBtn)>.soundBtn{grid-column:3}header:has(>.soundBtn) #bookBtn:not([hidden]){grid-column:4}header:has(>.soundBtn):has(#bookBtn:not([hidden])) #info{grid-column:5}
 
 /* Иконки служебных кнопок. Текст остаётся в разметке, рисунок берётся по aria-label. */
 :where(a.back,#info,button[aria-label]){--i:none}

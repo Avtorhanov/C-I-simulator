@@ -1323,6 +1323,10 @@
       scene = diagram();
       paint();
     }
+  // Звук: core/sound.js, что звучит — trex() в core/sound-flow.js
+  const snd = CISound.create(),
+    hear = CISoundFlow.trex(HartModel.L);
+  document.querySelector('.headTools').prepend(CISound.button());
   let last = performance.now(),
     drawn = 0;
   function frame(t) {
@@ -1330,6 +1334,7 @@
     last = t;
     s.turn?.step(dt);
     advance(dt);
+    snd.play(hear(s, i, historyT), { quiet: paused || slow || document.hidden });
     // Сцена обновляется в каждом кадре, экран Trex — 30 раз в секунду.
     if (t - drawn > 30) {
       drawn = t;

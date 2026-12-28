@@ -65,7 +65,7 @@ window.CIFrame=(()=>{
   // Кнопки сцены
   const right=make('div','fRight'),cam=make('button','fCam',svg('M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.500 3.500 0 1 0 .01 0')),full=make('button','fFull',svg(EXPAND)),level=make('button','fLevel',CIIcons.svg('level'));
   cam.setAttribute('aria-label','Камера: свет, фиксация, масштаб');cam.setAttribute('aria-pressed','false');full.setAttribute('aria-label','На весь экран');full.setAttribute('aria-pressed','false');level.setAttribute('aria-label','Выровнять прибор');level.title='Выровнять прибор';
-  right.append(cam,full);
+  right.append(cam,full);if(window.CISound)right.prepend(CISound.button());
   const read=make('div','fRead','<small></small><b></b><i></i>');
   const note=make('div','fBad');note.setAttribute('role','status');
   scene.append(right,read,level,note);

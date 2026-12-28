@@ -87,7 +87,7 @@
 - Крышка: действия `<узел>.screw.<n>`, `<узел>.cover.off|on`, `<узел>.panel`, части `screw<n>`, `cover`, `lcd`, `term`. Тогда «Открыть и работать с кнопок» и клавиши на 3D работают сами.
 - Регулируемое действие: `{id,label,kind:'range',min,max,step,value,unit,text?}` — ползунок с − и +. Экран зовёт `job.do(id,{value})`. `text` заменяет число, например «нейтраль». В `actions('arm')` тоже можно.
 - `setPanel({address, needTune, target, ctl, panel})`: `target(mA)` → 0..1, `ctl()` — настройки регулятора (только TS800), `panel` — сама панель, из неё можно читать `mode`, `online`, `screen`.
-- `job.air` при `sound:'esd'` — снимок esd-model; при `'fv'` — расходы для `CISound.set`: `{feed,relief,pos,posIn,leak,stem}` и необязательно `hit:'stop'|'click'`: экран читает `air` раз в кадр, поэтому держите `hit` до чтения.
+- `job.air` при `sound:'esd'` — снимок esd-model; при `'fv'` — расходы воздуха и шток: `{feed,relief,pos,posIn,leak,stem}` и необязательно `hit:'stop'|'click'`: экран читает `air` раз в кадр, поэтому держите `hit` до чтения. Среду (этан) экран добавляет сам: по `flowRel` снимка или по ходу `view.x`, правила — `core/sound-flow.js`.
 - `job.calibration` (необязательно, только TS800) — `{vz, ve}`, с какой памятью о концах хода прибор пришёл в работу. Экран кладёт её в `Positioners.saved` перед `NaryadPanel.create`.
 - Рукоятки на 3D: `onPick({…, kind:'double', act, arg?})` — экран выполнит `job.do(act, arg)`. Только когда камера уже стоит у этого узла.
 - Сцена: `render, focus(узел|null|'panel'), inset, play, probe, lcd, redraw, canvas, camera, keys, anchor, stage`.
