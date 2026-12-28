@@ -910,7 +910,7 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
     let dist = (h / 2 / Math.tan((13 * Math.PI) / 180)) * Math.max(1, (document.body.classList.contains('fr') ? 0.64 : 0.95) / cam.aspect);
     center.set(0, ctr, 0);
     rest = { x: 0, y: ctr, z: 0, rad: dist };
-    orbit = { az: info.azimuth(states), el: 0.137, ro: 0, rad: dist };
+    orbit = { az: info.azimuth(states), el: info.elevation ?? 0.137, ro: 0, rad: dist };
     rest.az = orbit.az;
     rest.el = orbit.el;
     near = 0;
@@ -1095,5 +1095,11 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
       inspector.clear();
       onValve(id);
     });
-  return { update, reset, inspector };
+  // Место точки сцены n (мм) на экране, в пикселях от угла сцены: сюда встают кнопки клемм (hookup.js)
+  function at(n, p) {
+    if (which !== n || !host.clientWidth) return null;
+    const v = labs[n].machine.localToWorld(new T.Vector3(...V(p))).project(cam);
+    return [((v.x + 1) * host.clientWidth) / 2, ((1 - v.y) * host.clientHeight) / 2];
+  }
+  return { update, reset, inspector, at };
 }

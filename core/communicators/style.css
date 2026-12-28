@@ -1482,3 +1482,231 @@ body.lesson .block306:has(button[hidden]) {
     min-height: 0;
   }
 }
+
+/* Подключение щупов к клеммам (hookup.js) */
+#hook {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+  touch-action: none;
+}
+#hook[hidden],
+#scene.hooked > :is(.tag, #readout, .tools, .viewBar, .call, .partsBtn, #wide),
+#scene.hooked .call,
+#scene.hooked:has(.hkFace) #view > svg {
+  display: none !important;
+}
+#hook svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* Пока щупы на клеммах, сцена занимает всю левую часть, внизу — гнёзда коммуникатора */
+#scene.hooked > #view,
+#hook .hkFace {
+  bottom: 38px;
+  height: auto;
+}
+#hook .hkFace {
+  height: calc(100% - 38px);
+}
+#left:has(> #scene.hooked) > :not(#models, #scene):not(:has(.courseHint)) {
+  display: none;
+}
+.hkCord {
+  filter: drop-shadow(0 2px 2px #0006);
+}
+.hkSrc {
+  fill: var(--panel);
+  stroke: var(--edge);
+}
+.hkTxt {
+  fill: var(--ink);
+}
+.hkRes {
+  stroke: var(--muted);
+  stroke-width: 1.8;
+}
+#hook button {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0;
+  min-height: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+#hook .hkPin {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+}
+#hook .hkPin b {
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 18px;
+  padding: 1px 4px;
+  border-radius: 9px;
+  background: #101a22e0;
+  color: #fff;
+  font: 700 11px/1.25 var(--f-ui);
+  opacity: 0;
+}
+#hook .hkPin:is(.plus, .minus) b {
+  opacity: 1;
+  font-size: 15px;
+}
+#hook .hkPin.plus b {
+  background: #c22d22;
+}
+#hook.taking .hkPin {
+  border: 2px dashed #ff9d2e;
+  background: #ff9d2e26;
+}
+#hook.taking .hkPin b {
+  opacity: 1;
+}
+#hook .hkPin.used:is(.plus, .minus) b {
+  opacity: 0.9;
+}
+#hook .hkLead {
+  width: 48px;
+  height: 40px;
+  border-radius: 12px;
+  cursor: grab;
+}
+#hook .hkLead[aria-pressed='true'] {
+  background: #ff9d2e3d;
+}
+#hook .courseHint {
+  position: absolute;
+  outline-offset: 0;
+  z-index: 2;
+}
+.held {
+  filter: drop-shadow(0 3px 3px #0007) brightness(1.15);
+}
+.hkJack {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid #4d5a66;
+  border-radius: 9px;
+  background: #1b2229;
+  color: #dbe5ec;
+  font-size: 11px;
+  pointer-events: auto;
+}
+.hkJack span {
+  padding: 0 5px;
+  white-space: nowrap;
+}
+#hook .hkJack button {
+  position: static;
+  min-height: 30px;
+  min-width: 46px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: #35414c;
+  color: #eff8ff;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#hook .hkJack button[aria-pressed='true'] {
+  background: #d9a521;
+  color: #1a1405;
+}
+
+/* Экран Connect - Select и вопросы мастера подключения */
+.linkState {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px 0;
+}
+.linkState > div {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  column-gap: 10px;
+  align-items: center;
+  padding: 5px 8px;
+  border: 1px solid #cbd5dd;
+  border-radius: 5px;
+  color: #7c8892;
+}
+.linkState small {
+  grid-column: 2;
+  font-size: 12px;
+  color: #52626f;
+}
+.linkState svg {
+  grid-row: 1 / 3;
+  grid-column: 1;
+}
+.linkState b {
+  grid-column: 2;
+  font-size: 15px;
+}
+.linkState .yes {
+  color: #16703f;
+  border-color: #9ccbae;
+  background: #eef8f1;
+}
+.linkAsk {
+  margin: 8px 12px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.linkKeys,
+.wizKeys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+.linkKeys button,
+.wizKeys button {
+  min-height: 54px;
+  background: linear-gradient(#fff, #dfe6ec);
+  border: 1px solid #8fa3b4;
+  border-radius: 5px;
+  color: #14304a;
+  font-size: 15px;
+}
+.linkKeys button {
+  flex-direction: column;
+  gap: 0;
+}
+.linkKeys i {
+  font: 800 italic 11px var(--f-ui);
+  color: #1c69a6;
+}
+.linkKeys .ready {
+  border: 2px solid #1c8a4f;
+}
+.wizAsk {
+  padding: 14px 12px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.wizKeys {
+  padding-top: 10px;
+}
+.soft {
+  min-height: 44px;
+  border: 1px solid #91abc1;
+  border-radius: 6px;
+  background: #f4f8fb;
+  color: #165889;
+}
