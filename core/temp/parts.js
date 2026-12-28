@@ -17,7 +17,8 @@
  TempParts.find(o => условие) — узлы построенной сцены, например o.userData.wire === '2' или o.userData.terminal === 'plus'.
  TempParts.POINTS — те же точки простыми массивами [x, y, z], мм. TempParts.PUCK — где «таблетка» стоит на сцене build, мм.
 
-Форма корпуса J5, крышки и «таблетки» — лист 00813-0100-4728 Rev WH, рис. 9 и 11, и фото прибора. Условно: плата внутри (в приборе залита
+Форма корпуса J5, крышки и «таблетки» — лист 00813-0100-4728 Rev WH, рис. 9 и 11, 12.5323.000.00 РЭ, рис. Ж.3 и Ж.5 (с. 49–50), и фото прибора.
+Надпись и шесть скосов крышки — по рис. Ж.1, Ж.2. Цепочки крышки нет: это отдельная опция G3, в коде прибора её нет, а винт заземления (G1) есть. Условно: плата внутри (в приборе залита
 компаундом), длина удлинителя, глубина погружения и труба на сцене укорочены. Логотипов, адреса и серийных номеров нет намеренно.
 */
 const TempParts = (() => {
@@ -292,8 +293,8 @@ const TempParts = (() => {
     for (let i = 0; i < 5; i++) for (const j of [-1, 1]) pins.push(boxG(0.55, 0.55, 5.4, -20 + (i - 2) * 2.2, -8.2 + j * 1.1, 26.6));
     put('Разъём индикатора', boxG(11, 4.6, 2, -20, -8.2, 24.1), black);
     put('Разъём индикатора', merge(pins), gold);
-    put('Переключатель аварии', boxG(7.6, 4.4, 1.5, -12, -18.5, 29.2), black);
-    put('Переключатель аварии', boxG(3.6, 1.7, 0.1, -12, -18.5, 29.97), dark);
+    put('Переключатель аварийного режима', boxG(7.6, 4.4, 1.5, -12, -18.5, 29.2), black);
+    put('Переключатель аварийного режима', boxG(3.6, 1.7, 0.1, -12, -18.5, 29.97), dark);
     const dipText = print(7.6, 4.4, 40, (x, say) => {
       x.save();
       x.translate(1.5, 2.2);
@@ -302,8 +303,8 @@ const TempParts = (() => {
       x.restore();
       say('1', 6.5, 2.6, 1.1, { align: 'center', thin: true, color: '#c9ccd0' });
     });
-    put('Переключатель аварии', new T.PlaneGeometry(7.6, 4.4).translate(-12, -18.5, 30.02), film(dipText));
-    const knob = put('Переключатель аварии', boxG(1.5, 1.6, 1.1, 0, -18.5, 30.3), ivory);
+    put('Переключатель аварийного режима', new T.PlaneGeometry(7.6, 4.4).translate(-12, -18.5, 30.02), film(dipText));
+    const knob = put('Переключатель аварийного режима', boxG(1.5, 1.6, 1.1, 0, -18.5, 30.3), ivory);
     const dip = (high) => (knob.position.x = -12 + (high ? 0.95 : -0.95));
     dip(true);
     // Этикетка на боковой стенке, со стороны клемм датчиков
@@ -366,7 +367,7 @@ const TempParts = (() => {
     PUCK = [OX, HY, HZ + 26],
     LID = [OX, HY, HZ + 63],
     PIPE = -95;
-  const SIDE = [[0xb3262b, 0xc9333a, 0xf0efe9], [0xe8c22e, 0x1d1f22, 0x2b2d31]]; // клеммы 1–6, цвета МЭК 60751: датчик 1 красный, красный, белый; датчик 2 жёлтый, чёрный, чёрный
+  const SIDE = [[0xb3262b, 0xc9333a, 0xf0efe9], [0xe8c22e, 0x1d1f22, 0x2b2d31]]; // клеммы 1–6 по рис. И.2 РЭ, цвета МЭК 60751: датчик 1 красный, красный, белый; датчик 2 жёлтый, чёрный, чёрный
 
   function build(c) {
     const { M, mm, add, whole, ownCut, cam, canvas, group, parts } = c,
@@ -396,7 +397,7 @@ const TempParts = (() => {
       oNut = [84, 0, 0];
 
     // Корпус J5 с наклейками и табличкой
-    put('Корпус', body('housing'), blue, HEAD, undefined, true);
+    put('Соединительная головка', body('housing'), blue, HEAD, undefined, true);
     const deg = PI / 180,
       R = 39.2,
       tag = (name, a0, a1, z0, z1, uv, map, o) => put(name, strip(R, a0 * deg, a1 * deg, z0, z1, uv), film(map, o), HEAD, undefined, true);
@@ -473,17 +474,17 @@ const TempParts = (() => {
 
     // Заводская крышка: глухая, на резьбе, с кольцом. По умолчанию закрыта
     const lid = ['lid', 'letters', 'ring', 'face'].map((k) => {
-      if (k === 'lid') return put('Крышка корпуса', body('lid'), blue, LID, oLid, true);
-      if (k === 'letters') return put('Крышка корпуса', body('letters'), blue, LID, oLid, true);
+      if (k === 'lid') return put('Крышка головки', body('lid'), blue, LID, oLid, true);
+      if (k === 'letters') return put('Крышка головки', body('letters'), blue, LID, oLid, true);
       // Резьба юбки и дно изнутри без краски: тонкая облицовка поверх синего тела
       if (k === 'face') {
         const rows = [[34.25, -3.3]];
         for (let i = 0; i < 6; i++) rows.push([33, -3.4 - i * 2], [34.5, -4.24 - i * 2], [34.5, -4.56 - i * 2]);
         rows.push([33, -15.4], [32.45, -16.1], [30.75, -16.1], [30.7, 1.5], [26.95, 5.32], [0, 5.32]);
         const g = turned(rows, 96);
-        return put('Крышка корпуса', g, raw, LID, oLid, true);
+        return put('Крышка головки', g, raw, LID, oLid, true);
       }
-      return put('Кольцо крышки', new T.TorusGeometry(34, 1.45, 14, 96).translate(0, 0, -1.65), seal, LID, oLid);
+      return put('Уплотнение крышки', new T.TorusGeometry(34, 1.45, 14, 96).translate(0, 0, -1.65), seal, LID, oLid);
     });
     raw.side = T.DoubleSide;
 
@@ -499,10 +500,10 @@ const TempParts = (() => {
         q.name = k.name;
         n.add(q);
       }
-      if (o.name === 'Переключатель аварии') n.userData.dip = true;
+      if (o.name === 'Переключатель аварийного режима') n.userData.dip = true;
       o.userData.twin = n;
     }
-    const knob = items.filter((o) => o.name === 'Переключатель аварии').at(-1).userData.twin,
+    const knob = items.filter((o) => o.name === 'Переключатель аварийного режима').at(-1).userData.twin,
       knobRow = parts().find((p) => p.obj === knob);
     knobRow.base.x = mm(PUCK[0]);
     // Плата внутри: в приборе залита компаундом, состав условный
@@ -566,15 +567,15 @@ const TempParts = (() => {
       oPipe = [0, -104, 0];
     const lathe = (name, m, pts, off, shell = true, seg = 56) => put(name, down(turned(pts, seg)), m, [SX, NY, 0], off, shell);
     // z вниз от торца ввода
-    lathe('Датчик 0065', steelT, [[3.2, -13], ...groove(10.2, -13, 5, 1.8, 1), [9, 5.4], [9, 7], [3.2, 7], [3.2, -13]], oSens);
-    put('Датчик 0065', down(hexG(24, 7, 19, 3.2)), steel, [SX, NY, 0], oSens, true);
+    lathe('Первичный преобразователь 0065', steelT, [[3.2, -13], ...groove(10.2, -13, 5, 1.8, 1), [9, 5.4], [9, 7], [3.2, 7], [3.2, -13]], oSens);
+    put('Первичный преобразователь 0065', down(hexG(24, 7, 19, 3.2)), steel, [SX, NY, 0], oSens, true);
     lathe('Удлинитель', steel, [[3.8, 19], [9.6, 19], [9.6, 20], [10.6, 20.6], [10.6, 40], [3.8, 40], [3.8, 19]], oSens);
     // Сгон: корпус и накидная гайка
     put('Гайка удлинителя', down(hexG(34, 40, 56, 10.8)), steel, [SX, NY, 0], oSens, true);
     lathe('Удлинитель', steel, [[3.8, 40], [10.7, 40], [10.7, 53], [13.6, 53], [13.6, 60], [10.6, 61.5], [10.6, 80], ...groove(10.6, 80, 96, 1.8, 0.9).slice(1), [3.8, 96], [3.8, 40]], oSens);
     const well = [[10, 84], [16, 84], [16, 85], [13.4, 109], ...groove(13.4, 109, 129, 2, 1.1).slice(1), [12.2, 129.4], [9, 196], [8, 199], [0, 199], [0, 194], [3.7, 194], [3.7, 100], [10, 97], [10, 84]];
-    put('Гильза', down(hexG(36, 86, 108, 10.6)), steel, [SX, NY, 0], oWell, true);
-    lathe('Гильза', steel, well, oWell);
+    put('Защитная гильза', down(hexG(36, 86, 108, 10.6)), steel, [SX, NY, 0], oWell, true);
+    lathe('Защитная гильза', steel, well, oWell);
     // Труба: бобышка и участок с потоком
     lathe('Бобышка', pipeM, [[13.5, 112], [21, 112], [23, 114], [25, 138], [13.5, 138], [13.5, 112]], oPipe);
     const PR = 44,
@@ -584,7 +585,7 @@ const TempParts = (() => {
     flowM.depthWrite = false;
     put('Продукт', turned([[0, -73.4], [37.4, -73.4], [37.4, 73.4], [0, 73.4]], 72), flowM, [SX, PIPE, 0], oPipe);
     // Чувствительный элемент: оболочка Ø6 с минеральной изоляцией, два Pt100 и шесть жил
-    lathe('Оболочка датчика', steelT, [[2.5, -12.5], [3, -12.5], [3, 192], [2.2, 193.6], [0, 193.6], [0, 192.8], [2.5, 192.8], [2.5, -12.5]], oSens);
+    lathe('Измерительная вставка', steelT, [[2.5, -12.5], [3, -12.5], [3, 192], [2.2, 193.6], [0, 193.6], [0, 192.8], [2.5, 192.8], [2.5, -12.5]], oSens);
     lathe('Изоляция датчика', mgo, [[0, -11.8], [2.48, -11.8], [2.48, 192.6], [0, 192.6]], oSens, true, 28);
     lathe('Уплотнение датчика', insert, [[0, -14.5], [3.1, -14.5], [3.1, -12.4], [0, -12.4]], oSens, false, 28);
     const ceramic = fixed(M.ceramic());
@@ -689,10 +690,10 @@ const TempParts = (() => {
       calls: [
         ['Заводская крышка', OX + 8, HY + 14, HZ + 76, oLid],
         ['Преобразователь', OX - 10, HY - 18, HZ + 57, oPuck, true],
-        ['Корпус', OX - 38, HY + 10, HZ + 30, [0, 0, 0]],
+        ['Соединительная головка', OX - 38, HY + 10, HZ + 30, [0, 0, 0]],
         ['Кабельный ввод', EX + 22, EY, 12, oGland],
         ['Удлинитель', SX, NY - 48, 16, oSens],
-        ['Гильза', SX, NY - 98, 18, oWell],
+        ['Защитная гильза', SX, NY - 98, 18, oWell],
         ['Элементы Pt100', SX, NY - 184, 4, oSens, true],
         ['Трубопровод', SX, PIPE - 30, 74, oPipe],
       ],
@@ -735,9 +736,10 @@ const TempParts = (() => {
           to = s.lid ? 1 : 0;
         if (u !== to) {
           const dt = Math.min(0.05, (now - stamp) / 1000 || 0.016);
-          pose(still.matches ? to : Math.abs(to - u) < dt / 1.7 ? to : u + (Math.sign(to - u) * dt) / 1.7);
+          pose(still.matches || s.snap ? to : Math.abs(to - u) < dt / 1.7 ? to : u + (Math.sign(to - u) * dt) / 1.7);
         }
         stamp = now;
+        s.snap = false;
         dip(s.alarm === 'H');
         knobRow.base.x = mm(PUCK[0] + (s.alarm === 'H' ? -11.05 : -12.95));
         strands();
@@ -762,7 +764,7 @@ const TempParts = (() => {
       const list = parts().map((p) => p.obj).filter((o) => o.visible && !(o.material?.transparent && o.name !== 'Продукт')),
         hit = ray.intersectObjects(list, true).find((h) => h.object.material !== flowM)?.object;
       if (!hit) return;
-      if (/Крышка корпуса|Кольцо крышки/.test(hit.name)) canvas.dispatchEvent(new CustomEvent('temp:lid', { bubbles: true }));
+      if (/Крышка головки|Уплотнение крышки/.test(hit.name)) canvas.dispatchEvent(new CustomEvent('temp:lid', { bubbles: true }));
       else if (hit.userData.dip || (state.lid && hit.userData.puck && onDip(ray, hit))) canvas.dispatchEvent(new CustomEvent('temp:dip', { bubbles: true }));
     });
     // Движок мал для пальца: берём касание рядом с ним
