@@ -374,7 +374,7 @@ main {
   flex: 1;
   display: block;
   text-align: left;
-  padding: 0;
+  padding: 0 0 0 5px;
   min-width: 0;
 }
 .title strong,
@@ -662,6 +662,11 @@ dialog button {
   max-width: calc(100% - 20px);
   padding: 7px 13px;
   font-size: 14px;
+}
+/* Между «Вернуть вид» слева и кнопками вида справа */
+#scene:not(.hooked) > #toast.near {
+  left: calc(50% - 27px);
+  max-width: calc(100% - 164px);
 }
 .hooked > #toast.near {
   top: 54px;

@@ -200,7 +200,8 @@ const TrexHookup = (() => {
         build(st);
         seen = '';
       }
-      const shot = st.at ? st.spec.pins.slice(-2).map((p) => st.at(p).map(Math.round)).join() : '',
+      // Пока сцена переключается на клеммник, точек ещё нет (st.at → null): кнопки встанут по рисунку и подвинутся, когда точки появятся
+      const shot = st.at ? st.spec.pins.slice(-2).map((p) => st.at(p)?.map(Math.round)).join() : '',
         now = [box.clientWidth, box.clientHeight, st.leads.red, st.leads.black, st.wires, st.on, st.ext, st.dip, taken, shot].join();
       if (now === seen && !force && !drag?.moved) return;
       seen = now;

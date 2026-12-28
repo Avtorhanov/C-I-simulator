@@ -18,10 +18,10 @@
 .cfList .cfHead button { display: block; min-height: 40px; background: #dfe7ed; font-weight: 700; }
 .cfPar { display: flex; border-bottom: 1px solid #d3dce3; background: #fff; }
 .cfPar button { min-height: 48px; border: 0; background: none; color: #16304a; font: 14px Arial, sans-serif; }
-.cfPar button:first-child { flex: 0 0 48px; display: grid; place-items: center; }
+.cfPar button:first-child { flex: 0 0 44px; display: grid; place-items: center; }
 .cfPar i { width: 22px; height: 22px; border: 2px solid #5f7486; border-radius: 4px; background: #fff; color: #fff; font: 700 16px/19px Arial, sans-serif; text-align: center; }
 .cfPar .on i { background: #1878b8; border-color: #1878b8; }
-.cfPar button:last-child { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px 6px 0; text-align: left; }
+.cfPar button:last-child { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px 6px 6px; text-align: left; }
 .cfPar em { font-style: normal; text-align: right; color: #0f568a; overflow-wrap: anywhere; min-width: 0; }
 .cfPar.dirty { background: #fff3a6; }
 .cfTab { margin: 8px 10px; border: 1px solid #c3ced7; border-radius: 6px; overflow: hidden; font: 13px/1.25 Arial, sans-serif; color: #16304a; background: #fff; }

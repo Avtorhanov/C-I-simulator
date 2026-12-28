@@ -85,7 +85,7 @@ const TrexCopy = (() => {
       init: (c) => stand(c, 2, '5300'),
       steps: [
         ...hook({ red: 'Перед вами исходный уровнемер LT-301. Щуп цепляют за винт клеммы питания.' }),
-        { t: 'Сверьте тег и модель: Menu → Device Information.', u: 'Должно быть LT-301, модель 5300. Снимать настройки не с того прибора — обычная ошибка.', path: ['rootmenu', 'id'], ok: at('id') },
+        { t: 'Сверьте тег и модель: нажмите название прибора вверху или Menu → Device Information.', u: 'Должно быть LT-301, модель 5300. Снимать настройки не с того прибора — обычная ошибка.', path: ['rootmenu', 'id'], ok: at('id') },
         ...save('LT-301'),
         ...free(edit(['tag', 'L', 'hold', 'H', 'mh'], 'Снимите галочки: HART Tag, Probe Length, Hold Off / UNZ, Tank Height, Nozzle Height.', 'У нового уровнемера своя ёмкость, свой зонд и свой патрубок. Остальное одинаково, продукт тот же.')),
         move,
@@ -130,7 +130,7 @@ const TrexCopy = (() => {
       init: (c) => stand(c, 0, '3051'),
       steps: [
         ...hook({ red: 'Перед вами исходный датчик PT-101.' }),
-        { t: 'Сверьте тег: Menu → Device Information.', path: ['rootmenu', 'id'], ok: at('id') },
+        { t: 'Сверьте тег: нажмите название прибора вверху или Menu → Device Information.', path: ['rootmenu', 'id'], ok: at('id') },
         ...save('PT-101'),
         ...free(edit(['tag'], 'Снимите галочку HART Tag.', 'Датчик стоит на таком же месте, поэтому шкала, единицы и уровни аварии общие. Свой только тег.')),
         move,

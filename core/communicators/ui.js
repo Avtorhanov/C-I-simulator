@@ -369,16 +369,19 @@
   lidKey.id = 'lidKey';
   lidKey.dataset.a = 'lid';
   $('scene').append(lidKey);
+  // Решение одно на кадр: крышка уходит по времени, и два вопроса подряд могли дать разный ответ — кнопки клемм для ещё не показанной сцены
+  let clipsOpen = false;
   function show() {
+    clipsOpen = hooked();
     const lid = plug[i]?.closed && near() && mode !== 'big';
     if (lidKey.hidden === !!lid) lidKey.hidden = !lid;
-    if (lid && lidKey.className !== (hooked() ? 'open' : '')) lidKey.className = hooked() ? 'open' : '';
+    if (lid && lidKey.className !== (clipsOpen ? 'open' : '')) lidKey.className = clipsOpen ? 'open' : '';
     if (lid) {
       const t = plug[i].lid() ? 'Закрыть крышку' : 'Снять крышку';
       if (lidKey.textContent !== t) lidKey.textContent = t;
     }
     const spec = specOf(i),
-      n = hooked() ? cups[spec.view] : i;
+      n = clipsOpen ? cups[spec.view] : i;
     if (plug[i]) s.near = near();
     document.body.classList.toggle('clips', near());
     scene?.update(n ?? i, s);
@@ -491,7 +494,7 @@
   const hook = TrexHookup.view({
     host: $('scene'),
     get: () => ({
-      open: hooked() && mode !== 'big',
+      open: clipsOpen && mode !== 'big',
       key: i + '|' + (plug[i]?.key || ''),
       spec: specOf(i),
       leads: s.leads,

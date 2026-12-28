@@ -20,7 +20,9 @@ COMMON='общее'
 TASK=os.getenv('E2E_TASK')
 # Наряд самый долгий, поэтому идёт тремя проверками: naryad:coil — заявка от начала до сдачи, naryad:quiet — неверные пути и связь с АСУ ТП, naryad:travel — вторая заявка на 10-FV-104 и переход между комплексами.
 TODO=[x for x in ITEMS if x['id']==(TASK or '').split(':')[0]]
-CHECKS=[COMMON]+[k for x in ITEMS for k in (['naryad:coil','naryad:quiet','naryad:travel'] if x['id']=='naryad' else [x['id']])]
+# У Trex 66 уроков, каждый идёт в темпе прибора: trex:base — сам стенд и разделы 1–6, trex:644 — экран урока и раздел 7, trex:clone — копирование настроек и ТЭКФЛЕКС, разделы 8 и дальше.
+PARTS={'naryad':['naryad:coil','naryad:quiet','naryad:travel'],'trex':['trex:base','trex:644','trex:clone']}
+CHECKS=[COMMON]+[k for x in ITEMS for k in PARTS.get(x['id'],[x['id']])]
 # Примерная длительность в секундах: нужна только для порядка запуска.
 SECONDS={'naryad:coil':340,'naryad:quiet':160,'naryad:travel':300,'3051CD':121,'trex':120,'5300':112,'esd-ball-rp':110,'globe-manual':90,'tekflex':86,'tt644':120,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'3051CFA':64,'advant':63}
 UNITS = ['komoto-lv','komoto-xzv','esd-ball-rp']
@@ -1465,8 +1467,13 @@ def course(page,unit=None):
     page.locator('.courseList [aria-label="Закрыть"]').click()
     if unit:
         ids=[x for x in ids if unit=='tt644' or x[0]==('t' if unit=='tekflex' else 'r')]
-    assert len(ids)>=(4 if unit else 66)
+    else:
+        group=page.evaluate("()=>{const m={};let g=0;for(const e of document.querySelectorAll('.courseBox>*')){if(e.tagName==='H4')g=parseInt(e.textContent);if(e.dataset.lesson)m[e.dataset.lesson]=g}return m}")
+        assert len(ids)>=66
+        ids=[x for x in ids if {'trex:base':group[x]<7,'trex:644':group[x]==7,'trex:clone':group[x]>7}[TASK]]
+    assert len(ids)>=4
     for n,key in enumerate(ids):
+        t0=time.time()
         if not unit:
             page.set_viewport_size(dict(zip(('width','height'),TREX[n%len(TREX)])))
         page.click('#lessons')
@@ -1494,11 +1501,13 @@ def course(page,unit=None):
           return document.querySelector('.coach').innerText;
         }""",APART)
         assert passed is True,(key,passed)
+        if os.getenv('E2E_TIMES'):
+            print(key,round(time.time()-t0,1),flush=True)
         if not unit:
             page.locator('.coach [aria-label="Закончить урок"]').click()
             if page.evaluate("document.body.classList.contains('big')"):
                 page.locator('#big').click()
-    print('✓ Уроки',unit or 'trex',len(ids),flush=True)
+    print('✓ Уроки',unit or TASK,len(ids),flush=True)
 
 def banner(page,url):
     """Баннер заявок: листание, точки, свёрнутый вид, где виден и где нет."""
@@ -2279,19 +2288,24 @@ def run(browser, url):
             assert page.get_attribute(folder(item),'aria-pressed')=='true' and page.locator('.adStamp').count()==(0 if TASK=='naryad:quiet' else 1)
             continue
         if item['kind']=='communicator':
-            hart_or_loop(page,item['id'])
+            if TASK in ('trex:644','trex:clone'):
+                page.locator('#num2').wait_for()
+            else:
+                hart_or_loop(page,item['id'])
             if item['id'] in ('rzu420','h375'):
                 for w,h in [(320,568),(360,780),(390,844),(412,915),(430,932),(844,390),(1280,800),(390,844)]:
                     page.set_viewport_size({'width':w,'height':h})
                     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), (unit,w)
-            if item['id']=='trex':
+            if TASK=='trex:base':
                 page.click('#models [data-a="pick0"]')
                 block306(page)
                 details(page,'Плата электроники')
                 viewer_tools(page,item['kind'])
                 widths(page,unit)
                 loop_app(page)
+            if TASK=='trex:644':
                 coachroom(page)
+            if item['id']=='trex':
                 course(page)
             page.click('.back')
             page.wait_for_url(url+'index.html')
@@ -2505,7 +2519,7 @@ def main():
     camera={}
     for x in ITEMS:
         if any(k.split(':')[0]==x['id'] for k in every) and x['id'] not in POS_PANEL:
-            camera.setdefault(x['kind'],'naryad:quiet' if x['id']=='naryad' else x['id'])
+            camera.setdefault(x['kind'],{'naryad':'naryad:quiet','trex':'trex:base'}.get(x['id'],x['id']))
     runs=int(os.getenv('E2E_RUNS','1'))
     jobs=int(os.getenv('E2E_JOBS') or min(4,os.cpu_count() or 2))
     print(f'Проверок: {len(todo)}, прогонов: {runs}, одновременно: {jobs}',flush=True)
