@@ -59,6 +59,7 @@ html.nFull,html.nFull body{overflow:hidden;overscroll-behavior:none}
 #n-gl{display:block;width:100%;height:100%;outline:none;touch-action:none}
 #n-bar{position:absolute;z-index:6;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 16px max(10px,env(safe-area-inset-left));pointer-events:none;background:linear-gradient(color-mix(in srgb,var(--bg) 94%,transparent) 30%,color-mix(in srgb,var(--bg) 70%,transparent) 72%,transparent)}
 #n-bar>*{pointer-events:auto}
+#n-scene>.soundBtn{position:absolute;z-index:5;top:calc(max(8px,env(safe-area-inset-top)) + 62px);right:max(10px,env(safe-area-inset-right));width:44px;height:44px;min-height:0;padding:0;display:grid;place-items:center}#n-scene.paneled>.soundBtn{visibility:hidden}
 #n-scene #n-exit,#n-scene .nRound{display:grid;place-items:center;flex:none;width:46px;padding:0;border-radius:14px}
 #n-who{flex:1;min-width:0;pointer-events:none}
 #n-who b,#n-who small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

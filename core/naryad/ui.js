@@ -454,6 +454,7 @@ function openArm(){
  armButtons();arm.logN=arm.key=arm.points=-1;arm(V);cover('arm',box);
 }
 $('n-armBtn').onclick=()=>{if(busy)return;has('arm')>=0?drop('arm'):openArm()};
+$('n-bar').after(CISound.button());
 $('n-exit').onclick=()=>popTo(stack.length-1);
 function send(id,arg){
  if(busy)return;const r=job.do(id,arg)||{};
