@@ -14,6 +14,7 @@
    opts: { screws: true — монтажные винты с пружинами, label: {tag, range, model, version} — текст этикетки, make(m) — обёртка материала }
  TempParts.build — builder для HartView: весь прибор с заводской крышкой. В настройке сцены ждёт состояние TempModel и поля
      s.lid (true — крышка снята), s.near (true — кадр на головке).
+ TempParts.find(o => условие) — узлы построенной сцены, например o.userData.wire === '2' или o.userData.terminal === 'plus'.
  TempParts.POINTS — те же точки простыми массивами [x, y, z], мм. TempParts.PUCK — где «таблетка» стоит на сцене build, мм.
 
 Форма корпуса J5, крышки и «таблетки» — лист 00813-0100-4728 Rev WH, рис. 9 и 11, и фото прибора. Условно: плата внутри (в приборе залита
@@ -319,8 +320,10 @@ const TempParts = (() => {
         bolt = merge([turned([[0, -7], [1.6, -7], [1.95, -6.4], [1.95, 35.4], [0, 35.4]], 20), panHead(3.9, 3.3).translate(0, 0, 36.2), turned([[0, 35.4], [3.9, 35.4], [3.9, 36.2], [0, 36.2]], 28)]),
         cross = merge([boxG(4.6, 0.95, 0.12, 0, 0, 39.46), boxG(0.95, 4.6, 0.12, 0, 0, 39.46)]);
       for (const x of [-16.5, 16.5]) {
-        put('Винт преобразователя', bolt.clone().translate(x, 0, 0), zinc);
-        put('Винт преобразователя', cross.clone().rotateZ(x > 0 ? 0.5 : -0.2).translate(x, 0, 0), dark);
+        const b = put('Винт преобразователя', bolt.clone().translate(x, 0, 0), zinc),
+          k = new T.Mesh(cross.clone().rotateZ(x > 0 ? 0.5 : -0.2).translate(x, 0, 0), dark);
+        k.name = b.name;
+        b.add(k);
         put('Пружина винта', coil.clone().translate(x, 0, 0), zinc);
       }
     }
@@ -345,11 +348,11 @@ const TempParts = (() => {
         return to.copy(points[name]).applyMatrix4(group.matrixWorld);
       },
       dispose() {
-        for (const o of items) {
-          o.geometry.dispose();
-          o.material.map?.dispose();
-          o.material.dispose();
-        }
+        group.traverse((o) => {
+          o.geometry?.dispose();
+          o.material?.map?.dispose();
+          o.material?.dispose();
+        });
       },
     };
   }
@@ -485,15 +488,17 @@ const TempParts = (() => {
     raw.side = T.DoubleSide;
 
     // «Таблетка»: целая и в разрезе
-    const { items, dip } = puckParts({ make: (m) => ((m.clippingPlanes = null), m) }),
-      loose = { lid };
-    const bolts = [];
+    const { items, dip } = puckParts({ make: (m) => ((m.clippingPlanes = null), m) });
     for (const o of items) {
       const u = o.userData,
         n = add(o.name, metre(o.geometry), o.material, PUCK, 'y', /Винт|Пружина/.test(o.name) ? [0, 0, 74] : oPuck, u.outer);
       Object.assign(n.userData, u);
       n.userData.puck = true;
-      if (/Винт|Пружина/.test(o.name)) bolts.push(n);
+      for (const k of [...o.children]) {
+        const q = new T.Mesh(metre(k.geometry), k.material);
+        q.name = k.name;
+        n.add(q);
+      }
       if (o.name === 'Переключатель аварии') n.userData.dip = true;
       o.userData.twin = n;
     }
@@ -508,7 +513,7 @@ const TempParts = (() => {
       .soic(-8, -13, { n: 8, label: ['ЦАП', '4–20'] })
       .soic(7, -14, { n: 8, label: ['МОДЕМ', 'HART'] })
       .fill(22);
-    const board = c.mount(pcb.build(), [PUCK[0], PUCK[1], PUCK[2] + 8], oPuck);
+    c.mount(pcb.build(), [PUCK[0], PUCK[1], PUCK[2] + 8], oPuck);
 
     // Кабельный ввод: никелированный сальник M20 × 1,5 с кабелем
     const along = (g) => g.rotateY(PI / 2), // z → x
@@ -549,7 +554,9 @@ const TempParts = (() => {
         rim = [e[0] + 9.6 * Math.cos(a), e[1] + 9.6 * Math.sin(a), e[2] - 3.1];
       return curve('Жилы питания', m, [[EX - 9, EY + dy, dy], near(34, -22 + dy, 16 + dy), k === 'plus' ? near(27, -17, 24) : near(20, -25.5, 23), k === 'plus' ? near(28, -14.6, 44) : near(23, -23.2, 42), rim, [e[0] + 1.5 * Math.cos(a), e[1] + 1.5 * Math.sin(a), e[2] - 3.3]], 1.05, oPuck, 60, 8);
     };
-    const power = [pw('plus', 1.4, redM), pw('minus', -1.4, blueM)];
+    const power = [pw('plus', 1.4, redM), pw('minus', -1.4, blueM)],
+      slack = [1.4, -1.4].map((dy, i) => curve('Жилы питания', i ? blueM : redM, [[EX - 9, EY + dy, dy], near(34, -22 + dy, 16 + dy), near(28 - i * 3, -21 - i * 3, 26), near(30 - i * 3, -20 - i * 3, 50), near(33 - i * 2, -25 - i * 4, 78)], 1.05, oPuck, 50, 8));
+    for (const o of slack) o.visible = !(o.userData.hidden = true);
 
     // Датчик 0065: штуцер в нижнем вводе, удлинитель со сгоном, шестигранник гильзы
     const down = (g) => g.rotateX(PI / 2), // z → −y
@@ -575,13 +582,14 @@ const TempParts = (() => {
     put('Трубопровод', wall, pipeM, [SX, PIPE, 0], oPipe, true);
     const flowM = own(M.plastic({ color: 0x3f8fd0, roughness: 0.35, transparent: true, opacity: 0.55, cap: 0x3f8fd0 }));
     flowM.depthWrite = false;
-    const flow = put('Продукт', turned([[0, -73.4], [37.4, -73.4], [37.4, 73.4], [0, 73.4]], 72), flowM, [SX, PIPE, 0], oPipe);
+    put('Продукт', turned([[0, -73.4], [37.4, -73.4], [37.4, 73.4], [0, 73.4]], 72), flowM, [SX, PIPE, 0], oPipe);
     // Чувствительный элемент: оболочка Ø6 с минеральной изоляцией, два Pt100 и шесть жил
     lathe('Оболочка датчика', steelT, [[2.5, -12.5], [3, -12.5], [3, 192], [2.2, 193.6], [0, 193.6], [0, 192.8], [2.5, 192.8], [2.5, -12.5]], oSens);
     lathe('Изоляция датчика', mgo, [[0, -11.8], [2.48, -11.8], [2.48, 192.6], [0, 192.6]], oSens, true, 28);
     lathe('Уплотнение датчика', insert, [[0, -14.5], [3.1, -14.5], [3.1, -12.4], [0, -12.4]], oSens, false, 28);
-    const ceramic = fixed(M.ceramic()),
-      elements = [-1, 1].map((d) => put('Чувствительные элементы', down(merge([turned([[0, 171], [0.95, 171], [0.95, 191], [0, 191]], 18)])), ceramic, [SX - 0.9, NY, d * 1.15], oSens));
+    const ceramic = fixed(M.ceramic());
+    for (const d of [-1, 1])
+      put('Чувствительные элементы', down(merge([turned([[0, 171], [0.95, 171], [0.95, 191], [0, 191]], 18)])), ceramic, [SX - 0.9, NY, d * 1.15], oSens);
     const wires = {},
       coat = SIDE.flat().map(flat);
     for (let i = 0; i < 6; i++) {
@@ -598,8 +606,10 @@ const TempParts = (() => {
       const q = i / 6 * 2 * PI,
         t = (z, r) => [PUCK[0] + r * Math.cos(q), PUCK[1] + r * Math.sin(q), PUCK[2] + z];
       const path = (gap) => [[SX - 1, NY + 12, dz], [SX - 0.5, NY + 24, dz * 1.8], [SX + 5, HY - 16, -3 + dz], [OX - 4 + Math.cos(q), HY - 4 + Math.sin(q), -1], t(-1, 1.6), t(12, 1.55), t(30, 1.75), [PUCK[0] + 7.5 * Math.cos(a), PUCK[1] + 7.5 * Math.sin(a), PUCK[2] + 34.5 + (i % 2)], [PUCK[0] + 14 * Math.cos(a), PUCK[1] + 14 * Math.sin(a), PUCK[2] + 32.6 + gap], [e[0] - (4.2 + gap) * Math.cos(a), e[1] - (4.2 + gap) * Math.sin(a), e[2] - 1.2 + gap], [e[0] - (0.8 + gap) * Math.cos(a), e[1] - (0.8 + gap) * Math.sin(a), e[2] - 3.1 + gap]];
-      wires[k] = ['on', 'off'].map((_, n) => {
-        const w = curve('Жилы датчика', coat[i], path(n * 4.4), 0.85, oPuck, 90, 8);
+      // На месте, вышла из-под винта, вытянута из клемм пучком
+      const pull = [...path(0).slice(0, 7), t(44, 2.6), t(62, 5.5)];
+      wires[k] = [path(0), path(4.4), pull].map((pts, n) => {
+        const w = curve('Жилы датчика', coat[i], pts, 0.85, oPuck, 90, 8);
         w.userData.wire = k;
         w.userData.loose = !!n;
         w.visible = !n;
@@ -642,6 +652,34 @@ const TempParts = (() => {
         r.obj.quaternion.copy(q);
       }
     }
+    // Разборка: жилы отсоединены от клемм
+    const free = { sense: false, power: false };
+    function strands() {
+      const gone = new Set(),
+        none = new Set(),
+        s = state;
+      if (!s) return;
+      s.s.forEach((q, i) => {
+        if (q.fault === 'open') gone.add(String(i ? 5 : 2));
+        if (q.fault === 'comp') gone.add(String(i ? 6 : 1));
+        if (q.wires === 2) none.add(String(i ? 6 : 1));
+      });
+      if (!s.s[1].on) for (const k of ['4', '5', '6']) if (k !== '4' || s.s[0].wires < 4) none.add(k);
+      if (!s.s[0].on) for (const k of ['1', '2', '3']) none.add(k);
+      for (const k in wires) {
+        const on = none.has(k) ? -1 : free.sense ? 2 : gone.has(k) ? 1 : 0;
+        wires[k].forEach((o, n) => {
+          o.visible = n === on;
+          o.userData.hidden = n !== on;
+        });
+      }
+      const flip = s.polarity < 0;
+      power.forEach((o, i) => {
+        o.visible = !(o.userData.hidden = free.power);
+        o.material = (i === 0) !== flip ? redM : blueM;
+      });
+      for (const o of slack) o.visible = !(o.userData.hidden = !free.power);
+    }
     let state = null,
       near0 = null,
       cold = null;
@@ -676,9 +714,16 @@ const TempParts = (() => {
         return true;
       },
       dismantle: () => {
-        return window.TempRazbor && state ? TempRazbor.plan({ id: 'tt644', parts: parts(), OX, HY, HZ, SX, NY, PIPE, EX, EY, bolts, power, wires }) : null;
+        return window.TempRazbor && state ? TempRazbor.plan({
+              id: 'tt644', parts: parts(), OX, HY, HZ, SX, NY, EY,
+              loose(k, on) {
+                if (free[k] === on) return;
+                free[k] = on;
+                strands();
+              },
+            }) : null;
       },
-      key: (s) => [s.lid, u.toFixed(3), s.alarm, s.t.toFixed(1), ...s.s.map((q) => q.fault + q.on), s.polarity, s.power > 0, s.near].join(),
+      key: (s) => [s.lid, u.toFixed(3), s.alarm, s.T, ...s.s.map((q) => q.fault + q.on + q.wires), s.polarity, s.power > 0, s.near].join(),
       update(s) {
         state = s;
         // Разбирают закрытый прибор: первый шаг плана — крышка
@@ -695,26 +740,10 @@ const TempParts = (() => {
         stamp = now;
         dip(s.alarm === 'H');
         knobRow.base.x = mm(PUCK[0] + (s.alarm === 'H' ? -11.05 : -12.95));
-        // Обрыв: жила вышла из-под винта, датчик не участвует — элемент серый
-        const gone = new Set();
-        s.s.forEach((q, i) => {
-          if (q.fault === 'open') gone.add(String(i ? 5 : 2));
-          if (q.fault === 'comp') gone.add(String(i ? 6 : 1));
-        });
-        for (const k in wires) {
-          const f = gone.has(k);
-          wires[k][0].visible = !f;
-          wires[k][1].visible = f;
-          wires[k][0].userData.hidden = f;
-          wires[k][1].userData.hidden = !f;
-        }
+        strands();
         wet.visible = wetTop.visible = s.s.some((q) => q.fault === 'leak');
         wet.userData.hidden = wetTop.userData.hidden = !wet.visible;
-        // Перепутана полярность: жилы на чужих винтах
-        const flip = s.polarity < 0;
-        power[0].material = flip ? blueM : redM;
-        power[1].material = flip ? redM : blueM;
-        const h = Math.max(0, Math.min(1, (s.t + 20) / 320));
+        const h = Math.max(0, Math.min(1, (s.T + 20) / 370));
         if (cold !== h) {
           cold = h;
           flowM.color.setHSL(0.58 - 0.56 * h, 0.62, 0.5);
@@ -723,10 +752,7 @@ const TempParts = (() => {
         return true;
       },
     };
-    void loose;
-    void board;
-    void elements;
-    void flow;
+    live = parts;
     // Двойное касание: крышка — открыть и закрыть, движок — переключить уровень аварии
     const ray = new T.Raycaster();
     MachineKit.twice(canvas, (e) => {
@@ -746,5 +772,8 @@ const TempParts = (() => {
     }
     return info;
   }
-  return { puck, build, POINTS, PUCK, body };
+  let live = () => [];
+  /** Узлы сцены по условию: стенд подсвечивает деталь отказа. */
+  const find = (test) => live().map((p) => p.obj).filter((o) => !o.userData.hidden && test(o));
+  return { puck, build, find, POINTS, PUCK, body };
 })();
