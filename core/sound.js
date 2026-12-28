@@ -22,15 +22,15 @@ const TONE={
  exhaust:[1250,.5,.34,7,.03],    // выхлоп бустера: глубокий, самый громкий
  leak:[6100,1.6,.12,.4,.12],     // утечка: ровный свист
  // Среда. Расход — доля от полного 0…1
- water:[620,.4,.17,1,.22,'pink','lowpass'],     // вода: низкий ровный шум потока
- oil:[300,.4,.21,1,.3,'pink','lowpass'],        // нефтепродукт: то же, но глуше
- bubble:[1,0,.10,1,.2,'bubble'],                // журчание
+ water:[470,.4,.24,1,.22,'pink','bandpass'],    // вода: низкий ровный шум потока
+ oil:[250,.6,.32,1,.3,'pink','bandpass'],       // нефтепродукт: то же, но глуше
+ bubble:[1,0,.15,1,.2,'bubble'],                // журчание
  rush:[1500,.6,.07,1,.1,'gust','bandpass'],     // струя жидкости в щели
  cav:[1800,.5,.15,1,.08,'crackle','highpass'],  // кавитация: сухой треск
  spray:[2300,.45,.10,1,.05,'gust','bandpass'],  // струя жидкости из дренажа
  gas:[1700,.35,.085,1,.18,'gust','bandpass'],   // газ в трубе: широкое шипение
  jet:[4300,.6,.10,1,.08,'gust','bandpass'],     // газ в щели
- whistle:[2900,16,.09,1,.12,'gust','bandpass'], // свист при малом открытии
+ whistle:[2900,16,.22,1,.12,'gust','bandpass'], // свист при малом открытии
  vent:[3600,.5,.15,1,.03,'gust','bandpass'],    // сброс газа в атмосферу
  bottle:[5200,.9,.05,1,.25,'gust','bandpass'],  // подача газа из баллона через насадку
  // Механика. Вместо расхода — скорость, доля хода в секунду
@@ -85,7 +85,7 @@ const SOURCE={
 // Голоса в одном аудиоконтексте. Проверка тембра даёт сюда OfflineAudioContext.
 function rig(c){
  const v={},bank={},out=c.createDynamicsCompressor(),master=c.createGain();
- out.threshold.value=-14;out.knee.value=10;out.ratio.value=12;out.attack.value=.002;master.gain.value=.62;out.connect(master).connect(c.destination);
+ out.threshold.value=-14;out.knee.value=10;out.ratio.value=12;out.attack.value=.002;master.gain.value=.68;out.connect(master).connect(c.destination);
  const sound=name=>{
   if(bank[name])return bank[name];
   const [len,rate,fill]=SOURCE[name],f=rate||c.sampleRate,b=c.createBuffer(1,Math.round(len*f),f);fill(b.getChannelData(0),f);return bank[name]=b;
@@ -167,6 +167,6 @@ function button(){
  b.onclick=()=>{try{localStorage.setItem(KEY,on()?'0':'1')}catch{}if(on())wake();else for(const a of list)a.set({});draw()};
  draw();return b;
 }
-const api={create,button,level,rig,TONE,HIT,get on(){return on()},get state(){return ctx?.state||'none'},get voices(){return play?Object.keys(play.v):[]}};
+const api={create,button,level,rig,TONE,HIT,get on(){return on()},get levels(){return Object.assign({},...[...list].map(a=>a.levels))},get state(){return ctx?.state||'none'},get voices(){return play?Object.keys(play.v):[]}};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.CISound=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
