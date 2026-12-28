@@ -1710,3 +1710,85 @@ body.lesson .block306:has(button[hidden]) {
   background: #f4f8fb;
   color: #165889;
 }
+
+/* Преобразователь 644: крышка головки, переключатель H / L, правка параметров */
+#lidKey {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 14px;
+  white-space: nowrap;
+}
+#lidKey[hidden] {
+  display: none;
+}
+#lidKey.open {
+  left: 6px;
+  top: 6px;
+  bottom: auto;
+  transform: none;
+  min-height: 34px;
+  padding: 0 9px;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  color: var(--ink);
+  font-size: 12px;
+}
+#hook .hkDip {
+  width: 44px;
+  height: 40px;
+}
+#hook .hkDip b {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: 0 0 -26px;
+  border: 1px solid #ffffff73;
+  border-radius: 6px;
+  background: #101a22e0;
+  color: #fff;
+  font: 700 12px/1 var(--f-ui);
+}
+.list.edited {
+  background: #ffef9f;
+}
+.wizAsk.warn,
+.wizAsk.success {
+  font-size: 16px;
+}
+.wizKeys.bare {
+  padding: 0;
+}
+.wizKeys.three {
+  grid-template-columns: repeat(3, 1fr);
+  padding: 0;
+}
+.wizKeys .soft {
+  min-height: 46px;
+}
+.wizKeys button.act {
+  min-height: 46px;
+  background: #165e98;
+  color: #fff;
+  border: 0;
+}
+.titlebar button.sendKey {
+  background: linear-gradient(#ffe99a, #f3c22f);
+}
+.row.wrap {
+  flex-wrap: wrap;
+}
+.row.wrap button {
+  flex: 1 1 30%;
+}
+.note.warn .note {
+  padding: 0;
+}

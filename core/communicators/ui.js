@@ -67,7 +67,10 @@
   }
   // Приборы-дополнения. Каждый — отдельный файл, ui.js о них знает только через эту таблицу:
   // plug[j] = {key, name, short, icon, init(), advance(a, dt), output(a), current(a), status(), vals(), body(k), action(a, {number, fail, set}),
-  //   paint(), hist(a), view(), scheme(s), faults(), fault(k), rig, pages, hints, moves}
+  //   paint(), hist(a), view(), scheme(s), faults(), fault(k), rig: {kind, name, min, max, step, unit, value(), set(v)}, pages, hints}
+  // По желанию: build() сцена HartView, cup и face — имя и сцена клеммника для щупов, closed() клеммы под крышкой, touch(a) действия руками
+  //   ('lid' крышка, 'dip' переключатель на приборе), dip() его положение, changed() есть что отправить, title(k), offline() связь закрыта,
+  //   sign(a) строка состояния (сменилась — экран перерисуется), mute() почему прибор молчит, start() прибор дождался запуска от Trex.
   // output — ток, который прибор считает верным, current — действительный ток до ограничений петли, оба в мА. hist — точка графика 0–20.
   // body возвращает разметку или null (тогда общая страница), action — true, если действие своё. key — клеммник в TrexHookup.specs.
   const plug = {},
@@ -79,11 +82,13 @@
       needle: (...x) => needle(...x),
       s: () => s,
       p: () => P[i],
+      pOf: (a) => P[a.i],
       page: () => page(),
       loop: () => loop,
       log: (t) => log(s, t),
       render: (keep) => render(keep),
       choose: () => choose(i),
+      act: (a) => action(a),
     };
   if (typeof Trex644 !== 'undefined') plug[3] = Trex644(tools);
   for (const [j, x] of Object.entries(plug)) {
@@ -340,8 +345,20 @@
     if ((ticks = (ticks + 1) % 3) === 0) course.tick();
   }
   // Щупы видно, пока Trex ищет прибор, и по пункту «Щупы на приборе»: тогда сцена показывает клеммник вплотную
-  const hooked = () => (!s.online && ['connect', 'wiz'].includes(page())) || s.look === 'leads';
+  const near = () => (!s.online && ['connect', 'wiz'].includes(page())) || s.look === 'leads',
+    hooked = () => near() && !plug[i]?.closed?.();
+  const lidKey = document.createElement('button');
+  lidKey.id = 'lidKey';
+  lidKey.dataset.a = 'lid';
+  $('scene').append(lidKey);
   function show() {
+    const lid = plug[i]?.closed && near() && mode !== 'big';
+    if (lidKey.hidden === !!lid) lidKey.hidden = !lid;
+    if (lid && lidKey.className !== (hooked() ? 'open' : '')) lidKey.className = hooked() ? 'open' : '';
+    if (lid) {
+      const t = hooked() ? 'Закрыть крышку' : 'Снять крышку';
+      if (lidKey.textContent !== t) lidKey.textContent = t;
+    }
     const spec = specOf(i),
       n = hooked() ? cups[spec.view] : i;
     scene?.update(n ?? i, s);
@@ -448,6 +465,7 @@
       wires: P[i].wires,
       on: P[i].on,
       ext: P[i].ext,
+      dip: plug[i]?.dip?.(),
       flat: !scene || scene.flat || cups[specOf(i).view] === undefined,
       at: scene && !scene.flat && cups[specOf(i).view] !== undefined ? (p) => scene.at(cups[specOf(i).view], p.at) : null,
     }),
@@ -465,7 +483,7 @@
       p = P[i],
       volts = c.probes === 3 && s.leads.red !== s.leads.black && loop.v > 0.5 && p.wires !== 'ma',
       where = p.wires === 'pwr' ? 'HART + pwr' : 'HART',
-      why = c.why || (!loop.powered ? 'На клеммах нет напряжения: прибор без питания, HART молчит.' : p.wires === 'pwr' && !p.on ? 'Петля запитана снаружи, а провода стоят в гнёздах HART + pwr. Переставьте их в HART.' : '');
+      why = c.why || (!loop.powered ? 'На клеммах нет напряжения: прибор без питания, HART молчит.' : plug[i]?.mute?.() || (p.wires === 'pwr' && !p.on ? 'Петля запитана снаружи, а провода стоят в гнёздах HART + pwr. Переставьте их в HART.' : ''));
     return { ok: !why, why, power: p.on ? 'Voltage Provided from HART + pwr' : volts ? 'Voltage Detected on ' + where : 'No Voltage Detected', comm: why ? 'No Communications' : 'HART Detected' };
   }
   const wizard = {
@@ -490,6 +508,7 @@
       const no = TrexLoop.power(p, loop);
       if (no) return no;
       if (i === 1) p.src = p.goal = 4;
+      plug[i]?.start?.();
       loop = app.solve();
       return loop.powered ? '' : 'Прибор не запустился.';
     }
@@ -1109,6 +1128,7 @@
       return render(true);
     }
     if (app.action(a, number)) return void rewire();
+    if (plug[i]?.touch?.(a)) return;
     if (plug[i] && s.online && plug[i].action(a, { number, fail, set })) return;
     if (a.startsWith('flt:')) {
       fault(a.slice(4));
@@ -1141,7 +1161,9 @@
     }
     // Прибор на запитанной петле с адресом 0 Trex находит сам, иначе спрашивает мастер подключения (с. 54–58)
     if (a === 'online') {
-      if (!s.wiz && found().ok && !(s.poll > 0)) return connect();
+      const f = found();
+      if (!s.wiz && f.ok && !(s.poll > 0)) return connect();
+      if (plug[i]?.mute?.()) return toast(f.why);
       s.wiz = { q: 'power' };
       s.stack = ['connect', 'wiz'];
       return render();
@@ -1507,8 +1529,12 @@
     for (const [j, x] of Object.entries(plug)) {
       while (list.length < j - 1) list.push(TerminalFace.build('3051'));
       list[j - 2] = x.build?.() || TerminalFace.build('5300');
-      if (x.cup) cups[x.cup] = +j;
     }
+    for (const x of Object.values(plug))
+      if (x.face) {
+        list.push(x.face);
+        cups[x.cup] = list.length + 1;
+      }
     for (const [cup, key] of [['cup3', '3051'], ['cup4', 'dvc'], ['cup2', '5300']]) {
       list.push(TerminalFace.build(key));
       cups[cup] = list.length + 1;
