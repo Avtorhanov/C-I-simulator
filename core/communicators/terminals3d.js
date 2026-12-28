@@ -32,7 +32,7 @@ const TerminalFace = (() => {
     mount(b.build(), [0, 0, -4], [0, 0, 0]);
     void T;
     return {
-      height: 0.082, center: 0, spread: 1, rise: 0, side: 1, elevation: 0.1,
+      height: 0.093, center: 0, spread: 1, rise: 0, side: 1, elevation: 0.1,
       azimuth: () => -0.06,
       calls: [],
       key: () => '',
