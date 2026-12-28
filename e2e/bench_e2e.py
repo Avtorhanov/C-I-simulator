@@ -286,6 +286,8 @@ def esd_positioner(page):
     page.click('#hmi .npBack')
     page.wait_for_selector('#dock',state='hidden')
     page.click('[data-q="solid"]')
+    if not FALLBACK:
+        open_lid(page,'asd')
     page.click('#lid')
     page.wait_for_selector('#dock:not([hidden])',state='attached')
     dock_fits(page)
@@ -320,6 +322,113 @@ def double(page,x,y):
     for shift,kind in ((0,'mousePressed'),(.05,'mouseReleased'),(.2,'mousePressed'),(.25,'mouseReleased')):
         cdp.send('Input.dispatchMouseEvent',{'type':kind,'x':x,'y':y,'button':'left','buttons':1 if kind=='mousePressed' else 0,'clickCount':1,'timestamp':at+shift})
     cdp.detach()
+
+def twice_touch(page,x,y):
+    """Двойное касание пальцем. Время касаний задаём сами: на медленной машине второе иначе опаздывает."""
+    cdp=page.context.new_cdp_session(page)
+    at=time.time()
+    for shift,kind in ((0,'touchStart'),(.05,'touchEnd'),(.2,'touchStart'),(.25,'touchEnd')):
+        cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[{'x':x,'y':y}] if kind=='touchStart' else [],'timestamp':at+shift})
+    cdp.detach()
+
+# Точка на ободе штурвала слева (−1) или справа (+1) от его середины, как её видит человек.
+RIM="""([side,wheel,camera,canvas])=>{const T=THREE,w=eval(wheel),c=eval(camera),k=eval(canvas),b=k.getBoundingClientRect(),r=new T.Vector3().setFromMatrixColumn(c.matrixWorld,0);r.y=0;r.normalize();
+ const p=w.localToWorld(new T.Vector3(0,676,0)).addScaledVector(r,.09*side).project(c);return [b.left+(p.x+1)*b.width/2,b.top+(1-p.y)*b.height/2]}"""
+
+def wheel_turns(page):
+    """Штурвал пальцем: 25 % в обе стороны в каждом виде и с любой стороны, колесо и обойма идут куда надо."""
+    # Начало проверяем до первого касания: подписи у штурвала видны сразу.
+    page.evaluate("document.querySelector('#reset').click();CIFrame.open('view');ManualStand.lab.home()")
+    state="[ManualStand.s.wheel,ManualStand.lab.wheel().rotation.y,ManualStand.lab.wheel().position.y]"
+    def turn(side,want,at=None):
+        """side: −1 слева выкручивает, +1 справа вкручивает. Колесо сверху идёт по часовой при вкручивании."""
+        was=page.evaluate(state)
+        x,y=at or page.evaluate(RIM,[side,'ManualStand.lab.wheel()','ManualStand.lab.camera','ManualStand.lab.canvas'])
+        twice_touch(page,x,y)
+        page.wait_for_function('w=>ManualStand.s.wheelTo===w&&Math.abs(ManualStand.s.wheel-w)<.001',arg=want)
+        page.wait_for_function('w=>Math.abs(ManualStand.lab.wheel().position.y-30*w)<.05',arg=want)
+        now=page.evaluate(state)
+        assert (now[1]-was[1])*side<-6 and (now[2]-was[2])*side<-7,(side,was,now)
+        page.wait_for_selector('.wheelHint:not([hidden])')
+        assert page.inner_text('.wheelHint i')==('Ход не меньше 25 %' if want>0 else 'Ход не больше 75 %' if want<0 else 'Нейтраль · ход 0–100 %')
+        page.wait_for_timeout(300)
+    look=lambda *v:(page.evaluate('v=>ManualStand.lab.view(...v)',list(v)),page.wait_for_timeout(500))
+    for mode in ('cut','xray','explode','solid'):
+        page.evaluate("m=>document.querySelector(`[data-q=\"${m}\"]`).click()",mode)
+        page.wait_for_timeout(1500)
+        turn(-1,.25);turn(1,0);turn(1,-.25);turn(-1,0)
+    # Сбоку, сзади, сверху, вплотную.
+    for view in ((1.57,.1,1),(3.1,.13,1),(-1.2,1.2,1),(.2,.35,2.4,.28)):
+        look(*view)
+        turn(-1,.25);turn(1,0)
+    # Стрелки и подписи тоже нажимаются, даже если штурвал повёрнут набок.
+    page.evaluate("(()=>{const h=MachineKit.viewer;h.rig.set({...h.rig.get(),ro:1.5})})()")
+    page.wait_for_timeout(600)
+    for side,want in ((-1,.25),(1,0)):
+        b=page.locator(f'.wheelHint b[data-side="{side}"]').bounding_box()
+        twice_touch(page,b['x']+b['width']/2,b['y']+b['height']/2)
+        page.wait_for_function('w=>ManualStand.s.wheelTo===w&&Math.abs(ManualStand.s.wheel-w)<.001',arg=want)
+    # После щипка экран чистый: первое касание возвращает кнопки и считается первым из двух.
+    page.evaluate('ManualStand.lab.home()')
+    page.wait_for_timeout(500)
+    pinch(page,True)
+    page.wait_for_function("document.body.classList.contains('fClean')")
+    look(.2,.35,2,.28)
+    turn(-1,.25);turn(1,0)
+    # Деталь выделена, прибор на паузе и на упоре.
+    page.evaluate("ManualStand.lab.home();ManualStand.lab.inspector.choose('Мембранный привод')")
+    page.wait_for_timeout(500)
+    for n in range(5):
+        x,y=page.evaluate(RIM,[1,'ManualStand.lab.wheel()','ManualStand.lab.camera','ManualStand.lab.canvas'])
+        twice_touch(page,x,y)
+        page.wait_for_function('w=>ManualStand.s.wheel<w+.001',arg=max(-1,-.25*(n+1)))
+        page.wait_for_timeout(300)
+    assert 'до упора' in page.inner_text('.wheelHint small') and page.locator('.wheelHint b.off').inner_text()=='Вкрутить'
+    for w in (360,412,430,390):
+        page.set_viewport_size(dict(width=w,height=844))
+        page.wait_for_timeout(300)
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.wheelHint b,.wheelHint span')].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})"),w
+    page.evaluate("document.querySelector('#reset').click()")
+
+def open_lid(page,x):
+    """Крышка позиционера снята в «Разрезе», «Рентгене» и «Разобрать»: больше ничего не снято, прибор и кнопки работают."""
+    near="()=>{const s=PosKeys.last.spots();return s.length===4&&Math.hypot(s[1].x-s[0].x,s[1].y-s[0].y)>20}"
+    def works():
+        """Клавиша на модели нажимается: MODE у ASD и UP у TS800 меняют экран."""
+        page.wait_for_selector('#dock:not([hidden])',state='attached')
+        page.wait_for_function(near)
+        still(page)
+        was=page.evaluate("document.querySelector('#hmi').textContent")
+        poskey(page,'M' if x=='asd' else 'U')
+        page.wait_for_function("t=>document.querySelector('#hmi').textContent!==t",arg=was)
+    def close():
+        page.evaluate("document.querySelector('#lid').click()")
+        page.wait_for_selector('#dock',state='hidden')
+        page.evaluate("CIFrame.open('view')")
+    for mode in ('cut','xray'):
+        page.evaluate("m=>document.querySelector(`[data-q=\"${m}\"]`).click()",mode)
+        page.click('#lid')
+        works()
+        assert page.get_attribute(f'[data-q="{mode}"]','aria-pressed')=='true'
+        close()
+    page.evaluate("document.querySelector('[data-q=\"solid\"]').click();CIFrame.open('take')")
+    page.click('[data-q="dismantle"]')
+    page.click('.dmPanel [data-d="next"]')
+    works()
+    assert page.evaluate("[...__dismantle.taken,__dismantle.cold].join()")=='cover,false'
+    # Сняли ещё что-то: воздуха и питания нет, экран погас, кнопки не жмутся. Вернули — прибор снова работает.
+    page.click('.dmPanel [data-d="next"]')
+    page.wait_for_function('__dismantle.cold&&!__dismantle.active')
+    page.wait_for_selector('#dock',state='hidden')
+    assert page.evaluate('!PosKeys.last.spots().length')
+    page.click('.dmPanel [data-d="back"]')
+    page.wait_for_function('!__dismantle.cold&&!__dismantle.active')
+    works()
+    page.click('.dmPanel [data-d="back"]')
+    page.wait_for_function('!__dismantle.taken.length&&!__dismantle.active')
+    page.wait_for_selector('#dock',state='hidden')
+    page.click('.dmPanel [data-d="close"]')
+    page.evaluate("CIFrame.open('view')")
 
 def root_valve(page):
     """Коренной вентиль перед ФР крутится двойным касанием: закрыт — клапан закрывается, открыт — возвращается."""
@@ -381,6 +490,21 @@ def manual_complex(page):
         page.evaluate("document.querySelector('#fault').value='ok';document.querySelector('#fault').dispatchEvent(new Event('change'))")
         page.evaluate("document.querySelector('#reset').click()")
         root_valve(page)
+        wheel_turns(page)
+        open_lid(page,'ts800')
+        # В «Разобрать» без воздуха клапан стоит на пружине, но выкрученный штурвал его держит.
+        stem="ManualStand.lab.inspector.items().find(i=>i.name==='Шток с плунжером').objs[0].position.y"
+        page.evaluate("CIFrame.open('take')")
+        page.click('[data-q="dismantle"]')
+        page.evaluate("__dismantle.take('tubes')")
+        page.wait_for_function(f"__dismantle.off('tubes')&&!__dismantle.active&&{stem}<.1")
+        page.evaluate('ManualStand.lab.home()')
+        page.wait_for_timeout(500)
+        twice_touch(page,*page.evaluate(RIM,[-1,'ManualStand.lab.wheel()','ManualStand.lab.camera','ManualStand.lab.canvas']))
+        page.wait_for_function(f"Math.abs({stem}-7.5)<.1")
+        page.evaluate("document.querySelector('#reset').click();__dismantle.assemble()")
+        page.wait_for_function('!__dismantle.active&&!__dismantle.taken.length')
+        page.evaluate("CIFrame.open('view')")
         for mode in ('cut','xray','explode','solid'):
             page.click(f'[data-q="{mode}"]')
         details(page,'Штурвал')
@@ -1535,12 +1659,7 @@ class Order:
             self.act(f'pos.screw.{i}')
         else:
             p=self.spot('pos',f'screw{i}')
-            cdp=page.context.new_cdp_session(page)
-            # Время касаний задаём сами: на медленной машине второе иначе опаздывает.
-            at=time.time()
-            for shift,kind in ((0,'touchStart'),(.05,'touchEnd'),(.2,'touchStart'),(.25,'touchEnd')):
-                cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[p] if kind=='touchStart' else [],'timestamp':at+shift})
-            cdp.detach()
+            twice_touch(page,p['x'],p['y'])
         page.wait_for_function('([i,out])=>NaryadUI.job.view.screws[i]===out',arg=[i,out])
         self.idle()
     def act(self,ident):
@@ -1776,6 +1895,19 @@ def travel(page,job,silent):
     calibrate(('U',3400))
     page.click('#hmi .npBack')
     page.wait_for_function("!NaryadUI.layers.includes('panel')")
+    if not FALLBACK:
+        # Прямо от комплекса, не подходя: слева двойное касание выкручивает до нейтрали, справа вкручивает на 25 %.
+        if job.state('node'):
+            page.click('.nBack')
+            page.wait_for_function('!NaryadUI.node')
+        job.spot('wheel')
+        def turn(side,want):
+            twice_touch(page,*page.evaluate(RIM,[side,'NaryadUI.scene.stage.bits.wheel','NaryadUI.scene.stage.camera','NaryadUI.scene.canvas']))
+            page.wait_for_function('w=>Math.abs(NaryadUI.job.view.wheel-w)<.001',arg=want)
+            job.spot('wheel')
+        turn(-1,0);turn(1,-.25);turn(-1,0);turn(-1,.25);turn(1,0);turn(1,-.25)
+        assert page.inner_text('.wheelHint i')=='Ход не больше 75 %' and page.is_hidden('.wheelHint small')
+        assert page.evaluate("NaryadUI.scene.stage.now.node==='wheel'")
     job.node('wheel')
     assert 'внутрь' in page.inner_text('.nRange output')
     job.slide('wheel.turn',0)

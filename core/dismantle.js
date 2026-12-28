@@ -259,6 +259,8 @@
   // Быстрая сборка: всё снятое разом едет на место, панель закрывается.
   function assemble(){
    toggle(false);if(!wraps.length&&!running&&!ord.off.length)return;
+   // Камера могла стоять у прибора со снятой крышкой: стенд отводит её.
+   dispatchEvent(new Event('cis:whole'));
    era++;running=0;hurry=hideAll=false;line=Promise.resolve();ord.off.length=0;gone.clear();frame();draw();change?.();
    queue(()=>Promise.all(Object.keys(time).filter(id=>time[id]>0).map(id=>glide(id,0,600))));
   }

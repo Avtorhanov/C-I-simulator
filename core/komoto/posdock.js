@@ -27,6 +27,8 @@ window.PosDock=({dev,title,lab,stage,cover,note})=>{
  function turn(on){if(on===cover.get()>.5&&(on===opened||cold()))return;const l=lab();if(l&&stage())l.twist('cover');else put(on?1:0)}
  // «Разобрать» снимает что-то кроме крышки: панель с кнопками уходит, камера показывает весь прибор.
  addEventListener('cis:cold',()=>{if(opened){shown(false);lab()?.home()}});
+ // Быстрая сборка из «Разобрать»: крышка едет на место, камера отходит.
+ addEventListener('cis:whole',()=>{if(opened)lab()?.home()});
  // «Собрать и показать целиком»: крышка закрывается.
  addEventListener('cis:assemble',()=>turn(false));
  return {get panel(){return panel},get screen(){return cold()?null:panel.screen},put,turn,reset,get open(){return opened},

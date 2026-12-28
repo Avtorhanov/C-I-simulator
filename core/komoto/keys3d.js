@@ -5,11 +5,12 @@
 window.PosKeys=({canvas,camera,keys,on,root,redraw,aim})=>{
  // STILL — сдвиг, после которого это поворот, а не нажатие; REACH — запас вокруг клавиши под палец; MIN — ближе этого шага клавиш не различить.
  const STILL=14,REACH=22,MIN=20,ID=987,T=THREE,v=new T.Vector3(),n=new T.Vector3(),q=new T.Quaternion();
+ const seen=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
  let held=null,pass=false,mute=0;
  function spots(){
   const c=camera(),b=canvas.getBoundingClientRect();if(!on()||!c||!b.width)return [];
   const px=()=>{v.project(c);return {x:b.left+(v.x+1)*b.width/2,y:b.top+(1-v.y)*b.height/2}};
-  return (keys()||[]).map(k=>{
+  return (keys()||[]).filter(k=>seen(k.cap)).map(k=>{
    k.cap.updateWorldMatrix(true,false);n.set(0,0,1).applyQuaternion(k.cap.getWorldQuaternion(q));k.cap.getWorldPosition(v);
    const front=n.dot(v.clone().sub(c.position))<0,at=px(),side=(x,y)=>{v.set(x,y,0).applyMatrix4(k.cap.matrixWorld);const p=px();return Math.hypot(p.x-at.x,p.y-at.y)};
    return {k:k.k,...at,front,rx:side(k.w/2,0),ry:side(0,k.h/2)};

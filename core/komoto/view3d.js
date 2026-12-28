@@ -1929,9 +1929,9 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     // В наряде каждый винт крутится отдельно.
     const screws=[];for(const x of [-70,70])for(const y of [40,-40]){cylinder(cover,bakelite,4.6,1.4,x,y,55.2,'z');if(job){const q=live(group(cover,x,y,56));screwZ(q,0,0,0,3.2,10);screws.push(q)}else screwZ(cover,x,y,56,3.2,10)}
     hose(g,ink,1,[[-60,-41,40],[-60,-52,48],[-52,-64,54]]);
-    // Блок штуцеров и манометр питания
+    // Блок штуцеров по РЭ: снизу вверх SUP, OUT1, OUT2. Привод одностороннего действия, OUT2 заглушён. Нижний манометр — питание.
     block(g,black,30,88,34,89,0,20,3);const PZ=20;
-    for(const y of [20,-14]){hex(g,bright,9,8,101,y,PZ,'x');cylinder(g,bright,6.4,8,108,y,PZ,'x')}
+    for(const y of [2,-24]){hex(g,bright,9,8,101,y,PZ,'x');cylinder(g,bright,6.4,8,108,y,PZ,'x')}hex(g,metal,9,5,101,28,PZ,'x');cylinder(g,metal,5,2,104.5,28,PZ,'x');
     const needle=[23,-21].map(y=>{cylinder(g,black,14,10,96,y,40,'z');return asdGauge(g,96,y,56,19.5,5)});
     // Ввод кабеля и дренаж
     hex(g,metal,10,8,-80,-22,26,'x');cylinder(g,seal,8,8,-87,-22,26,'x');cylinder(g,black,10.5,20,9,-54,24);cylinder(g,bakelite,9.5,1.2,9,-64.4,24);for(const x of [3,15])cylinder(g,metal,1.4,1,x,-65.2,24);for(const x of [28,36])screwZ(g,x,-38,44,2.4,3);
@@ -1975,10 +1975,10 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     const T4=(pts,ends)=>pipe(extern,bright,5,pts,{R:24,ends});
     const tubes={
       supply:pipe(extern,bright,5,[[-340,262,Z],[-225,262,Z]],{ends:[0,1]}),
-      feed:T4([[-138,262,Z],[-108,262,Z],[-108,190,Z],[236,190,Z],[236,258,Z],[183,258,Z]]),
-      out:T4([[183,292,Z],[236,292,Z],[236,292,0],[236,426,0],[185,426,0]])};
+      feed:T4([[-138,262,Z],[-108,262,Z],[-108,190,Z],[236,190,Z],[236,248,Z],[183,248,Z]]),
+      out:T4([[183,274,Z],[236,274,Z],[236,274,0],[236,426,0],[185,426,0]])};
     if(!job)uncut(posG);
-    tubeTag(tubes.out,'OUT',214,292,Z);tubeTag(tubes.feed,'SUP',214,258,Z);
+    tubeTag(tubes.out,'OUT',214,274,Z);tubeTag(tubes.feed,'SUP',214,248,Z);
     const wires=group(extern),shelf=group(extern),J=88;
     mesh(shelf,G.tube(47,43,12,48),metal,0,148,0);block(shelf,metal,176,5,34,-134,148,0,1);block(shelf,metal,74,5,124,-222,148,45,1);
     junction(shelf,-222,121,J,58,46,42);
@@ -2030,7 +2030,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     return {root,move,extern,covers,groups:{fr:frG,pos:posG,wheel,act:head,valve:base,tube:dub},dismantle,...(job?{bits:{base,drive,head,dub,wheel,posG,foot,arm,frG,frFoot,tapG,lever,wires,shelf,tubes,vents,screws:pos.screws}}:{}),live:()=>settle>0,turns:{air:lever,fr:fr.handle,wheel,cover:pos.cover},pos,
       frame:{center:.335,r:1,width:.78,az:.2,el:.13,exp:.5},
       marks:[[60,14,s=>'Штурвал · '+(Math.abs(s.wheel)<.005?'нейтраль':s.wheel<0?'не выше '+Math.round(100+100*s.wheel)+' %':'не ниже '+Math.round(100*s.wheel)+' %')],[3,20,'Мембранный привод'],[70,44,'OUT · выход'],[70,64,'SUP · питание'],[3,88,'Седельный клапан'],[62,88,()=>extern.visible?'Позиционер':'Шток']],
-      mounts:(s,o,e)=>[[.1,.733+.29*e+.03*s.wheel,0],[-.12,.5+.09*e,.03],...[.292,.258].map(y=>extern.visible?[.222,y,.09+.13*e]:[9,0,0]),[-.05,-.165*e,.05],extern.visible?[.05,.28,.1+.13*e]:[0,.25,0]]};
+      mounts:(s,o,e)=>[[.1,.733+.29*e+.03*s.wheel,0],[-.12,.5+.09*e,.03],...[.274,.248].map(y=>extern.visible?[.222,y,.09+.13*e]:[9,0,0]),[-.05,-.165*e,.05],extern.visible?[.05,.28,.1+.13*e]:[0,.25,0]]};
   }
   // ---------- отдельный показ узла ----------
   function unitAngle(p,ext){
