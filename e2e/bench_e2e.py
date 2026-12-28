@@ -380,14 +380,17 @@ def manual_complex(page):
     # TUNNING → VAL OPCL: клапан идёт за кнопками, тот же ход на экране прибора.
     poskey(page,'E',3300)
     text=lambda:page.text_content('#hmi .tsText').strip()
+    # Экран прибора перерисовывается со следующим кадром, на медленной машине это не 80 мс.
+    changed="t=>document.querySelector('#hmi .tsText').textContent.trim()!==t"
     for want in ('TUNNING','VAL OPCL'):
         for _ in range(16):
             if want in text(): break
-            poskey(page,'U')
-            page.wait_for_timeout(80)
+            shown=text();poskey(page,'U')
+            page.wait_for_function(changed,arg=shown)
         assert want in text(),text()
-        poskey(page,'E')
-        page.wait_for_timeout(120)
+        shown=text();poskey(page,'E')
+        # На VAL OPCL вход открывает значение, строка меню та же.
+        page.wait_for_function(changed,arg=shown) if want=='TUNNING' else page.wait_for_timeout(400)
     was=page.evaluate('ManualStand.s.x')
     poskey(page,'U',2500)
     page.wait_for_function('x=>ManualStand.s.x>x+.05',arg=was)
