@@ -1,6 +1,6 @@
 # C&I Simulator · 0.44.0
 
-Учебные стенды КИПиА и АСУ ТП для телефона: 28 стендов и раздел «Наряд» с поиском неисправностей, работают без интернета. Не заменяют РЭ производителя.
+Учебные стенды КИПиА и АСУ ТП для телефона: 29 стендов и раздел «Наряд» с поиском неисправностей, работают без интернета. Не заменяют РЭ производителя.
 
 [Открыть тренажёр](https://avtorhanov.github.io/C-I-simulator/) · [Скачать APK для Android](https://avtorhanov.github.io/C-I-simulator/ci-simulator.apk)
 
@@ -11,6 +11,7 @@
 | Блоки концевых выключателей | [docs/koncevye.md](docs/koncevye.md) |
 | Приборы Rosemount 3051 | [docs/pribory.md](docs/pribory.md) |
 | Газоанализаторы | [docs/gazoanalizatory.md](docs/gazoanalizatory.md) |
+| Датчик температуры Rosemount 644 | [docs/temperatura.md](docs/temperatura.md) |
 | Коммуникаторы и уровнемеры | [docs/kommunikatory.md](docs/kommunikatory.md) |
 | Общий интерфейс и код | [docs/interfeis.md](docs/interfeis.md) |
 
