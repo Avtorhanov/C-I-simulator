@@ -253,6 +253,13 @@ def still(page):
         was=seen
     raise AssertionError('камера не остановилась: '+str(was))
 
+def steady(page):
+    """Камера и холст стоят на месте: между замерами не меньше двух кадров, иначе касание уйдёт мимо детали."""
+    page.evaluate("""async()=>{
+      const frame=()=>new Promise(r=>requestAnimationFrame(r)),rest=()=>new Promise(r=>setTimeout(r,250));
+      const seen=()=>{const b=document.querySelector('#view canvas,#gl').getBoundingClientRect();return JSON.stringify([b.x,b.y,b.width,b.height,MachineKit.viewer.rig.get()],(k,v)=>typeof v==='number'?+v.toFixed(3):v)};
+      for(let was='',n=0,i=0;n<3&&i<160;i++){await rest();await frame();await frame();const now=seen();n=now===was?n+1:0;was=now}}""")
+
 def poskey(page,key,delay=0):
     """Нажатие кнопки позиционера: касание клавиши на модели, без WebGL — кнопка панели."""
     if FALLBACK:
@@ -546,8 +553,7 @@ def manual_complex(page):
         # На VAL OPCL вход открывает значение, строка меню та же.
         page.wait_for_function(changed,arg=shown) if want=='TUNNING' else page.wait_for_timeout(400)
     was=page.evaluate('ManualStand.s.x')
-    poskey(page,'U',2500)
-    page.wait_for_function('x=>ManualStand.s.x>x+.05',arg=was)
+    poshold(page,'U',f'ManualStand.s.x>{was}+.05')
     page.wait_for_timeout(1200)
     lcd,x=page.evaluate('[parseFloat(ManualStand.panel.screen.value),100*ManualStand.s.x]')
     assert abs(lcd-x)<3,(lcd,x)
@@ -2552,7 +2558,7 @@ def run(browser, url):
             if unit=='tt644' and not FALLBACK:
                 # Крышка отворачивается и заворачивается двойным касанием по ней.
                 page.evaluate("CIFrame.open('view')")
-                page.wait_for_timeout(1200)
+                steady(page)
                 r=page.locator('#view canvas').bounding_box()
                 double(page,r['x']+r['width']*.66,r['y']+r['height']*.28)
                 page.wait_for_selector('#lid[aria-pressed="true"]')
