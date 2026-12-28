@@ -17,17 +17,17 @@
 <script src="../../core/shell.js"></script>
 <script src="../../core/actions.js"></script>
 </head>
-<body data-unit="tt644">
+<body>
 <header class="shell"><a class="back" href="../../index.html" aria-label="Каталог">←</a><div class="headTitle"><strong id="title">Rosemount 644</strong><small>Температура</small></div><div class="headTools"><button id="lessons" data-a="lessons" aria-label="Уроки"></button><button id="help" data-a="help" aria-label="Справка"></button></div></header>
 <main><section id="left">
 <div id="scene"><div id="view"></div><div id="scheme" hidden></div></div>
 <div class="modeRail" id="tools" role="group" aria-label="Режимы просмотра"></div>
 <div id="panel"><div class="measure"><span>Температура процесса</span><b id="val"></b></div><div class="ctrl"><button id="sub" aria-label="Холоднее на 10 °C">−</button><input id="slider" type="range" min="-50" max="350" step="1" value="150" aria-label="Температура процесса, °C"><button id="add" aria-label="Горячее на 10 °C">+</button></div></div></section>
 <div id="side">
-<section id="hands"><div class="grid2"><button id="lid2" data-a="lid" aria-pressed="false">Снять крышку</button><button id="power" data-a="power" aria-pressed="true">Питание</button><button id="dip" data-a="dip" aria-pressed="true">Авария</button><label class="sup">Питание, В<input id="supply" type="text" inputmode="decimal" autocomplete="off" value="24"></label></div></section>
-<section id="meter"><h2>Омметр на клеммах</h2><div id="ohms" role="group" aria-label="Пара клемм"><button data-a="ohm:1-2">1–2</button><button data-a="ohm:2-3">2–3</button><button data-a="ohm:1-3">1–3</button><button data-a="ohm:3-PE" aria-label="3 и корпус">3–⏚</button><button data-a="ohm:5-6">5–6</button><button data-a="ohm:4-5">4–5</button><button data-a="ohm:4-6">4–6</button><button data-a="ohm:4-PE" aria-label="4 и корпус">4–⏚</button></div><p id="ohm" role="status"></p></section>
-<section id="env"><div class="amb"><span>Клеммы</span><input id="amb" type="range" min="-40" max="85" step="1" value="25" aria-label="Температура клемм, °C"><b id="ambVal">25 °C</b></div><label>Сопротивление каждой жилы, Ом<input id="lead" type="text" inputmode="decimal" autocomplete="off"></label></section>
-<section id="seeBox"><div class="reads"><div>PV<b id="vPv"></b></div><div>Ток<b id="vAmp"></b></div><div>Шкала<b id="vPct"></b></div><div>На клеммах<b id="vV"></b></div><div>Датчик 1<b id="vS1"></b></div><div>Датчик 2<b id="vS2"></b></div><div>R1<b id="vR1"></b></div><div>R2<b id="vR2"></b></div><div>Разность<b id="vDiff"></b></div><div>Клеммы<b id="vTerm"></b></div></div><p id="state" role="status"></p><ul id="alerts"></ul></section>
+<section id="hands"><div class="grid3"><button id="lid2" data-a="lid" aria-pressed="false">Снять крышку</button><button id="power" data-a="power" aria-pressed="true">Питание</button><button id="dip" data-a="dip" aria-pressed="true">Авария</button></div></section>
+<section id="meter"><h2>Омметр на клеммах</h2><p id="ohm" role="status"></p><div id="ohms" role="group" aria-label="Пара клемм"><button data-a="ohm:1-2">1–2</button><button data-a="ohm:2-3">2–3</button><button data-a="ohm:1-3">1–3</button><button data-a="ohm:3-PE" aria-label="3 и корпус">3–⏚</button><button data-a="ohm:5-6">5–6</button><button data-a="ohm:4-5">4–5</button><button data-a="ohm:4-6">4–6</button><button data-a="ohm:4-PE" aria-label="4 и корпус">4–⏚</button></div></section>
+<section id="env"><div class="amb"><span>Клеммы</span><input id="amb" type="range" min="-40" max="85" step="1" value="25" aria-label="Температура клемм, °C"><b id="ambVal">25 °C</b></div><div class="row2"><label>Каждая жила, Ом<input id="lead" type="text" inputmode="decimal" autocomplete="off"></label><label>Питание, В<input id="supply" type="text" inputmode="decimal" autocomplete="off" value="24"></label></div></section>
+<section id="seeBox"><div class="reads"><div>PV<b id="vPv"></b></div><div>Ток<b id="vAmp"></b></div><div>Шкала<b id="vPct"></b></div><div>На клеммах<b id="vV"></b></div><div>Датчик 1<b id="vS1"></b></div><div>Датчик 2<b id="vS2"></b></div><div>R1<b id="vR1"></b></div><div>R2<b id="vR2"></b></div><div>Разность<b id="vDiff"></b></div><div>Клеммы<b id="vTerm"></b></div></div><div class="acts"><button data-a="settle">Промотать до установившихся</button></div><p id="state" role="status"></p><ul id="alerts"></ul></section>
 <section id="device"></section>
 <section id="badBox"><label>Отказ стенда<select id="failure"></select></label><p id="findText"></p></section>
 <section id="plotBox"><h2>Температура и ток за 2 минуты</h2><div id="trend"></div></section>
@@ -57,7 +57,7 @@
  $('lessons').innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15"/></svg>';
  $('help').innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 .01 0M12 11v5.5M12 7.5v.1"/></svg>';
  CIFrame({
-  rail:'#tools',drive:'#panel',fault:'#failure',names:{plot:'График'},
+  rail:'#tools',drive:'#panel',fault:'#failure',face:['#scheme'],names:{plot:'График'},
   sections:{ctl:['#hands','#meter','#env'],see:['#seeBox','.note0'],set:['#device','#reset'],bad:['#badBox'],plot:['#plotBox']},
   read:()=>['Ток петли · 10-TT-105',t('vAmp'),'PV '+t('vPv')],
   // Деталь отказа: жила, клеммы или узел по названию. Вид ставит сам стенд.

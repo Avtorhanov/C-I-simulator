@@ -8,7 +8,8 @@ const files = [
   'units/komoto-lv/index.html', 'units/komoto-xzv/index.html', 'units/esd-ball-rp/index.html',
   ...['style.css','three.r170.js','kit.js','pcb.js','flow.js','esd-model.js','esd.js','model.js','diagram.js','view3d.js','ui.js','posdock.js','keys3d.js','manual-model.js','manual-diagram.js','manual.js','manual.css'].map(x=>'core/komoto/'+x),
   ...['komoto-lv','komoto-xzv','esd-ball-rp','globe-manual'].map(id=>'units/drives/'+id+'/index.html'),
-  'units/instruments/index.html', 'units/level/index.html', 'units/level/3051l.html',
+  'units/instruments/index.html', 'units/level/index.html', 'units/level/3051l.html', 'units/temperature/index.html',
+  ...['model.js','faults.js','scheme.js','razbor.js','bodies.js','parts.js','lessons.js','ui.js','style.css'].map(x=>'core/temp/'+x),
   ...['model.js','echo.js','tank.js','parts5300.js','parts.js','tek-menu.js','lessons.js','ui.js','style.css'].map(x=>'core/level/'+x), 'core/course.js', 'core/course.css',
   ...['style.css','model.js','cell.js','shell.js','view.js','ui.js','bodies/common.js','bodies/manifold.js','units/manifold.js',...['CD','CFA','CFC','CFP'].flatMap(k=>['bodies/'+k+'.js','units/'+k+'.js'])].map(x=>'core/instruments/'+x),
   'units/lab/index.html','core/frame.css','core/frame.js','core/dock.css','core/compact.css','core/compact.js',
@@ -21,7 +22,7 @@ const files = [
   'units/naryad/index.html', ...['jobs.js','model.js','scene.js','kit-esd.js','fv-model.js','fv-scene.js','kit-fv.js','panel.js','meter.js','ui.js','style.css','devices.css'].map(x=>'core/naryad/'+x),
   'core/theme.css', 'core/actions.css', 'core/actions.js', 'core/ops.js', 'core/book.js', 'core/shell.css', 'core/shell.js', 'core/sim-core.js', 'core/sound.js',
   // Снимки стендов для карточек каталога (tools/thumbs.js)
-  ...['naryad','naryad-fv','komoto-lv','komoto-xzv','ball','fr','asd','ts800','samson','maxonic','booster','sov','esd-ball-rp','globe-manual','lsb3060','by2m11','3051CD','3051L','3051CFA','3051CFC','3051CFP','5300','tekflex','atom','advant','dgs','trex','sg004a','rzu420','h375'].map(x=>'icons/units/'+x+'.webp')
+  ...['naryad','naryad-fv','komoto-lv','komoto-xzv','ball','fr','asd','ts800','samson','maxonic','booster','sov','esd-ball-rp','globe-manual','lsb3060','by2m11','3051CD','3051L','3051CFA','3051CFC','3051CFP','5300','tekflex','tt644','atom','advant','dgs','trex','sg004a','rzu420','h375'].map(x=>'icons/units/'+x+'.webp')
 ];
 self.addEventListener('install', event => {
   event.waitUntil((async()=>{

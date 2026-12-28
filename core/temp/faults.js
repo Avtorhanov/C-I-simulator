@@ -34,8 +34,8 @@ const TempFaults = (() => {
         for (const k of ['type', 'wires', 'lead']) if (String(probe.s[i][k]) !== String(clean.s[i][k])) s.s[i][k] = v[k];
         M.setFault(s, i, null);
       });
-      s.kept = null;
     }
+    s.kept = null;
     s.failure = LIST[id] ? id : 'ok';
     if (s.failure !== 'ok') {
       s.kept = take(s);

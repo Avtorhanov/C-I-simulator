@@ -40,7 +40,7 @@
       ['sUnit', 'Единицы', [['C', '°C'], ['F', '°F'], ['K', 'K']], () => s.unit, (v) => ({ unit: v })],
       range('lrv'), range('urv'),
       ['sDamp', 'Демпфирование, с', 'n', () => s.damp, (v) => ({ damp: v })],
-      ['sLevels', 'Уровни аварии', [['NAMUR', 'NAMUR 3,6 / 21,0'], ['ROSEMOUNT', 'Rosemount 3,75 / 21,75']], () => (s.levels.hiA === 21 ? 'NAMUR' : 'ROSEMOUNT'), (v) => ({ levels: M.LEVELS[v] })],
+      ['sLevels', 'Уровни аварии', [['NAMUR', 'NAMUR'], ['ROSEMOUNT', 'Rosemount']], () => (s.levels.hiA === 21 ? 'NAMUR' : 'ROSEMOUNT'), (v) => ({ levels: M.LEVELS[v] })],
     ]],
     ['Датчики', [0, 1].flatMap((i) => [
       ['sType' + (i + 1), 'Датчик ' + (i + 1), i ? [['OFF', 'Не используется'], ...rtd] : rtd, () => (s.s[i].on ? s.s[i].type : 'OFF'), (v) => ({ ['s' + (i + 1)]: v === 'OFF' ? { on: false } : { on: true, type: v } })],
@@ -118,7 +118,7 @@
     const pw = $('power'), dip = $('dip');
     set('power', s.power > 0 ? 'Питание: включено' : 'Питание: снято');
     press(pw, s.power > 0);
-    set('dip', 'Авария: ' + (s.alarm === 'H' ? 'H, высокая' : 'L, низкая'));
+    set('dip', 'Авария: ' + (s.alarm === 'H' ? 'H, вверх' : 'L, вниз'));
     press(dip, s.alarm === 'H');
     set('lid2', s.lid ? 'Закрыть крышку' : 'Снять крышку');
     press($('lid2'), s.lid);
@@ -128,7 +128,7 @@
     document.querySelectorAll('#ohms button').forEach((b) => press(b, b.dataset.a === 'ohm:' + s.ohm));
     let t = 'Выберите пару клемм.';
     if (!s.lid) t = 'Снимите крышку: клеммы под ней.';
-    else if (s.power > 0) t = 'Снимите питание: сопротивление под током прибора не меряют.';
+    else if (s.power > 0) t = 'Снимите питание: под током не меряют.';
     else if (s.ohm) {
       const [a, b] = s.ohm.split('-').map((v) => (v === 'PE' ? v : +v)),
         v = M.ohms(s, a, b);
@@ -250,6 +250,10 @@
       toast(s.hot ? 'Датчик 1 ещё неисправен: резерв остаётся' : 'Hot Backup сброшен: в работе датчик 1');
       return paint();
     }
+    if (x === 'settle') {
+      M.settle(s);
+      return paint();
+    }
     if (x === 'lessons') return course.open();
     if (x === 'help') return help();
     if (x === 'close') return $('dialog').close();
@@ -351,6 +355,7 @@
     try {
       scene = HartView(canvas, gl, $('view'), $('tools'), () => paint(), { base: false, builders: [TempParts.build] });
       canvas.addEventListener('cis:glgone', () => (scene = diagram()));
+      CIIcons.lid ??= 'M4 10v4q8 4 16 0v-4M4 10q8-4 16 0q-8 4-16 0M12 5V2M9.500 4 12 1.500 14.500 4M6 18.500q6 3 12 0';
       const add = (id, icon, name) => {
         const b = document.createElement('button');
         Object.assign(b, { id, innerHTML: CIIcons.svg(icon) + '<span>' + name + '</span>' });
