@@ -6,8 +6,9 @@ let catalog=read('index.html').replace(/<link [^>]+>/g,'')
  .replace('<script src="core/naryad/jobs.js"></script>',()=>'<script>'+read('core/naryad/jobs.js')+'</script>')
  .replace('</head>',()=>'<style>'+read('core/theme.css')+read('core/actions.css')+'</style></head>')
  .replace(/function unavailable\(\)[\s\S]*?<\/script>/,"statusEl.textContent='Автономная версия';statusEl.dataset.ok='';</script>");
-for(const item of JSON.parse(read('units/index.json'))){
- const file='icons/units/'+item.id+'.webp';
+// Снимки карточек и второй заявки баннера.
+for(const id of [...JSON.parse(read('units/index.json')).map(x=>x.id),'naryad-fv']){
+ const file='icons/units/'+id+'.webp';
  catalog=catalog.replaceAll('"'+file+'"','"data:image/webp;base64,'+fs.readFileSync(path.resolve(__dirname,'..',file)).toString('base64')+'"');
 }
 const files={},pages={};

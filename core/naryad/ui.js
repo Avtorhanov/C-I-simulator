@@ -165,6 +165,8 @@ function enter(){
  if(!job)start();
  ensureScene();
  if(!panel){
+  // Прибор приходит со своей калибровкой, если модель её задала.
+  Positioners.saved=job.calibration;
   panel=NaryadPanel.create($('n-panel'),{address:job.address,dev:kit.panel.dev,mini:true,back:'Закрыть',title:kit.panel.title,onSize:()=>requestAnimationFrame(inset),onExit:()=>drop('panel')});panel.hide();
  }
  link(true);entered=true;
@@ -216,6 +218,8 @@ function pick(p){
  if(busy||!p||!p.node||!running)return;
  if(['meter','panel','arm','asu','nodes'].includes(top()))return;
  const kind=p.kind,first=node!==p.node;
+ // Двойное касание рукоятки поворачивает её, что именно — знает сцена.
+ if(!first&&kind==='double'&&p.act){part=p.part;if(p.arg)regulate(p.act,p.arg);else act(p.act);return}
  if(!first&&kind==='double'&&/^screw\d$/.test(p.part||'')){part=p.part;act(kit.panel.node+'.screw.'+p.part.slice(5));return}
  part=p.part||'body';sheetKey='';
  if(first){

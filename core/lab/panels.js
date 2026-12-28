@@ -263,7 +263,8 @@ function TS800(){
   return c;
  }
  E.start=job=>{
-  resetRig(4);E.cfg=defaults();E.H=Object.assign(E.fresh(job),{stack:[],travel:0,last:s.x,vel:0,main:0});
+  // saved — память прибора до включения: в наряде он приходит со своей калибровкой.
+  resetRig(4);E.cfg=Object.assign(defaults(),root.Positioners?.saved);E.H=Object.assign(E.fresh(job),{stack:[],travel:0,last:s.x,vel:0,main:0});
   if(job==='hart')E.cfg.POLL=5;
   if(job==='stroke'){E.cfg.vz=.04;E.cfg.ve=.94}
  };
@@ -299,7 +300,7 @@ function TS800(){
  function startCal(kind){
   if(locked()||!E.allow())return;
   const H=E.H;H.prev=H.mode==='run'?null:H.stack.map(z=>({...z}));
-  Object.assign(H,{mode:'cal',kind,stage:1,at:s.t,goal:0,min:1,max:0,dur:kind==='RN2'?4.4:3});
+  Object.assign(H,{mode:'cal',kind,stage:1,at:s.t,goal:0,min:1,max:0,wait:0,x0:s.x,dur:kind==='RN2'?4.4:3});
  }
  function calDone(ok,code){
   const H=E.H;
@@ -322,10 +323,14 @@ function TS800(){
  E.tick=()=>{
   const H=E.H,c=E.cfg;if(!H)return;
   H.travel+=Math.abs(s.x-H.last)*100;H.vel=(s.x-H.last)*2047/.03;H.last=s.x;
+  const dt=Math.max(0,s.t-(H.now??s.t));H.now=s.t;
   if(H.mode==='boot'&&s.t-H.at>1.5){H.mode='run'}
   if(H.mode==='cal'){
    const k=Math.floor((s.t-H.at)/H.dur)+1,goals=[0,0,1,0,1,.25,.75,.5];
    H.min=Math.min(H.min,s.x);H.max=Math.max(H.max,s.x);
+   // Конечная точка записывается, когда шток остановился: при малом запасе давления ход длиннее шага. Предел ожидания условный.
+   if(k!==H.stage&&H.stage%2===0&&H.stage<5&&s.x-H.x0>.004*dt&&(H.wait+=dt)<12){H.at+=dt;H.x0=s.x;return}
+   H.x0=s.x;
    if(k!==H.stage){
     if(H.stage===2&&H.max-H.min<.4)return calDone(false,'ACT TYPE');
     if(H.stage===3)H.clt=+(s.t-H.at-H.dur*2).toFixed(1);
