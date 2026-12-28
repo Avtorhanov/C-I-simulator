@@ -2,7 +2,8 @@
  * Наряд: 3D-комплекс 10-FV-104 (клапан с ручным дублёром), вид только снаружи. Договор тот же, что у NaryadScene (docs/naryad.md).
  * Геометрия — buildManual из core/komoto/view3d.js (makeKomoto3D с job:'fv'), здесь камера, касания, анимации и щупы.
  * Миллиметры, y вверх, лицевая сторона +z. Состояние только читается из job.view, решений сцена не принимает.
- * Двойное касание вентиля и штурвала приходит в onPick с act и arg: вентиль переключается, штурвал идёт на четверть оборота.
+ * Двойное касание вентиля и штурвала приходит в onPick с act и arg: вентиль переключается, штурвал идёт на оборот, 25 % хода.
+ * Сторону штурвала берём по первому касанию: камера после него уже едет к узлу. У открытого штурвала стоят стрелки (core/komoto/wheelhint.js).
  * Условно: число оборотов винтов крышки, крышка на тросике под прибором, разрыв петли 4–20 мА на жиле IN+.
  */
 window.NaryadFvScene=(()=>{
@@ -213,22 +214,29 @@ function create(canvas,{onPick,onReady}={}){
  function dim(){if(!lit)return;for(const [m,was] of lit.swap)m.material=was;for(const k of lit.mats.values())k.dispose();lit=null}
  function glow(dt){if(!lit)return false;lit.t+=dt;const k=.3*Math.min(1,lit.t/.09)*(1-S(lit.t,.2,.85));if(lit.t>.9||calm.matches&&lit.t>.35){dim();return true}for(const m of lit.mats.values())m.emissive.copy(m.userData.e).lerp(LIT,k);return true}
  let down=null,last=null;
+ const share=()=>Math.round(100*(view?.wheel||0));
+ const hint=WheelHint({canvas,camera:()=>camera,wheel:()=>B.wheel,left:60,on:(near,poked)=>!!view&&!probing&&(now.node==='wheel'||poked),
+  text:()=>({mid:Math.abs(share())<1?'Нейтраль':share()<0?'Ход не больше '+(100+share())+' %':'Ход не меньше '+share()+' %',inOff:view.wheel<=-.999,outOff:view.wheel>=.999})});
  canvas.addEventListener('pointerdown',e=>{down=e.button||e.isPrimary===false?null:{x:e.clientX,y:e.clientY,t:e.timeStamp}});
  canvas.addEventListener('pointermove',e=>{if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>9)down=null});
  canvas.addEventListener('pointercancel',()=>{down=null});
  canvas.addEventListener('pointerup',e=>{
   const d=down;down=null;if(!d||e.timeStamp-d.t>450||!W||!view)return;tapped=performance.now();
   const b=canvas.getBoundingClientRect(),x=d.x-b.left;scene.updateMatrixWorld();
-  const twice=last&&e.timeStamp-last.t<450&&Math.hypot(d.x-last.x,d.y-last.y)<28,h=pick(x,d.y-b.top),key=h?h.node+h.part:'';
-  if(twice&&h&&(/^screw/.test(h.part)||last.near===h.node&&['air','wheel'].includes(h.node))){
+  const twice=last&&e.timeStamp-last.t<450&&Math.hypot(d.x-last.x,d.y-last.y)<28,arrow=hint.at(e),h=arrow?{node:'wheel',part:'body'}:pick(x,d.y-b.top),key=h?h.node+h.part:'';
+  if(twice&&last.wheel){
+   const side=last.wheel,hit={node:'wheel',part:'body'};last=null;flash(hit);hint.spin(side);onPick?.({...hit,kind:'double',act:'wheel.turn',arg:{by:side>0?-1:1}});
+   // Второе касание остановило перелёт к штурвалу: продолжаем.
+   if(!touched)frame();return;
+  }
+  if(twice&&h&&(/^screw/.test(h.part)||last.near===h.node&&h.node==='air')){
    last=null;flash(h);
-   // Правая половина штурвала вкручивает, левая выкручивает — как на стенде.
-   onPick?.({...h,kind:'double',...(h.node==='air'?{act:'air.toggle'}:h.node==='wheel'?{act:'wheel.turn',arg:{by:x>=px(B.wheel).x?-.25:.25}}:{})});
+   onPick?.({...h,kind:'double',...(h.node==='air'?{act:'air.toggle'}:{})});
    return;
   }
   if(twice&&h&&last.key===key){last=null;return}
-  // near — узел, у которого камера стояла до касания: первое двойное касание издали только подходит.
-  last={x:d.x,y:d.y,t:e.timeStamp,key,near:now.node};
+  // near — узел, у которого камера стояла до касания: первое двойное касание вентиля издали только подходит.
+  last={x:d.x,y:d.y,t:e.timeStamp,key,near:now.node,wheel:h?.node==='wheel'?arrow||hint.side(e):0};
   if(h){flash(h);onPick?.({...h,kind:'tap'})}else onPick?.({node:null,part:null,kind:'tap'});
  });
 
@@ -251,7 +259,7 @@ function create(canvas,{onPick,onReady}={}){
   // Выхлоп и доворот рукояток рисуются ещё немного после последнего изменения.
   const o=v.o,key=keyOf(v),blow=o.qPos<-.03||o.qRelief>.03;if(key!==lastKey||blow){lastKey=key;tail=1.2;dirty=true}else if(tail>0){tail-=dt;dirty=true}
   if(st.stale)dirty=true;// подгрузился рисунок платы, рукоятка ещё доворачивается
-  if(!dirty){finish();return}
+  if(!dirty){finish();hint.tick();return}
   dirty=false;
   const ratio=sharp.ratio;if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(Math.floor(w*ratio),Math.floor(h*ratio),false);
   P.screws.forEach((s,i)=>{const u=tracks['screw'+i].u;s.position.z=screwZ0[i]+6*u;s.rotation.z=2*PI*4*u});
@@ -259,7 +267,7 @@ function create(canvas,{onPick,onReady}={}){
   rig3.move({x:v.x,p:v.p,pSup:v.pSup,air:tracks.air.u,wheel:v.wheel,set:v.set,screen:lcd,cover:tracks.cover.u},{o:{qFr:o.qFr,qRelief:o.qRelief,qPos:o.qPos,qLeak:0}},0,sim);
   const d=Math.exp(now.ld)/1000;camera.aspect=w/h;hand.aim(now.x/1000,now.y/1000,now.z/1000,d);
   camera.setViewOffset(w,h,0,(drift.bottom-drift.top)/2,w,h);camera.updateProjectionMatrix();camera.updateMatrixWorld();
-  renderer.render(scene,camera);finish();
+  renderer.render(scene,camera);finish();hint.tick();
   if(!ready){ready=true;onReady?.()}
  }
  renderer.localClippingEnabled=false;

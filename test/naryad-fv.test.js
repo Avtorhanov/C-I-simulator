@@ -62,6 +62,8 @@ test('Сдача: пороги без изменения настроек, за�
  for(let n=0;n<4;n++)r.go('pos.screw.'+n,{},.2);r.go('pos.cover.off');
  assert.deepEqual(r.j.points('pos').map(p=>p.id),['pos.loop']);assert.equal(r.j.measure('pos.loop','mA').text,'20,00 мА');
  r.repair();r.tune();r.steps();assert.equal(r.j.view.ready,true);
+ r.go('wheel.turn',{by:-1});assert.equal(r.j.view.o?r.j.actions('wheel')[0].value:0,-1);r.go('wheel.turn',{by:1});assert.equal(r.j.actions('wheel')[0].value,0);
+ r.go('wheel.turn',{value:-.75});r.go('wheel.turn',{by:1});assert.equal(r.j.actions('wheel')[0].value,0,'с 0,75 оборота внутрь — в нейтраль');r.go('wheel.turn',{value:-.75});r.go('wheel.turn',{by:-1});assert.equal(r.j.actions('wheel')[0].value,-2);r.go('wheel.turn',{value:0});
  r.go('wheel.turn',{by:-.25});assert.equal(r.j.view.ready,false,'штурвал тронули');r.go('wheel.turn',{by:.25});assert.equal(r.j.view.ready,true);
  r.go('fr.set',{value:6});assert.equal(r.j.view.ready,false);assert.equal(r.steps().steps,'ok');
  assert.deepEqual(r.j.view.remarks,[]);const a=r.j.finish();assert.ok(a.ok);

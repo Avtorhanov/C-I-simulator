@@ -298,7 +298,7 @@
    if(none||!open)return;
    const n=plan.steps.length,k=ord.off.length,next=by(ord.next())||null,last=k?by(ord.off.at(-1)):null;
    set(q('b'),'textContent',next?next.name:'Прибор разобран');set(q('.n'),'textContent',k+' из '+n);
-   set(q('p'),'textContent',next?(!k&&plan.prep?'Перед началом: '+low(plan.prep).replace(/\.?\s*$/,'. '):'')+next.text:'Сборка идёт в обратном порядке: «Вернуть» ставит последнюю снятую деталь.');
+   set(q('p'),'textContent',next?(!cold()&&!next.live&&plan.prep?'Перед началом: '+low(plan.prep).replace(/\.?\s*$/,'. '):'')+next.text:'Сборка идёт в обратном порядке: «Вернуть» ставит последнюю снятую деталь.');
    b('next').disabled=!next;b('back').disabled=b('all').disabled=b('hide').disabled=!k;set(b('back'),'textContent',last?'Вернуть: '+low(last.name):'Вернуть');
    attr(b('hide'),'aria-pressed',hideAll);set(b('hide'),'textContent',hideAll?'Показать снятое':'Убрать снятое');
    set(q('small'),'textContent',plan.source.replace(/\.?$/,'.')+' Учебный порядок. Не заменяет РЭ производителя.');

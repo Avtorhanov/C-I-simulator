@@ -4,7 +4,7 @@
 const $=id=>document.getElementById(id),M=ManualValve,fmt=(n,d=1)=>n.toFixed(d).replace('.',',');
 const put=(id,t)=>{const e=$(id);if(e.textContent!==t)e.textContent=t},press=(e,b)=>{if(e.getAttribute('aria-pressed')!==String(b))e.setAttribute('aria-pressed',String(b))};
 const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
-let s,lab,hint,mode='solid',three=true,labels=false,failed=false,prev=null,drawn=null,tip=0,last=0;
+let s,lab,hint,note='',quiet=0,mode='solid',three=true,labels=false,failed=false,prev=null,drawn=null,tip=0,last=0;
 try{localStorage.setItem('cis.viewed.globe-manual','1')}catch{}
 const pos=PosDock({dev:'ts800',title:'Tissin TS800',lab:()=>three?lab:null,stage:()=>true,cover:{get:()=>s.cover,set:v=>{s.cover=v;render()}},
  note:()=>s.air<.15?'Коренной вентиль закрыт: воздуха нет. Дважды коснитесь жёлтой ручки перед ФР.':s.set<1.4&&s.fault!=='loop'?'После ФР нет давления: позиционеру нечем двигать клапан.':M.observe(s).held==='stop'?'Штурвал вкручен и держит ход.':''}),cover=pos.turn;
@@ -16,10 +16,10 @@ function fresh(practice){
 // ---------- штурвал ----------
 function wheel(side){
  if(lab?.inspector.dismantle?.off('act'))return say('Привод с дублёром снят');
- const dir=-side,moved=M.turn(s,dir),h=s.wheelTo,pc=Math.round(100*h),x=Math.round(100*s.x);
+ const dir=-side,moved=M.turn(s,dir),h=s.wheelTo,x=Math.round(100*s.x);
  // Упор ещё не дошёл до штока: клапан стоит, и это надо объяснить.
- const idle=h>0&&s.x>h+.01||h<0&&s.x<1+h-.01?'. Сейчас ход '+x+' %, штурвал его не держит':'';
- say(!moved?(dir<0?'Штурвал вкручен до упора':'Штурвал выкручен до упора'):s.paused?'Пауза: штурвал повернётся, когда модель пойдёт':h===0?'Штурвал в нейтрали, ход свободный':(h<0?'Вкручен: ход не больше '+(100+pc)+' %':'Выкручен: ход не меньше '+pc+' %')+idle);
+ note=!moved?(dir<0?'вкручен до упора':'выкручен до упора'):s.paused?'пауза: повернётся, когда модель пойдёт':h>0&&s.x>h+.01||h<0&&s.x<1+h-.01?'сейчас ход '+x+' %, штурвал его не держит':dir<0?'вкручивается на 25 %':'выкручивается на 25 %';
+ clearTimeout(quiet);quiet=setTimeout(()=>note='',5000);
  if(moved)hint?.spin(side);
  render(true);
 }
@@ -34,7 +34,7 @@ function view(use3d){
   // Стрелки у штурвала видны сразу после открытия, при касании штурвала и колонки и когда он приближен.
   hint=WheelHint({canvas:lab.canvas,camera:()=>lab.camera,wheel:()=>lab.wheel(),
    on:(near,poked)=>three&&!lab.inspector.dismantle?.off('act')&&(poked||/^(Штурвал|Обойма дублёра|Колонка ручного дублёра)$/.test(lab.inspector.chosen?.name||'')||near()),
-   text:()=>({mid:hold(),note:'двойное касание — 25 % хода',inOff:s.wheelTo<=-1,outOff:s.wheelTo>=1})});
+   text:()=>({mid:hold(),note:note||'двойное касание — 25 % хода',inOff:s.wheelTo<=-1,outOff:s.wheelTo>=1})});
   lab.turn.wheel={tap:wheel,side:hint.side,at:hint.at};hint.poke(7000);
  }
  three=use3d&&!failed;

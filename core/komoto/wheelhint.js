@@ -1,7 +1,8 @@
 // Штурвал ручного дублёра: две дуги-стрелки «Выкрутить» и «Вкрутить» вокруг обода и строка с текущим пределом хода.
-//   const h=WheelHint({canvas,camera,wheel,on,text});
+//   const h=WheelHint({canvas,camera,wheel,on,text,left});
 // camera() — камера, wheel() — узел штурвала: ось вращения его +Y, обод радиусом R на высоте Y0, мм.
 // on() — штурвал на месте и подписи нужны; text() → {mid, note?, inOff, outOff}: строка предела, строка под ней, упоры.
+// left — слева от этой границы, пикс., стоят кнопки сцены: подписи туда не заходят.
 // h.tick() — каждый кадр. h.side(e) → +1 вкрутить, −1 выкрутить: сторона обода, ближайшая к касанию. h.at(e) — то же для касания стрелки или подписи, мимо — 0.
 // h.spin(side) — показать, куда пошёл штурвал. h.poke(мс) — показать подписи на время.
 // Стрелки лежат в плоскости обода и идут туда же, куда пойдёт колесо: вкручивание — по часовой стрелке, если смотреть на штурвал сверху.
@@ -18,10 +19,16 @@ function frame(r,u,axis){
 }
 // Точки дуги в долях полуосей (d, e): вкручивание идёт к убыванию угла, выкручивание — к возрастанию.
 const SPAN=52,arc=side=>Array.from({length:21},(_,i)=>{const a=(side>0?SPAN-2*SPAN*i/20:180-SPAN+2*SPAN*i/20)*Math.PI/180;return [Math.cos(a),Math.sin(a)]});
-if(typeof module==='object'&&module.exports){module.exports={frame,arc};return}
+// b раскрыта до доли LEAST от a: на экране y вниз, при взгляде сверху от a к b — против часовой.
+const LEAST=.3;
+function open(a,b){
+ const r=Math.hypot(a.x,a.y)||1,n={x:a.y/r,y:-a.x/r},k=n.x*b.x+n.y*b.y;if(Math.abs(k)>=LEAST*r)return b;
+ return {x:b.x+n.x*(LEAST*r-k),y:b.y+n.y*(LEAST*r-k)};
+}
+if(typeof module==='object'&&module.exports){module.exports={frame,arc,open};return}
 
 const Y0=676,R=121,NS='http://www.w3.org/2000/svg';
-window.WheelHint=({canvas,camera,wheel,on,text})=>{
+window.WheelHint=({canvas,camera,wheel,on,text,left=6})=>{
  const T=THREE,host=canvas.parentElement,box=document.createElement('div'),svg=document.createElementNS(NS,'svg');box.className='wheelHint';box.hidden=true;box.append(svg);
  const SIDES=[[-1,'Выкрутить'],[1,'Вкрутить']].map(([side,name])=>{
   const back=document.createElementNS(NS,'path'),line=document.createElementNS(NS,'path'),tag=document.createElement('b');
@@ -53,13 +60,12 @@ window.WheelHint=({canvas,camera,wheel,on,text})=>{
   const now=performance.now(),want=!!on(near,now<until);if(go&&now-goAt>1300)go=0;
   if(want!==shown){shown=want;box.hidden=!want;key=''}
   if(!shown)return;
-  let g=look();if(!g?.ok){box.hidden=true;shown=false;return}
+  const g=look();if(!g?.ok){box.hidden=true;shown=false;return}
   const r=Math.hypot(g.a.x,g.a.y),big=r*1.35>g.W/2-8,k=big?.66:1.3,t=text(),id=[g.W,g.H,...[g.at,g.a,g.b].flatMap(p=>[p.x.toFixed(1),p.y.toFixed(1)]),t.mid,t.note,t.inOff,t.outOff,go].join();
   if(id===key)return;key=id;geo=g;
   svg.setAttribute('viewBox',`0 0 ${g.W} ${g.H}`);
-  // Обод почти с ребра: дугу раскрываем, чтобы стрелка читалась.
-  let {a,b}=g;const flat=Math.abs(a.x*b.y-a.y*b.x)/(r||1),least=.3*r;
-  if(flat<least){const n={x:-a.y/(r||1),y:a.x/(r||1)},s=(n.x*b.x+n.y*b.y||(n.y>0?-1:1))>0?1:-1;b={x:b.x+n.x*s*(least-flat),y:b.y+n.y*s*(least-flat)}}
+  // Обод почти с ребра: дугу раскрываем, как если бы смотрели чуть сверху, иначе стрелка не читается.
+  const a=g.a,b=open(a,g.b);
   for(const s of SIDES){
    s.pts=arc(s.side).map(([u,w])=>[g.at.x+k*(a.x*u+b.x*w),g.at.y+k*(a.y*u+b.y*w)]);
    const [p,z]=[s.pts.at(-4),s.pts.at(-1)],l=Math.hypot(z[0]-p[0],z[1]-p[1])||1,x=(z[0]-p[0])/l,y=(z[1]-p[1])/l,n=v=>v.toFixed(1),h=11;
@@ -70,14 +76,17 @@ window.WheelHint=({canvas,camera,wheel,on,text})=>{
    // Подпись — снаружи стрелки, при большом ободе — под её концом.
    const to=Math.sign(a.x*s.side)||s.side,out=[g.at.x+k*a.x*s.side,g.at.y+k*a.y*s.side];
    s.x=big?z[0]-s.w/2:out[0]+to*10-(to<0?s.w:0);s.y=big?z[1]+12:out[1]-s.h/2;
-   s.x=Math.max(6,Math.min(g.W-s.w-6,s.x));s.y=Math.max(66,Math.min(g.H-s.h-8,s.y));
+   s.x=Math.max(left,Math.min(g.W-s.w-6,s.x));s.y=Math.max(66,Math.min(g.H-s.h-8,s.y));
    // Набок: «правая» сторона наверху, подписи разводим по высоте.
-   if(Math.abs(a.x)<r*.35&&!big){s.x=Math.max(6,Math.min(g.W-s.w-6,out[0]+16));s.y=Math.max(66,Math.min(g.H-s.h-8,out[1]-s.h/2))}
+   if(Math.abs(a.x)<r*.35&&!big){s.x=Math.max(left,Math.min(g.W-s.w-6,out[0]+16));s.y=Math.max(66,Math.min(g.H-s.h-8,out[1]-s.h/2))}
    s.tag.style.transform=`translate(${n(s.x)}px,${n(s.y)}px)`;
   }
   mid.firstChild.textContent=t.mid;note.textContent=t.note||'';note.hidden=!t.note;
   const rise=Math.abs(a.y)+Math.abs(b.y),w=mid.offsetWidth,h=mid.offsetHeight;
-  mid.style.transform=`translate(${Math.max(6,Math.min(g.W-w-6,g.at.x-w/2)).toFixed(1)}px,${Math.max(66,g.at.y-rise*(big?1.05:k)-h-14).toFixed(1)}px)`;
+  const y=Math.max(66,g.at.y-rise*(big?1.05:k)-h-14);let x=g.at.x-w/2;
+  // Показание стенда в углу сцены не закрываем.
+  const read=canvas.closest('.fScene')?.querySelector('.fRead');if(read?.offsetWidth&&y<read.offsetTop+read.offsetHeight)x=Math.max(x,read.offsetLeft+read.lastChild.offsetLeft+read.lastChild.offsetWidth+8);
+  mid.style.transform=`translate(${Math.max(left,Math.min(g.W-w-6,x)).toFixed(1)}px,${y.toFixed(1)}px)`;
  }
  canvas.addEventListener('pointerdown',e=>{if(at(e))poke(8000)},true);
  return {tick,side,at,poke,spin(s){go=s;goAt=performance.now();poke(6000)},get shown(){return shown},get geo(){return geo}};

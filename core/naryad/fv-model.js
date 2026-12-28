@@ -204,8 +204,9 @@
       if (last && s.steps[s.steps.length - 1] === last) last.text = text; else { log(text); s.adjusted[key] = s.steps[s.steps.length - 1]; }
     }
     // o.value — новое значение; у штурвала вместо него может быть o.by, на сколько оборотов повернуть.
+    // Целые обороты встают на деления по 25 % хода, как на стенде: с 0,75 внутрь один оборот наружу — нейтраль.
     function range(k, o) {
-      const a = k === 'fr.set' ? SET() : WHEEL(), raw = o && o.by != null ? a.value + +o.by : o && +o.value;
+      const a = k === 'fr.set' ? SET() : WHEEL(), whole = o && Number.isInteger(o.by), raw = o && o.by != null ? (whole ? Math.round(a.value + o.by) : a.value + +o.by) : o && +o.value;
       if (!Number.isFinite(raw)) return refuse('Не задано значение');
       const x = +(Math.round(clamp(raw, a.min, a.max) / a.step) * a.step).toFixed(2);
       if (k === 'fr.set') { v.set = x; adjust(k, 'Винтом ФР выставлено ' + num(x, 1) + ' бар'); }
