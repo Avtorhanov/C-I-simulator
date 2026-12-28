@@ -157,6 +157,8 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     if(s.angle)p.angle={...s.angle,x:s.angle.x*q,p:s.angle.p*q};
     const c=s.sim?.cfg;if(c)p.sim={cfg:{...c,supply:{...c.supply,p:c.supply.p*q}}};
     const n={...o,fraction:o.fraction*q,supply:(o.supply||0)*q,feed:(o.feed||0)*q};
+    // Штурвал дублёра держит шток и без воздуха.
+    if(s.kind==='manual')p.x=Math.min(1+Math.min(0,s.wheel),Math.max(p.x,s.wheel));
     if(o.o)n.o={...low(o.o),sovR:{...o.o.sovR,pass:false},sovP:{...o.o.sovP,pass:false}};
     return [p,n];
   }
@@ -675,6 +677,13 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
   const label=(p,rows,w,h,x,y,z,{head='#c62828',...o}={})=>decal(p,w,h,x,y,z,(g,W,H)=>{
     g.fillStyle='#e6e8e6';g.fillRect(0,0,W,H);g.fillStyle=head;const k=H/(rows.length+.5);g.fillRect(0,0,W,k*1.25);
     rows.forEach((s,i)=>{g.fillStyle=i?'#1b242b':'#fff';g.font=(i?'600 ':'700 ')+k*(i?.68:.86)+'px Arial,sans-serif';g.fillText(s,W/2,i?k*(i+.85):k*.66,W*.92)})},o);
+  // Бирка на импульсной трубке у штуцера позиционера: белая пластина на хомуте, надпись к зрителю. Едет вместе с трубкой.
+  function tubeTag(tube,text,x,y,z){
+    const g=group(tube,x,y,z),r=tube.userData.r;cylinder(g,bakelite,r+1.2,5,0,0,0,'x');
+    block(g,white,30,14,1.6,0,0,r+2.2,.6);sign(g,text,12,0,0,r+3.1,'#10181f',{clip:false,px:256});return g;
+  }
+  // Крышка позиционера в плане разборки: ничего больше снимать не нужно, прибор под ней работает. Двигает её стенд (core/komoto/posdock.js).
+  const lidStep=(objs,text)=>({id:'cover',name:'Крышка позиционера',kind:'lift',objs,live:true,where:'снята, висит под прибором',on:t=>turn.cover?.set(t),text:text+' Трубки SUP и OUT, кабель и рычаг не трогайте: прибор работает, кнопки нажимают прямо на нём.'});
   // Манометр: корпус, ободок, шкала 0…10 бар. Возвращает стрелку, угол 2,3 − 4,6·p/10.
   // mpa — шкала 0…1,0 МПа, как на манометре ФР31: 0,1 МПа = 1 бар.
   const dialMaps={};
@@ -1533,7 +1542,6 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
   }
   // Позиционер ASD-5000 на приводе. Габариты — РЭ MASD-5000, с. 36: 226 × 100 мм, глубина 96, манометры через 48, штуцеры через 32,
   // ось штуцеров 19,5 от задней плоскости. z = 0 — задняя плоскость, крышка к +z. OUT2 заглушён.
-  // steps(place, id) — шаги разборки «крышка и кожух» для плана сборки, в которой прибор стоит.
   function unitPositioner(p){
     const g=group(p),half=87.75,box=(d,z,q=5)=>[asdRound(half-d,50-d,q),z];
     const open=asdOpen(g,[box(4.5,0,4),box(2.6,.8),box(1.9,3),box(1.4,63),box(1.4,63),box(0,65),box(0,71),box(0,71),box(1.1,71.4),box(1.1,72.4),box(0,72.8),box(0,72.8),box(0,76.6),box(.6,ASDZ)]);
@@ -1565,7 +1573,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     return {...open,lid,update(st){
       needle[0].rotation.z=asdTurn(st.out);needle[1].rotation.z=asdTurn(st.sup);
       if(!job)st.screen!==undefined?open.show.state(st.screen):st.dead?open.show.blank():open.show((100*st.sp).toFixed(1),(100*st.x).toFixed(1),st.mA.toFixed(2));
-    },steps(place,id='pos.'){return asdOpening({lidB:open.screws,lid:open.cover,faceB:open.faceB,face:open.face},place,id).map(s=>({...s,name:s.name.replace(/ (с окном|плат)$/,m=>m===' плат'?m:'')+' позиционера'}))}};
+    }};
   }
   // Крышка пружин реечного привода, по фото: чуть сходится к торцу, восемь продольных канавок внутрь, скруглённая кромка
   // с выемками на концах канавок, литая надпись на торце. Винты стоят в канавках у фланца. Условно: уклон, глубина и ширина канавок.
@@ -1816,10 +1824,9 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
       const row=(list,x,y,z,step)=>{root.updateMatrixWorld(true);return list.map((o,i)=>{const p=root.worldToLocal(o.getWorldPosition(new T.Vector3()));return [x+i*step-p.x,y-p.y,z-p.z]})};
       const FL=-330,ZF=250,to=(g,x,y=FL)=>row([g],x,y,ZF,0)[0];
       const unit=(id,name,g,x,text)=>({id,name,kind:'slide',objs:[g],move:[0,0,150],away:to(g,x),needs:['tubes'],text});
-      const lid=pos.steps({lidScrews:row(pos.screws,560,FL+20,ZF,24),lid:to(pos.cover,790,FL+130),faceScrews:[],face:[0,0,0]}).slice(0,2);
       return [
+        lidStep([pos.cover,...pos.screws],'Отверните четыре винта и снимите крышку, она повиснет на шнурке.'),
         {id:'wires',name:'Кабели с лотком',kind:'slide',objs:[wires],move:[[0,-34,0],[0,-34,190]],away:[430,-1150,-60],text:'Снимите напряжение. Выведите жилы из клемм, ослабьте вводы и вытяните кабели.'},
-        ...lid,
         ...lsb.steps({screws:[-1010,FL-810,ZF],lid:to(lsbG,-880,FL+140)},'bkv.'),
         nutStep('nuts','Накидные гайки трубок',T7),
         {id:'tubes',name:'Трубки с коренным вентилем',kind:'slide',objs:[...loose,...nuts(loose)],move:[0,0,170],away:[-200,-1230,ZF],needs:['nuts','wires'],text:'Стравите воздух до нуля, раскройте хомуты и снимите трубки. Концы закройте.'},
@@ -1866,8 +1873,8 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     return {root,move,extern,covers,groups,dismantle:job?null:strip(['bkv','pos','panel'],outside()),live:()=>settle>0,turns:{air:lever,fr:fr.handle,bypass:bo.handle,...(job?{}:{cover:pos.cover})},pos,
       bits:{base,drive,head,capL,capR,top,extern,panel,wires,inner:[ball,...seats,...pistons,...springs.map(v=>v[0]),chamber],shaft,coupling,arm,crank,rod:[link,ballA,ballB],leads,tubes,tapG,lever,frG,boG,spG,srG,posG,lsbG,sovP,sovR,pos,lsb,fr,bo,linkage,flows,vents},
       frame:{center:.275,r:1.52,az:-.62,el:.24},
-      marks:[[2,10,'Реечный привод'],[64,6,(s,o)=>'БКВ · '+o.o.sensors.map(x=>x.fault?'обрыв':(x.i.toFixed(1)).replace('.',',')).join(' / ')+' мА'],[3,84,'Шаровой кран 6″'],[66,80,'Бустер']],
-      mounts:(s,o,e)=>[[-.52,Y/1000+.15*e,.1],[0,(Y+340)/1000+.3*e,0],[0,0,0],extern.visible?[-.25,.25+.06*e,.22+.17*e]:[0,.2,0]]};
+      marks:[[2,10,'Реечный привод'],[64,6,(s,o)=>'БКВ · '+o.o.sensors.map(x=>x.fault?'обрыв':(x.i.toFixed(1)).replace('.',',')).join(' / ')+' мА'],[70,20,'OUT · выход'],[70,28,'SUP · питание'],[3,84,'Шаровой кран 6″'],[66,80,'Бустер']],
+      mounts:(s,o,e)=>[[-.52,Y/1000+.15*e,.1],[0,(Y+340)/1000+.3*e,0],...[[.424,.807],[.424,.743]].map(([x,y])=>extern.visible?[x,y+.06*e,-.068]:[9,0,0]),[0,0,0],extern.visible?[-.25,.25+.06*e,.22+.17*e]:[0,.2,0]]};
   }
   // ---------- регулирующий клапан с ручным дублёром ----------
   // Позиционер TS800 на приводе, по фото: чёрный корпус, плоская крышка на четырёх винтах, окно ЖК, рёбра справа внизу,
@@ -1966,6 +1973,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
       supply:pipe(extern,bright,5,[[-340,262,Z],[-225,262,Z]],{ends:[0,1]}),
       feed:T4([[-138,262,Z],[-108,262,Z],[-108,190,Z],[236,190,Z],[236,258,Z],[183,258,Z]]),
       out:T4([[183,292,Z],[236,292,Z],[236,292,0],[236,426,0],[185,426,0]])};
+    tubeTag(tubes.out,'OUT',214,292,Z);tubeTag(tubes.feed,'SUP',214,258,Z);
     const wires=group(extern),shelf=group(extern),J=88;
     mesh(shelf,G.tube(47,43,12,48),metal,0,148,0);block(shelf,metal,176,5,34,-134,148,0,1);block(shelf,metal,74,5,124,-222,148,45,1);
     junction(shelf,-222,121,J,58,46,42);
@@ -2001,6 +2009,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     const c=g=>cross([...g.children]),bb=c(bonnetBolts),nutsOf=[tubes.supply,tubes.feed,tubes.out],nutObjs=nutsOf.flatMap(v=>(v.userData.nuts||[]).map(n=>n[0]));
     const dismantle=job?null:{id:'manual',source:'Порядок для клапана по близкой конструкции: Fisher ES, D100397X012, с. 8 и 12. Обвязка и привод с дублёром — условно',
       prep:'вывести клапан из работы, сбросить давление и слить среду, перекрыть и стравить воздух, вернуть штурвал в нейтраль.',steps:[
+      lidStep([pos.cover],'Отверните четыре винта и снимите крышку, она повиснет на тросике.'),
       {id:'wires',name:'Кабель 4–20 мА',kind:'slide',objs:[wires],move:[-20,0,60],away:[-240,-150,120],text:'Снимите питание петли, отсоедините жилы и вытяните кабель из вводов.'},
       nutStep('nuts','Накидные гайки трубок',nutsOf),
       {id:'tubes',name:'Трубки обвязки',kind:'slide',objs:[...nutsOf,...nutObjs,tapG],move:[0,0,90],away:[-60,-420,120],needs:['nuts'],text:'Стравите воздух до нуля и снимите трубки целиком.'},
@@ -2015,8 +2024,8 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     const covers=[];root.traverse(a=>{if(a.isMesh&&a.material.clippingPlanes&&a.material!==lens&&!a.isInstancedMesh&&!a.material.transparent)covers.push([a,a.material])});
     return {root,move,extern,covers,groups:{fr:frG,pos:posG,wheel,act:head,valve:base,tube:dub},dismantle,...(job?{bits:{base,drive,head,dub,wheel,posG,foot,arm,frG,frFoot,tapG,lever,wires,shelf,tubes,vents,screws:pos.screws}}:{}),live:()=>settle>0,turns:{air:lever,fr:fr.handle,wheel,cover:pos.cover},pos,
       frame:{center:.335,r:1,width:.78,az:.2,el:.13,exp:.5},
-      marks:[[60,4,s=>'Штурвал · '+(Math.abs(s.wheel)<.005?'нейтраль':s.wheel<0?'не выше '+Math.round(100+100*s.wheel)+' %':'не ниже '+Math.round(100*s.wheel)+' %')],[3,20,'Мембранный привод'],[3,88,'Седельный клапан'],[62,88,(s,o,m)=>m==='cut'||m==='xray'?'Шток':'Позиционер']],
-      mounts:(s,o,e)=>[[.1,.733+.29*e+.03*s.wheel,0],[-.12,.5+.09*e,.03],[-.05,-.165*e,.05],extern.visible?[.05,.28,.1+.13*e]:[0,.25,0]]};
+      marks:[[60,4,s=>'Штурвал · '+(Math.abs(s.wheel)<.005?'нейтраль':s.wheel<0?'не выше '+Math.round(100+100*s.wheel)+' %':'не ниже '+Math.round(100*s.wheel)+' %')],[3,20,'Мембранный привод'],[70,44,'OUT · выход'],[70,64,'SUP · питание'],[3,88,'Седельный клапан'],[62,88,()=>extern.visible?'Позиционер':'Шток']],
+      mounts:(s,o,e)=>[[.1,.733+.29*e+.03*s.wheel,0],[-.12,.5+.09*e,.03],...[.292,.258].map(y=>extern.visible?[.222,y,.09+.13*e]:[9,0,0]),[-.05,-.165*e,.05],extern.visible?[.05,.28,.1+.13*e]:[0,.25,0]]};
   }
   // ---------- отдельный показ узла ----------
   function unitAngle(p,ext){
@@ -2112,6 +2121,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
   });
   // Двойное касание: рукоятка под пальцем прокручивается до упора или обратно, мимо рукоятки — исходный ракурс.
   // Стенд задаёт turn[имя] = {get,set,shut,work}: текущее значение, запись в модель, упор и рабочее положение.
+  // Штурвал крутят шагами в обе стороны: {tap(сторона), side(e), at(e)} — см. core/komoto/wheelhint.js.
   const turn={},ray=new T.Raycaster(),spot=new T.Box3(),pt=new T.Vector3();
   const under=(o,g)=>{for(;o;o=o.parent)if(o===g)return true;return false};
   const seen=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
@@ -2137,8 +2147,6 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     }
     return best;
   }
-  // Правая половина рукоятки: +1, левая: −1. Для штурвала, который крутят шагами в обе стороны.
-  function sideOf(e,name){const b=canvas.getBoundingClientRect();assets[active].turns[name].getWorldPosition(pt).project(camera);return e.clientX-b.left>=(pt.x+1)*b.width/2?1:-1}
   const worked={};let ramp=0;
   function twist(name){
     const k=turn[name],now=k.get(),mem=worked[name]??={},eps=Math.abs(k.work-k.shut)*.01;
@@ -2154,7 +2162,8 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
       if(u<1)requestAnimationFrame(step);else mem.to=null;
     })();
   }
-  MachineKit.twice(canvas,e=>{const name=!MachineKit.inspecting&&gripAt(e);inspector.clear();if(name){const k=turn[name];if(k.tap)k.tap(sideOf(e,name));else twist(name)}else hand.home()});
+  MachineKit.twice(canvas,e=>{const on=!MachineKit.inspecting&&Object.values(turn).find(k=>k.at?.(e));if(on){on.tap(on.at(e));return}
+    const name=!MachineKit.inspecting&&gripAt(e),k=turn[name];if(!k?.tap)inspector.clear();if(k)k.tap?k.tap(k.side(e)):twist(name);else hand.home()});
   // Подсветка узла в пошаговом сценарии.
   const glowCache=new Map();
   function glow(m){
@@ -2205,7 +2214,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     }
     const pose=swing.step();if(pose){({az,el,zoom,ro,pan,panX,panZ}=pose);dirty=true}
     const e=spread.step(mode==='explode');if(spread.active)dirty=true;
-    const bare=!!inspector.dismantle?.taken.length,still=calm.step(bare);if(calm.active)dirty=true;
+    const bare=!!inspector.dismantle?.cold,still=calm.step(bare);if(calm.active)dirty=true;
     const led=hand.step();if(led)dirty=true;
     if(sharp.step(led||!!pose||hand.moving||hand.held||spread.active,Math.min(2,1250/Math.max(w,h,1))))dirty=true;
     if(!w||!h)return;
@@ -2225,7 +2234,8 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     section(cut);for(const section of a.cuts)section(cut);
     // Прозрачный слой прохода нужен только со стороны вскрытия.
     const see=!e&&(mode==='xray'||cut&&Math.cos(az)*Math.cos(el)>0);
-    a.extern.visible=!cut && mode!=='xray';
+    // Крышка позиционера снята — прибор с обвязкой виден и в «Разрезе», и в «Рентгене».
+    a.extern.visible=!cut && mode!=='xray' || s.cover>.01;
     highlight(a,null);
     for(const [m,original] of a.covers)m.material=mode==='xray'?xglass:original;
     if(mode!=='xray')highlight(a,s.focus);
@@ -2267,6 +2277,6 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
   function orbit(k){view(az+(k==='ArrowLeft'?-.13:k==='ArrowRight'?.13:0),el+(k==='ArrowDown'?-.1:k==='ArrowUp'?.1:0),zoom,pan,panX,panZ)}
   // Позиционер комплекса: клавиши и кадр, в котором их нажимают (клапан рядом остаётся виден).
   const pose3d=()=>assets[active]?.pos;
-  return {canvas,camera,keys:()=>pose3d()?.keys,aimKeys(){const p=pose3d();if(p)hand.focus(p.board||p.face,1.06,{az:0,el:.12,ro:0})},redraw(){dirty=true},
+  return {canvas,camera,keys:()=>pose3d()?.keys,aimKeys(){const p=pose3d();if(p)hand.focus(p.board||p.face,1.06,{az:0,el:.12,ro:0})},redraw(){dirty=true},wheel:()=>assets[active]?.turns?.wheel,
     inspector,stands,turn,twist,gripAt,render,home:()=>home(),scale,view,orbit,get active(){return active},invalidate(){marksFor=null;dirty=true}};
 };

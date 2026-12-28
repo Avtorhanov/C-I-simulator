@@ -296,6 +296,8 @@
   });
   canvas.addEventListener('pointermove',e=>{if(from&&Math.hypot(e.clientX-from.x,e.clientY-from.y)>STILL)off()});
   canvas.addEventListener('pointercancel',off);
+  // Касание, которое только вернуло кнопки (core/frame.js), тоже первое из двух.
+  canvas.addEventListener('cis:tap',e=>{from=null;first=e.detail});
   canvas.addEventListener('pointerup',e=>{
    const f=from;from=null;if(!f||e.timeStamp-f.t>350){first=null;return}
    if(first){first=null;fn(e)}else first={x:f.x,y:f.y,t:e.timeStamp};

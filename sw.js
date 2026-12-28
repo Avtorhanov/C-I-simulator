@@ -6,7 +6,7 @@ const files = [
   'index.html', 'manifest.webmanifest', 'units/index.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'units/komoto-lv/index.html', 'units/komoto-xzv/index.html', 'units/esd-ball-rp/index.html',
-  ...['style.css','three.r170.js','kit.js','pcb.js','flow.js','esd-model.js','esd.js','model.js','diagram.js','view3d.js','ui.js','posdock.js','keys3d.js','manual-model.js','manual-diagram.js','manual.js','manual.css'].map(x=>'core/komoto/'+x),
+  ...['style.css','three.r170.js','kit.js','pcb.js','flow.js','esd-model.js','esd.js','model.js','diagram.js','view3d.js','ui.js','posdock.js','keys3d.js','wheelhint.js','manual-model.js','manual-diagram.js','manual.js','manual.css','wheelhint.css'].map(x=>'core/komoto/'+x),
   ...['komoto-lv','komoto-xzv','esd-ball-rp','globe-manual'].map(id=>'units/drives/'+id+'/index.html'),
   'units/instruments/index.html', 'units/level/index.html', 'units/level/3051l.html',
   ...['model.js','echo.js','tank.js','parts5300.js','parts.js','tek-menu.js','lessons.js','ui.js','style.css'].map(x=>'core/level/'+x), 'core/course.js', 'core/course.css',

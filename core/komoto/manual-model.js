@@ -10,7 +10,7 @@
  else root.ManualValve=factory(root.CISim);
 })(typeof self!=='undefined'?self:this,function(C){
 'use strict';
-const NET=8,NEED=4.5,KNEE=.7,LOOP_MIN=3.6,AIR_MIN=1.4,WHEEL_STEP=.25,WHEEL_RATE=.42,DAMP=.3;
+const NET=8,NEED=4.5,KNEE=.7,LOOP_MIN=3.6,AIR_MIN=1.4,WHEEL_STEP=.25,WHEEL_RATE=.25,DAMP=.3;
 const cl=(v,l=0,h=1)=>Math.min(h,Math.max(l,v));
 const FAULTS={
  ok:{n:'Исправно'},

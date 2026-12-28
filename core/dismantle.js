@@ -12,6 +12,8 @@
  *   also — едет вместе с шагом. Узел может быть в also одного шага и в objs другого: плата на крышке, которую потом снимают с крышки.
  *   Узел может лежать внутри узла другого шага или повторяться в двух шагах подряд.
  *   on(t, поза) — ход шага от 0 до 1 для стенда: например, провода тянутся за модулем. Дано on — смещения можно не давать.
+ *   live:true — прибор работает и без этой детали (крышка с окном): ход ведёт стенд через on, режим вида и модель не меняются, «Разнести» её не возвращает.
+ *     Стенд двигает деталь и сам, тогда сообщает об этом: sync(id, снята). where — что писать в списке вместо «отсоединено».
  *   Гнущиеся провода: Dismantle.flex([группа0, группа1, …]) с одинаковым числом точек, set(1.4) — форма между второй и третьей.
  *   Шаг, который зависит (needs) от снятия своего носителя, отсчитывает смещения от носителя, а не от прибора.
  *   Без такой зависимости место на столе — от прибора. ride:false — то же принудительно (плату выдвинули, потом убрали тем же узлом).
@@ -110,7 +112,7 @@
  api.create=({canvas,root,plan:source,redraw,show,quiet,fit,change})=>{
   let plan=null,ord=order([]),wraps=[],base=null,whole=null,open=false,flat=false,hurry=false,running=0,line=Promise.resolve(),era=0,cutAt=0,cutNow=false,split=-1e4,hideAll=false,checked=null;
   const gone=new Set(),m1=new T.Matrix4(),v=new T.Vector3();let time={};
-  const by=id=>plan.steps.find(s=>s.id===id),get=f=>(typeof f==='function'?f():f||[]).filter(Boolean);
+  const by=id=>plan.steps.find(s=>s.id===id),alive=id=>!!by(id)?.live,cold=()=>ord.off.some(id=>!alive(id)),get=f=>(typeof f==='function'?f():f||[]).filter(Boolean);
 
   // ---------- Обёртки
   // В режиме «Разрез» снятое не показываем: секущая плоскость оставляла бы от него обрезки.
@@ -205,7 +207,7 @@
   // Кадр: прибор вместе со снятыми видимыми деталями в конечных местах, в осях root.
   function frame(){
    let box=null;
-   if(plan&&ord.off.length&&wraps.length){
+   if(plan&&cold()&&wraps.length){
     const now=time;time=Object.fromEntries(ord.off.map(id=>[id,1]));box=whole.clone();
     for(const w of wraps){const id=offBy(w);if(id&&!gone.has(id)&&!w.box.isEmpty())box.union(w.box.clone().applyMatrix4(delta(w)))}
     time=now;
@@ -228,16 +230,17 @@
    });
   }
   // Действия идут друг за другом; новое нажатие сразу доводит текущее движение до конца.
-  function queue(make){
+  // free — шаги, которые не требуют ни целого прибора, ни вида 3D.
+  function queue(make,free=false){
    const mine=era;if(running)hurry=true;running++;
    return line=line.then(async()=>{
     if(mine!==era)return;
     if(running===1)hurry=false;
-    await settle();
+    if(!free)await settle();
     if(mine===era)await make();
    }).catch(e=>console.warn('Разборка',e)).finally(()=>{
     if(mine!==era)return;
-    if(!--running){hurry=false;if(!ord.off.length)unwrap()}
+    if(!--running){hurry=false;if(!cold())unwrap()}
     redraw();draw();change?.();
    });
   }
@@ -248,8 +251,11 @@
    const left=800-(performance.now()-split);if(left>0&&!wraps.length)await wait(left);
    wrapAll();
   }
-  async function takeAll(ids){const mine=era;for(const id of ids)if(!ord.is(id)){ord.take(id);gone.delete(id);frame();draw();change?.();await glide(id,1);if(mine!==era)return;if(hideAll){gone.add(id);frame()}}}
-  async function putAll(ids){const mine=era;for(const id of ids)if(ord.is(id)){gone.delete(id);draw();await glide(id,0);if(mine!==era)return;ord.put(id);frame();draw();change?.()}}
+  async function takeAll(ids){const mine=era;for(const id of ids)if(!ord.is(id)){
+    // Прибор теряет воздух и питание: открытая панель с кнопками закрывается, камера отходит.
+    if(!alive(id)&&!cold())dispatchEvent(new Event('cis:cold'));
+    ord.take(id);gone.delete(id);if(!alive(id))frame();draw();change?.();await glide(id,1);if(mine!==era)return;if(hideAll){gone.add(id);frame()}}}
+  async function putAll(ids){const mine=era;for(const id of ids)if(ord.is(id)){gone.delete(id);draw();await glide(id,0);if(mine!==era)return;ord.put(id);if(!alive(id))frame();draw();change?.()}}
   // Быстрая сборка: всё снятое разом едет на место, панель закрывается.
   function assemble(){
    toggle(false);if(!wraps.length&&!running&&!ord.off.length)return;
@@ -257,8 +263,9 @@
    queue(()=>Promise.all(Object.keys(time).filter(id=>time[id]>0).map(id=>glide(id,0,600))));
   }
   function reset(){
-   if(!wraps.length&&!running&&!ord.off.length)return;
-   era++;running=0;hurry=hideAll=false;line=Promise.resolve();ord.off.length=0;gone.clear();time={};plan?.steps.forEach(tell);unwrap();frame();redraw();draw();change?.();
+   if(!wraps.length&&!running&&!cold())return;
+   const kept=plan?ord.off.filter(alive):[];
+   era++;running=0;hurry=hideAll=false;line=Promise.resolve();ord.off.length=0;ord.off.push(...kept);gone.clear();time=Object.fromEntries(kept.map(id=>[id,1]));plan?.steps.forEach(s=>s.live||tell(s));unwrap();frame();redraw();draw();change?.();
   }
   // План меняется вместе с прибором.
   function refresh(){
@@ -300,7 +307,7 @@
      name.onclick=()=>show?.(s);act.onclick=()=>ord.is(s.id)?me.put(s.id):me.take(s.id);eye.onclick=()=>me.hide(s.id,!gone.has(s.id));li.append(name,eye,act);li.step=s;return li}))}
    for(const li of list.children){const s=li.step,off=ord.is(s.id),locks=ord.locks(s.id),[name,eye,act]=li.children;
     li.classList.toggle('off',off);
-    set(name.lastChild,'textContent',off?stays(s.id)?s.ride?'отвёрнуто, остаётся на детали':'отсоединено':gone.has(s.id)?'снято, убрано с экрана':'снято, лежит рядом':locks.length?'сначала: '+locks.map(i=>low(by(i).name)).join(', '):'можно снять');
+    set(name.lastChild,'textContent',off?s.where?s.where:stays(s.id)?s.ride?'отвёрнуто, остаётся на детали':'отсоединено':gone.has(s.id)?'снято, убрано с экрана':'снято, лежит рядом':locks.length?'сначала: '+locks.map(i=>low(by(i).name)).join(', '):'можно снять');
     set(act,'textContent',off?'Вернуть':'Снять');set(eye,'hidden',!off||stays(s.id));set(eye,'textContent',gone.has(s.id)?'Показать':'Убрать')}
   }
   function toggle(on){
@@ -312,15 +319,19 @@
   const seen=()=>{frame();redraw();draw();change?.()};
   const me={
    get plan(){return plan},get steps(){return plan?.steps||[]},get active(){return running>0},get open(){return open},get taken(){return [...ord.off]},
+   /** Снято то, без чего прибор не работает. */
+   get cold(){return !!plan&&cold()},
+   /** Стенд сам снял или вернул деталь шага live. */
+   sync(id,on){if(!plan||running||!alive(id)||ord.is(id)===on)return;on?ord.take(id):ord.put(id);time[id]=+on;draw();change?.()},
    off:id=>ord.is(id),hidden:id=>gone.has(id),locks:id=>ord.locks(id),name:id=>by(id)?.name,
    /** Снять шаг и всё, что мешает его снять. */
-   take:ready(id=>queue(()=>takeAll(ord.toTake(id)))),
+   take:ready(id=>{const l=ord.toTake(id);return queue(()=>takeAll(ord.toTake(id)),l.every(alive))}),
    /** Вернуть шаг, а перед ним — снятое позже, что мешает. */
-   put:ready(id=>queue(()=>putAll(ord.toPut(id)))),
-   next:ready(()=>queue(async()=>{const id=ord.next();if(id)await takeAll([id])})),
-   back:ready(()=>queue(async()=>{const id=ord.off.at(-1);if(id)await putAll([id])})),
+   put:ready(id=>{const l=ord.toPut(id);return queue(()=>putAll(ord.toPut(id)),l.every(alive))}),
+   next:ready(()=>queue(async()=>{const id=ord.next();if(id)await takeAll([id])},alive(ord.next()))),
+   back:ready(()=>queue(async()=>{const id=ord.off.at(-1);if(id)await putAll([id])},alive(ord.off.at(-1)))),
    /** Вернуть всё. */
-   all:ready(()=>queue(()=>putAll([...ord.off].reverse()))),
+   all:ready(()=>queue(()=>putAll([...ord.off].reverse()),!cold())),
    hide(id,on=true){if(on&&ord.is(id))gone.add(id);else{gone.delete(id);hideAll=false}seen()},
    hideAll(on=true){hideAll=on;gone.clear();if(on)for(const id of ord.off)gone.add(id);seen()},
    assemble,reset,refresh,assembled,show(){refresh();toggle(true)},close:()=>toggle(false),

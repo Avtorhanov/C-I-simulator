@@ -5,7 +5,7 @@ const K=KomotoModel,B=window.EsdBench;
 const fmt=(n,d=1)=>n.toFixed(d).replace('.',',');
 const put=(id,t)=>{const el=$(id);if(el && el.textContent!==t)el.textContent=t};
 const pressed=(el,b)=>{if(el && el.getAttribute('aria-pressed')!==String(b))el.setAttribute('aria-pressed',String(b))};
-const dock=window.PosDock&&$('dock')?PosDock({dev:'asd',title:'ASD-5000',lab:()=>three?lab:null,stage:()=>mode==='solid'&&!s.part,
+const dock=window.PosDock&&$('dock')?PosDock({dev:'asd',title:'ASD-5000',lab:()=>three?lab:null,stage:()=>!s.part,
   cover:{get:()=>s.cover||0,set:v=>{s.cover=v;render()}},
   note:()=>s.own.air<.15?'Коренной вентиль закрыт: воздуха нет. Дважды коснитесь жёлтой ручки перед ФР.':!s.o.powered?'':!s.o.sovR.pass||!s.o.sovP.pass?'Соленоид сброшен: воздух до крана не дойдёт. Подайте «Открыть».':''}):null;
 const snd=window.CISound?.create(),sing=snd&&CISound.esd(snd);
@@ -165,7 +165,7 @@ function faultInfo(){
 }
 function render(force=false){
   const o=model(s).observe(s),rot=s.kind==='esd'||s.rot,esd=s.kind==='esd';
-  if(dock&&esd){s.screen=dock.panel.screen;s.key=JSON.stringify(s.screen);dock.tick();put('lid',s.cover>.5?'Закрыть крышку':'Позиционер');pressed($('lid'),s.cover>.5);$('lid').hidden=!!s.part}
+  if(dock&&esd){s.screen=dock.screen;s.key=JSON.stringify(s.screen);dock.tick();put('lid',s.cover>.5?'Закрыть крышку':'Снять крышку');pressed($('lid'),s.cover>.5);$('lid').hidden=!!s.part}
   $('marks').hidden=!three||!labels;
   pressed($('labels'),labels);
   if(three){
@@ -270,7 +270,7 @@ function openStand(name){
   CINest.open(STAND[name],{cmd,bypass:s.sim.cfg.booster.bypass,view:!three?'diagram':mode==='cut'||mode==='xray'?mode:'solid'});
 }
 const nodeOf=part=>({asd:'pos',sov:s?.sovSide==='R'?'sovR':'sovP'})[part]||part;
-if(dock)$('lid').onclick=()=>{if(three&&mode!=='solid'&&!(s.cover>.5)){mode='solid';render(true)}dock.turn(!(s.cover>.5))};
+if(dock)$('lid').onclick=()=>dock.turn(!(s.cover>.5));
 addEventListener('cis:assemble',()=>{if(s.part)pickPart('',true)});
 function pickPart(part,quiet){if(part&&dock&&s.cover)dock.put(0);s.part=part;s.kin=false;if(seq)stopSeq();render(true);if(lab)lab.home();if(!quiet&&typeof CIFrame!=='undefined')CIFrame.showFault()}
 for(const b of $('parts').children)if(b.dataset.part!=null){

@@ -141,7 +141,7 @@ window.CIFrame=(()=>{
     tap=null;return;
    }
    // Касание по чистому экрану только возвращает кнопки: деталь под пальцем не выбирается.
-   if(e.type==='pointerup'&&tap&&e.timeStamp-tap.t<500&&body.classList.contains('fClean')){e.stopImmediatePropagation();clean(false)}
+   if(e.type==='pointerup'&&tap&&e.timeStamp-tap.t<500&&body.classList.contains('fClean')){e.stopImmediatePropagation();e.target.dispatchEvent(new CustomEvent('cis:tap',{detail:{x:e.clientX,y:e.clientY,t:e.timeStamp}}));clean(false)}
    tap=null;
   };
   addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true);

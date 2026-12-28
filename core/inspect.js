@@ -253,6 +253,6 @@
   canvas.addEventListener('pointerup',e=>{const t=tap;tap=null;if(!t||e.timeStamp-t.t>600)return;const h=find(e);h?choose(h.i,h.o):chosen&&clear()});
   button.onclick=open.onclick=()=>screen().open(src,chosen);
   off.onclick=clear;
-  return canvas.ciInspector={dismantle:dm,clear,fault,choose:n=>{const i=items().find(i=>i.name===n);if(i)choose(i)},open:n=>screen().open(src,{name:n}),items};
+  return canvas.ciInspector={get chosen(){return chosen},dismantle:dm,clear,fault,choose:n=>{const i=items().find(i=>i.name===n);if(i)choose(i)},open:n=>screen().open(src,{name:n}),items};
  };
 })();

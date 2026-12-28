@@ -4,9 +4,9 @@
 const $=id=>document.getElementById(id),M=ManualValve,fmt=(n,d=1)=>n.toFixed(d).replace('.',',');
 const put=(id,t)=>{const e=$(id);if(e.textContent!==t)e.textContent=t},press=(e,b)=>{if(e.getAttribute('aria-pressed')!==String(b))e.setAttribute('aria-pressed',String(b))};
 const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
-let s,lab,mode='solid',three=true,labels=false,failed=false,prev=null,drawn=null,tip=0,last=0;
+let s,lab,hint,mode='solid',three=true,labels=false,failed=false,prev=null,drawn=null,tip=0,last=0;
 try{localStorage.setItem('cis.viewed.globe-manual','1')}catch{}
-const pos=PosDock({dev:'ts800',title:'Tissin TS800',lab:()=>three?lab:null,stage:()=>mode==='solid',cover:{get:()=>s.cover,set:v=>{s.cover=v;render()}},
+const pos=PosDock({dev:'ts800',title:'Tissin TS800',lab:()=>three?lab:null,stage:()=>true,cover:{get:()=>s.cover,set:v=>{s.cover=v;render()}},
  note:()=>s.air<.15?'Коренной вентиль закрыт: воздуха нет. Дважды коснитесь жёлтой ручки перед ФР.':s.set<1.4&&s.fault!=='loop'?'После ФР нет давления: позиционеру нечем двигать клапан.':M.observe(s).held==='stop'?'Штурвал вкручен и держит ход.':''}),cover=pos.turn;
 const snd=CISound.create();
 function fresh(practice){
@@ -15,10 +15,15 @@ function fresh(practice){
 }
 // ---------- штурвал ----------
 function wheel(side){
- const dir=-side,moved=M.turn(s,dir),h=s.wheelTo,pc=Math.round(100*h);
- say(!moved?(dir<0?'Штурвал вкручен до упора':'Штурвал выкручен до упора'):h===0?'Штурвал в нейтрали, ход свободный':h<0?'Вкручен: ход не больше '+(100+pc)+' %':'Выкручен: клапан открыт не меньше чем на '+pc+' %');
+ if(lab?.inspector.dismantle?.off('act'))return say('Привод с дублёром снят');
+ const dir=-side,moved=M.turn(s,dir),h=s.wheelTo,pc=Math.round(100*h),x=Math.round(100*s.x);
+ // Упор ещё не дошёл до штока: клапан стоит, и это надо объяснить.
+ const idle=h>0&&s.x>h+.01||h<0&&s.x<1+h-.01?'. Сейчас ход '+x+' %, штурвал его не держит':'';
+ say(!moved?(dir<0?'Штурвал вкручен до упора':'Штурвал выкручен до упора'):s.paused?'Пауза: штурвал повернётся, когда модель пойдёт':h===0?'Штурвал в нейтрали, ход свободный':(h<0?'Вкручен: ход не больше '+(100+pc)+' %':'Выкручен: ход не меньше '+pc+' %')+idle);
+ if(moved)hint?.spin(side);
  render(true);
 }
+const hold=()=>{const w=s.wheelTo;return Math.abs(w)<.005?'Нейтраль · ход 0–100 %':w<0?'Ход не больше '+Math.round(100+100*w)+' %':'Ход не меньше '+Math.round(100*w)+' %'};
 function say(t){put('wheelTip',t);$('wheelTip').classList.add('on');clearTimeout(tip);tip=setTimeout(()=>$('wheelTip').classList.remove('on'),2200)}
 function view(use3d){
  if(use3d&&!lab&&!failed){
@@ -26,7 +31,11 @@ function view(use3d){
   lab.turn.fr={get:()=>s.set,set:v=>{s.set=v;render()},shut:0,work:5};
   lab.turn.air={get:()=>s.air,set:v=>{s.air=Math.max(0,v);render()},shut:0,work:1};
   lab.turn.cover={get:()=>s.cover,set:pos.put,shut:0,work:1};
-  lab.turn.wheel={tap:wheel};
+  // Стрелки у штурвала видны сразу после открытия, при касании штурвала и колонки и когда он приближен.
+  hint=WheelHint({canvas:lab.canvas,camera:()=>lab.camera,wheel:()=>lab.wheel(),
+   on:(near,poked)=>three&&!lab.inspector.dismantle?.off('act')&&(poked||/^(Штурвал|Обойма дублёра|Колонка ручного дублёра)$/.test(lab.inspector.chosen?.name||'')||near()),
+   text:()=>({mid:hold(),note:'двойное касание — 25 % хода',inOff:s.wheelTo<=-1,outOff:s.wheelTo>=1})});
+  lab.turn.wheel={tap:wheel,side:hint.side,at:hint.at};hint.poke(7000);
  }
  three=use3d&&!failed;
  for(const id of ['gl','modes','zoom','home'])$(id).hidden=!three;
@@ -42,16 +51,16 @@ function status(o){
  return Math.abs(s.v)>.01?(s.v>0?'Открывается':'Закрывается'):o.open?'Открыт':o.shut?'Закрыт':'На задании';
 }
 function render(force=false){
- const o=M.observe(s);s.screen=pos.panel.screen;pos.tick();
+ const o=M.observe(s);s.screen=pos.screen;pos.tick();
  s.key=[s.air.toFixed(2),s.set.toFixed(2),s.wheel.toFixed(3),JSON.stringify(s.screen)].join();
  $('marks').hidden=!three||!labels;press($('labels'),labels);
- if(three){try{lab.render(s,o,mode,labels,force)}catch(e){fallback(e);return}}else drawManual($('scheme'),s,o);
+ if(three){try{lab.render(s,o,mode,labels,force);hint.tick()}catch(e){fallback(e);return}}else drawManual($('scheme'),s,o);
  for(const b of $('modes').children)press(b,b.dataset.mode===mode);
  put('actual',fmt(o.value));put('percent',fmt(30*s.x)+' мм');$('travel').style.width=o.value+'%';
  put('status',status(o));put('pressure','Привод '+fmt(s.p,2)+' бар');
  put('loopOut',fmt(M.current(s))+' мА');if(+$('loop').value!==s.input)$('loop').value=s.input;if(+$('drive').value!==+s.set.toFixed(1))$('drive').value=s.set;
  put('wheelState',Math.abs(s.wheel)<.005?'нейтраль':s.wheel<0?'ход до '+Math.round(100+100*s.wheel)+' %':'открыт от '+Math.round(100*s.wheel)+' %');
- put('lid',s.cover>.5?'Закрыть крышку':'Позиционер');press($('lid'),s.cover>.5);
+ put('lid',s.cover>.5?'Закрыть крышку':'Снять крышку');press($('lid'),s.cover>.5);
  const rows=[['Сеть',(s.fault==='air'?'0':String(M.NET))+' бар'],['Коренной вентиль',o.closed?'закрыт':'открыт'],['После ФР',fmt(s.pSup,2)+' бар'],['Сигнал',fmt(M.current(s))+' мА'],['Задание позиционера',fmt(100*o.target)+' %'],['Привод',fmt(s.p,2)+' бар'],['Нужно пружине',fmt(M.spring(s.x),2)+' бар'],['Штурвал',$('wheelState').textContent]];
  const html=rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');if($('esdData').dataset.v!==html){$('esdData').dataset.v=html;$('esdData').innerHTML=html}
  $('fault').classList.toggle('bad',s.fault!=='ok');
@@ -85,7 +94,7 @@ const sync=sceneDock({scene:$('studio'),read:()=>({value:'Давление ФР 
 $('drive').oninput=e=>setAir(+e.target.value);$('loop').oninput=e=>setLoop(+e.target.value);
 for(const [id,d] of [['loopDown',-1],['loopUp',1]]){const b=$(id);let timer,rep=false;b.onpointerdown=e=>{if(e.button)return;b.setPointerCapture(e.pointerId);rep=false;timer=setTimeout(function go(){rep=true;setLoop(s.input+d*.1);timer=setTimeout(go,70)},370)};
  b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>clearTimeout(timer);b.onclick=e=>{if(!rep||!e.detail)setLoop(s.input+d*.4);rep=false};b.oncontextmenu=e=>e.preventDefault()}
-$('lid').onclick=()=>{if(three&&mode!=='solid'&&s.cover<.5){mode='solid';render(true)}cover(s.cover<.5)};
+$('lid').onclick=()=>cover(s.cover<.5);
 $('three').onclick=()=>view(true);$('two').onclick=()=>view(false);$('labels').onclick=()=>{labels=!labels;render(true)};
 $('home').onclick=()=>lab.home();$('plus').onclick=()=>lab.scale(1.2);$('minus').onclick=()=>lab.scale(1/1.2);
 $('gl').onkeydown=e=>{if(['+','=','-'].includes(e.key))lab.scale(e.key==='-'?.85:1.18);if(e.key.startsWith('Arrow')){e.preventDefault();lab.orbit(e.key)}};
