@@ -1331,18 +1331,18 @@ def level(lab,item):
 
 def temperature(lab,item):
     """Температура: модель следует за процессом, крышка, переключатель аварии, омметр, отказ с откатом."""
-    pressed=lambda key,on='true':lab.locator(f'#side [data-a="{key}"][aria-pressed="{on}"]').wait_for(state='attached')
+    pressed=lambda key,on='true':lab.locator(f'#{key}[aria-pressed="{on}"]').wait_for(state='attached')
     lab.locator('#vAmp',has_text='12,00').wait_for(state='attached')
     assert lab.locator('#title').inner_text()==item['title']
     assert lab.locator('#view canvas').count()==int(not FALLBACK) and lab.locator('#view .tScheme').count()==int(FALLBACK)
     # По умолчанию прибор закрыт крышкой: омметр и переключатель недоступны.
-    pressed('lid','false')
+    pressed('lid2','false')
     openin(lab,'#dip').click()
     lab.locator('#toast',has_text='крышкой').wait_for()
     pressed('dip')
     lab.locator('#ohm',has_text='Снимите крышку').wait_for()
-    lab.locator('#side [data-a="lid"]').click()
-    pressed('lid')
+    lab.locator('#lid2').click()
+    pressed('lid2')
     lab.locator('#dip').click()
     lab.locator('#toast',has_text='Снимите питание').wait_for()
     lab.locator('#power').click()
@@ -1356,6 +1356,7 @@ def temperature(lab,item):
     openin(lab,'#ohm')
     lab.locator('#ohm',has_text='обрыв').wait_for()
     lab.locator('#power').click()
+    lab.locator('#state',has_text='Авария').wait_for(state='attached')
     lab.locator('#vAmp',has_text='3,60').wait_for(state='attached')
     openin(lab,'#failure').select_option('ok')
     # Шкала пишется в прибор, неверная — нет.
@@ -1374,10 +1375,10 @@ def temperature(lab,item):
             assert not lab.locator('#scheme').is_visible()
             assert lab.locator('#tools [aria-pressed="true"]').evaluate_all('x=>x.map(b=>b.id).filter(x=>x!=="lid")')==[key]
         lab.locator('.viewBar [data-view="back"]').first.evaluate('b=>b.click()')
-        pressed('lid','false')
+        pressed('lid2','false')
     openin(lab,'#reset').click()
     lab.locator('#vAmp',has_text='12,00').wait_for(state='attached')
-    pressed('lid','false')
+    pressed('lid2','false')
 
 def loop_app(page):
     """Приложение петли: ток на клеммах мА и отказ подать питание в запитанную петлю."""
