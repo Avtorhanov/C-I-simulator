@@ -353,6 +353,12 @@ def wheel_turns(page):
         assert page.inner_text('.wheelHint i')==('Ход не меньше 25 %' if want>0 else 'Ход не больше 75 %' if want<0 else 'Нейтраль · ход 0–100 %')
         page.wait_for_timeout(300)
     look=lambda *v:(page.evaluate('v=>ManualStand.lab.view(...v)',list(v)),page.wait_for_timeout(500))
+    # Штурвал за кадром или мельче 60 px — стрелок нет, даже сразу после касания.
+    turn(-1,.25);turn(1,0)
+    look(.35,.1,4,-.06,.12)
+    page.wait_for_selector('.wheelHint',state='hidden')
+    look(.2,.13,1)
+    page.wait_for_selector('.wheelHint:not([hidden])')
     for mode in ('cut','xray','explode','solid'):
         page.evaluate("m=>document.querySelector(`[data-q=\"${m}\"]`).click()",mode)
         page.wait_for_timeout(1500)
@@ -406,11 +412,14 @@ def open_lid(page,x):
         page.wait_for_selector('#dock',state='hidden')
         page.evaluate("CIFrame.open('view')")
     # Порты по РЭ: питание у нижнего порта, выход выше.
-    page.evaluate("document.querySelector('[data-q=\\"labels\\"]').click()")
+    had=page.get_attribute('[data-q="labels"]','aria-pressed')=='true'
+    if not had:
+        page.evaluate("document.querySelector('[data-q=\"labels\"]').click()")
     page.wait_for_function("['SUP · питание','OUT · выход'].every(t=>[...document.querySelectorAll('#marks span')].some(e=>e.textContent===t&&e.offsetWidth))")
-    page.evaluate("document.querySelector('[data-q=\\"labels\\"]').click()")
+    if not had:
+        page.evaluate("document.querySelector('[data-q=\"labels\"]').click()")
     for mode in ('cut','xray'):
-        page.evaluate("m=>document.querySelector(`[data-q=\\"${m}\\"]`).click()",mode)
+        page.evaluate("m=>document.querySelector(`[data-q=\"${m}\"]`).click()",mode)
         page.click('#lid')
         works()
         assert page.get_attribute(f'[data-q="{mode}"]','aria-pressed')=='true'

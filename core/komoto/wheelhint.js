@@ -53,8 +53,8 @@ window.WheelHint=({canvas,camera,wheel,on,text,left=6})=>{
   for(const s of SIDES)if(x>s.x-8&&x<s.x+s.w+8&&y>s.y-10&&y<s.y+s.h+10||s.pts.some(p=>Math.hypot(p[0]-x,p[1]-y)<16))return s.side;
   return 0;
  }
- // Штурвал в кадре: за краем экрана подписи только сбивали бы.
- const inside=g=>{const r=.6*Math.hypot(g.a.x,g.a.y);return g.ok&&g.at.x>-r&&g.at.x<g.W+r&&g.at.y>0&&g.at.y<g.H};
+ // Штурвал в кадре и шире 60 пикс.: иначе подписи только сбивали бы.
+ const inside=g=>{const r=.6*Math.hypot(g.a.x,g.a.y);return g.ok&&r>18&&g.at.x>-r&&g.at.x<g.W+r&&g.at.y>0&&g.at.y<g.H};
  // Обод занимает заметную часть экрана.
  function near(){const g=look();return !!g&&inside(g)&&Math.hypot(g.a.x,g.a.y)>Math.min(g.W,g.H)*.14}
  const poke=ms=>{until=Math.max(until,performance.now()+ms)};
