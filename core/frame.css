@@ -50,6 +50,7 @@ body.fr{margin:0;padding:0;height:100dvh;max-width:none;overflow:hidden;backgrou
 .fr .fApp .fRail button svg{width:18px;height:18px;flex:none}
 .fr .fApp .fRail button span{font:600 13px/1 var(--f-ui);white-space:nowrap;letter-spacing:0;overflow:visible}
 .fr .fApp .fRail button[hidden]{display:none!important}
+.fr .fRail #kin{width:auto;margin:0;font-size:13px}
 .fr .fApp .fRail button[aria-pressed=true]{color:var(--fluid);border-color:var(--fluid);background:color-mix(in srgb,var(--fluid) 14%,var(--panel))}
 .fr .fRail[data-only=view] [data-g=take],.fr .fRail[data-only=take] [data-g=view]{display:none!important}
 /* Регулятор: − ползунок + в одну строку */
