@@ -689,6 +689,80 @@ def reverse(page):
     page.wait_for_timeout(300)
     arrow();solid();page.wait_for_timeout(1200);whole()
 
+# Приборы без арматуры: звучать нечему, кнопки нет.
+MUTE=('sg004a','rzu420','h375','naryad')
+def sound(ctx,item,errors):
+    """Звук на отдельной странице без 3D: среда движется — голос громче нуля, закрыто и стоит — тишина. Без касания и при выключенном звуке Web Audio не трогаем."""
+    unit=item['id']
+    if unit in MUTE or item['kind'] not in ('valve','pneumatic','on-off','control','dp','level','gas','switchbox','communicator'):
+        return
+    page=ctx.new_page()
+    page.on('pageerror',lambda e:errors.append('звук '+unit+': '+(e.stack or str(e))))
+    page.add_init_script("{const own=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,...a){return /webgl/.test(k)?null:own.call(this,k,...a)}}")
+    page.goto(ctx.pages[0].url.split('/index.html')[0].rstrip('/')+'/'+item['path'])
+    page.wait_for_selector('.soundBtn')
+    tap=lambda q:page.evaluate("q=>document.querySelector(q).click()",q)
+    put=lambda q,v:page.evaluate("([q,v])=>{const d=document.querySelector(q);d.value=v;d.dispatchEvent(new Event('input',{bubbles:true}))}",[q,v])
+    hear=lambda *k:page.wait_for_function("k=>k.some(n=>CISound.levels[n]>0)",arg=list(k),timeout=30000)
+    hush=lambda *k:page.wait_for_function("k=>(k.length?k:Object.keys(CISound.levels)).every(n=>!CISound.levels[n])",arg=list(k),timeout=60000)
+    assert page.locator('.soundBtn').count()==1 and page.evaluate('CISound.state')=='none'
+    for w in (360,390,412,430):
+        page.set_viewport_size({'width':w,'height':844})
+        box=page.locator('.soundBtn').bounding_box()
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth') and box['x']>=0 and box['x']+box['width']<=w and box['width']>=38,(unit,w,box)
+    page.click('.soundBtn')
+    assert page.evaluate("localStorage.getItem('cis.sound')")=='0'
+    hush()
+    page.click('.soundBtn')
+    page.wait_for_function("CISound.state==='running'")
+    # Стенд успевает отдать новый снимок: сразу после включения громкости ещё нулевые.
+    page.wait_for_timeout(300)
+    if unit in ('komoto-lv','komoto-xzv','ball'):
+        put('#drive',0);hush()
+        put('#drive',45);hear('gas' if unit=='ball' else 'water');hear('stem' if unit=='komoto-lv' else 'rack')
+        hush('stem','rack')
+        # Старая страница того же клапана: там есть и воздух.
+        if unit in UNITS:
+            page.goto(page.url.split('units/')[0]+'units/drives/'+unit+'/index.html')
+            rot=unit=='komoto-xzv'
+            act=(lambda on:tap(f'#commands [data-set="{on}"]')) if rot else (lambda on:put('#demand',20 if on else 4))
+            act(0);hush();act(1);hear('feed','posIn');hear('water');act(0);hear('sov','pos');hush()
+    elif unit=='fr':
+        put('#drive',8);hear('feed');put('#drive',2);hear('relief');hush()
+    elif unit=='booster':
+        put('#drive',6);hear('feed');hush('feed');put('#drive',0);hear('exhaust');hush()
+    elif unit=='sov':
+        put('#drive',24);hear('feed');hush();put('#drive',0);hear('sov');hush()
+    elif item['category']=='Позиционеры':
+        hush();put('#drive',20);hear('posIn');put('#drive',4);hear('pos')
+    elif unit=='esd-ball-rp':
+        hush('gas');tap('#commands [data-set="1"]');hear('exhaust','feed');hear('gas');hush('feed');tap('#paz');hear('exhaust');hush()
+    elif unit=='globe-manual':
+        hear('gas');put('#loop',4);hear('pos');hush('gas','stem')
+    elif item['kind']=='dp':
+        level=unit=='3051L'
+        put('#drive',100 if unit=='3051CD' else 0 if not level else 1.4);hush()
+        tap('#v1');hear('vent');tap('#b1');hush('vent');tap('#b1');hear('vent');tap('#v1');hush('vent')
+        put('#drive',2.5 if level else 100 if unit!='3051CD' else 130);hear('water' if level else 'gas')
+    elif item['kind']=='level':
+        hush();put('#slider',2);hear('water');hush()
+        if unit=='5300':
+            tap('[data-a="mount:chamber"]');tap('[data-a="valve:low"]');hear('screw');hush()
+    elif item['kind']=='gas':
+        hush();tap('[data-act="pgs"]');hear('bottle');tap('[data-act="pgs"]');hush()
+    elif item['kind']=='switchbox':
+        hush();put('#drive',90);hear('rack');hush()
+    elif unit=='trex':
+        hush();page.select_option('#mf','2');tap('#bleed');hear('screw');hear('spray');tap('#iso');hush('spray');tap('#bleed');hush()
+        tap('#models [data-a="pick1"]');hear('water');put('#slider',4);hear('pos');hush()
+    # Выключенный звук не создаёт контекст и после касания.
+    page.evaluate("localStorage.setItem('cis.sound','0')")
+    page.reload();page.wait_for_selector('.soundBtn');page.mouse.click(180,300)
+    assert page.evaluate('CISound.state')=='none' and page.get_attribute('.soundBtn','aria-pressed')=='false'
+    page.evaluate("localStorage.removeItem('cis.sound')")
+    page.close()
+    print('✓ Звук',unit,flush=True)
+
 def feed(page,v):
     page.evaluate("v=>{const d=document.querySelector('#drive');d.value=v;d.dispatchEvent(new Event('input'))}",v)
 
@@ -1755,10 +1829,13 @@ def travel(page,job,silent):
     job.off()
     job.asu(('asu.open','Ход не подтверждён, положение 0 %'))
     silent()
+    assert page.locator('#n-scene>.soundBtn').is_visible() and not page.evaluate('CISound.levels.gas||0')
     job.node('air')
     job.act('air.toggle')
     low=steps()
     assert low[1]>20 and 58<low[4]<71,low
+    # Клапан открыт — слышно этан, до открытия вентиля было тихо.
+    page.wait_for_function('CISound.levels.gas>0')
     job.node('fr')
     job.slide('fr.set',4.5)
     page.wait_for_function("document.querySelector('.nRange output').textContent==='4,5 бар'")
@@ -2165,6 +2242,7 @@ def run(browser, url):
     for item in TODO:
         print('Стенд',item['id'],flush=True)
         unit=item['id']
+        sound(ctx,item,errors)
         page.click(folder(item))
         page.click(f'a[data-id="{unit}"]')
         if item['kind']=='job':

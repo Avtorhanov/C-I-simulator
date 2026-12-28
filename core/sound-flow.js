@@ -137,10 +137,11 @@ const trex=(L=.038)=>per(()=>{
    const x=a.x/L,q=air(a.pa,t)/1e5*(.3+1.19*x);
    return {flows:{...liquid(line(x)),posIn:pos(q),pos:pos(-q),stem:stem(x,t)},hits};
   }
+  const at=id=>a.turn?a.turn.at(id):+a[id],screw=turn(['iso','bleed'].map(id=>[id,at(id)]),t);
   if(!a.mf)return {flows:{},hits};
-  const out=a.bleed?(a.mf===1?4:12)*pos(a.pc)/1e5:0,at=id=>a.turn?a.turn.at(id):+a[id];
+  const out=a.bleed?(a.mf===1?4:12)*pos(a.pc)/1e5:0;
   for(const id of ['iso','bleed']){const x=at(id);if(x===0&&seats[id]>0)hits.push('seat');seats[id]=x}
-  return {flows:{spray:[out/50,cl(a.pc/2e6)],bubble:[out/110,.5],screw:turn(['iso','bleed'].map(id=>[id,at(id)]),t)},hits};
+  return {flows:{spray:[out/50,cl(a.pc/2e6)],bubble:[out/110,.5],screw},hits};
  });
  return (a,i,t)=>f(t,a,i);
 });
