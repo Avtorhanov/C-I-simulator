@@ -260,6 +260,18 @@ def poskey(page,key,delay=0):
     assert at,key
     page.mouse.click(at['x'],at['y'],delay=delay)
 
+def poshold(page,key,ready):
+    """Удержание кнопки, пока условие не выполнится: на медленной машине 3 с удержания засчитываются позже."""
+    if FALLBACK:
+        page.hover(f'#hmi [data-key="{key}"]')
+    else:
+        at=page.evaluate('k=>PosKeys.last.spots().find(p=>p.k===k)',key)
+        assert at,key
+        page.mouse.move(at['x'],at['y'])
+    page.mouse.down()
+    page.wait_for_function(ready)
+    page.mouse.up()
+
 def esd_positioner(page):
     """Крышка позиционера открыта: режим MANUAL ведёт кран с кнопок, ход виден на ЖК и в сцене."""
     # Прерванный сценарий мог оставить сработавшую ПАЗ.
@@ -373,12 +385,15 @@ def manual_complex(page):
             page.click(f'[data-q="{mode}"]')
         details(page,'Штурвал')
         dismantle(page)
+    else:
+        # Без 3D клапан остался открыт сигналом 20 мА: возвращаем на половину хода.
+        page.evaluate("document.querySelector('#reset').click()")
     page.evaluate("CIFrame.open('view')")
     page.click('#lid')
     page.wait_for_selector('#dock:not([hidden])',state='attached')
     dock_fits(page)
     # TUNNING → VAL OPCL: клапан идёт за кнопками, тот же ход на экране прибора.
-    poskey(page,'E',3300)
+    poshold(page,'E',"document.querySelector('#hmi .tsText').textContent.includes('TUNNING')")
     text=lambda:page.text_content('#hmi .tsText').strip()
     # Экран прибора перерисовывается со следующим кадром, на медленной машине это не 80 мс.
     changed="t=>document.querySelector('#hmi .tsText').textContent.trim()!==t"
