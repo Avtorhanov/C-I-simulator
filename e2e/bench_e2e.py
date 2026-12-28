@@ -1464,7 +1464,7 @@ def course(page,unit=None):
     page.locator('.courseList [aria-label="Закрыть"]').click()
     if unit:
         ids=[x for x in ids if unit=='tt644' or x[0]==('t' if unit=='tekflex' else 'r')]
-    assert len(ids)>=(4 if unit else 49)
+    assert len(ids)>=(4 if unit else 66)
     for n,key in enumerate(ids):
         if not unit:
             page.set_viewport_size(dict(zip(('width','height'),TREX[n%len(TREX)])))
