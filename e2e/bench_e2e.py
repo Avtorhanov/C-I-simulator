@@ -1003,6 +1003,10 @@ def gas(page,item):
     assert page.inner_text('#amps')=='4,00'
     gas_panel(page,item)
 
+def show_step(page):
+    """«Показать». Между проверкой и нажатием урок мог закончиться сам: «Следующий урок» не нажимаем."""
+    page.evaluate("()=>{if(document.querySelector('#guideText').textContent!=='Урок пройден.')document.querySelector('#guideNext').click()}")
+
 def gas_panel(page,item):
     page.click('[data-q="panel"]')
     for w,h in [(360,780),(412,915),(430,932),(844,390),(1280,800),(390,844)]:
@@ -1032,7 +1036,7 @@ def gas_panel(page,item):
     for _ in range(80):
         if 'Урок пройден' in page.inner_text('#guideText'):
             break
-        page.click('#guideNext')
+        show_step(page)
         page.wait_for_timeout(700)
     assert 'Урок пройден' in page.inner_text('#guideText'),(item['id'],page.inner_text('#guideText'))
     for job in dict(atom=['span'],advant=['both'],dgs=['mfull','pcspan'])[item['id']]:
@@ -1086,8 +1090,7 @@ def long_lesson(page,unit,job):
         if not step_seen(page,unit):
             break
         steps.add(page.inner_text('#guideCount'))
-        # Между проверкой и нажатием шаг мог закончиться сам: «Следующий урок» не нажимаем.
-        page.evaluate("()=>{if(document.querySelector('#guideText').textContent!=='Урок пройден.')document.querySelector('#guideNext').click()}")
+        show_step(page)
         page.wait_for_timeout(250)
     assert page.inner_text('#guideText')=='Урок пройден.',(unit,job,page.inner_text('#guideText'))
     assert len(steps)>=6,(unit,job,steps)
