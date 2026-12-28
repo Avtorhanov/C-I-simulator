@@ -15,7 +15,7 @@ const TrexLoop = (() => {
   const init = () => ({
     ext: true, // внешнее питание петли
     dev: true, // прибор подключён к петле
-    wires: 'hart', // hart, pwr, ma, none
+    wires: 'hart', // гнёзда Trex: hart, pwr, ma, none
     point: 'dev',
     cut: null, // обрыв: 1 — шкаф…коробка, 2 — коробка…прибор
     on: false, // питание петли от коммуникатора
@@ -24,6 +24,7 @@ const TrexLoop = (() => {
     ramp: 0,
     step: 0.1,
     trip: '',
+    wrong: false, // красный щуп на «−», важно только при питании от Trex
   });
   // want — ток прибора-датчика; для позиционера датчика нет, want = null и ток задаёт РСУ (dcs)
   function solve(p, want, dcs = 4) {
@@ -31,6 +32,8 @@ const TrexLoop = (() => {
     const at = points.indexOf(p.point);
     if (p.on) {
       // Коммуникатор у прибора питает его сам, внешнего источника нет
+      // Щупы перепутаны (hookup.js): прибор питания не получает
+      if (p.wrong) return { ...r, v: V0 };
       const i = p.src ?? (p.dev ? (want ?? 0) : 0);
       r.i = i;
       r.v = Math.max(0, V0 - (RI * i) / 1000);
