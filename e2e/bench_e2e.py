@@ -869,13 +869,14 @@ def sound(ctx,item,errors):
     page.wait_for_timeout(300)
     if unit in ('komoto-lv','komoto-xzv','ball'):
         on,off=('posIn','pos') if unit=='komoto-lv' else ('feed','sov')
-        put('#drive',0);hush();put('#drive',45);hear(on);hush();put('#drive',0);hear(off);hush()
+        # Стенд открывается на середине хода: сначала дождаться, что клапан поехал закрываться, иначе тишина — это ещё старый кадр.
+        put('#drive',0);hear(off);hush();put('#drive',45);hear(on);hush();put('#drive',0);hear(off);hush()
         # Старая страница того же клапана.
         if unit in UNITS:
             page.goto(page.url.split('units/')[0]+'units/drives/'+unit+'/index.html')
             rot=unit=='komoto-xzv'
             act=(lambda on:tap(f'#commands [data-set="{on}"]')) if rot else (lambda on:put('#demand',20 if on else 4))
-            act(0);hush();act(1);hear(on);hush();act(0);hear(off);hush()
+            act(0);page.wait_for_timeout(400);hush();act(1);hear(on);hush();act(0);hear(off);hush()
     elif unit=='fr':
         put('#drive',8);hear('feed');put('#drive',2);hear('relief');hush()
     elif unit=='booster':
