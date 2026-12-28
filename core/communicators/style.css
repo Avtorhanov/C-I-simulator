@@ -654,6 +654,21 @@ dialog button {
 #toast:empty {
   display: none;
 }
+/* Сообщение не закрывает пункты экрана Trex: рядом с прибором оно лежит на сцене, при развёрнутом Trex — на его шапке */
+#toast.near {
+  position: absolute;
+  top: 8px;
+  bottom: auto;
+  max-width: calc(100% - 20px);
+  padding: 7px 13px;
+  font-size: 14px;
+}
+.hooked > #toast.near {
+  top: 54px;
+}
+body.big #toast.near {
+  top: 2px;
+}
 body.big main {
   display: flex;
   justify-content: center;
@@ -1462,11 +1477,11 @@ body.lesson .block306:has(button[hidden]) {
 /* Пока щупы на клеммах, сцена занимает всю левую часть, внизу — гнёзда коммуникатора */
 #scene.hooked > #view,
 #hook .hkFace {
-  bottom: 38px;
+  bottom: 44px;
   height: auto;
 }
 #hook .hkFace {
-  height: calc(100% - 38px);
+  height: calc(100% - 44px);
 }
 #left:has(> #scene.hooked) > :not(#models, #scene):not(:has(.courseHint)) {
   display: none;
@@ -1812,6 +1827,10 @@ body.lesson.big #right {
     min-height: 0;
     height: clamp(96px, 24dvh, 240px);
   }
+  body.clips:not(.lesson):not(.fold):not(.big):not(.wide) #left,
+  body.clips:not(.lesson):not(.fold):not(.big):not(.wide) #right {
+    flex: 1 1 0;
+  }
   /* Щупы и крышка (body.clips): верхняя половина — прибор */
   body.lesson.clips:not(.fold):not(.big):not(.wide) #left {
     flex: 1 1 0;
@@ -1875,4 +1894,8 @@ body.lesson.big #right {
   body.lesson:not(:has(> .coach.ok)) > header {
     display: none !important;
   }
+}
+.titlebar .title.courseHint {
+  outline-offset: 0;
+  z-index: 0;
 }

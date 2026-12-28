@@ -104,6 +104,7 @@ const TrexHookup = (() => {
     box.hidden = true;
     box.setAttribute('aria-label', 'Подключение щупов');
     host.append(box);
+    const BAR = 44; // низ сцены отдан гнёздам Trex, клеммы и щупы выше
     let key = '', seen = '', taken = null, drag = null, spots = {};
     const NS = 'http://www.w3.org/2000/svg';
     const btn = (a, cls, html, label) => `<button data-a="${a}" class="${cls}" aria-label="${label}">${html}</button>`;
@@ -118,12 +119,12 @@ const TrexHookup = (() => {
     }
     // Где клеммы на экране: в 3D — проекция точки, на схеме — место на рисунке
     function layout(st) {
-      const W = box.clientWidth, H = box.clientHeight - 38, k = Math.min(W / 360, H / 240);
+      const W = box.clientWidth, H = box.clientHeight - BAR, k = Math.min(W / 360, H / 240);
       spots = {};
       for (const p of st.spec.pins) spots[p.id] = st.at?.(p) || [W / 2 + (p.x - 180) * k, H / 2 + (p.y - 120) * k];
       const d = st.spec.dip;
       if (d) spots.dip = st.at?.(d) || [W / 2 + (d.x - 180) * k, H / 2 + (d.y - 120) * k];
-      return [W, H + 38];
+      return [W, H + BAR];
     }
     const nearest = (x, y, far = 34) => {
       let best = null, d = far;
@@ -134,7 +135,7 @@ const TrexHookup = (() => {
       }
       return best;
     };
-    const home = (c, W, H) => [c === 'red' ? W * 0.12 : W * 0.88, H - 62];
+    const home = (c, W, H) => [c === 'red' ? W * 0.12 : W * 0.88, H - BAR - 40];
     function clip(c, [x, y], dir, held) {
       const paint = c === 'red' ? ['#d8382e', '#8e1f18'] : ['#2b3237', '#0b0e10'];
       return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${dir})"${held ? ' class="held"' : ''}><path d="M-3 4a5 5 0 1 0 1-8L15 0" fill="none" stroke="#e7ebed" stroke-width="3.2" stroke-linecap="round"/><path d="M-3 4a5 5 0 1 0 1-8L15 0" fill="none" stroke="#7a8388" stroke-width="1"/><rect x="13" y="-5" width="13" height="10" rx="2" fill="${paint[1]}"/><rect x="24" y="-8" width="34" height="16" rx="6" fill="${paint[0]}" stroke="${paint[1]}" stroke-width="1.5"/><path d="M31-8v16M37-8v16" stroke="${paint[1]}" stroke-width="1.5"/></g>`;
@@ -154,7 +155,7 @@ const TrexHookup = (() => {
           dir = free || !pin ? (c === 'red' ? 20 : 160) : pin.dir ?? 90,
           a = (dir * Math.PI) / 180, end = [at[0] + 58 * Math.cos(a), at[1] + 58 * Math.sin(a)],
           sx = jx + (c === 'red' ? -9 : 9), bend = Math.max(24, (H - end[1]) * 0.6);
-        t += `<path d="M${end[0].toFixed(1)} ${end[1].toFixed(1)}C${(end[0] + 30 * Math.cos(a)).toFixed(1)} ${(end[1] + 30 * Math.sin(a)).toFixed(1)} ${sx} ${(H - 40 - bend).toFixed(1)} ${sx} ${H - 40}" fill="none" stroke="${c === 'red' ? '#c8362c' : '#1b2125'}" stroke-width="4" class="hkCord"/>` + clip(c, at, dir, taken === c);
+        t += `<path d="M${end[0].toFixed(1)} ${end[1].toFixed(1)}C${(end[0] + 30 * Math.cos(a)).toFixed(1)} ${(end[1] + 30 * Math.sin(a)).toFixed(1)} ${sx} ${(H - BAR + 2 - bend).toFixed(1)} ${sx} ${H - BAR + 2}" fill="none" stroke="${c === 'red' ? '#c8362c' : '#1b2125'}" stroke-width="4" class="hkCord"/>` + clip(c, at, dir, taken === c);
         const b = box.querySelector('.hkLead.' + c), m = [at[0] + 36 * Math.cos(a), at[1] + 36 * Math.sin(a)];
         b.style.transform = `translate(${(m[0] - 24).toFixed(1)}px,${(m[1] - 20).toFixed(1)}px)`;
         b.setAttribute('aria-pressed', taken === c);

@@ -61,7 +61,10 @@
       '<div class="row">' + vs.map((v) => btn(a + v, v, on === v ? 'on' : '')).join('') + '</div>';
   let toastTime;
   function toast(t) {
-    $('toast').textContent = t;
+    const e = $('toast'), host = mode === 'fold' ? document.body : mode === 'big' ? $('trex') : $('scene');
+    if (e.parentNode !== host) host.append(e);
+    e.classList.toggle('near', host !== document.body);
+    e.textContent = t;
     clearTimeout(toastTime);
     toastTime = setTimeout(() => ($('toast').textContent = ''), 1900);
   }
