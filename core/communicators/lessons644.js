@@ -33,7 +33,7 @@ const Trex644Lessons = (() => {
     return s;
   };
   const amps = (c) => ru(c.loop.i);
-  const lid = { t: 'Снимите крышку соединительной головки.', u: 'Во взрывоопасной зоне крышку под напряжением не снимают (РЭ, раздел «Предупреждения»).', path: ['rootmenu', 'disconnect', 'lid'], ok: (c) => c.s.lid };
+  const lid = { t: 'Снимите крышку соединительной головки.', u: 'Во взрывоопасной зоне крышку под напряжением не снимают (РЭ, раздел «Предупреждения»).', path: ['rootmenu', 'disconnect', 'lid'], ok: (c) => c.s.lid && c.hooked };
   const fault = (k, on, t, u) => ({ t, u, path: ['rootmenu', 'faults', 'flt:' + k], ok: on });
   const PT = ['mo:PT100_385'];
   const fix = run('sensors', GUIDED, { t1: PT, w1: ['mo:3'], t2: PT, w2: ['mo:3'], un: ['mo:C'] }),
@@ -237,7 +237,7 @@ const Trex644Lessons = (() => {
         { t: 'Next, затем Rosemount Standard.', path: levels, ok: (c) => c.s.levels.hiA === 21.75 },
         { t: 'Завершите метод.', path: (c) => (c.s.m ? ['mn'] : []), ok: (c) => !c.s.m },
         { t: 'Направление аварии меняют на таблетке. Отключите питание 24 В.', u: 'Порядок из краткого руководства: контур в ручной, снять питание, переставить переключатель, подать питание.', path: ['rootmenu', 'app', 'lext'], ok: (c) => !c.p.ext },
-        { t: 'Вернитесь и снимите крышку головки.', path: ['back', 'lid'], ok: (c) => c.s.lid },
+        { t: 'Вернитесь и снимите крышку головки.', path: ['back', 'lid'], ok: (c) => c.s.lid && c.hooked },
         { t: 'Переставьте переключатель на L.', u: 'Он внизу слева, подписи L и H отлиты на корпусе.', path: ['back', 'dip'], ok: (c) => c.s.alarm === 'L' },
         { t: 'Подайте питание 24 В.', path: ['app', 'lext'], ok: (c) => c.p.ext },
         { t: 'Прибор запускается 5 с. Подключитесь: HART.', path: (c) => (c.page === 'app' ? ['back'] : c.s.boot > 0 ? [] : ['online']), ok: (c) => c.s.online },

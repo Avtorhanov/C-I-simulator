@@ -68,7 +68,7 @@
   // Приборы-дополнения. Каждый — отдельный файл, ui.js о них знает только через эту таблицу:
   // plug[j] = {key, name, short, icon, init(), advance(a, dt), output(a), current(a), status(), vals(), body(k), action(a, {number, fail, set}),
   //   paint(), hist(a), view(), scheme(s), faults(), fault(k), rig: {kind, name, min, max, step, unit, value(), set(v)}, pages, hints}
-  // По желанию: build() сцена HartView, cup и face — имя и сцена клеммника для щупов, closed() клеммы под крышкой, touch(a) действия руками
+  // По желанию: build() сцена HartView, cup и face — имя и сцена клеммника для щупов, lid() крышка снята, closed() клеммы ещё не видны, touch(a) действия руками
   //   ('lid' крышка, 'dip' переключатель на приборе), dip() его положение, changed() есть что отправить, title(k), offline() связь закрыта,
   //   sign(a) строка состояния (сменилась — экран перерисуется), mute() почему прибор молчит, start() прибор дождался запуска от Trex.
   // output — ток, который прибор считает верным, current — действительный ток до ограничений петли, оба в мА. hist — точка графика 0–20.
@@ -369,11 +369,13 @@
     if (lidKey.hidden === !!lid) lidKey.hidden = !lid;
     if (lid && lidKey.className !== (hooked() ? 'open' : '')) lidKey.className = hooked() ? 'open' : '';
     if (lid) {
-      const t = hooked() ? 'Закрыть крышку' : 'Снять крышку';
+      const t = plug[i].lid() ? 'Закрыть крышку' : 'Снять крышку';
       if (lidKey.textContent !== t) lidKey.textContent = t;
     }
     const spec = specOf(i),
       n = hooked() ? cups[spec.view] : i;
+    if (plug[i]) s.near = near();
+    document.body.classList.toggle('clips', near());
     scene?.update(n ?? i, s);
     hook.update();
   }
@@ -1400,7 +1402,7 @@
     lessons: TrexLessons,
     fold: true,
     ctx: () => ({
-      S, P, i, s, p: P[i], loop, page: page(), pages, digital: digital(), HartModel, LevelModel, TempModel,
+      S, P, i, s, p: P[i], loop, page: page(), pages, digital: digital(), hooked: hooked(), HartModel, LevelModel, TempModel,
       // Чистый стенд для урока
       fresh(j, f) {
         S[j] = fresh(j);
