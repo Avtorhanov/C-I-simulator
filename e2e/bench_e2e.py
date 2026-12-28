@@ -430,13 +430,16 @@ def beside(page,*work):
     for w,h in [(390,844),(390,780),(360,640)]:
         page.set_viewport_size(dict(width=w,height=h))
         page.wait_for_timeout(250)
-        bad=page.evaluate("""work=>{
+        # Раздел доезжает на место с анимацией, на медленной машине дольше: ждём покоя, но не больше 5 с.
+        bad=page.evaluate("""async work=>{const look=()=>{
           const box=e=>e.getBoundingClientRect(),coach=document.querySelector('.coach:not([hidden])'),sheet=document.querySelector('.fSheet'),bad=[];
           const seen=(e,p)=>{const a=box(e),b=box(p),h=document.elementFromPoint(a.x+a.width/2,a.y+a.height/2);
             return a.width>0&&a.top>=Math.max(0,b.top)-1&&a.left>=Math.max(0,b.left)-1&&a.bottom<=Math.min(innerHeight,b.bottom)+1&&a.right<=Math.min(innerWidth,b.right)+1&&!!h&&(e.contains(h)||h.contains(e)||getComputedStyle(e).pointerEvents==='none'&&p.contains(h))};
           if(coach.scrollHeight>coach.clientHeight+1)bad.push('инструкция прокручивается');
           for(const e of coach.querySelectorAll('p,button,select'))if(e.offsetWidth&&!seen(e,coach))bad.push('инструкция: '+e.textContent.slice(0,40));
           for(const e of [...document.querySelectorAll('.courseHint'),...work.map(q=>document.querySelector(q))])if(!seen(e,sheet.contains(e)?sheet:e.closest('.fScene')||document.body))bad.push('не видно: '+(e.id||e.dataset.a||e.className));
+          return bad};
+          let bad=look();for(const end=performance.now()+5000;bad.length&&performance.now()<end;bad=look())await new Promise(r=>setTimeout(r,100));
           return bad}""",list(work))
         assert not bad,(w,h,page.inner_text('.coach'),bad)
     page.set_viewport_size(was)
