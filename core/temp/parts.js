@@ -484,7 +484,10 @@ const TempParts = (() => {
         const g = turned(rows, 96);
         return put('Крышка головки', g, raw, LID, oLid, true);
       }
-      return put('Уплотнение крышки', new T.TorusGeometry(34, 1.45, 14, 96).translate(0, 0, -1.65), seal, LID, oLid);
+      // Торцы на плоскости сечения: в разрезе кольцо сплошное, а не трубка
+      const end = (y) => new T.CylinderGeometry(1.42, 1.42, 0.1, 20).rotateZ(PI / 2).scale(1, 1.3, 1).translate(SX - OX + 0.08, y, -1.65).toNonIndexed();
+      const y = Math.sqrt(34 ** 2 - (SX - OX) ** 2);
+      return put('Уплотнение крышки', merge([new T.TorusGeometry(34, 1.45, 14, 96).translate(0, 0, -1.65).toNonIndexed(), end(y), end(-y)]), seal, LID, oLid);
     });
     raw.side = T.DoubleSide;
 
@@ -688,14 +691,14 @@ const TempParts = (() => {
       height: 0.352, center: 0.028, spread: 1.42, rise: -0.03, side: -1,
       azimuth: (st) => (st.cut ? -1.33 : st.explode ? -0.98 : state?.near ? -0.34 : -0.52),
       calls: [
-        ['Заводская крышка', OX + 6, HY + 40, HZ + 74, oLid],
-        ['Преобразователь', OX - 10, HY - 18, HZ + 57, oPuck, true],
-        ['Соединительная головка', SX, HY - 46, HZ + 22, [0, 0, 0]],
-        ['Кабельный ввод', EX + 22, EY, 12, oGland],
+        ['Заводская крышка', OX - 24, HY + 16, HZ + 78, oLid, false, 0],
+        ['Преобразователь', OX - 10, HY - 18, HZ + 57, oPuck, true, 0],
+        ['Соединительная головка', SX - 8, HY - 42, HZ + 32, [0, 0, 0], false, -1],
+        ['Кабельный ввод', EX + 24, EY, 12, oGland, 'whole', -1],
         ['Удлинитель', SX, NY - 48, 16, oSens],
         ['Защитная гильза', SX, NY - 98, 18, oWell],
-        ['Элементы Pt100', SX, NY - 184, 4, oSens, true],
-        ['Трубопровод', SX, PIPE - 30, 74, oPipe],
+        ['Элементы Pt100', SX, NY - 184, 4, oSens, 'cut'],
+        ['Трубопровод', SX + 8, PIPE + 43.3, 52, oPipe],
       ],
       modes: (st) => cut.set(st.cut ? [[1, 0, 0, mm(-SX) + 1e-5]] : null),
       off: () => cut.set(null),

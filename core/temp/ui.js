@@ -203,7 +203,7 @@
   function principle(on = !two) {
     two = on;
     $('scheme').hidden = !on;
-    $('two').setAttribute('aria-pressed', on);
+    $('two')?.setAttribute('aria-pressed', on);
     drew = '';
     paint();
   }
@@ -212,7 +212,12 @@
     const f = TempFaults.LIST[s.failure];
     // Деталь отказа под крышкой: стенд сам её снимает
     if (f.wire || f.terminal || f.part === 'Влага') s.lid = s.near = true;
-    if (f.part === 'Этикетка') s.lid = s.near = true;
+    // Из разреза возвращаемся в 3D и смотрим на головку с той стороны, где видна деталь
+    const rig = window.MachineKit?.viewer?.rig;
+    if (rig && f.do && f.mode !== 'cut') {
+      if ($('cut')?.ariaPressed === 'true') $('cut').click();
+      rig.set({ ...rig.get(), az: /^Наклейка/.test(f.part || '') ? -1.1 : -0.34 });
+    }
     sync();
     $('findText').textContent = f.find ? 'Как найти: ' + f.find : '';
     paint();
@@ -344,25 +349,28 @@
   build();
   // ---------- Сцена
   function diagram() {
+    two = false;
+    $('scheme').hidden = true;
     $('tools').replaceChildren();
+    add('lid', 'lid', 'Снять крышку');
     document.body.dataset.flat = '';
     drew = '';
     return { reset() {}, update: () => scheme($('view')) };
   }
+  CIIcons.lid ??= 'M4 10v4q8 4 16 0v-4M4 10q8-4 16 0q-8 4-16 0M12 5V2M9.500 4 12 1.500 14.500 4M6 18.500q6 3 12 0';
+  const add = (id, icon, name) => {
+    const b = document.createElement('button');
+    Object.assign(b, { id, innerHTML: CIIcons.svg(icon) + '<span>' + name + '</span>' });
+    b.dataset.a = id;
+    b.setAttribute('aria-pressed', 'false');
+    $('tools').append(b);
+  };
   const canvas = document.createElement('canvas'),
     gl = canvas.getContext('webgl2', { alpha: true, antialias: true });
   if (gl)
     try {
       scene = HartView(canvas, gl, $('view'), $('tools'), () => paint(), { base: false, builders: [TempParts.build] });
       canvas.addEventListener('cis:glgone', () => (scene = diagram()));
-      CIIcons.lid ??= 'M4 10v4q8 4 16 0v-4M4 10q8-4 16 0q-8 4-16 0M12 5V2M9.500 4 12 1.500 14.500 4M6 18.500q6 3 12 0';
-      const add = (id, icon, name) => {
-        const b = document.createElement('button');
-        Object.assign(b, { id, innerHTML: CIIcons.svg(icon) + '<span>' + name + '</span>' });
-        b.dataset.a = id;
-        b.setAttribute('aria-pressed', 'false');
-        $('tools').append(b);
-      };
       add('lid', 'lid', 'Снять крышку');
       add('two', 'two', 'Принцип');
       // Любой режим 3D убирает схему

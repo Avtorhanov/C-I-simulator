@@ -1886,7 +1886,7 @@ def catalog(page,url):
     page.fill('#f_name','Установка 4150')
     page.click('#catOk')
     new=page.evaluate("Cat.state().dirs[0].id")
-    assert page.locator('#folders [data-dir]').count()==10 and page.is_visible(f'#{new} .empty')
+    assert page.locator('#folders [data-dir]').count()==11 and page.is_visible(f'#{new} .empty')
     assert page.evaluate("document.getElementById('folders').scrollWidth > document.getElementById('folders').clientWidth")
     page.click('[data-dir="positioners"]')
     page.click('a[data-id="ts800"]')
