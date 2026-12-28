@@ -34,7 +34,7 @@
  write(s, patch) → {ok,why}  запись настройки как из коммуникатора: блокировка, границы, согласованность. Датчик: {s1:{…}, s2:{…}}
  config(s) / apply(s, cfg)   выгрузить / записать всю настройку (копирование на другой прибор)
  trimSensor(s, i, [{ref}] | [{read,ref},{read,ref}]), recallSensor(s, i), trimOutput(s, i4, i20), recallOutput(s)
- resetBackup(s), restart(s), power(s, on)
+ resetBackup(s), restart(s); питание меняют полем power
  resistance(type, T, own), temperature(type, R, own), TYPES, wiring(type, dual) — допустимые схемы, ohms(s, a, b) — омметр
  toUnit(v, unit, delta), UNITS
 */
