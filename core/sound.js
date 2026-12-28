@@ -165,6 +165,8 @@ function button(){
  const b=document.createElement('button');b.type='button';b.className='soundBtn';
  const draw=()=>{const k=on();b.setAttribute('aria-pressed',String(k));b.setAttribute('aria-label',k?'Звук включён':'Звук выключен');b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+ICON[k?0:1]+'"/></svg>'};
  b.onclick=()=>{try{localStorage.setItem(KEY,on()?'0':'1')}catch{}if(on())wake();else for(const a of list)a.set({});draw()};
+ // Настройку сменили в открытом стенде узла или в другой вкладке.
+ root.addEventListener('storage',e=>{if(e.key===KEY||e.key===null)draw()});
  draw();return b;
 }
 const api={create,button,level,rig,TONE,HIT,get on(){return on()},get levels(){return Object.assign({},...[...list].map(a=>a.levels))},get state(){return ctx?.state||'none'},get voices(){return play?Object.keys(play.v):[]}};

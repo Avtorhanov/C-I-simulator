@@ -737,6 +737,15 @@ def sound(ctx,item,errors):
         hush();put('#drive',20);hear('posIn');put('#drive',4);hear('pos')
     elif unit=='esd-ball-rp':
         hush('gas');tap('#commands [data-set="1"]');hear('exhaust','feed');hear('gas');hush('feed');tap('#paz');hear('exhaust');hush()
+        # Стенд узла поверх сборки: выключили звук там — значок на сборке тоже сменился.
+        tap('[data-part="fr"]')
+        inner=page.frame_locator('#nest iframe')
+        inner.locator('.soundBtn').click()
+        page.wait_for_selector('.soundBtn[aria-pressed="false"]',state='attached')
+        inner.locator('.soundBtn').click()
+        page.wait_for_selector('.soundBtn[aria-pressed="true"]',state='attached')
+        inner.locator('.back').click()
+        inner.locator('.back').wait_for(state='detached')
     elif unit=='globe-manual':
         hear('gas');put('#loop',4);hear('pos');hush('gas','stem')
     elif item['kind']=='dp':
