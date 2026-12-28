@@ -31,8 +31,8 @@ const Y0=676,R=121,NS='http://www.w3.org/2000/svg';
 window.WheelHint=({canvas,camera,wheel,on,text,left=6})=>{
  const T=THREE,host=canvas.parentElement,box=document.createElement('div'),svg=document.createElementNS(NS,'svg');box.className='wheelHint';box.hidden=true;box.append(svg);
  const SIDES=[[-1,'Выкрутить'],[1,'Вкрутить']].map(([side,name])=>{
-  const back=document.createElementNS(NS,'path'),line=document.createElementNS(NS,'path'),tag=document.createElement('b');
-  back.setAttribute('class','back');svg.append(back,line);tag.textContent=name;tag.dataset.side=side;box.append(tag);return {side,back,line,tag,pts:[],w:0,h:0,x:0,y:0}});
+  const edge=document.createElementNS(NS,'path'),line=document.createElementNS(NS,'path'),tag=document.createElement('b');
+  edge.setAttribute('class','edge');svg.append(edge,line);tag.textContent=name;tag.dataset.side=side;box.append(tag);return {side,edge,line,tag,pts:[],w:0,h:0,x:0,y:0}});
  const mid=document.createElement('span'),note=document.createElement('small');box.append(mid);mid.append(document.createElement('i'),note);host.append(box);
  const c=new T.Vector3(),v=new T.Vector3(),q=new T.Vector3(),axis=new T.Vector3();
  let key='',until=0,shown=false,go=0,goAt=0,geo=null;
@@ -70,7 +70,7 @@ window.WheelHint=({canvas,camera,wheel,on,text,left=6})=>{
    s.pts=arc(s.side).map(([u,w])=>[g.at.x+k*(a.x*u+b.x*w),g.at.y+k*(a.y*u+b.y*w)]);
    const [p,z]=[s.pts.at(-4),s.pts.at(-1)],l=Math.hypot(z[0]-p[0],z[1]-p[1])||1,x=(z[0]-p[0])/l,y=(z[1]-p[1])/l,n=v=>v.toFixed(1),h=11;
    const d='M'+s.pts.map(p=>p.map(n).join(' ')).join('L')+`M${n(z[0]-h*x-h*.7*y)} ${n(z[1]-h*y+h*.7*x)}L${n(z[0])} ${n(z[1])}L${n(z[0]-h*x+h*.7*y)} ${n(z[1]-h*y-h*.7*x)}`;
-   s.back.setAttribute('d',d);s.line.setAttribute('d',d);const off=s.side>0?t.inOff:t.outOff;
+   s.edge.setAttribute('d',d);s.line.setAttribute('d',d);const off=s.side>0?t.inOff:t.outOff;
    for(const e of [s.line,s.tag]){e.classList.toggle('off',!!off);e.classList.toggle('go',go===s.side)}
    s.w=s.tag.offsetWidth;s.h=s.tag.offsetHeight;
    // Подпись — снаружи стрелки, при большом ободе — под её концом.

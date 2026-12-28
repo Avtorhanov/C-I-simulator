@@ -3,7 +3,7 @@
 .wheelHint[hidden]{display:none!important}
 .wheelHint svg{position:absolute;inset:0;width:100%;height:100%}
 .wheelHint path{fill:none;stroke:#5fe3ce;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
-.wheelHint path.back{stroke:#04101ccc;stroke-width:9}
+.wheelHint path.edge{stroke:#04101ccc;stroke-width:9}
 .wheelHint path.off{stroke:#7f8d99}
 .wheelHint path.go{stroke:#fff;stroke-dasharray:9 8;animation:wheelGo .5s linear infinite}
 .wheelHint :is(b,span){position:absolute;left:0;top:0;white-space:nowrap;border-radius:9px;background:#071421e6;color:#eaf6ff}
