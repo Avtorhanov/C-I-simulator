@@ -4,26 +4,20 @@
 const $=id=>document.getElementById(id),M=ManualValve,fmt=(n,d=1)=>n.toFixed(d).replace('.',',');
 const put=(id,t)=>{const e=$(id);if(e.textContent!==t)e.textContent=t},press=(e,b)=>{if(e.getAttribute('aria-pressed')!==String(b))e.setAttribute('aria-pressed',String(b))};
 const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
-let s,lab,hint,note='',quiet=0,mode='solid',three=true,labels=false,failed=false,prev=null,drawn=null,tip=0,last=0;
+let s,lab,hint,mode='solid',three=true,labels=false,failed=false,prev=null,drawn=null,tip=0,last=0;
 try{localStorage.setItem('cis.viewed.globe-manual','1')}catch{}
 const pos=PosDock({dev:'ts800',title:'Tissin TS800',lab:()=>three?lab:null,stage:()=>true,cover:{get:()=>s.cover,set:v=>{s.cover=v;render()}},
- note:()=>s.air<.15?'Коренной вентиль закрыт: воздуха нет. Дважды коснитесь жёлтой ручки перед ФР.':s.set<1.4&&s.fault!=='loop'?'После ФР нет давления: позиционеру нечем двигать клапан.':M.observe(s).held==='stop'?'Штурвал вкручен и держит ход.':''}),cover=pos.turn;
+ note:()=>s.air<.15?'Коренной вентиль закрыт: воздуха нет. Дважды коснитесь жёлтой ручки перед ФР.':s.set<1.4&&s.fault!=='loop'?'После ФР нет давления: позиционеру нечем двигать клапан.':M.observe(s).held==='stop'?'Клапан прикрыт ручным дублёром, выше он не пойдёт.':''}),cover=pos.turn;
 const snd=CISound.create(),hear=CISoundFlow.manual();
 function fresh(practice){
  pos.reset();s=M.initial();s.posit={target:mA=>pos.panel.target(mA),ctl:()=>pos.panel.ctl()};if(practice)s.task=0;
  $('fault').value='ok';last=s.x;prev=null;pos.panel.sync({x:s.x,mA:s.input,supply:s.pSup,t:s.t});
 }
 // ---------- штурвал ----------
-function wheel(side){
+function wheel(){
  if(lab?.inspector.dismantle?.off('act'))return say('Привод с дублёром снят');
- const dir=-side,moved=M.turn(s,dir),h=s.wheelTo,x=Math.round(100*s.x);
- // Упор ещё не дошёл до штока: клапан стоит, и это надо объяснить.
- note=!moved?(dir<0?'вкручен до упора':'выкручен до упора'):s.paused?'пауза: повернётся, когда модель пойдёт':h>0&&s.x>h+.01||h<0&&s.x<1+h-.01?'сейчас ход '+x+' %, штурвал его не держит':dir<0?'вкручивается на 25 %':'выкручивается на 25 %';
- clearTimeout(quiet);quiet=setTimeout(()=>note='',5000);
- if(moved)hint?.spin(side);
- render(true);
+ M.turn(s);if(s.paused)say('Пауза: штурвал повернётся, когда модель пойдёт');render(true);
 }
-const hold=()=>{const w=s.wheelTo;return Math.abs(w)<.005?'Нейтраль · ход 0–100 %':w<0?'Ход не больше '+Math.round(100+100*w)+' %':'Ход не меньше '+Math.round(100*w)+' %'};
 function say(t){put('wheelTip',t);$('wheelTip').classList.add('on');clearTimeout(tip);tip=setTimeout(()=>$('wheelTip').classList.remove('on'),2200)}
 function view(use3d){
  if(use3d&&!lab&&!failed){
@@ -31,11 +25,10 @@ function view(use3d){
   lab.turn.fr={get:()=>s.set,set:v=>{s.set=v;render()},shut:0,work:5};
   lab.turn.air={get:()=>s.air,set:v=>{s.air=Math.max(0,v);render()},shut:0,work:1};
   lab.turn.cover={get:()=>s.cover,set:pos.put,shut:0,work:1};
-  // Стрелки у штурвала видны сразу после открытия, при касании штурвала и колонки и когда он приближен.
-  hint=WheelHint({canvas:lab.canvas,camera:()=>lab.camera,wheel:()=>lab.wheel(),
-   on:(near,poked)=>three&&!lab.inspector.dismantle?.off('act')&&(poked||/^(Штурвал|Обойма дублёра|Колонка ручного дублёра)$/.test(lab.inspector.chosen?.name||'')||near()),
-   text:()=>({mid:hold(),note:note||'двойное касание — 25 % хода',inOff:s.wheelTo<=-1,outOff:s.wheelTo>=1})});
-  lab.turn.wheel={tap:wheel,side:hint.side,at:hint.at};
+  // Положение дублёра видно, пока выбран штурвал, и бледно — пока он идёт.
+  hint=WheelHint({canvas:lab.canvas,camera:()=>lab.camera,wheel:()=>lab.wheel(),value:()=>three&&!lab.inspector.dismantle?.off('act')?s.wheel:null,
+   chosen:()=>/^(Штурвал|Обойма дублёра|Колонка ручного дублёра)$/.test(lab.inspector.chosen?.name||'')});
+  lab.turn.wheel={tap:wheel};
  }
  three=use3d&&!failed;
  for(const id of ['gl','modes','zoom','home'])$(id).hidden=!three;
@@ -44,8 +37,8 @@ function view(use3d){
 function fallback(e){console.warn('3D:',e);failed=true;$('three').disabled=true;view(false)}
 function status(o){
  if(s.fault!=='ok')return M.FAULTS[s.fault].n;
- if(o.closed)return o.held==='lift'?'Вентиль закрыт · держит штурвал':'Коренной вентиль закрыт';
- if(o.held==='stop')return 'Держит штурвал';if(o.held==='lift')return 'Открыт штурвалом';
+ if(o.closed)return o.held==='lift'?'Вентиль закрыт · открыт вручную':'Коренной вентиль закрыт';
+ if(o.held==='stop')return 'Прикрыт вручную';if(o.held==='lift')return 'Открыт вручную';
  if(o.weak&&s.x>.02&&Math.abs(s.v)<.01)return 'Не хватает давления';
  if(pos.panel.mode==='cal')return 'Автокалибровка';
  return Math.abs(s.v)>.01?(s.v>0?'Открывается':'Закрывается'):o.open?'Открыт':o.shut?'Закрыт':'На задании';
@@ -59,9 +52,8 @@ function render(force=false){
  put('actual',fmt(o.value));put('percent',fmt(30*s.x)+' мм');$('travel').style.width=o.value+'%';
  put('status',status(o));put('pressure','Привод '+fmt(s.p,2)+' бар');
  put('loopOut',fmt(M.current(s))+' мА');if(+$('loop').value!==s.input)$('loop').value=s.input;if(+$('drive').value!==+s.set.toFixed(1))$('drive').value=s.set;
- put('wheelState',Math.abs(s.wheel)<.005?'нейтраль':s.wheel<0?'ход до '+Math.round(100+100*s.wheel)+' %':'открыт от '+Math.round(100*s.wheel)+' %');
  put('lid',s.cover>.5?'Закрыть крышку':'Снять крышку');press($('lid'),s.cover>.5);
- const rows=[['Сеть',(s.fault==='air'?'0':String(M.NET))+' бар'],['Коренной вентиль',o.closed?'закрыт':'открыт'],['После ФР',fmt(s.pSup,2)+' бар'],['Сигнал',fmt(M.current(s))+' мА'],['Задание позиционера',fmt(100*o.target)+' %'],['Привод',fmt(s.p,2)+' бар'],['Нужно пружине',fmt(M.spring(s.x),2)+' бар'],['Штурвал',$('wheelState').textContent]];
+ const rows=[['Сеть',(s.fault==='air'?'0':String(M.NET))+' бар'],['Коренной вентиль',o.closed?'закрыт':'открыт'],['После ФР',fmt(s.pSup,2)+' бар'],['Сигнал',fmt(M.current(s))+' мА'],['Задание позиционера',fmt(100*o.target)+' %'],['Привод',fmt(s.p,2)+' бар'],['Нужно пружине',fmt(M.spring(s.x),2)+' бар'],['БКВ «Закрыто», 2–3',o.bkv.shut?'замкнут':'разомкнут'],['БКВ «Открыто», 5–6',o.bkv.open?'замкнут':'разомкнут']];
  const html=rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');if($('esdData').dataset.v!==html){$('esdData').dataset.v=html;$('esdData').innerHTML=html}
  $('fault').classList.toggle('bad',s.fault!=='ok');
  const f=M.FAULTS[s.fault];put('reason',s.fault==='ok'&&o.closed?'Коренной вентиль перед ФР закрыт. Давление упало до нуля, пружина закрыла клапан. Двойное касание вентиля в 3D открывает его.':s.fault==='ok'?'Комплекс исправен. Выберите отказ и найдите его по давлениям и ходу.':f.n+'. '+f.sym);
@@ -79,6 +71,7 @@ function frame(t){
  if(prev!=null&&!document.hidden){
   owed+=Math.min(.25,(t-prev)/1000)*(s.slow?.25:1);const was=s.task;
   // Меню позиционера живёт на том же времени: панель получает ход каждые 20 мс модели.
+  s.bare=!!lab?.inspector.dismantle?.cold;
   while(owed>=.02){owed-=.02;M.step(s,.02);pos.panel.sync({x:s.x,mA:M.current(s),supply:s.pSup,t:s.t})}
   if(was!==s.task&&s.task===M.GOALS.length)try{localStorage.setItem('cis.passed.globe-manual','1')}catch{}
  }

@@ -478,7 +478,7 @@ function create(canvas,{onPick,onReady}={}){
   lit={t:0,mats,swap};dirty=true;
  }
  function dim(){if(!lit)return;for(const [m,was] of lit.swap)m.material=was;for(const k of lit.mats.values())k.dispose();lit=null}
- function glow(dt){if(!lit)return false;lit.t+=dt;const k=.3*Math.min(1,lit.t/.09)*(1-S(lit.t,.2,.85));if(lit.t>.9||calm.matches&&lit.t>.35){dim();return true}for(const m of lit.mats.values())m.emissive.copy(m.userData.e).lerp(LIT,k);return true}
+ function glow(dt){if(!lit)return false;lit.t+=dt;const k=.3*Math.min(1,lit.t/.09)*(1-S(lit.t,.2,1));if(lit.t>1){dim();return true}for(const m of lit.mats.values())m.emissive.copy(m.userData.e).lerp(LIT,k);return true}
  let down=null,last=null;
  canvas.addEventListener('pointerdown',e=>{if(e.button||e.isPrimary===false){down=null;return}down={x:e.clientX,y:e.clientY,t:e.timeStamp}});
  canvas.addEventListener('pointermove',e=>{if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>9)down=null});

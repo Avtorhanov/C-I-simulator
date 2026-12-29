@@ -1,18 +1,5 @@
-/* Стрелки у штурвала ручного дублёра: core/komoto/wheelhint.js */
-.wheelHint{position:absolute;inset:0;z-index:2;overflow:hidden;pointer-events:none}
-.wheelHint[hidden]{display:none!important}
-.wheelHint svg{position:absolute;inset:0;width:100%;height:100%}
-.wheelHint path{fill:none;stroke:#5fe3ce;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
-.wheelHint path.edge{stroke:#04101ccc;stroke-width:9}
-.wheelHint path.off{stroke:#7f8d99}
-.wheelHint path.go{stroke:#fff;stroke-dasharray:9 8;animation:wheelGo .5s linear infinite}
-.wheelHint :is(b,span){position:absolute;left:0;top:0;white-space:nowrap;border-radius:9px;background:#071421e6;color:#eaf6ff}
-.wheelHint b{padding:7px 9px;border:1px solid #5fe3ce;font:650 13px/1.1 var(--f-ui)}
-.wheelHint b.off{border-color:#7f8d99;color:#aab6c0}
-.wheelHint b.go{background:#5fe3ce;color:#04101c}
-.wheelHint span{padding:5px 10px;text-align:center;font:650 13px/1.25 var(--f-ui)}
-.wheelHint span i{font-style:normal}
-.wheelHint span small{display:block;font:500 11.5px/1.25 var(--f-ui);color:#a9bccb}
-.wheelHint span small[hidden]{display:none}
-@keyframes wheelGo{to{stroke-dashoffset:-17}}
-@media(prefers-reduced-motion:reduce){.wheelHint path.go{animation:none}}
+/* Положение ручного дублёра у штурвала: core/komoto/wheelhint.js */
+.wheelHint{position:absolute;left:0;top:0;z-index:2;white-space:nowrap;pointer-events:none;font:650 13px/1.25 var(--f-ui);color:#eaf6ff;text-shadow:0 1px 3px #04101c,0 0 8px #04101c;opacity:0;transition:opacity .9s ease-out}
+.wheelHint.dim{opacity:.45;transition-duration:.15s}
+.wheelHint.on{opacity:1;transition-duration:.15s}
+@media(prefers-reduced-motion:reduce){.wheelHint{transition:none}}

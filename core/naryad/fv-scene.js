@@ -2,8 +2,8 @@
  * Наряд: 3D-комплекс 10-FV-104 (клапан с ручным дублёром), вид только снаружи. Договор тот же, что у NaryadScene (docs/naryad.md).
  * Геометрия — buildManual из core/komoto/view3d.js (makeKomoto3D с job:'fv'), здесь камера, касания, анимации и щупы.
  * Миллиметры, y вверх, лицевая сторона +z. Состояние только читается из job.view, решений сцена не принимает.
- * Двойное касание вентиля и штурвала приходит в onPick с act и arg: вентиль переключается, штурвал идёт на оборот, 25 % хода.
- * Сторону штурвала берём по первому касанию: камера после него уже едет к узлу. У открытого штурвала стоят стрелки (core/komoto/wheelhint.js).
+ * Двойное касание вентиля и штурвала приходит в onPick с act и arg: вентиль переключается, штурвал идёт на деление, 25 % хода.
+ * Положение дублёра видно у штурвала, пока он выбран, и бледно — пока идёт (core/komoto/wheelhint.js).
  * Условно: число оборотов винтов крышки, крышка на тросике под прибором, разрыв петли 4–20 мА на жиле IN+.
  */
 window.NaryadFvScene=(()=>{
@@ -13,7 +13,7 @@ const soft=u=>{u=clamp(u);return Math.min(1,u*u*u*(u*(6*u-15)+10))},S=(t,a,b)=>s
 const PI=Math.PI;
 
 function create(canvas,{onPick,onReady}={}){
- const st=makeKomoto3D(canvas,{job:'fv'}),{T,renderer,scene,camera,manual:rig3,kit:K}=st,{G,mat:C}=K,B=rig3.bits,root=rig3.root,P=rig3.pos;
+ const st=makeKomoto3D(canvas,{job:'fv'}),{T,renderer,scene,camera,manual:rig3,kit:K}=st,{G,mat:C}=K,B=rig3.bits,root=rig3.root,P=rig3.pos,{LOW,UP}=B;
  const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Y=V(0,1),calm=matchMedia('(prefers-reduced-motion:reduce)');
  let dirty=true,view=null;
  scene.environmentIntensity=1.3;scene.add(new T.HemisphereLight(0xdfeaf5,0x4a4640,.55));
@@ -83,16 +83,17 @@ function create(canvas,{onPick,onReady}={}){
  const glide=MachineKit.glide(1.15);let hop=0,home=null,touched=false,W=0,H=0;
  const cube=(x1,y1,z1,x2,y2,z2)=>new T.Box3(V(x1,y1,z1),V(x2,y2,z2));
  const mm=(...l)=>{const b=new T.Box3();for(const o of l)b.expandByObject(o);b.min.multiplyScalar(1000);b.max.multiplyScalar(1000);return b};
- const size={act:cube(-125,420,-125,125,600,125),valve:cube(-195,-90,-90,195,165,90),wheel:mm(B.wheel,B.dub),fr:mm(B.frG),air:mm(B.tapG).expandByScalar(16),pos:mm(B.posG),stem:cube(-112,180,-60,75,330,80)};
+ const size={act:cube(-125,420+UP,-125,125,600+UP,125),valve:cube(-195,-90,-90,195,165,90),wheel:mm(B.wheel,B.dub),fr:mm(B.frG),air:mm(B.tapG).expandByScalar(16),pos:mm(B.posG),bkv:mm(B.bkvG),stem:cube(-112,180,-60,75,330,80)};
  const goal=n=>busy.find(b=>b.name===n)?.to;
  function shot(node){
   switch(node){
    case 'air':return [size.air,-.35,.4,1.2];case 'fr':return [size.fr,-.25,.12];case 'wheel':return [size.wheel,.3,.34];
    case 'act':return [size.act,.3,.2];case 'valve':return [size.valve,.35,.2];case 'stem':return [size.stem,-.12,.08];
-   case 'panel':return [cube(-6,226,92,146,318,112),0,.12,1.06];
-   case 'pos':return tracks.cover.u>.5||goal('cover')>0?[cube(-42,120,70,150,322,112),-.08,.18]:[cube(-56,214,70,176,330,124),-.2,.2];
+   case 'panel':return [cube(-6,226-LOW,92,146,318-LOW,112),0,.12,1.06];
+   case 'bkv':return [size.bkv,-.2,.12];
+   case 'pos':return tracks.cover.u>.5||goal('cover')>0?[cube(-42,120-LOW,70,150,322-LOW,112),-.08,.18]:[cube(-56,214-LOW,70,176,330-LOW,124),-.2,.2];
   }
-  return W<H-inset.top-inset.bottom?[[cube(-150,-85,-110,150,300,110),cube(-335,225,60,222,430,110),cube(-125,430,-125,125,745,125)],.2,.13,1.04]:[cube(-330,-90,-120,240,745,125),.2,.13];
+  return W<H-inset.top-inset.bottom?[[cube(-150,-85,-110,150,300,110),cube(-335,225,60,246,430,110),cube(-125,430,-125,125,745+UP,125)],.2,.13,1.04]:[cube(-330,-90,-120,240,745+UP,125),.2,.13];
  }
  const cam={r:V(),u:V(),f:V()},half=Math.tan(FOV*PI/360);
  function basis(az,el){cam.f.set(Math.cos(el)*Math.sin(az),Math.sin(el),Math.cos(el)*Math.cos(az));cam.r.set(Math.cos(az),0,-Math.sin(az));cam.u.crossVectors(cam.f,cam.r)}
@@ -177,7 +178,7 @@ function create(canvas,{onPick,onReady}={}){
 
  // ---------- касания ----------
  const R=22,ray=new T.Raycaster();
- const where=[[B.tapG,'air'],[B.frG,'fr'],[B.frFoot,'fr'],[B.posG,'pos'],[B.foot,'pos'],[B.arm,'pos'],[B.wheel,'wheel'],[B.dub,'wheel'],[B.head,'act'],[B.drive,'stem'],[B.base,'valve']];
+ const where=[[B.tapG,'air'],[B.frG,'fr'],[B.frFoot,'fr'],[B.posG,'pos'],[B.foot,'pos'],[B.arm,'pos'],[B.bkvG,'bkv'],[B.linkG,'bkv'],[B.wheel,'wheel'],[B.dub,'wheel'],[B.head,'act'],[B.drive,'stem'],[B.base,'valve']];
  const under=(o,g)=>{for(;o;o=o.parent)if(o===g)return true;return false},seen=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
  const px=o=>{const p=o.getWorldPosition(V()).project(camera);return {x:(p.x+1)*W/2,y:(1-p.y)*H/2,visible:p.z<1&&Math.abs(p.x)<=1&&Math.abs(p.y)<=1}};
  function at(x,y){
@@ -212,20 +213,18 @@ function create(canvas,{onPick,onReady}={}){
   lit={t:0,mats,swap};dirty=true;
  }
  function dim(){if(!lit)return;for(const [m,was] of lit.swap)m.material=was;for(const k of lit.mats.values())k.dispose();lit=null}
- function glow(dt){if(!lit)return false;lit.t+=dt;const k=.3*Math.min(1,lit.t/.09)*(1-S(lit.t,.2,.85));if(lit.t>.9||calm.matches&&lit.t>.35){dim();return true}for(const m of lit.mats.values())m.emissive.copy(m.userData.e).lerp(LIT,k);return true}
+ function glow(dt){if(!lit)return false;lit.t+=dt;const k=.3*Math.min(1,lit.t/.09)*(1-S(lit.t,.2,1));if(lit.t>1){dim();return true}for(const m of lit.mats.values())m.emissive.copy(m.userData.e).lerp(LIT,k);return true}
  let down=null,last=null;
- const share=()=>Math.round(100*(view?.wheel||0));
- const hint=WheelHint({canvas,camera:()=>camera,wheel:()=>B.wheel,left:60,on:(near,poked)=>!!view&&!probing&&(now.node==='wheel'||poked),
-  text:()=>({mid:Math.abs(share())<1?'Нейтраль':share()<0?'Ход не больше '+(100+share())+' %':'Ход не меньше '+share()+' %',inOff:view.wheel<=-.999,outOff:view.wheel>=.999})});
+ const hint=WheelHint({canvas,camera:()=>camera,wheel:()=>B.wheel,value:()=>view&&!probing?view.wheel:null,chosen:()=>now.node==='wheel'});
  canvas.addEventListener('pointerdown',e=>{down=e.button||e.isPrimary===false?null:{x:e.clientX,y:e.clientY,t:e.timeStamp}});
  canvas.addEventListener('pointermove',e=>{if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>9)down=null});
  canvas.addEventListener('pointercancel',()=>{down=null});
  canvas.addEventListener('pointerup',e=>{
   const d=down;down=null;if(!d||e.timeStamp-d.t>450||!W||!view)return;tapped=performance.now();
   const b=canvas.getBoundingClientRect(),x=d.x-b.left;scene.updateMatrixWorld();
-  const twice=last&&e.timeStamp-last.t<450&&Math.hypot(d.x-last.x,d.y-last.y)<28,arrow=hint.at(e),h=arrow?{node:'wheel',part:'body'}:pick(x,d.y-b.top),key=h?h.node+h.part:'';
+  const twice=last&&e.timeStamp-last.t<450&&Math.hypot(d.x-last.x,d.y-last.y)<28,h=pick(x,d.y-b.top),key=h?h.node+h.part:'';
   if(twice&&last.wheel){
-   const side=last.wheel,hit={node:'wheel',part:'body'};last=null;flash(hit);hint.spin(side);onPick?.({...hit,kind:'double',act:'wheel.turn',arg:{by:side>0?-1:1}});
+   const hit={node:'wheel',part:'body'};last=null;flash(hit);onPick?.({...hit,kind:'double',act:'wheel.turn',arg:{turn:true}});
    // Второе касание остановило перелёт к штурвалу: продолжаем.
    if(!touched)frame();return;
   }
@@ -236,7 +235,7 @@ function create(canvas,{onPick,onReady}={}){
   }
   if(twice&&h&&last.key===key){last=null;return}
   // near — узел, у которого камера стояла до касания: первое двойное касание вентиля издали только подходит.
-  last={x:d.x,y:d.y,t:e.timeStamp,key,near:now.node,wheel:h?.node==='wheel'?arrow||hint.side(e):0};
+  last={x:d.x,y:d.y,t:e.timeStamp,key,near:now.node,wheel:h?.node==='wheel'};
   if(h){flash(h);onPick?.({...h,kind:'tap'})}else onPick?.({node:null,part:null,kind:'tap'});
  });
 
@@ -264,7 +263,7 @@ function create(canvas,{onPick,onReady}={}){
   const ratio=sharp.ratio;if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(Math.floor(w*ratio),Math.floor(h*ratio),false);
   P.screws.forEach((s,i)=>{const u=tracks['screw'+i].u;s.position.z=screwZ0[i]+6*u;s.rotation.z=2*PI*4*u});
   const lcd=screen!==undefined?screen:o.powered?{what:'PV',value:(100*v.x).toFixed(1),unit:'%',text:'MAIN LIN'}:null;
-  rig3.move({x:v.x,p:v.p,pSup:v.pSup,air:tracks.air.u,wheel:v.wheel,set:v.set,screen:lcd,cover:tracks.cover.u},{o:{qFr:o.qFr,qRelief:o.qRelief,qPos:o.qPos,qLeak:0}},0,sim);
+  rig3.move({x:v.x,p:v.p,pSup:v.pSup,air:tracks.air.u,wheel:v.wheel,lift:v.lift,set:v.set,screen:lcd,cover:tracks.cover.u},{o:{qFr:o.qFr,qRelief:o.qRelief,qPos:o.qPos,qLeak:0}},0,sim);
   const d=Math.exp(now.ld)/1000;camera.aspect=w/h;hand.aim(now.x/1000,now.y/1000,now.z/1000,d);
   camera.setViewOffset(w,h,0,(drift.bottom-drift.top)/2,w,h);camera.updateProjectionMatrix();camera.updateMatrixWorld();
   renderer.render(scene,camera);finish();hint.tick();

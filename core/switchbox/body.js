@@ -7,7 +7,7 @@
  *   Облик корпуса, датчиков с гайками и пластинами, кулачков, клеммника и вала — по фотографиям вскрытого блока.
  * Условно: толщины стенок, внутренние размеры, высоты датчиков, форма флажков, разводка проводов, кронштейн и муфта.
  * Разрез: плоскость через ось вала, передняя половина корпуса снята, начинка целая.
- * Одна геометрия на стенд блока и на сборку 10-XZV-103 (core/komoto/view3d.js).
+ * Одна геометрия на стенд блока и на сборки 10-XZV-103 и 10-FV-104 (core/komoto/view3d.js).
  *   dir −1 — привод открывает по часовой стрелке, если смотреть сверху; bracket — свой кронштейн; second — второй ввод у LSB занят кабелем;
  *   sensors — 2 (LSB-3060-I7AE2NN) или 3 (исполнение комплекса 10-XZV-103).
  */
@@ -31,8 +31,8 @@ function switchboxBody(parent,id,{dir=1,bracket=true,second=false,sensors=2,scal
  // Барабан индикатора: четыре сектора, надписи по окружности и сверху.
  function drum(r0,r1,h,open,names){
   const shut='#c62a20',side=picture(400,64,2.5,g=>{for(let i=0;i<4;i++){const o=i%2;g.fillStyle=o?open:shut;g.fillRect(i*100,0,100,64);g.fillStyle=o&&open==='#f0bd1b'?'#17191c':'#fff';g.font='700 19px Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(names[o],i*100+50,34,92)}}),
-   top=picture(64,64,8,g=>{for(let i=0;i<4;i++){g.fillStyle=i%2?open:shut;g.beginPath();g.moveTo(32,32);g.arc(32,32,32,i*pi/2,(i+1)*pi/2);g.fill()}});
-  // Середина сектора смотрит вдоль x и z: в окнах видна одна надпись.
+   top=picture(64,64,8,g=>{for(let i=0;i<4;i++){g.fillStyle=i%2?open:shut;g.beginPath();g.moveTo(32,32);g.arc(32,32,32,(i-.5)*pi/2,(i+.5)*pi/2);g.fill()}});
+  // Середина сектора и сверху, и сбоку смотрит вдоль x и z: в окнах виден один цвет и одна надпись.
   const o=new T.Mesh(new T.CylinderGeometry(r1,r0,h,96,1,false,-pi/4),[new T.MeshStandardMaterial({map:side,roughness:.5}),new T.MeshStandardMaterial({map:top,roughness:.5}),inBlack]);
   return o;
  }

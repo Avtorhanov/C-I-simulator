@@ -345,65 +345,62 @@ RIM="""([side,wheel,camera,canvas])=>{const T=THREE,w=eval(wheel),c=eval(camera)
  const p=w.localToWorld(new T.Vector3(0,676,0)).addScaledVector(r,.09*side).project(c);return [b.left+(p.x+1)*b.width/2,b.top+(1-p.y)*b.height/2]}"""
 
 def wheel_turns(page):
-    """Штурвал пальцем: 25 % в обе стороны в каждом виде и с любой стороны, колесо и обойма идут куда надо."""
-    # Начало проверяем до первого касания: подписи у штурвала видны сразу.
+    """Штурвал пальцем: 25 % за двойное касание, до 0 %, потом обратно до 100 %. Сторона и вид не важны, стрелок и надписей нет."""
     page.evaluate("document.querySelector('#reset').click();CIFrame.open('view');ManualStand.lab.home()")
     state="[ManualStand.s.wheel,ManualStand.lab.wheel().rotation.y,ManualStand.lab.wheel().position.y]"
-    def turn(side,want,at=None):
-        """side: −1 слева выкручивает, +1 справа вкручивает. Колесо сверху идёт по часовой при вкручивании."""
+    hint=lambda:page.evaluate("document.querySelector('.wheelHint').className.replace('wheelHint','').trim()")
+    def turn(want,side=1):
+        """Колесо сверху идёт по часовой, когда клапан закрывают, и опускается."""
         was=page.evaluate(state)
-        x,y=at or page.evaluate(RIM,[side,'ManualStand.lab.wheel()','ManualStand.lab.camera','ManualStand.lab.canvas'])
-        twice_touch(page,x,y)
+        twice_touch(page,*page.evaluate(RIM,[side,'ManualStand.lab.wheel()','ManualStand.lab.camera','ManualStand.lab.canvas']))
         page.wait_for_function('w=>ManualStand.s.wheelTo===w&&Math.abs(ManualStand.s.wheel-w)<.001',arg=want)
-        page.wait_for_function('w=>Math.abs(ManualStand.lab.wheel().position.y-30*w)<.05',arg=want)
+        page.wait_for_function('w=>Math.abs(ManualStand.lab.wheel().position.y-30*(w-1))<.05',arg=want)
         now=page.evaluate(state)
-        assert (now[1]-was[1])*side<-6 and (now[2]-was[2])*side<-7,(side,was,now)
-        page.wait_for_selector('.wheelHint:not([hidden])')
-        assert page.inner_text('.wheelHint i')==('Ход не меньше 25 %' if want>0 else 'Ход не больше 75 %' if want<0 else 'Нейтраль · ход 0–100 %')
+        way=1 if want>was[0] else -1
+        assert (now[1]-was[1])*way>6 and (now[2]-was[2])*way>7,(want,was,now)
         page.wait_for_timeout(300)
     look=lambda *v:(page.evaluate('v=>ManualStand.lab.view(...v)',list(v)),page.wait_for_timeout(500))
-    # Штурвал за кадром или мельче 60 px — стрелок нет, даже сразу после касания.
-    turn(-1,.25);turn(1,0)
-    look(.35,.1,4,-.06,.12)
-    page.wait_for_selector('.wheelHint',state='hidden')
-    look(.2,.13,1)
-    page.wait_for_selector('.wheelHint:not([hidden])')
+    page.wait_for_timeout(600)
+    assert hint()=='' and page.locator('.wheelHint b,.wheelHint i,.wheelHint small,#wheelBox').count()==0
+    # Пока идёт — бледное число, остановился — погасло.
+    twice_touch(page,*page.evaluate(RIM,[1,'ManualStand.lab.wheel()','ManualStand.lab.camera','ManualStand.lab.canvas']))
+    page.wait_for_selector('.wheelHint.dim')
+    page.wait_for_function("ManualStand.s.wheel===.75&&document.querySelector('.wheelHint').className.trim()==='wheelHint'")
+    assert page.text_content('.wheelHint')=='Дублёр 75 %'
+    for n,want in enumerate((.5,.25,0,.25,.5,.75,1)): turn(want,1 if n%2 else -1)
+    marks=iter([.75,.5,.25,0,.25,.5,.75,1]*2)
     for mode in ('cut','xray','explode','solid'):
         page.evaluate("m=>document.querySelector(`[data-q=\"${m}\"]`).click()",mode)
         page.wait_for_timeout(1500)
-        turn(-1,.25);turn(1,0);turn(1,-.25);turn(-1,0)
+        turn(next(marks));turn(next(marks))
     # Сбоку, сзади, сверху, вплотную.
     for view in ((1.57,.1,1),(3.1,.13,1),(-1.2,1.2,1),(.2,.35,2.4,.28)):
         look(*view)
-        turn(-1,.25);turn(1,0)
-    # Стрелки и подписи тоже нажимаются, даже если штурвал повёрнут набок.
-    page.evaluate("(()=>{const h=MachineKit.viewer;h.rig.set({...h.rig.get(),ro:1.5})})()")
-    page.wait_for_timeout(600)
-    for side,want in ((-1,.25),(1,0)):
-        b=page.locator(f'.wheelHint b[data-side="{side}"]').bounding_box()
-        twice_touch(page,b['x']+b['width']/2,b['y']+b['height']/2)
-        page.wait_for_function('w=>ManualStand.s.wheelTo===w&&Math.abs(ManualStand.s.wheel-w)<.001',arg=want)
+        turn(next(marks));turn(next(marks))
     # После щипка экран чистый: первое касание возвращает кнопки и считается первым из двух.
     page.evaluate('ManualStand.lab.home()')
     page.wait_for_timeout(500)
     pinch(page,True)
     page.wait_for_function("document.body.classList.contains('fClean')")
     look(.2,.35,2,.28)
-    turn(-1,.25);turn(1,0)
-    # Деталь выделена, прибор на паузе и на упоре.
-    page.evaluate("ManualStand.lab.home();ManualStand.lab.inspector.choose('Мембранный привод')")
-    page.wait_for_timeout(500)
-    for n in range(5):
-        x,y=page.evaluate(RIM,[1,'ManualStand.lab.wheel()','ManualStand.lab.camera','ManualStand.lab.canvas'])
-        twice_touch(page,x,y)
-        page.wait_for_function('w=>ManualStand.s.wheel<w+.001',arg=max(-1,-.25*(n+1)))
-        page.wait_for_timeout(300)
-    assert 'до упора' in page.inner_text('.wheelHint small') and page.locator('.wheelHint b.off').inner_text()=='Вкрутить'
+    turn(.75)
+    # Штурвал выделен — положение видно, подсветка гаснет за секунду, название остаётся.
+    page.evaluate("ManualStand.lab.home();ManualStand.lab.inspector.choose('Штурвал')")
+    page.wait_for_selector('.wheelHint.on')
+    assert page.text_content('.wheelHint')=='Дублёр 75 %'
+    flash_fades(page,'ManualStand.lab.inspector')
     for w in (360,412,430,390):
         page.set_viewport_size(dict(width=w,height=844))
         page.wait_for_timeout(300)
-        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.wheelHint b,.wheelHint span')].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})"),w
+        assert page.evaluate("(()=>{const r=document.querySelector('.wheelHint').getBoundingClientRect();return document.documentElement.scrollWidth<=innerWidth&&r.left>=0&&r.right<=innerWidth})()"),w
     page.evaluate("document.querySelector('#reset').click()")
+
+def flash_fades(page,inspector):
+    """Выделение: сразу ярко-синее, через секунду его нет, а плашка с названием осталась."""
+    seen=page.evaluate("""async inspector=>{const it=eval(inspector),wait=ms=>new Promise(r=>setTimeout(r,ms)),list=[];
+      it.choose(it.items()[0].name);const t=performance.now();while(it.flash>0&&performance.now()-t<8000){list.push(it.flash);await wait(50)}
+      return [list[0],list.every((v,i)=>!i||v<=list[i-1]),performance.now()-t,!document.querySelector('.partPick').hidden]}""",inspector)
+    assert seen[0]>.5 and seen[1] and 900<seen[2]<4000 and seen[3],seen
 
 def open_lid(page,x):
     """Крышка позиционера снята в «Разрезе», «Рентгене» и «Разобрать»: больше ничего не снято, прибор и кнопки работают."""
@@ -484,37 +481,42 @@ def manual_complex(page):
     page.evaluate("CIFrame.open('view')")
     if not FALLBACK:
         page.click('[data-q="solid"]')
-        # Штурвала в разделах нет: крутится только касанием на клапане. Справа вкручивает.
-        find="""side=>{const c=document.querySelector('#gl'),b=c.getBoundingClientRect(),l=ManualStand.lab,hit=[];
+        # Штурвала в разделах нет: крутится только касанием на клапане.
+        find="""()=>{const c=document.querySelector('#gl'),b=c.getBoundingClientRect(),l=ManualStand.lab,hit=[];
           for(let y=b.top+50;y<b.top+b.height*.5;y+=5)for(let x=b.left+20;x<b.right-20;x+=5)if(document.elementFromPoint(x,y)===c&&l.gripAt({clientX:x,clientY:y})==='wheel')hit.push([x,y]);
-          hit.sort((p,q)=>p[0]-q[0]);return hit[Math.floor(hit.length*(side>0?.85:.15))]}"""
+          hit.sort((p,q)=>p[0]-q[0]);return hit[Math.floor(hit.length*.85)]}"""
         page.wait_for_timeout(600)
-        def twice(side):
-            x,y=page.evaluate(find,side)
+        def twice():
+            x,y=page.evaluate(find)
             was=page.evaluate('ManualStand.s.wheelTo')
             double(page,x,y)
             page.wait_for_function('w=>ManualStand.s.wheelTo!==w',arg=was)
             page.wait_for_function('Math.abs(ManualStand.s.wheel-ManualStand.s.wheelTo)<.001')
             page.wait_for_timeout(300)
-        twice(1)
+        twice()
         moved(page,(74,76))
-        page.wait_for_function("document.querySelector('#status').textContent.includes('Держит штурвал')")
-        twice(-1)
+        page.wait_for_function("document.querySelector('#status').textContent.includes('Прикрыт вручную')")
+        # Ниже упора клапан ведёт бегунок 4–20 мА.
+        page.evaluate("CIFrame.open('ctl')")
+        page.fill('#loop','8')
+        moved(page,(24,26))
+        page.fill('#loop','20')
+        page.evaluate("CIFrame.open('view')")
+        for _ in range(7): twice()
         moved(page,(99,100))
         page.evaluate("document.querySelector('#fault').value='air';document.querySelector('#fault').dispatchEvent(new Event('change'))")
         moved(page,(0,1))
         page.evaluate("CIFrame.open('view')")
         page.evaluate('ManualStand.lab.home()')
         page.wait_for_timeout(900)
-        twice(-1)
-        twice(-1)
+        for _ in range(6): twice()
         moved(page,(49,51))
         page.evaluate("document.querySelector('#fault').value='ok';document.querySelector('#fault').dispatchEvent(new Event('change'))")
         page.evaluate("document.querySelector('#reset').click()")
         root_valve(page)
         wheel_turns(page)
         open_lid(page,'ts800')
-        # В «Разобрать» без воздуха клапан стоит на пружине, но выкрученный штурвал его держит.
+        # В «Разобрать» без воздуха клапан стоит на пружине: открывает его только штурвал, от 0 % вверх.
         stem="ManualStand.lab.inspector.items().find(i=>i.name==='Шток с плунжером').objs[0].position.y"
         page.evaluate("CIFrame.open('take')")
         page.click('[data-q="dismantle"]')
@@ -522,7 +524,10 @@ def manual_complex(page):
         page.wait_for_function(f"__dismantle.off('tubes')&&!__dismantle.active&&{stem}<.1")
         page.evaluate('ManualStand.lab.home()')
         page.wait_for_timeout(500)
-        twice_touch(page,*page.evaluate(RIM,[-1,'ManualStand.lab.wheel()','ManualStand.lab.camera','ManualStand.lab.canvas']))
+        for want in (.75,.5,.25,0,.25):
+            twice_touch(page,*page.evaluate(RIM,[-1,'ManualStand.lab.wheel()','ManualStand.lab.camera','ManualStand.lab.canvas']))
+            page.wait_for_function('w=>Math.abs(ManualStand.s.wheel-w)<.001',arg=want)
+            page.wait_for_timeout(400)
         page.wait_for_function(f"Math.abs({stem}-7.5)<.1")
         page.evaluate("document.querySelector('#reset').click();__dismantle.assemble()")
         page.wait_for_function('!__dismantle.active&&!__dismantle.taken.length')
@@ -2110,22 +2115,28 @@ def travel(page,job,silent):
     page.click('#hmi .npBack')
     page.wait_for_function("!NaryadUI.layers.includes('panel')")
     if not FALLBACK:
-        # Прямо от комплекса, не подходя: слева двойное касание выкручивает до нейтрали, справа вкручивает на 25 %.
+        # Прямо от комплекса, не подходя: первое двойное касание открывает до 100 %, следующие закрывают по 25 %.
         if job.state('node'):
             page.click('.nBack')
             page.wait_for_function('!NaryadUI.node')
         job.spot('wheel')
-        def turn(side,want):
-            twice_touch(page,*page.evaluate(RIM,[side,'NaryadUI.scene.stage.bits.wheel','NaryadUI.scene.stage.camera','NaryadUI.scene.canvas']))
+        for want in (1,.75,.5,.25,0,.25,.5,.75):
+            twice_touch(page,*page.evaluate(RIM,[1,'NaryadUI.scene.stage.bits.wheel','NaryadUI.scene.stage.camera','NaryadUI.scene.canvas']))
             page.wait_for_function('w=>Math.abs(NaryadUI.job.view.wheel-w)<.001',arg=want)
             job.spot('wheel')
-        turn(-1,0);turn(1,-.25);turn(-1,0);turn(-1,.25);turn(1,0);turn(1,-.25)
-        assert page.inner_text('.wheelHint i')=='Ход не больше 75 %' and page.is_hidden('.wheelHint small')
+        assert page.text_content('.wheelHint.on')=='Дублёр 75 %' and page.locator('.wheelHint *').count()==0
         assert page.evaluate("NaryadUI.scene.stage.now.node==='wheel'")
+        # БКВ стоит между позиционером и приводом с зазором и своим кадром.
+        gap=page.evaluate("""()=>{const T=THREE,b=NaryadUI.scene.stage.bits,box=o=>new T.Box3().expandByObject(o),k=box(b.bkvG);let low=1e9;
+          b.head.traverse(m=>{if(m.isMesh&&!m.isInstancedMesh){const q=box(m);if(q.max.x-q.min.x>.25)low=Math.min(low,q.min.y)}});return [k.min.y-box(b.posG).max.y,low-k.max.y].map(v=>v*1000)}""")
+        assert min(gap)>6,gap
+        job.node('bkv')
+        page.click('.nBack')
+        page.wait_for_function('!NaryadUI.node')
     job.node('wheel')
-    assert 'внутрь' in page.inner_text('.nRange output')
-    job.slide('wheel.turn',0)
-    page.wait_for_function("document.querySelector('.nRange output').textContent==='нейтраль'")
+    assert page.inner_text('.nRange output').endswith('%')
+    job.slide('wheel.turn',100)
+    page.wait_for_function("document.querySelector('.nRange output').textContent.startsWith('100')")
     bad=steps()
     assert 78<bad[4]<84 and bad[1]<24,bad
     silent()

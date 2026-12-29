@@ -11,7 +11,7 @@
   'use strict';
   const TICK = 0.005;
   const NORM = M.NEED;                            // бар, рабочее давление после ФР
-  const TURN = 4;                                 // оборотов на полный ход, как на стенде: один оборот — 25 %
+  const TURN = 4;                                 // оборотов штурвала на полный ход: один оборот — 25 %
   // Вход TS800: в источниках стенда падения напряжения нет. Условно: 7,4 В плюс 90 Ом.
   const LOOP = { base: 7.4, r: 0.09 };
   // Пороги и ответы АСУ ТП: времена условные.
@@ -39,7 +39,7 @@
   function create(id, opt) {
     if (id !== 'travel') throw new Error('Неизвестная заявка: ' + id);
     const rnd = random(opt && opt.seed != null ? opt.seed : 1);
-    const set0 = rnd() < 0.5 ? 4.1 : 4.2, turns0 = rnd() < 0.5 ? -0.75 : -1;
+    const set0 = rnd() < 0.5 ? 4.1 : 4.2, turns0 = rnd() < 0.5 ? 0.75 : 1;   // на столько оборотов дублёр прикрыт
     // Память позиционера о концах хода, доли хода: датчик показывает 0…1, а записаны сдвинутые точки. Факт уходит от задания на 3–4 %.
     const up = rnd() < 0.5, zero = up ? 0.034 + 0.005 * rnd() : -0.030 - 0.006 * rnd(), end = 1 + zero + 0.004 * (rnd() - 0.5);
     const calibration = { vz: +zero.toFixed(4), ve: +end.toFixed(4) };
@@ -47,7 +47,7 @@
     const stored = { target: (mA) => { const w = clamp((mA - 4) / 16, 0, 1); return w <= 0.003 ? 0 : calibration.vz + (calibration.ve - calibration.vz) * w; } };
 
     const v = M.initial();
-    Object.assign(v, { input: 20, set: set0, air: 0, wheel: turns0 / TURN, wheelTo: turns0 / TURN, pSup: 0, p: 0, x: 0, posit: { ...M.linear, ...stored } });
+    Object.assign(v, { input: 20, set: set0, air: 0, wheel: 1 - turns0 / TURN, wheelTo: 1 - turns0 / TURN, wheelDir: 1, pSup: 0, p: 0, x: 0, posit: { ...M.linear, ...stored } });
     const s = {
       t: 0, n: 0, acc: 0, closed: false, airOpen: false,
       open: { cover: false }, screws: [false, false, false, false], pending: new Set(),
@@ -150,7 +150,7 @@
       const m = mode();
       if (m === 'cal' && s.was !== 'cal') {
         log('Запущена автокалибровка позиционера');
-        if (v.air > 0.5 && (v.set < NORM - 0.01 || Math.abs(v.wheelTo) > 0.01)) note('cal', 'Автокалибровка запускалась до того, как клапан получил полный ход: ' + [v.set < NORM - 0.01 && 'после ФР было ' + num(v.set, 1) + ' бар', Math.abs(v.wheelTo) > 0.01 && 'штурвал не в нейтрали'].filter(Boolean).join(', ') + '.');
+        if (v.air > 0.5 && (v.set < NORM - 0.01 || v.wheelTo < 0.99)) note('cal', 'Автокалибровка запускалась до того, как клапан получил полный ход: ' + [v.set < NORM - 0.01 && 'после ФР было ' + num(v.set, 1) + ' бар', v.wheelTo < 0.99 && 'штурвал дублёра был прикрыт'].filter(Boolean).join(', ') + '.');
       }
       if (m === 'cal' && arm.program) abort('позиционер занят');
       s.was = m;
@@ -172,8 +172,7 @@
     // ---------- действия ----------
     const act = (k, label) => ({ id: k, label });
     const SET = () => ({ id: 'fr.set', label: 'Винт ФР', kind: 'range', min: 0, max: 8, step: 0.1, value: v.set, unit: 'бар' });
-    const WHEEL = () => ({ id: 'wheel.turn', label: 'Штурвал от нейтрали', kind: 'range', min: -TURN, max: TURN, step: 0.25, value: v.wheelTo * TURN, unit: 'об.',
-      text: Math.abs(v.wheelTo) < 0.001 ? 'нейтраль' : num(Math.abs(v.wheelTo * TURN), 2) + ' об. ' + (v.wheelTo < 0 ? 'внутрь' : 'наружу') });
+    const WHEEL = () => ({ id: 'wheel.turn', label: 'Штурвал дублёра', kind: 'range', min: 0, max: 100, step: 5, value: Math.round(100 * v.wheelTo), unit: '%' });
     function actions(node, part) {
       if (s.closed) return [];
       if (node === 'asu') return requests().filter((x) => !x.disabled).map((x) => act(x.id, x.label));
@@ -201,14 +200,16 @@
       const last = s.adjusted[key];
       if (last && s.steps[s.steps.length - 1] === last) last.text = text; else { log(text); s.adjusted[key] = s.steps[s.steps.length - 1]; }
     }
-    // o.value — новое значение; у штурвала вместо него может быть o.by, на сколько оборотов повернуть.
-    // Целые обороты встают на деления по 25 % хода, как на стенде: с 0,75 внутрь один оборот наружу — нейтраль.
+    // o.value — новое значение. Штурвал без него делает один поворот, как на стенде: 25 % до упора, затем обратно.
     function range(k, o) {
-      const a = k === 'fr.set' ? SET() : WHEEL(), whole = o && Number.isInteger(o.by), raw = o && o.by != null ? (whole ? Math.round(a.value + o.by) : a.value + +o.by) : o && +o.value;
-      if (!Number.isFinite(raw)) return refuse('Не задано значение');
-      const x = +(Math.round(clamp(raw, a.min, a.max) / a.step) * a.step).toFixed(2);
-      if (k === 'fr.set') { v.set = x; adjust(k, 'Винтом ФР выставлено ' + num(x, 1) + ' бар'); }
-      else { v.wheelTo = x / TURN; adjust(k, 'Штурвал: ' + (x ? num(Math.abs(x), 2) + ' об. ' + (x < 0 ? 'внутрь' : 'наружу') + ' от нейтрали' : 'нейтраль')); }
+      if (k === 'wheel.turn' && o && o.turn) M.turn(v);
+      else {
+        const a = k === 'fr.set' ? SET() : WHEEL(), raw = o && o.value != null ? +o.value : NaN;
+        if (!Number.isFinite(raw)) return refuse('Не задано значение');
+        const x = +(Math.round(clamp(raw, a.min, a.max) / a.step) * a.step).toFixed(2);
+        if (k === 'fr.set') v.set = x; else v.wheelTo = x / 100;
+      }
+      adjust(k, k === 'fr.set' ? 'Винтом ФР выставлено ' + num(v.set, 1) + ' бар' : 'Штурвал дублёра: ' + num(100 * v.wheelTo, 0) + ' %');
       return done(where(k)[0]);
     }
     function perform(k, o) {
@@ -280,7 +281,7 @@
       const a = [], n = s.screws.filter((x) => !x).length;
       if (s.open.cover) a.push('Крышка позиционера не установлена.');
       else if (n < 4) a.push('Крышка позиционера закреплена винтами не полностью: ' + n + ' из 4.');
-      if (Math.abs(v.wheelTo) > 0.01) a.push('Штурвал ручного дублёра оставлен не в нейтрали.');
+      if (v.wheelTo < 0.99) a.push('Штурвал ручного дублёра оставлен на ' + num(100 * v.wheelTo, 0) + ' %, рабочее положение 100 %.');
       if (v.set > NORM + 0.05) a.push('После ФР ' + num(v.set, 1) + ' бар, рабочее давление ' + num(NORM, 1) + ' бар.');
       return a;
     }
@@ -298,14 +299,14 @@
     }
 
     function view() {
-      const p = arm.program, o = v.out, ok = ready();
+      const p = arm.program, o = v.out, ok = ready(), di = M.switches(v.x);   // дискретные сигналы — от БКВ, своя цепь
       return {
-        t: s.t, id, set: v.set, wheel: v.wheel, x: v.x, p: v.p, pSup: v.pSup,
+        t: s.t, id, set: v.set, wheel: v.wheel, lift: v.lift, x: v.x, p: v.p, pSup: v.pSup,
         o: { a: v.x, i: live() ? v.input : 0, powered: live(), pSup: v.pSup, pAct: v.p, qFr: o.qFr, qRelief: o.qRelief, qPos: o.qPos },
         fuse: { ...s.fuse }, test: s.wait && v.input === 20 ? 'run' : null, open: { ...s.open }, screws: s.screws.slice(), coil: {}, air: v.air, pending: [...s.pending],
         arm: {
           link: live() ? 'ok' : 'none', polling: false, pv: live() ? arm.pv : null, sp: sp(), mA: v.input, cmdOpen: v.input > 12, cmdText: 'ЗАДАНИЕ ' + pct(sp()),
-          di: { closed: live() && arm.pv <= 0.5, open: live() && arm.pv >= 99 }, alarms: alarms(),
+          di: { closed: di.shut, open: di.open }, alarms: alarms(),
           program: p ? { name: p.name, i: p.i, n: p.n, target: p.target, phase: p.phase } : null,
           results: { steps: arm.steps, pst: null, points: arm.points.map((x) => ({ ...x })) }, events: arm.events, pollAddress: 0
         },

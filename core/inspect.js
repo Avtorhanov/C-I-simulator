@@ -7,7 +7,7 @@
  *   stand(item) — если у детали есть свой полный стенд, вернуть функцию, которая его открывает
  *   dismantle() — план разборки текущего прибора или null, формат в core/dismantle.js: в плашке появляется «Снять», у стенда — «Разобрать»
  *   redraw() — попросить стенд перерисовать кадр после смены подсветки
- * Касание детали на стенде подсвечивает её, «Отдельно» открывает на весь экран: вращение, щипок, сдвиг двумя пальцами и кнопки камеры.
+ * Касание детали на стенде на секунду подсвечивает её (дальше о выборе говорит только плашка), «Отдельно» открывает на весь экран: вращение, щипок, сдвиг двумя пальцами и кнопки камеры.
  * Геометрия и материалы общие со стендом, второй контекст WebGL создаётся при первом открытии.
  * Микросхемы и разъёмы плат берутся из MachineKit.board: userData.chips.
  */
@@ -212,6 +212,14 @@
   }
   const paint=planes=>{if(!paints.has(planes)){const m=new T.MeshBasicMaterial({color:0x2fb4ff,transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,toneMapped:false});if(planes){m.clippingPlanes=planes;m.clipIntersection=true}paints.set(planes,m)}return paints.get(planes)};
   const seen=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
+  // Подсветка — вспышка: за секунду плавно сходит на нет и не закрывает прибор. Долгий кадр считаем за 0,1 с, чтобы её успели увидеть.
+  const FLASH=1000,BLUE=.55;let lit=0,last=0,fading=0;
+  function fade(){
+   const now=performance.now(),u=(lit+=Math.min(100,now-last))/FLASH;last=now;fading=0;
+   if(u>=1){glow.clear();redraw();return}
+   for(const m of paints.values())m.opacity=BLUE*(1-u*u*(3-2*u));redraw();fading=requestAnimationFrame(fade);
+  }
+  function flash(){lit=0;last=performance.now();for(const m of paints.values())m.opacity=BLUE;if(!fading)fading=requestAnimationFrame(fade)}
   function clear(){dm?.refresh();step=null;glow.clear();chosen=null;pick.hidden=true;button.hidden=false;redraw()}
   function choose(item,obj,known){
    glow.clear();chosen=item;name.textContent=item.name;pick.hidden=false;button.hidden=true;
@@ -226,7 +234,7 @@
      m.onBeforeRender=()=>seen(o)?m.matrixWorld.copy(o.matrixWorld):m.matrixWorld.makeScale(0,0,0);glow.add(m)}
     o.children.forEach(walk);
    })(obj);
-   redraw();
+   flash();redraw();
   }
   // Точка, снятая сечением: при clipIntersection — за всеми плоскостями сразу.
   const cutOff=(m,p)=>{const c=m.clippingPlanes;if(!c?.length)return false;return m.clipIntersection?c.every(a=>a.distanceToPoint(p)<0):c.some(a=>a.distanceToPoint(p)<0)};
@@ -253,6 +261,6 @@
   canvas.addEventListener('pointerup',e=>{const t=tap;tap=null;if(!t||e.timeStamp-t.t>600)return;const h=find(e);h?choose(h.i,h.o):chosen&&clear()});
   button.onclick=open.onclick=()=>screen().open(src,chosen);
   off.onclick=clear;
-  return canvas.ciInspector={get chosen(){return chosen},dismantle:dm,clear,fault,choose:n=>{const i=items().find(i=>i.name===n);if(i)choose(i)},open:n=>screen().open(src,{name:n}),items};
+  return canvas.ciInspector={get chosen(){return chosen},get flash(){return glow.children.length?glow.children[0].material.opacity:0},dismantle:dm,clear,fault,choose:n=>{const i=items().find(i=>i.name===n);if(i)choose(i)},open:n=>screen().open(src,{name:n}),items};
  };
 })();

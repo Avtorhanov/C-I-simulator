@@ -157,8 +157,8 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     if(s.angle)p.angle={...s.angle,x:s.angle.x*q,p:s.angle.p*q};
     const c=s.sim?.cfg;if(c)p.sim={cfg:{...c,supply:{...c.supply,p:c.supply.p*q}}};
     const n={...o,fraction:o.fraction*q,supply:(o.supply||0)*q,feed:(o.feed||0)*q};
-    // Штурвал дублёра держит шток и без воздуха.
-    if(s.kind==='manual')p.x=Math.min(1+Math.min(0,s.wheel),Math.max(p.x,s.wheel));
+    // Штурвал дублёра держит подхваченный шток и без воздуха.
+    if(s.kind==='manual')p.x=Math.min(s.wheel,s.lift?Math.max(p.x,s.wheel):p.x);
     if(o.o)n.o={...low(o.o),sovR:{...o.o.sovR,pass:false},sovP:{...o.o.sovP,pass:false}};
     return [p,n];
   }
@@ -303,14 +303,16 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
   }
   // ---------- LV и XZV (геометрия прежняя, добавлены потоки) ----------
   // Сидельный клапан с бугелем и мембранным приводом: один и тот же на 10-LV-101 и на комплексе с ручным дублёром.
-  // percent — шкала хода в процентах, rod — радиус отверстия в куполе под шток дублёра.
-  function globeUnit(base,drive,head,cover,{no='10-LV-101',percent=false,rod=0}={}){
+  // percent — шкала хода в процентах, rod — радиус отверстия в куполе под шток дублёра, drop — на сколько палец обратной связи ниже соединителя.
+  function globeUnit(base,drive,head,cover,{no='10-LV-101',percent=false,rod=0,drop=0,grow=0}={}){
     const valve=[casting(base,'globe',cast),mesh(base,G.tube(34,27,12,64),brass,0,-6,0,'y',true)];
     const bonnet=group(base),bonnetBolts=bolts(base,62,8,8,11,0,124.5,'y',pi/8,0,34);tag(bonnet,'Крышка клапана с сальником');
     casting(bonnet,'bonnet',cast);cylinder(bonnet,graphite,12,40,0,139,0,'y',8.4,true);
     const yokeNut=ferrule(drive,0,182,34,17,'y',12),lugsOf=[];
     // Бугель — отливка по фото: ноги сходятся к кольцу на горловине крышки. В разрезе она целая: внутри бугеля всё видно и так.
-    casting(drive,'lvYoke',blue).userData.section=null;
+    const yoke=casting(drive,'lvYoke',blue);yoke.userData.section=null;
+    // grow — удлинённый бугель: ноги между y = 240 и 340 прямые, верх сдвинут вверх. На столько же подняты привод (head) и его шток.
+    if(grow){const done=new Map();for(const o of yoke.children){let g=done.get(o.geometry);if(!g){g=o.geometry.clone();const p=g.attributes.position;for(let i=0;i<p.count;i++)if(p.getY(i)>300)p.setY(i,p.getY(i)+grow);g.boundingBox=g.boundingSphere=null;done.set(o.geometry,g)}o.geometry=g}}
     // Прилив на левой ноге держит шкалу хода 30 мм, шкала на двух винтах в пазах: при настройке её сдвигают.
     const steel=bright;{const s=rounded(44,92,7,T.Shape,-79,262);mesh(drive,extruded(s,8,1,2),blue,0,0,8)}
     {const s=rounded(25,66,.8,T.Shape,-70.5,262);for(const y of [246,277])s.holes.push(rounded(4,12,1.9,T.Path,-76.5,y));mesh(drive,extruded(s,1.2),steel,0,0,17.2)}
@@ -341,7 +343,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
      // Рычаг обратной связи на двух болтах в пазу: палец входит в вилку позиционера.
      const s=rounded(74,9,4.4,T.Shape,33,244);s.holes.push(rounded(20,4.4,2.1,T.Path,52,244));mesh(clamp,extruded(s,3,.3,1),bright,0,0,20.8);
      for(const x of [2,20]){cylinder(clamp,metal,6.4,1.4,x,244,24.8,'z');hex(clamp,metal,5.4,4.4,x,244,27.6,'z')}
-     cylinder(clamp,metal,5,5,62,244,26,'z');cylinder(clamp,bright,2.6,24,62,244,38,'z')}
+     if(drop)mesh(clamp,extruded(rounded(11,drop+11,4.4,T.Shape,62,244-drop/2),3,.3,1),bright,0,0,24.2);cylinder(clamp,metal,5,5,62,244-drop,drop?29:26,'z');cylinder(clamp,bright,2.6,drop?21:24,62,244-drop,drop?39.5:38,'z')}
     for(const x of [-16,16])for(const y of [-12.5,12.5])mesh(clampBolts,fuse(new T.CylinderGeometry(6,6,4.6,6),new T.CylinderGeometry(3.4,3.4,30,12).translate(0,-17,0)),bright,x,244+y,17.6,'z');
     casting(head,'diaphragm',blue);
     port(head,161,185,426,10,14);ferrule(head,175,426,17,10);
@@ -353,23 +355,23 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     const caseNuts=bolts(head,160,14,8,11,0,463.5),caseBolts=bolts(cover,160,14,8,11,0,497.5,'y',pi/8,0,40),yokeBolts=bolts(head,62,6,7,8,0,385,'y',0,0,26);
     const membrane=group(head);tag(membrane,'Мембранный узел');
     const diaphragm=mesh(head,G.lathe([[119,0],[136,24],[136,28],[119,5]],64),signal,0,454,0,'y',true);
-    cylinder(membrane,bright,8,100,0,404,0);
+    cylinder(membrane,bright,8,100+grow,0,404-grow/2,0);
     // Ступенчатая втулка штока привода и резьбовая шпилька с контргайкой в соединителе
-    cylinder(membrane,metal,17,54,0,346,0);cylinder(membrane,metal,13.4,13,0,313,0);thread(membrane,dark,6.4,246,308);hex(membrane,metal,11,8,0,271,0);cylinder(membrane,metal,14,2,0,266,0);cylinder(membrane,signal,119,6,0,454,0,'y',0,true);
+    cylinder(membrane,metal,17,54,0,346-grow,0);cylinder(membrane,metal,13.4,13,0,313-grow,0);thread(membrane,dark,6.4,246-grow,308-grow);hex(membrane,metal,11,8,0,271-grow,0);cylinder(membrane,metal,14,2,0,266-grow,0);cylinder(membrane,signal,119,6,0,454,0,'y',0,true);
     cylinder(membrane,cast,118,10,0,462,0,'y',0,true);
     const volume=mesh(head,G.disc(136,1,0,60,10),air(),0,430,0,'y',true);
     const inlet=trail(head,0x68cbff,7,2.4,6);
     const springs=[];
     for(let i=0;i<6;i++)springs.push(mesh(head,G.spring(21,3.8,5,100,100),dark,79*Math.cos(i*pi/3),467,79*Math.sin(i*pi/3)));
-    // Табличка прибора на гнутой скобе под болтами разъёма. Поля — по фото, без марки изготовителя и номеров заказа.
-    const badge=group(head);tag(badge,'Табличка привода');
-    block(badge,bright,96,132,2,0,524,181,.6);block(badge,bright,190,2,26,0,458.6,170,.6);
-    for(const x of [-42,42])for(const y of [464,584])cylinder(badge,metal,3,2,x,y,182.4,'z');
-    decal(badge,90,126,0,524,182.15,(g,W,H)=>{
-      const k=W/90;g.fillStyle='#a9adaf';g.fillRect(0,0,W,H);g.strokeStyle='#15181b';g.fillStyle='#101316';g.lineWidth=.7*k;g.strokeRect(2*k,2*k,W-4*k,H-4*k);
-      g.font='700 '+7*k+'px Arial,sans-serif';g.fillText('CONTROL VALVE',W/2,13*k);
-      [['Tag. No',no],['Ex marking','1Ex ia IIC T6 Gb'],['Protective Class','IP65'],['Climatic Design','−50 DegC'],['Output Signal','HART Protocol'],['Model No.','AO-3607'],['Travel','30 mm']].forEach(([a,b],i)=>{const y=(27+i*14)*k;
-        g.font='600 '+5*k+'px Arial,sans-serif';g.textAlign='left';g.fillText(a,6*k,y,34*k);g.strokeRect(41*k,y-4.6*k,44*k,9.2*k);g.textAlign='center';g.font='700 '+5.4*k+'px Arial,sans-serif';g.fillText(b,63*k,y+.3*k,42*k)})},{clip:false});
+    // Табличка прибора — карточка 42 × 46 мм на четырёх заклёпках, прямо на нижней части крышки привода. Без марки изготовителя и номеров заказа.
+    const badge=group(cover),turn=.6;tag(badge,'Табличка привода');
+    mesh(badge,new T.CylinderGeometry(145.8,145.8,46,24,1,true,turn-.145,.29),bright,0,521,0);
+    for(const a of [-1,1])for(const y of [500.6,541.4]){const q=group(badge);q.rotation.y=turn+a*.128;cylinder(q,metal,1.1,1.2,0,y,146.2,'z')}
+    decal(badge,40,44,0,521,0,(g,W,H)=>{
+      const k=W/90;g.fillStyle='#a9adaf';g.fillRect(0,0,W,H);g.strokeStyle='#15181b';g.fillStyle='#101316';g.lineWidth=.7*k;g.strokeRect(1.5*k,1.5*k,W-3*k,H-3*k);
+      g.font='700 '+7*k+'px Arial,sans-serif';g.fillText('CONTROL VALVE',W/2,11*k);
+      [['Tag. No',no],['Ex marking','1Ex ia IIC T6 Gb'],['Protective Class','IP65'],['Climatic Design','−50 DegC'],['Output Signal','HART Protocol'],['Model No.','AO-3607'],['Travel','30 mm']].forEach(([a,b],i)=>{const y=(22.5+i*10.8)*k;
+        g.font='600 '+5*k+'px Arial,sans-serif';g.textAlign='left';g.fillText(a,6*k,y,34*k);g.strokeRect(41*k,y-4.4*k,43*k,8.8*k);g.textAlign='center';g.font='700 '+5.4*k+'px Arial,sans-serif';g.fillText(b,62.5*k,y+.3*k,41*k)})},{clip:false,arc:145.95,at:turn});
     return {valve,bonnet,bonnetBolts,yokeNut,lugsOf,follower,stem,clamp,clampBolts,caseNuts,caseBolts,yokeBolts,membrane,diaphragm,volume,inlet,springs,badge};
   }
   function buildLegacy(rot,only=false){
@@ -433,7 +435,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
       };
       // Порядок — по близкому по устройству: Fisher 667 (D100310X012), с. 13–14, и ES (D100397X012), с. 8 и 12.
       strip=()=>{
-        const lower=[...head.children].filter(o=>![badge,cover,membrane,diaphragm,volume,caseNuts,yokeBolts,...springs].includes(o)&&!o.userData.flow),
+        const lower=[...head.children].filter(o=>![cover,membrane,diaphragm,volume,caseNuts,yokeBolts,...springs].includes(o)&&!o.userData.flow),
           yoke=[...drive.children].filter(o=>o!==yokeNut&&!lugsOf.includes(o)),l=o=>cross([...o.children]),cn=l(caseNuts),cb=l(caseBolts),yb=l(yokeBolts),bb=l(bonnetBolts),n=(...a)=>only?a.filter(v=>v!=='kip'):a;
         const outside=only?[]:[
           {id:'gland',name:'Гайка кабельного ввода',kind:'thread',objs:[kip.gland],axis:X0,turns:4,out:16,text:'Снимите питание петли и отверните наружную гайку ввода: она остаётся на кабеле.'},
@@ -445,8 +447,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
         return {id:only?'plug':'lv',source:'Порядок по близким конструкциям: Fisher 667, D100310X012, с. 13–14; Fisher ES, D100397X012, с. 8 и 12. Для этого клапана условно',
           prep:'вывести клапан из работы, сбросить давление и слить среду, перекрыть и стравить воздух.',steps:[...outside,
           {id:'caseNuts',name:'Гайки корпуса мембраны',kind:'screw',objs:cn,axis:Y0,turns:5,out:20,ms:2400,away:laydown(root,cn,[-460,-70,150],{n:7}),needs:n('kip'),text:'Пружины сжаты. Отпускайте гайки понемногу и крест-накрест, пока верхняя крышка не освободится.'},
-          {id:'badge',name:'Табличка привода',kind:'slide',objs:[badge],move:[0,0,80],away:[-400,-330,40],needs:['caseNuts'],text:'Снимите скобу с табличкой: она держалась на болтах разъёма.'},
-          {id:'caseBolts',name:'Болты корпуса мембраны',kind:'screw',objs:cb,axis:Y1,turns:4,out:56,ms:2400,away:laydown(root,cb,[-460,-50,220],{n:7}),needs:['badge'],text:'Выньте болты разъёма вверх.'},
+          {id:'caseBolts',name:'Болты корпуса мембраны',kind:'screw',objs:cb,axis:Y1,turns:4,out:56,ms:2400,away:laydown(root,cb,[-460,-50,220],{n:7}),needs:['caseNuts'],text:'Выньте болты разъёма вверх.'},
           {id:'cover',name:'Крышка привода',kind:'lift',objs:[cover],move:[0,130,0],away:[-400,0,0],needs:['caseBolts'],text:'Снимите верхнюю крышку, когда пружины полностью разжаты.'},
           {id:'springs',name:'Пружины привода',kind:'lift',objs:springs,move:[0,170,0],away:[-400,130,0],needs:['cover'],text:'Выньте шесть пружин.'},
           {id:'clampBolts',name:'Болты соединителя',kind:'screw',objs:[...clampBolts.children],axis:Z1,turns:6,out:46,away:laydown(root,[...clampBolts.children],[380,-70,150],{dx:30}),needs:['springs'],text:'Соединитель штоков разжимают только без усилия пружин.'},
@@ -1464,6 +1465,20 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
       if(key!==broken){broken=key;bodies.forEach((l,i)=>{for(const [m,was] of l)m.material=st.sensors[i].fault?noCut(red):was})}
     }};
   }
+  // БКВ «Ямал» BY-2M11 на сидельном клапане: геометрия со стенда блока, опорная плоскость на y = 0, свои кронштейн и муфта сняты.
+  function unitBY(p){
+    const u=switchboxBody(p,'by2m11',{dir:-1,bracket:false,scale:1}),set={id:'by2m11',...SwitchBox.SET.by2m11,camC:3,camO:87},cams=[set.camC,set.camO],spin=[];
+    const name=n=>/^(Крышка|Винты кр|Винты кол|Колпак|Уплотнение)/.test(n)?'Крышка БКВ':/^Диск/.test(n)?'Индикатор БКВ':/^(Вал|Кулачок)/.test(n)?'Кулачковый вал БКВ':/^(Выкл|Винты выкл|Основание)/.test(n)?'Микровыключатели БКВ':'Корпус БКВ';
+    for(const q of u.parts){
+      if(q.name==='Вал привода'){q.obj.removeFromParent();continue}
+      tag(q.obj,name(q.name));q.obj.position.set(...q.home);if(q.spin)spin.push(q);
+      if(!/^(Клеммник|Провода|Выключатель)/.test(q.name))bake(q.obj);
+    }
+    return {update(deg){
+      for(const q of spin)q.obj.rotation.y=-(deg-(cams[q.cam]??0))*pi/180;
+      u.live.levers.forEach((l,k)=>l.rotation.y=Math.atan2(SwitchBox.radius(set,k,deg)+2.3-19.7,12));
+    }};
+  }
   // Оболочка по сечениям вдоль z: rings — [точки против часовой стрелки, z], повтор сечения даёт ребро. Торцы закрыты.
   function loft(p,m,rings,caps=[1,1]){
     const n=rings[0][0].length,P=[],I=[];
@@ -1948,9 +1963,9 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
   function buildManual(){
     const root=group(scene);root.scale.setScalar(.001);
     const base=group(root),drive=group(root),head=group(root),dub=group(root),cover=group(head),detail=group(root),extern=group(detail);
-    const spools=[],PITCH=7.5,STROKE=30,LIFT=57,topY=524;
+    const spools=[],PITCH=7.5,STROKE=30,LIFT=57,topY=524,LOW=40,UP=80; // LOW — на столько позиционер опущен, UP — на столько удлинён бугель: БКВ стоит между позиционером и приводом с зазором около 10 мм
     for(const k of [-1,1]){const sp=group(base);sp.scale.x=k;sp.userData.pull=k;spools.push(sp);casting(sp,'globePipe',cast);for(const x of [121.5,184.5])bolts(sp,74,8,8,13,x,0,'x',pi/8)}
-    const {valve:[shell,seat],bonnet,bonnetBolts,yokeNut,lugsOf,follower,stem,clamp,clampBolts,caseNuts,caseBolts,yokeBolts,membrane,diaphragm,volume,inlet,springs,badge}=globeUnit(base,drive,head,cover,{no:'10-FV-104',percent:true,rod:19});
+    const {valve:[shell,seat],bonnet,bonnetBolts,yokeNut,lugsOf,follower,stem,clamp,clampBolts,caseNuts,caseBolts,yokeBolts,membrane,diaphragm,volume,inlet,springs,badge}=globeUnit(base,drive,head,cover,{no:'10-FV-104',percent:true,rod:19,drop:LOW,grow:UP});
     // Шток привода продолжен вверх до буртика в обойме дублёра. Дублёр стоит на куполе: его размеры отсчитаны от topY и подняты на LIFT.
     cylinder(membrane,bright,9,168,0,543,0);cylinder(membrane,metal,13,8,0,564+LIFT,0);thread(membrane,metal,6,552+LIFT,560+LIFT);
     cylinder(cover,bakelite,7,8,-84,582,0);cylinder(cover,bakelite,13,9,-84,590,0);
@@ -1958,48 +1973,63 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     cylinder(dub,blue,50,7,0,topY+5,0,'y',19,true);const dubBolts=bolts(dub,41,6,5.5,7,0,topY+12,'y',pi/6,0,20);
     mesh(dub,G.lathe([[20,topY+8],[36,topY+8],[32,topY+16],[31,636],[29,639],[10.6,639],[10.6,628],[20,628]]),blue,0,0,0,'y',true);
     for(const a of [pi/4,3*pi/4,5*pi/4,7*pi/4])block(dub,blue,4,100,6,32*Math.sin(a),590,32*Math.cos(a),1).rotation.y=a;
-    const cage=live(group(dub)),wheel=live(group(dub));
-    mesh(cage,G.lathe([[10.5,554],[18,554],[18,606],[0,606],[0,598],[14.5,598],[14.5,560],[10.5,560]]),brass,0,0,0,'y',true);
+    const cage=live(group(dub)),grip=live(group(dub)),wheel=live(group(dub));
+    mesh(cage,G.lathe([[14.5,554],[18,554],[18,606],[0,606],[0,598],[14.5,598],[14.5,554]]),brass,0,0,0,'y',true);
+    // Захват в обойме: поднимается под буртик, когда клапан открывают штурвалом без позиционера.
+    mesh(grip,G.lathe([[10.5,554],[14.2,554],[14.2,560],[10.5,560],[10.5,554]]),bright,0,0,0,'y',true);
     helix(wheel,metal,10,604,676,PITCH);
     {const N=72,O=112,ring=new T.TorusGeometry(O,9,18,N);ring.scale(1,1,.78);mesh(wheel,ring,blue,0,676,0).rotation.x=pi/2;
      for(let i=0;i<3;i++){const a=i*2*pi/3+pi/6,arm=group(wheel,0,676,0);arm.rotation.y=a;const s=new T.Shape([[14,-13],[60,-8],[106,-9],[106,9],[60,8],[14,13]].map(v=>new T.Vector2(...v)));const m=mesh(arm,extruded(s,7,2.4,2),blue,0,4,0);m.rotation.x=pi/2}
      mesh(wheel,G.lathe([[10,660],[21,660],[23,664],[23,686],[21,690],[10,690]]),blue);mesh(wheel,G.lathe([[0,690],[18,690],[19,692],[19,712],[16.5,715],[0,715]],40),bakelite);block(wheel,white,3,1,14,0,715.2,8,.2);}
     bake(wheel);const wind=driven(wheel,PITCH,PITCH*2.4);
     // Обвязка. Позиционер стоит на кронштейне у правой ноги бугеля, как на 10-LV-101; вилка рычага берёт палец соединителя.
-    const posG=group(extern,70,272,62),pos=unitTS(posG);
-    const foot=group(extern);for(const y of [214,302])block(foot,metal,16,36,40,96,y,40);block(foot,metal,56,124,4,84,258,60);for(const y of [215,300])mesh(foot,fuse(new T.CylinderGeometry(8,8,8,6),new T.CylinderGeometry(4.6,4.6,30,12).translate(0,-19,0)),metal,108,y,34,'x');
-    const arm=group(extern,116,259,45);cylinder(arm,bright,5,16,0,0,8,'z');cylinder(arm,metal,8,4,0,0,0,'z');{const s=rounded(82,13,3,T.Shape,-34,0);s.holes.push(rounded(56,5.6,2.6,T.Path,-42,0));mesh(arm,extruded(s,2.4,.2,1),bright,0,0,-1.2)}
+    const posG=group(extern,70,272-LOW,62),pos=unitTS(posG);
+    // Общий кронштейн: снизу позиционер, сверху БКВ. Держится на правой ноге бугеля.
+    const BX=70,BY=354,foot=group(extern);for(const y of [256,308])block(foot,metal,16,30,40,96,y,40);
+    {const s=rounded(68,BY+36-196,6,T.Shape,72,(BY+36+196)/2);s.holes.push(new T.Path().absarc(BX,BY,11,0,2*pi));mesh(foot,extruded(s,4,.4,1),metal,0,0,58)}
+    for(const y of [256,308])mesh(foot,fuse(new T.CylinderGeometry(8,8,8,6),new T.CylinderGeometry(4.6,4.6,30,12).translate(0,-19,0)),metal,108,y,34,'x');
+    const arm=group(extern,116,259-LOW,45);cylinder(arm,bright,5,16,0,0,8,'z');cylinder(arm,metal,8,4,0,0,0,'z');{const s=rounded(82,13,3,T.Shape,-34,0);s.holes.push(rounded(56,5.6,2.6,T.Path,-42,0));mesh(arm,extruded(s,2.4,.2,1),bright,0,0,-1.2)}
+    // БКВ «Ямал»: вал смотрит назад, индикатор вперёд. Кривошип 15·√2 мм и тяга от соединителя: 30 мм хода — 90° вала.
+    const bkvG=group(extern,BX,BY,62);bkvG.rotation.x=pi/2;const bkv=unitBY(bkvG),CR=15*Math.SQRT2,LINK=BY-259;
+    for(let i=0;i<4;i++){const a=pi/4+i*pi/2;hex(foot,metal,5,4,BX+25*Math.cos(a),BY+25*Math.sin(a),55.6,'z')}
+    const linkG=group(extern),crank=group(linkG,BX,BY,0),rod=group(linkG);
+    cylinder(crank,metal,8.5,13,0,0,36.5,'z');mesh(crank,extruded(rounded(CR+13,11,5,T.Shape,-CR/2,0),3.4,.4,2),bright,0,0,31.4);cylinder(crank,metal,3,10,-CR,0,30.5,'z');
+    hex(crank,metal,4.6,3,-CR,0,36.2,'z');hex(crank,metal,4,4,0,8.6,36.5,'y');
+    cylinder(rod,bright,2.4,LINK-14,0,-LINK/2,28.6);for(const y of [0,-LINK]){cylinder(rod,metal,5.4,5,0,y,28.6,'z');hex(rod,metal,3.8,4,0,y?y+9:-9,28.6)}cylinder(rod,metal,2.4,9,0,-LINK,26,'z');
     const Z=82,frG=group(extern,-182,262,Z),frX=group(frG);frG.scale.setScalar(.8);const fr=unitFR(frG,frX);
     const tapG=group(extern,-292,262,Z),lever=rootValve(tapG);live(lever);tapG.userData.whole=true;
     const frFoot=group(extern);block(frFoot,metal,84,20,5,-122,330,30,1);block(frFoot,metal,30,20,44,-150,330,50,1);for(const x of [-100,-88])hex(frFoot,metal,5,4,x,330,34.5,'z');
     const T4=(pts,ends)=>pipe(extern,bright,5,pts,{R:24,ends});
     const tubes={
       supply:pipe(extern,bright,5,[[-340,262,Z],[-225,262,Z]],{ends:[0,1]}),
-      feed:T4([[-138,262,Z],[-108,262,Z],[-108,190,Z],[236,190,Z],[236,248,Z],[183,248,Z]]),
-      out:T4([[183,274,Z],[236,274,Z],[236,274,0],[236,426,0],[185,426,0]])};
-    if(!job)uncut(posG);
-    tubeTag(tubes.out,'OUT',214,274,Z);tubeTag(tubes.feed,'SUP',214,248,Z);
-    const wires=group(extern),shelf=group(extern),J=88;
-    mesh(shelf,G.tube(47,43,12,48),metal,0,148,0);block(shelf,metal,176,5,34,-134,148,0,1);block(shelf,metal,74,5,124,-222,148,45,1);
+      feed:T4([[-138,262,Z],[-108,262,Z],[-108,190-LOW,Z],[236,190-LOW,Z],[236,248-LOW,Z],[183,248-LOW,Z]]),
+      out:T4([[183,274-LOW,Z],[236,274-LOW,Z],[236,274-LOW,0],[236,426+UP,0],[185,426+UP,0]])};
+    if(!job){uncut(posG);uncut(bkvG)}
+    tubeTag(tubes.out,'OUT',214,274-LOW,Z);tubeTag(tubes.feed,'SUP',214,248-LOW,Z);
+    // Кабели идут перед трубкой SUP в общую коробку: сверху БКВ, снизу позиционер.
+    const wires=group(extern),leads=group(extern),shelf=group(extern),J=97;
+    mesh(shelf,G.tube(47,43,12,48),metal,0,148,0);block(shelf,metal,176,5,34,-134,148,0,1);block(shelf,metal,74,5,133,-222,148,49.5,1);
     junction(shelf,-222,121,J,58,46,42);
-    hex(shelf,metal,9,7,-190,121,J,'x');
-    pipe(wires,seal,5,[[-20,250,J],[-50,250,J],[-50,121,J],[-187,121,J]],{R:22,ends:[0,0]});
+    for(const y of [131,110])hex(shelf,metal,8.4,7,-190,y,J,'x');
+    pipe(wires,seal,5,[[-20,250-LOW,88],[-50,250-LOW,J],[-50,110,J],[-187,110,J]],{R:20,ends:[0,0]});
+    pipe(leads,seal,5,[[-58,BY-21,87.5],[-122,BY-21,J],[-122,131,J],[-187,131,J]],{R:22,ends:[0,0]});
     pipe(wires,seal,5,[[-222,84,J],[-222,-88,J]],{R:22,ends:[0,0]});
-    // Заземление корпуса позиционера на бугель
-    pipe(wires,yellow,1.8,[[-6,232,78],[-34,232,78],[-34,205,24],[-64,205,24]],{R:8,ends:[0,0]});
     tag(root,'Прочее',base,'Корпус клапана',spools,'Патрубки с фланцами',bonnet,'Крышка клапана с сальником',stem,'Шток с плунжером',clamp,'Соединитель штоков',drive,'Бугель',head,'Мембранный привод',cover,'Крышка привода',membrane,'Мембранный узел',follower,'Нажимная втулка сальника',badge,'Табличка привода',
-      dub,'Колонка ручного дублёра',cage,'Обойма дублёра',wheel,'Штурвал',extern,'Трубки обвязки',posG,'Позиционер Tissin TS800',foot,'Кронштейн позиционера',arm,'Рычаг обратной связи',frG,'Фильтр-регулятор',frFoot,'Кронштейн ФР',tapG,'Коренной вентиль КИП',wires,'Кабель 4–20 мА',shelf,'Полка с коробкой');
+      dub,'Колонка ручного дублёра',cage,'Обойма дублёра',grip,'Обойма дублёра',wheel,'Штурвал',extern,'Трубки обвязки',posG,'Позиционер Tissin TS800',foot,'Кронштейн позиционера и БКВ',arm,'Рычаг обратной связи',bkvG,'БКВ Ямал BY-2M11',linkG,'Кривошип и тяга БКВ',frG,'Фильтр-регулятор',frFoot,'Кронштейн ФР',tapG,'Коренной вентиль КИП',wires,'Кабель 4–20 мА',leads,'Кабель БКВ',shelf,'Полка с коробкой');
     frG.userData.whole=true;
     const flows={supply:airStream(extern,tubes.supply,7,2),feed:airStream(extern,tubes.feed,14,4),out:airStream(extern,tubes.out,9,5)};
-    const vents={pos:puffs(extern,[79,204,86],[0,-1,.35],{size:8}),fr:puffs(extern,[-182,330,Z+26],[-.3,.5,1],{size:7}),leak:puffs(cover,[-84,597,0],[-.4,1,.3],{size:9,ref:.25})};
-    const proc=processStream(base,'plug');let prev=null,settle=0;
+    const vents={pos:puffs(extern,[79,204-LOW,86],[0,-1,.35],{size:8}),fr:puffs(extern,[-182,330,Z+26],[-.3,.5,1],{size:7}),leak:puffs(cover,[-84,597,0],[-.4,1,.3],{size:9,ref:.25})};
+    const proc=processStream(base,'plug');let prev=null,settle=0,hook=0;
     function move(s,o,e,dt){
       const x=s.x,y=STROKE*x,q=o.o,rate=prev==null?0:(x-prev)/Math.max(dt,.001);prev=x;
       stem.position.y=y;membrane.position.y=y;diaphragm.position.y=454+y;diaphragm.scale.y=Math.max(.08,(26-y)/26);
       volume.position.y=430+y/2;volume.scale.y=42+y;volume.material.opacity=.04*Math.min(1,s.p*9)+.25*clamp01(s.p/5);
       for(const a of springs){a.position.y=467+y;a.scale.y=1-.3*x}
       badge.visible=extern.visible||e>0;
-      lever.rotation.y=(1-s.air)*pi/2;const w=wind(STROKE*s.wheel);cage.position.y=w;
+      lever.rotation.y=(1-s.air)*pi/2;const w=wind(STROKE*(s.wheel-1)),up=s.lift?y:w;cage.position.y=w;
+      hook+=Math.max(-90*dt,Math.min(90*dt,up-hook));if(!dt||hook<w)hook=up;grip.position.y=hook;
+      const deg=ManualValve.switches(x).theta,a=(45-deg)*pi/180,px=BX-CR*Math.cos(a),py=BY-CR*Math.sin(a);
+      bkv.update(deg);crank.rotation.z=a;rod.position.set(px,py,0);rod.rotation.z=Math.atan2(52-px,py-244-y);
       fr.update({set:s.set,flow:(q.qFr-q.qRelief)/3,p:s.pSup},0,dt);
       pos.update({sup:s.pSup,out:s.p,screen:s.screen,cover:s.cover});arm.rotation.z=-Math.atan2(y-15,54);
       inlet(dt,e?0:rate,[[184,426],[107,426],[76,430]]);
@@ -2008,18 +2038,21 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
       vents.pos.update(dt,Math.max(0,-q.qPos));vents.fr.update(dt,q.qRelief);vents.leak.update(dt,q.qLeak);
       settle=x>.005||Math.abs(q.qPos)>.03||q.qRelief>.03||q.qLeak>.03?6:Math.max(0,settle-dt);
       shell.position.y=-165*e;seat.position.y=-6-52*e;for(const a of spools)a.position.set(a.userData.pull*95*e,-165*e,0);
-      drive.position.y=37*e;head.position.y=90*e;cover.position.y=115*e;dub.position.y=LIFT+290*e;detail.position.z=130*e;
+      drive.position.y=37*e;head.position.y=UP+90*e;cover.position.y=115*e;dub.position.y=UP+LIFT+290*e;detail.position.z=130*e;
     }
     // Порядок для клапана — по близкому по устройству Fisher ES (D100397X012), с. 8 и 12. Привод с дублёром снимают целиком: условно.
     const c=g=>cross([...g.children]),bb=c(bonnetBolts),nutsOf=[tubes.supply,tubes.feed,tubes.out],nutObjs=nutsOf.flatMap(v=>(v.userData.nuts||[]).map(n=>n[0]));
     const dismantle=job?null:{id:'manual',source:'Порядок для клапана по близкой конструкции: Fisher ES, D100397X012, с. 8 и 12. Обвязка и привод с дублёром — условно',
       prep:'вывести клапан из работы, сбросить давление и слить среду, перекрыть и стравить воздух, вернуть штурвал в нейтраль.',steps:[
       lidStep([pos.cover],'Отверните четыре винта и снимите крышку, она повиснет на тросике.'),
+      {id:'leads',name:'Кабель БКВ',kind:'slide',objs:[leads],move:[-20,0,60],away:[-280,60,120],text:'Снимите питание цепей сигнализации, отсоедините жилы от клемм 1–6 и вытяните кабель из ввода.'},
+      {id:'link',name:'Кривошип и тяга БКВ',kind:'slide',objs:[linkG],move:[0,0,-60],away:[150,-330,60],needs:['bkv'],text:'Снимите тягу с пальцев соединителя и кривошипа.'},
+      {id:'bkv',name:'БКВ Ямал BY-2M11',kind:'slide',objs:[bkvG],move:[0,0,120],away:[290,150,60],needs:['leads'],text:'Ослабьте винт кривошипа, отверните четыре болта за кронштейном и снимите блок вперёд.'},
       {id:'wires',name:'Кабель 4–20 мА',kind:'slide',objs:[wires],move:[-20,0,60],away:[-240,-150,120],text:'Снимите питание петли, отсоедините жилы и вытяните кабель из вводов.'},
       nutStep('nuts','Накидные гайки трубок',nutsOf),
       {id:'tubes',name:'Трубки обвязки',kind:'slide',objs:[...nutsOf,...nutObjs,tapG],move:[0,0,90],away:[-60,-420,120],needs:['nuts'],text:'Стравите воздух до нуля и снимите трубки целиком.'},
       {id:'fr',name:'Фильтр-регулятор',kind:'slide',objs:[frG,frFoot],move:[-60,0,40],away:[-200,90,60],needs:['tubes'],text:'Отверните кронштейн от бугеля и снимите фильтр-регулятор.'},
-      {id:'pos',name:'Позиционер с кронштейном',kind:'slide',objs:[posG,foot,arm],move:[60,0,110],away:[290,60,60],needs:['tubes','wires'],text:'Снимите позиционер вместе с кронштейном и рычагом.'},
+      {id:'pos',name:'Позиционер с кронштейном',kind:'slide',objs:[posG,foot,arm],move:[60,0,110],away:[290,20,60],needs:['tubes','wires','link'],text:'Снимите позиционер вместе с кронштейном и рычагом.'},
       {id:'clamp',name:'Соединитель штоков',kind:'slide',objs:[clamp,clampBolts],move:[0,0,110],away:[330,-190,60],needs:['pos'],text:'Штурвал в нейтрали, воздуха нет. Разведите половины соединителя.'},
       {id:'act',name:'Привод с дублёром в сборе',kind:'lift',objs:[drive,head,dub],also:[shelf],move:[0,120,0],away:[-330,60,-60],needs:['fr','clamp'],text:'Застропите привод и снимите его с крышки клапана вместе с бугелем и штурвалом.'},
       {id:'bonnetBolts',name:'Гайки крышки клапана',kind:'screw',objs:bb,axis:Y1,turns:5,out:50,away:laydown(root,bb,[300,-70,190],{n:8}),needs:['act'],text:'Убедитесь, что давления нет. Сначала ослабьте гайки на 3 мм, затем отверните полностью.'},
@@ -2027,10 +2060,10 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
       {id:'stem',name:'Шток с плунжером',kind:'lift',objs:[stem],away:[0,190,0],needs:['bonnet'],text:'Выньте плунжер со штоком, берегите посадочную поверхность.'},
       {id:'seat',name:'Седло',kind:'thread',objs:[seat],axis:Y1,turns:4,out:26,away:[0,150,0],needs:['stem'],text:'Отверните и выньте седло.'}]};
     const covers=[];root.traverse(a=>{if(a.isMesh&&a.material.clippingPlanes&&a.material!==lens&&!a.isInstancedMesh&&!a.material.transparent)covers.push([a,a.material])});
-    return {root,move,extern,covers,groups:{fr:frG,pos:posG,wheel,act:head,valve:base,tube:dub},dismantle,...(job?{bits:{base,drive,head,dub,wheel,posG,foot,arm,frG,frFoot,tapG,lever,wires,shelf,tubes,vents,screws:pos.screws}}:{}),live:()=>settle>0,turns:{air:lever,fr:fr.handle,wheel,cover:pos.cover},pos,
-      frame:{center:.335,r:1,width:.78,az:.2,el:.13,exp:.5},
-      marks:[[60,14,s=>'Штурвал · '+(Math.abs(s.wheel)<.005?'нейтраль':s.wheel<0?'не выше '+Math.round(100+100*s.wheel)+' %':'не ниже '+Math.round(100*s.wheel)+' %')],[3,20,'Мембранный привод'],[70,44,'OUT · выход'],[70,64,'SUP · питание'],[3,88,'Седельный клапан'],[62,88,()=>extern.visible?'Позиционер':'Шток']],
-      mounts:(s,o,e)=>[[.1,.733+.29*e+.03*s.wheel,0],[-.12,.5+.09*e,.03],...[.274,.248].map(y=>extern.visible?[.222,y,.09+.13*e]:[9,0,0]),[-.05,-.165*e,.05],extern.visible?[.05,.28,.1+.13*e]:[0,.25,0]]};
+    return {root,move,extern,covers,groups:{fr:frG,pos:posG,bkv:bkvG,wheel,act:head,valve:base,tube:dub},dismantle,...(job?{bits:{base,drive,head,dub,wheel,posG,bkvG,linkG,leads,LOW,UP,foot,arm,frG,frFoot,tapG,lever,wires,shelf,tubes,vents,screws:pos.screws}}:{}),live:()=>settle>0,turns:{air:lever,fr:fr.handle,wheel,cover:pos.cover},pos,
+      frame:{center:.375,r:1.09,width:.78,az:.2,el:.13,exp:.5},
+      marks:[[60,14,'Штурвал дублёра'],[3,20,'Мембранный привод'],[70,50,'OUT · выход'],[70,64,'SUP · питание'],[3,88,'Седельный клапан'],[3,36,(s,o)=>'БКВ · '+(o.bkv.shut?'ЗАКРЫТО':o.bkv.open?'ОТКРЫТО':'ход')],[62,88,()=>extern.visible?'Позиционер':'Шток']],
+      mounts:(s,o,e)=>[[.1,.813+.29*e+.03*(s.wheel-1),0],[-.12,.58+.09*e,.03],...[.274,.248].map(y=>extern.visible?[.222,y-.001*LOW,.09+.13*e]:[9,0,0]),[-.05,-.165*e,.05],extern.visible?[.05,.001*BY+.03,.15+.13*e]:[9,0,0],extern.visible?[.05,.24,.1+.13*e]:[0,.25,0]]};
   }
   // ---------- отдельный показ узла ----------
   function unitAngle(p,ext){
@@ -2126,7 +2159,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
   });
   // Двойное касание: рукоятка под пальцем прокручивается до упора или обратно, мимо рукоятки — исходный ракурс.
   // Стенд задаёт turn[имя] = {get,set,shut,work}: текущее значение, запись в модель, упор и рабочее положение.
-  // Штурвал крутят шагами в обе стороны: {tap(сторона), side(e), at(e)} — см. core/komoto/wheelhint.js.
+  // Штурвал дублёра поворачивают делениями: {tap()} — одно двойное касание, одно деление.
   const turn={},ray=new T.Raycaster(),spot=new T.Box3(),pt=new T.Vector3();
   const under=(o,g)=>{for(;o;o=o.parent)if(o===g)return true;return false};
   const seen=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
@@ -2167,9 +2200,8 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
       if(u<1)requestAnimationFrame(step);else mem.to=null;
     })();
   }
-  MachineKit.twice(canvas,e=>{const on=!MachineKit.inspecting&&Object.values(turn).find(k=>k.at?.(e));if(on){on.tap(on.at(e));return}
-    const name=!MachineKit.inspecting&&gripAt(e),k=turn[name];if(!k?.tap)inspector.clear();if(k)k.tap?k.tap(k.side(e)):twist(name);else hand.home()});
-  // Подсветка узла в пошаговом сценарии.
+  MachineKit.twice(canvas,e=>{const name=!MachineKit.inspecting&&gripAt(e),k=turn[name];if(name!=='cover')inspector.clear();if(k)k.tap?k.tap():twist(name);else hand.home()});
+  // Подсветка узла в пошаговом сценарии: вспышка на секунду, как при выборе детали.
   const glowCache=new Map();
   function glow(m){
     if(!glowCache.has(m)){const g=m.clone();g.emissive=new T.Color(0x1c8fff);g.emissiveIntensity=.55;glowCache.set(m,g)}
@@ -2243,7 +2275,10 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     a.extern.visible=!cut && mode!=='xray' || s.cover>.01;
     highlight(a,null);
     for(const [m,original] of a.covers)m.material=mode==='xray'?xglass:original;
-    if(mode!=='xray')highlight(a,s.focus);
+    const step=s.focus||null,at=performance.now();
+    if(a.stepLit!==step){a.stepLit=step;a.stepT=0}else a.stepT+=Math.min(100,at-a.stepAt);
+    a.stepAt=at;const u=a.stepT/1000;
+    if(step&&u<1){dirty=true;if(mode!=='xray'){highlight(a,step);for(const [m] of a.litList||[])m.material.emissiveIntensity=.55*(1-u*u*(3-2*u))}}
     a.move(...(still?calmed(s,o,still):[s,o]),e,dt);
     if(s.paused||e||bare){
       for(const im of a.flows)im.visible=false;

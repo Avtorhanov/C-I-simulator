@@ -3,8 +3,12 @@
    Учебные допущения (не паспортные данные):
    • пружина и трение подобраны под правило стенда: при питании ниже 4,5 бар клапан не проходит дальше 70 %;
    • коренной вентиль КИП до ФР: air 0…1, закрыт — питания нет, остаток уходит через сброс ФР;
-   • штурвал один. Нейтраль 0. Вкручен (h < 0) — нижняя втулка держит шток, ход не больше 1 + h.
-     Выкручен (h > 0) — втулка тянет шток вверх, ход не меньше h, воздух для этого не нужен. */
+   • штурвал один, его положение wheel — в тех же долях хода, что и у клапана: 1 — открыт (рабочее положение), 0 — закрыт.
+     Обойма не пускает шток выше wheel, ниже этого упора клапаном управляет сигнал 4–20 мА;
+   • позиционер без воздуха или тока клапан не ведёт. Тогда штурвал, который идёт вверх, подхватывает шток и открывает клапан
+     против пружины. Управление вернулось — обойма отпускает шток;
+   • bare — с прибора что-то снято («Разобрать»): позиционер шток не ведёт, штурвал подхватывает его так же, как без воздуха;
+   • блок концевых выключателей BY-2M11 стоит на кривошипе с тягой от штока: 30 мм хода — 90° вала, кулачки 3° и 87°, как на 10-XZV-103. */
 (function(root,factory){
  if(typeof module==='object'&&module.exports)module.exports=factory(require('../sim-core.js'));
  else root.ManualValve=factory(root.CISim);
@@ -22,10 +26,13 @@ const FAULTS={
 const spring=x=>x<=KNEE?1+3.41*x/KNEE:4.41+.03*(x-KNEE)/(1-KNEE);
 const linear={target:mA=>{const w=cl((mA-4)/16);return w<=.003?0:w},ctl:()=>({db:.003,gain:8,ki:.5,d1:1.6,d2:1.6})};
 function initial(){
- return {kind:'manual',t:0,input:12,set:5,air:1,wheel:0,wheelTo:0,fault:'ok',pSup:5,p:spring(.5),x:.5,v:0,integral:0,task:-1,
+ return {kind:'manual',t:0,input:12,set:5,air:1,wheel:1,wheelTo:1,wheelDir:-1,lift:false,bare:false,fault:'ok',pSup:5,p:spring(.5),x:.5,v:0,integral:0,task:-1,
   posit:linear,cover:0,paused:false,slow:false,history:[],out:{qFr:0,qRelief:0,qPos:0,qLeak:0,target:.5},peak:0,alone:0};
 }
-const limits=s=>({lo:Math.max(0,s.wheel),hi:Math.min(1,1+s.wheel)});
+const limits=s=>({lo:s.lift?s.wheel:0,hi:s.wheel});
+// Вал БКВ: кривошип радиусом 15·√2 мм стоит горизонтально на половине хода. Отсюда же угол берёт 3D.
+const SHUT=3,OPEN=87,shaft=x=>45+Math.asin((cl(x)-.5)*Math.SQRT2)*180/Math.PI;
+const switches=x=>{const theta=shaft(x);return {theta,shut:theta<=SHUT,open:theta>=OPEN}};
 const current=s=>s.fault==='loop'?0:s.input;
 function solve(s,dt){
  const F=C.orifice,A=C.PATM,shutOff=s.air<.15,net=s.fault==='air'||shutOff?0:NET,o=s.out;
@@ -40,11 +47,14 @@ function solve(s,dt){
  const qPos=u>0?u*.58*F(s.pSup,s.p):u*.62*F(s.p,0),qLeak=s.fault==='leak'?.16*F(s.p,0):0;
  // Штурвал крутится с конечной скоростью и сам двигает шток.
  const w=cl(s.wheelTo-s.wheel,-WHEEL_RATE*dt,WHEEL_RATE*dt);
- if(!(s.fault==='jam'&&(s.wheel+w>s.x||1+s.wheel+w<s.x)))s.wheel+=w;else s.wheelTo=s.wheel;
- const {lo,hi}=limits(s),x0=s.x;
+ if(alive&&!s.bare||s.wheel+w<=0)s.lift=false;else if(w>0)s.lift=true;
+ if(!(s.fault==='jam'&&(s.wheel+w<s.x&&w<0||s.lift&&s.wheel+w>s.x)))s.wheel+=w;else s.wheelTo=s.wheel;
+ const x0=s.x;
  if(s.fault!=='jam'){
   s.x=cl(s.x+cl((s.p-spring(s.x))/DAMP,-1.2,1.2)*dt,0,1);
-  s.x=cl(s.x,lo,hi);
+  s.x=Math.min(s.x,s.wheel);
+  // Подхваченный шток идёт вверх не быстрее самого штурвала.
+  if(s.lift&&s.x<s.wheel)s.x=Math.min(s.wheel,Math.max(s.x,x0)+WHEEL_RATE*dt);
  }
  s.v=dt?(s.x-x0)/dt:0;
  const V=.38+.55*s.x,dV=.55*(s.x-x0);
@@ -58,18 +68,23 @@ function step(s,dt){
  if(s.t-(s.history.at(-1)?.[0]??-1)>=.12){s.history.push([s.t,s.out.target,s.x,s.p]);if(s.history.length>250)s.history.shift()}
  if(s.task>=0){const g=GOALS[s.task];if(g){if(g.ok(s))s.alone+=dt;else s.alone=0;if(s.alone>.4){s.task++;s.alone=0}}}
 }
-const turn=(s,dir)=>{const to=cl(Math.round((s.wheelTo+dir*WHEEL_STEP)/WHEEL_STEP)*WHEEL_STEP,-1,1),same=to===s.wheelTo;s.wheelTo=to;return !same};
+// Один поворот — деление 25 %. Идёт в одну сторону до упора, следующий — обратно.
+function turn(s){
+ if(s.wheelTo<.001)s.wheelDir=1;else if(s.wheelTo>.999)s.wheelDir=-1;
+ const k=s.wheelTo/WHEEL_STEP;
+ return s.wheelTo=cl((s.wheelDir<0?Math.ceil(k-1.001):Math.floor(k+1.001))*WHEEL_STEP);
+}
 const observe=s=>{
  const {lo,hi}=limits(s),x=s.x;
- const held=s.wheel>.005&&x<=lo+.002&&s.out.target<lo-.002?'lift':s.wheel<-.005&&x>=hi-.002&&s.out.target>hi+.002?'stop':'';
- return {fraction:x,value:x*100,open:x>.995,shut:x<.005,supply:s.pSup,target:s.out.target,lo,hi,held,
+ const held=s.lift&&x>.005&&x>=lo-.002?'lift':s.wheel<.995&&x>=hi-.002&&s.out.target>hi+.002?'stop':'';
+ return {fraction:x,value:x*100,open:x>.995,shut:x<.005,supply:s.pSup,target:s.out.target,lo,hi,held,bkv:switches(x),
   closed:s.air<.15,weak:s.out.target>KNEE&&s.set<NEED-.049&&!held,o:s.out};
 };
 const GOALS=[
  {text:'Поверните винт ФР ползунком внизу до 4 бар и подайте 20 мА. Клапан остановится около 60 %.',ok:s=>s.set<=4.05&&s.set>=3.9&&s.input>=19.9&&s.x>.55&&s.x<.7&&Math.abs(s.v)<.01},
  {text:'Поднимите давление до 4,5 бар или выше. Клапан откроется полностью.',ok:s=>s.set>=4.5&&s.x>.99},
- {text:'Ограничьте ход: дважды коснитесь правой половины штурвала. Клапан не должен открываться больше 75 %.',ok:s=>s.wheel<=-.25&&s.input>=19.9&&s.x<.76&&s.x>.2},
- {text:'Верните штурвал в нейтраль двойным касанием слева и подайте 4 мА. Клапан закроется.',ok:s=>Math.abs(s.wheel)<.01&&s.input<=4.05&&s.x<.005},
- {text:'Откройте клапан без воздуха: выверните винт ФР до 0 и дважды коснитесь левой половины штурвала.',ok:s=>s.set<=.05&&s.p<.6&&s.wheel>=.25&&s.x>=.24}];
-return {initial,step,observe,turn,spring,limits,current,linear,FAULTS,GOALS,NET,NEED,KNEE,LOOP_MIN,AIR_MIN,WHEEL_STEP};
+ {text:'Прикройте клапан штурвалом: коснитесь его дважды. Дублёр встанет на 75 %, выше клапан не пойдёт.',ok:s=>s.wheel<=.75&&s.input>=19.9&&s.x<.76&&s.x>.2},
+ {text:'Доведите штурвал двойными касаниями до 0 % и обратно до 100 %, затем подайте 4 мА. Клапан закроется.',ok:s=>s.wheel>.99&&s.input<=4.05&&s.x<.005},
+ {text:'Откройте клапан без воздуха: выверните винт ФР до 0, доведите штурвал до 0 % и начните открывать.',ok:s=>s.set<=.05&&s.p<.6&&s.lift&&s.x>=.24}];
+return {initial,step,observe,turn,spring,limits,switches,current,linear,FAULTS,GOALS,NET,NEED,KNEE,LOOP_MIN,AIR_MIN,WHEEL_STEP};
 });

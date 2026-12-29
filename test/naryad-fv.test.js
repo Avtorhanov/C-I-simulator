@@ -18,14 +18,14 @@ function rig(seed=1,linked=true){
   last:()=>j.view.asu.log.filter(x=>x.who==='asu').at(-1)?.text,
   // Быстрая автокалибровка: 18 мА и UP 3 с. true — дошла до конца.
   tune(){const n=E.H.cals||0;r.go('asu.ma18');run(6);E.press('LU');assert.equal(E.H.mode,'cal');r.until(()=>E.H.mode!=='cal',90);return (E.H.cals||0)>n},
-  repair(){r.go('air.toggle');r.go('fr.set',{value:4.5});r.go('wheel.turn',{value:0});run(4)}};
+  repair(){r.go('air.toggle');r.go('fr.set',{value:4.5});r.go('wheel.turn',{value:100});run(4)}};
  return r;
 }
 const off=q=>q.points.map(p=>+(p.fact-p.target).toFixed(1));
 
 test('Начало: воздуха нет, клапан закрыт, АСУ ТП отвечает только фактами',()=>{
  for(let seed=0;seed<12;seed++){
-  const {j}=rig(seed),v=j.view;assert.equal(v.air,0);assert.ok(v.set===4.1||v.set===4.2);assert.ok(v.wheel>=-.25&&v.wheel<=-.15);assert.equal(v.x,0);assert.equal(v.ready,false);assert.equal(v.arm.di.closed,true);
+  const {j}=rig(seed),v=j.view;assert.equal(v.air,0);assert.ok(v.set===4.1||v.set===4.2);assert.ok(v.wheel>=.75&&v.wheel<=.85);assert.equal(v.x,0);assert.equal(v.ready,false);assert.equal(v.arm.di.closed,true);
  }
  const r=rig();r.go('asu.open');r.run(16);assert.match(r.last(),/^Ход не подтверждён, положение 0 %/);assert.equal(r.j.view.asu.nudge,true);
  assert.ok(r.j.view.asu.unread>0);r.j.do('asu.read');assert.equal(r.j.view.asu.unread,0);assert.equal(r.j.view.asu.nudge,false);
@@ -36,8 +36,8 @@ test('Неисправности открываются по очереди: д�
  for(const seed of [1,2,3,4,5,6]){
   const r=rig(seed);r.go('air.toggle');r.run(4);
   let p=r.steps().points;assert.ok(p[4].fact>58&&p[4].fact<71,'низкое давление: '+p[4].fact);
-  r.go('fr.set',{value:4.5});p=r.steps().points;const lim=100*(1+r.j.view.wheel);assert.ok(Math.abs(p[4].fact-lim)<1.5,'упор: '+p[4].fact+' / '+lim);
-  r.go('wheel.turn',{value:0});const q=r.steps(),d=off(q);assert.equal(q.steps,'fail');
+  r.go('fr.set',{value:4.5});p=r.steps().points;const lim=100*r.j.view.wheel;assert.ok(Math.abs(p[4].fact-lim)<1.5,'упор: '+p[4].fact+' / '+lim);
+  r.go('wheel.turn',{value:100});const q=r.steps(),d=off(q);assert.equal(q.steps,'fail');
   const up=d[1]>0;for(const e of d.slice(1,4))assert.ok(Math.abs(e)>=3&&Math.abs(e)<=4.2&&e>0===up,seed+': '+d);
   if(up)assert.equal(d[4],0);else assert.ok(d[4]<=-3&&d[4]>=-4.2,seed+': '+d);
   assert.equal(r.j.view.ready,false);
@@ -49,9 +49,9 @@ test('Без воздуха калибровка прерывается и ни�
  const r=rig(3);assert.equal(r.tune(),false);assert.equal(r.E.cfg.vz,r.j.calibration.vz);
 });
 test('Калибровка при вкрученном штурвале или низком давлении: после ремонта нужна ещё одна',()=>{
- for(const [set,wheel] of [[4.5,null],[null,0]]){
+ for(const [set,wheel] of [[4.5,null],[null,100]]){
   const r=rig(4);r.go('air.toggle');if(set)r.go('fr.set',{value:set});if(wheel!=null)r.go('wheel.turn',{value:wheel});r.run(4);
-  r.tune();r.go('fr.set',{value:4.5});r.go('wheel.turn',{value:0});
+  r.tune();r.go('fr.set',{value:4.5});r.go('wheel.turn',{value:100});
   let q=r.steps();assert.equal(q.steps,'fail');assert.ok(q.points[4].fact<90,'100 %: '+q.points[4].fact);
   assert.ok(r.tune());q=r.steps();assert.equal(q.steps,'ok');
   const a=r.j.finish();assert.equal(a.ok,true);assert.ok(a.remarks.some(x=>x.startsWith('Автокалибровка запускалась до того')));
@@ -62,27 +62,35 @@ test('Сдача: пороги без изменения настроек, за�
  for(let n=0;n<4;n++)r.go('pos.screw.'+n,{},.2);r.go('pos.cover.off');
  assert.deepEqual(r.j.points('pos').map(p=>p.id),['pos.loop']);assert.equal(r.j.measure('pos.loop','mA').text,'20,00 мА');
  r.repair();r.tune();r.steps();assert.equal(r.j.view.ready,true);
- r.go('wheel.turn',{by:-1});assert.equal(r.j.view.o?r.j.actions('wheel')[0].value:0,-1);r.go('wheel.turn',{by:1});assert.equal(r.j.actions('wheel')[0].value,0);
- r.go('wheel.turn',{value:-.75});r.go('wheel.turn',{by:1});assert.equal(r.j.actions('wheel')[0].value,0,'с 0,75 оборота внутрь — в нейтраль');r.go('wheel.turn',{value:-.75});r.go('wheel.turn',{by:-1});assert.equal(r.j.actions('wheel')[0].value,-2);r.go('wheel.turn',{value:0});
- r.go('wheel.turn',{by:-.25});assert.equal(r.j.view.ready,false,'штурвал тронули');r.go('wheel.turn',{by:.25});assert.equal(r.j.view.ready,true);
+ const at=()=>r.j.actions('wheel')[0].value,turn=()=>{r.go('wheel.turn',{turn:true});return at()};
+ assert.equal(at(),100);assert.deepEqual([1,2,3,4,5,6,7,8].map(turn),[75,50,25,0,25,50,75,100]);
+ r.go('wheel.turn',{value:80});assert.equal(r.j.view.ready,false,'штурвал тронули');r.go('wheel.turn',{value:100});assert.equal(r.j.view.ready,true);
  r.go('fr.set',{value:6});assert.equal(r.j.view.ready,false);assert.equal(r.steps().steps,'ok');
  assert.deepEqual(r.j.view.remarks,[]);const a=r.j.finish();assert.ok(a.ok);
  assert.deepEqual(a.remarks,['Крышка позиционера не установлена.','После ФР 6,0 бар, рабочее давление 4,5 бар.']);
  assert.equal(r.j.view.done,true);assert.deepEqual(r.j.actions('air'),[]);assert.deepEqual(r.j.requests(),[]);
 });
 test('Чистая сдача — без замечаний; ползунок пишет в журнал одну строку',()=>{
- const r=rig(6);r.go('air.toggle');for(const x of [4.2,4.3,4.4,4.5])r.go('fr.set',{value:x},.1);r.go('wheel.turn',{value:0});r.tune();r.steps();
+ const r=rig(6);r.go('air.toggle');for(const x of [4.2,4.3,4.4,4.5])r.go('fr.set',{value:x},.1);r.go('wheel.turn',{value:100});r.tune();r.steps();
  const a=r.j.finish();assert.ok(a.ok);assert.deepEqual(a.remarks,[]);assert.equal(a.steps.filter(x=>/ФР/.test(x.text)).length,1);assert.ok(a.steps.some(x=>x.text==='Винтом ФР выставлено 4,5 бар'));
 });
 test('Ползунки: границы, шаг и отказ без значения',()=>{
- const r=rig();assert.equal(r.j.do('fr.set',{value:99}).ok,true);assert.equal(r.j.view.set,8);assert.equal(r.j.do('fr.set').ok,false);assert.equal(r.j.actions('wheel')[0].kind,'range');assert.match(r.j.actions('wheel')[0].text,/^(0,75|1,00) об\. внутрь$/);
- r.j.do('wheel.turn',{value:-9});assert.equal(r.j.actions('wheel')[0].value,-4);assert.equal(r.j.do('sovR.coil.check').ok,false);
+ const r=rig();assert.equal(r.j.do('fr.set',{value:99}).ok,true);assert.equal(r.j.view.set,8);assert.equal(r.j.do('fr.set').ok,false);assert.equal(r.j.actions('wheel')[0].kind,'range');assert.ok([75,81].includes(r.j.actions('wheel')[0].value));assert.equal(r.j.actions('wheel')[0].unit,'%');
+ r.j.do('wheel.turn',{value:-9});assert.equal(r.j.actions('wheel')[0].value,0);assert.equal(r.j.do('sovR.coil.check').ok,false);
 });
 test('Автокалибровка через меню: ENTER 3 с, TUNNING, AUTO RN1',()=>{
  const r=rig(3);r.repair();assert.equal(r.steps().steps,'fail');
  r.E.press('LE');assert.match(r.E.crumb(),/TUNNING/);r.E.press('E');assert.match(r.E.crumb(),/AUTO RN1/);r.E.press('E');if(r.E.H.mode!=='cal')r.E.press('LE');
  assert.equal(r.E.H.mode,'cal',r.E.crumb());r.until(()=>r.E.H.mode!=='cal',90);for(let i=0;i<4&&r.E.H.mode!=='run';i++)r.E.press('X');
  assert.equal(r.E.H.mode,'run');assert.equal(r.steps().steps,'ok');
+});
+test('Первое касание прикрытого штурвала открывает; оставленный прикрытым попадает в замечания',()=>{
+ const r=rig(4);r.repair();r.tune();r.steps();r.go('wheel.turn',{turn:true});assert.equal(r.j.actions('wheel')[0].value,75);r.go('wheel.turn',{value:100});r.steps();
+ const q=rig(4);q.go('wheel.turn',{turn:true});assert.equal(q.j.actions('wheel')[0].value,100);
+});
+test('Сигналы «Открыто» и «Закрыто» на АРМ даёт БКВ',()=>{
+ const r=rig(2);assert.deepEqual([r.j.view.arm.di.closed,r.j.view.arm.di.open],[true,false]);
+ r.repair();r.tune();r.go('asu.open');r.run(16);assert.deepEqual([r.j.view.arm.di.closed,r.j.view.arm.di.open],[false,true]);
 });
 test('Звук: воздух идёт через ФР и позиционер',()=>{
  const r=rig(1);r.go('air.toggle',{},0);let feed=0,fill=0,out=0;for(let i=0;i<500;i++){r.run(.02);const a=r.j.air;feed=Math.max(feed,a.feed);fill=Math.max(fill,a.posIn)}

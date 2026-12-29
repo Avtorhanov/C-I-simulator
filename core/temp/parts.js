@@ -383,7 +383,9 @@ const TempParts = (() => {
       steel = own(M.stainless({ roughness: 0.4, metalness: 0.7 })),
       steelT = own(M.steel({ color: [0.64, 0.63, 0.6], roughness: 0.36, metalness: 0.8 })),
       nickel = own(M.stainless({ color: [0.72, 0.68, 0.62], roughness: 0.3, metalness: 0.72 })),
-      pipeM = own(M.steel({ color: [0.42, 0.45, 0.48], roughness: 0.5 })),
+      pipeM = own(M.steel({ color: [0.56, 0.58, 0.6], roughness: 0.46, metalness: 0.75 })),
+      flangeM = own(M.stainless({ color: [0.66, 0.68, 0.7], roughness: 0.42, metalness: 0.7 })),
+      studM = own(M.stainless({ roughness: 0.36, metalness: 0.75 })),
       black = fixed(M.rubber()),
       insert = own(M.rubber()),
       mgo = own(M.ceramic({ color: [0.86, 0.85, 0.8] })),
@@ -579,14 +581,40 @@ const TempParts = (() => {
     const well = [[10, 84], [16, 84], [16, 85], [13.4, 109], ...groove(13.4, 109, 129, 2, 1.1).slice(1), [12.2, 129.4], [9, 196], [8, 199], [0, 199], [0, 194], [3.7, 194], [3.7, 100], [10, 97], [10, 84]];
     put('Защитная гильза', down(hexG(36, 86, 108, 10.6)), steel, [SX, NY, 0], oWell, true);
     lathe('Защитная гильза', steel, well, oWell);
-    // Труба: бобышка и участок с потоком
+    // Технологический трубопровод DN80: стальная труба на фланцах, в стенке со стороны зрителя вырез — видны среда и гильза в ней.
+    const pipe = (name, g, m, shell = true) => put(name, g.rotateY(PI / 2), m, [SX, PIPE, 0], oPipe, shell),
+      sharp = (pts, seg = 96, a = 0, w = 2 * PI) => new T.LatheGeometry(pts.flatMap(([r, z]) => [0, 1].map(() => new T.Vector2(Math.max(r, 1e-4), z))), seg, a, w).rotateX(PI / 2),
+      ring = (r, R1, z0, z1) => [[r, z0], [R1, z0], [R1, z1], [r, z1], [r, z0]],
+      PR = 44, BORE = 37.5, END = 98, WIN = [-38, 38], GAPE = 0.78, SIDEWAYS = 1.5 * PI, COLD = 0x2f8fe0;
     lathe('Бобышка', pipeM, [[13.5, 112], [21, 112], [23, 114], [25, 138], [13.5, 138], [13.5, 112]], oPipe);
-    const PR = 44,
-      wall = turned([[37.5, -74], [PR, -74], [PR, 74], [37.5, 74], [37.5, -74]], 96);
-    put('Трубопровод', wall, pipeM, [SX, PIPE, 0], oPipe, true);
-    const flowM = own(M.plastic({ color: 0x3f8fd0, roughness: 0.35, transparent: true, opacity: 0.55, cap: 0x3f8fd0 }));
+    pipe('Трубопровод', sharp(ring(BORE, PR, -END, WIN[0])), pipeM);
+    pipe('Трубопровод', sharp(ring(BORE, PR, WIN[1], END)), pipeM);
+    // Середина трубы с вырезом: стенка по дуге и две кромки
+    const edge = (a, out) => {
+      const r = new T.Vector3(Math.sin(a), -Math.cos(a), 0),
+        n = new T.Vector3(Math.cos(a), Math.sin(a), 0).multiplyScalar(out),
+        up = new T.Vector3().crossVectors(n, r);
+      return new T.PlaneGeometry(PR - BORE, WIN[1] - WIN[0]).applyMatrix4(new T.Matrix4().makeBasis(r, up, n).setPosition(r.multiplyScalar((PR + BORE) / 2).setZ((WIN[0] + WIN[1]) / 2)));
+    };
+    pipe('Трубопровод', merge([sharp(ring(BORE, PR, WIN[0], WIN[1]), 80, SIDEWAYS + GAPE, 2 * PI - 2 * GAPE), edge(SIDEWAYS + GAPE, -1), edge(SIDEWAYS - GAPE, 1)]), pipeM);
+    for (const k of [-1, 1]) {
+      const at = (g) => (k < 0 ? g.rotateY(PI) : g);
+      // Сварной шов, воротниковый фланец, прокладка, ответный фланец
+      pipe('Трубопровод', at(turned([[43.6, 44], [45.4, 45], [45.7, 46], [45.4, 47], [43.6, 48], [43.6, 44]], 72)), pipeM);
+      pipe('Фланцы трубопровода', at(sharp([[PR, 48], [46, 48], [51, 56], [74, 56], [74, 69], [PR, 69], [PR, 48]])), flangeM);
+      pipe('Прокладка', at(sharp(ring(PR, 54, 69, 71))), insert);
+      pipe('Фланцы трубопровода', at(sharp([[PR, 71], [74, 71], [74, 84], [51, 84], [46, 92], [PR, 92], [PR, 71]])), flangeM);
+      pipe('Шпильки фланцев', at(merge(Array.from({ length: 8 }, (_, n) => {
+        const a = PI / 8 + (n * PI) / 4,
+          one = merge([hexG(12, 49.5, 56), hexG(12, 84, 90.5), turned([[0, 47], [3.1, 47], [3.7, 47.6], [3.7, 92.4], [3.1, 93], [0, 93]], 18)]);
+        return one.translate(62.5 * Math.cos(a), 62.5 * Math.sin(a), 0);
+      }))), studM, false);
+    }
+    const flowM = own(M.plastic({ color: COLD, roughness: 0.12, transparent: true, opacity: 0.62, cap: COLD })),
+      cool = new T.Color(COLD),
+      hot = new T.Color(0xd08a2e);
     flowM.depthWrite = false;
-    put('Продукт', turned([[0, -73.4], [37.4, -73.4], [37.4, 73.4], [0, 73.4]], 72), flowM, [SX, PIPE, 0], oPipe);
+    pipe('Среда', sharp([[0, 0.6 - END], [BORE - 0.1, 0.6 - END], [BORE - 0.1, END - 0.6], [0, END - 0.6]], 72), flowM, false);
     // Чувствительный элемент: оболочка Ø6 с минеральной изоляцией, два Pt100 и шесть жил
     lathe('Измерительная вставка', steelT, [[2.5, -12.5], [3, -12.5], [3, 192], [2.2, 193.6], [0, 193.6], [0, 192.8], [2.5, 192.8], [2.5, -12.5]], oSens);
     lathe('Изоляция датчика', mgo, [[0, -11.8], [2.48, -11.8], [2.48, 192.6], [0, 192.6]], oSens, true, 28);
@@ -688,7 +716,7 @@ const TempParts = (() => {
       near0 = null,
       cold = null;
     const info = {
-      height: 0.352, center: 0.028, spread: 1.42, rise: -0.03, side: -1,
+      height: 0.41, center: 0.008, spread: 1.42, rise: -0.03, side: -1,
       azimuth: (st) => (st.cut ? -1.33 : st.explode ? -0.98 : state?.near ? -0.34 : -0.52),
       calls: [
         ['Заводская крышка', OX - 24, HY + 16, HZ + 78, oLid, false, 0],
@@ -698,7 +726,8 @@ const TempParts = (() => {
         ['Удлинитель', SX, NY - 48, 16, oSens],
         ['Защитная гильза', SX, NY - 98, 18, oWell],
         ['Элементы Pt100', SX, NY - 184, 4, oSens, 'cut'],
-        ['Трубопровод', SX + 8, PIPE + 43.3, 52, oPipe],
+        ['Трубопровод', SX + 60, PIPE + 22, 70, oPipe],
+        ['Среда', SX - 14, PIPE - 12, 36, oPipe],
       ],
       modes: (st) => cut.set(st.cut ? [[1, 0, 0, mm(-SX) + 1e-5]] : null),
       off: () => cut.set(null),
@@ -713,8 +742,8 @@ const TempParts = (() => {
         state = s;
         if (near0 === k) return false;
         near0 = k;
-        info.height = k ? 0.176 : 0.352;
-        info.center = k ? mm(HY - 16) : 0.028;
+        info.height = k ? 0.176 : 0.41;
+        info.center = k ? mm(HY - 16) : 0.008;
         return true;
       },
       dismantle: () => {
@@ -751,7 +780,7 @@ const TempParts = (() => {
         const h = Math.max(0, Math.min(1, (s.T + 20) / 370));
         if (cold !== h) {
           cold = h;
-          flowM.color.setHSL(0.58 - 0.56 * h, 0.62, 0.5);
+          flowM.color.copy(cool).lerp(hot, h * h);
           flowM.userData.capColor?.isColor && flowM.userData.capColor.copy(flowM.color);
         }
         return true;
@@ -764,7 +793,7 @@ const TempParts = (() => {
       if (!group.visible || !state || window.__dismantle?.taken?.length) return;
       const b = canvas.getBoundingClientRect();
       ray.setFromCamera(new T.Vector2((2 * (e.clientX - b.left)) / b.width - 1, 1 - (2 * (e.clientY - b.top)) / b.height), cam);
-      const list = parts().map((p) => p.obj).filter((o) => o.visible && !(o.material?.transparent && o.name !== 'Продукт')),
+      const list = parts().map((p) => p.obj).filter((o) => o.visible && !(o.material?.transparent && o.name !== 'Среда')),
         hit = ray.intersectObjects(list, true).find((h) => h.object.material !== flowM)?.object;
       if (!hit) return;
       if (/Крышка головки|Уплотнение крышки/.test(hit.name)) canvas.dispatchEvent(new CustomEvent('temp:lid', { bubbles: true }));
