@@ -2,7 +2,8 @@
 // path: 'имя' — кнопка, '#поле=значение' — ввод. Подсвечивается самый глубокий видимый пункт.
 const TrexLessons = (() => {
   // Уроки других приборов лежат в своих файлах
-  const own = typeof Trex644Lessons !== 'undefined' ? Trex644Lessons : require('./lessons644.js');
+  const own = typeof Trex644Lessons !== 'undefined' ? Trex644Lessons : require('./lessons644.js'),
+    flow = typeof TrexTmassLessons !== 'undefined' ? TrexTmassLessons : require('./lessonsTmass.js');
   const near = (a, b, e = 0.02) => Math.abs(a - b) <= e;
   const APP = ['rootmenu', 'app'];
   const LOOP = ['rootservice', 'sim', 'loop'];
@@ -373,7 +374,7 @@ const TrexLessons = (() => {
       end: 'Перед вскрытием головки и снятием зонда нужны наряд, отсечение резервуара и требования взрывозащиты.',
     },
   ]
-    .concat(own, TrexMore, TrexCopy)
+    .concat(own, TrexMore, TrexCopy, flow)
     .sort((a, b) => parseInt(a.g) - parseInt(b.g));
 })();
 if (typeof module !== 'undefined') module.exports = TrexLessons;

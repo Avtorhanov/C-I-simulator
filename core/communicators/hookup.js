@@ -12,7 +12,7 @@ Rosemount 644, РЭ 00809-0200-4728 SF: рис. 2-1, с. 14–15, 74–77.
   svg,                        рисунок 360×240 для показа без WebGL
   pins: [{id, label, name, kind, x, y, at, dir}],
 }
-  kind: 'plus' | 'minus' — клеммы петли, 'test' — тестовая, 'sensor' — вход сенсора
+  kind: 'plus' | 'minus' — клеммы петли, 'test' — тестовая, 'sensor' — вход сенсора, 'power' — отдельное питание прибора
   x, y — место на рисунке; at — та же точка в мм в осях 3D-сцены клеммника; dir — куда уходит корпус щупа, градусы от «вправо» по часовой стрелке
 Прибор хранит s.leads = {red, black}: id клеммы или null. s.probes (бит 1 — красный, бит 2 — чёрный на клемме петли) пересчитывает rewire() в ui.js.
 
@@ -28,7 +28,7 @@ const TrexHookup = (() => {
     const alien = [r, b].find((p) => p && !loop(p));
     if (!r || !b) out.why = !r && !b ? 'Щупы не подключены к прибору.' : 'Подключён только один щуп. Нужны оба: «+» и «−».';
     else if (r === b) out.why = 'Оба щупа на одной клемме. Напряжения между ними нет.';
-    else if (alien) out.why = alien.kind === 'test' ? 'Щуп на клемме TEST. Она для миллиамперметра, связи HART на ней нет.' : 'Щуп на клемме сенсора ' + alien.label + '. Питания и связи HART здесь нет, нужны «+» и «−» петли.';
+    else if (alien) out.why = alien.kind === 'power' ? 'Щуп на клемме питания ' + alien.label + '. HART идёт по токовому выходу: клеммы 26 и 27.' : alien.kind === 'test' ? 'Щуп на клемме TEST. Она для миллиамперметра, связи HART на ней нет.' : 'Щуп на клемме сенсора ' + alien.label + '. Питания и связи HART здесь нет, нужны «+» и «−» петли.';
     else if (r.kind === b.kind) out.why = 'Оба щупа на клеммах одного знака. Напряжения между ними нет.';
     else {
       out.reversed = r.kind === 'minus';
@@ -103,6 +103,14 @@ const TrexHookup = (() => {
     name: 'Клеммная колодка', view: 'cup5',
     svg: cup + '<path d="M92 78h176v78H92z" fill="#0b0f12" stroke="#39444c"/>' + nine.map((x, i) => screw(x, 118, 6.5) + word(x, 97, i + 1, 12)).join('') + word(104, 146, '+', 17) + word(142, 146, '−', 17) + word(218, 148, 'ТОК 2 · RS-485', 9),
     pins: row([['plus', '+', 'Контакт 1', 'plus', nine[0], -20, 130], ['minus', '−', 'Контакт 3', 'minus', nine[2], -10, 80]], 118, (x) => [x, 2, 16]),
+  };
+
+  // t-mass I 300: питание — клеммы 1 и 2, выход 4–20 мА с HART — 26 и 27 (РЭ BA01993D, с. 37). no — номер клеммы для FlowParts.
+  const four = [['p1', '1', 'Клемма 1, питание «+»', 'power', 64, -40], ['p2', '2', 'Клемма 2, питание «−»', 'power', 94, -15], ['plus', '26', 'Клемма 26 «+»', 'plus', 134, 10], ['minus', '27', 'Клемма 27 «−»', 'minus', 164, 40]];
+  specs.tmass = {
+    name: 'Клеммный отсек', view: 'flow',
+    svg: cup + '<path d="M128 44h104v140H128z" fill="#0b0f12" stroke="#39444c"/>' + four.map(([, n, , k, y]) => `<rect x="142" y="${y - 10}" width="30" height="20" rx="2" fill="${k === 'power' ? '#d98a35' : '#e8e2d2'}"/><circle cx="192" cy="${y}" r="7" fill="#c9ced1" stroke="#7d868c"/>` + word(218, y + 4, n, 13)).join(''),
+    pins: four.map(([id, label, name, kind, y, dir]) => ({ id, label, no: label, name, kind, x: 192, y, dir })),
   };
 
   function view({ host, get, move, jack }) {

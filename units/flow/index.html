@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru" data-skin="navy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Расходомер t-mass I 300 · C&amp;I Simulator</title>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="stylesheet" href="../../core/theme.css">
+<link rel="stylesheet" href="../../core/communicators/style.css">
+<link rel="stylesheet" href="../../core/shell.css">
+<link rel="stylesheet" href="../../core/inspect.css">
+<link rel="stylesheet" href="../../core/dismantle.css">
+<link rel="stylesheet" href="../../core/actions.css">
+<link rel="stylesheet" href="../../core/course.css">
+<link rel="stylesheet" href="../../core/temp/style.css">
+<link rel="stylesheet" href="../../core/flow/style.css">
+<link rel="stylesheet" href="../../core/frame.css">
+<script src="../../core/shell.js"></script>
+<script src="../../core/actions.js"></script>
+</head>
+<body>
+<header class="shell"><a class="back" href="../../index.html" aria-label="Каталог">←</a><div class="headTitle"><strong id="title">t-mass I 300</strong><small>Расход</small></div><div class="headTools"><button id="lessons" data-a="lessons" aria-label="Уроки"></button><button id="help" data-a="help" aria-label="Справка"></button></div></header>
+<main><section id="left">
+<div id="scene"><div id="view"></div><div id="scheme" hidden></div></div>
+<div class="modeRail" id="tools" role="group" aria-label="Режимы просмотра"></div>
+<div id="panel"><div class="measure"><span>Расход газа в трубе</span><b id="val"></b></div><div class="ctrl"><button id="sub" aria-label="Меньше на 100 кг/ч">−</button><input id="slider" type="range" min="0" max="5000" step="10" value="2000" aria-label="Расход газа, кг/ч"><button id="add" aria-label="Больше на 100 кг/ч">+</button></div></div></section>
+<div id="side">
+<section id="hmi"><canvas id="lcd" width="720" height="384" role="img"></canvas><div class="keys" role="group" aria-label="Кнопки дисплея"><div class="keyRow"><button data-a="key:-" aria-label="Минус: вверх">−</button><button data-a="key:+" aria-label="Плюс: вниз">+</button><button data-a="key:E" aria-label="E: ввод">E</button></div><div class="keyHold"><button class="hold" data-a="key:ESC" aria-label="Минус и плюс вместе: выход">Выход<br>− и +</button><button class="hold" data-a="key:E2" aria-label="Удержать E 2 секунды: записать">E 2 с</button><button class="hold" data-a="key:ESC2" aria-label="Удержать минус и плюс 2 секунды: к показаниям">− и + 2 с</button><button class="hold" data-a="key:-E" aria-label="Удержать минус и E 3 секунды: быстрое меню">− и E 3 с</button></div></div></section>
+<section id="hands"><div class="grid3 four"><button id="lid2" data-a="lid" aria-pressed="false">Снять крышку</button><button id="flap2" data-a="flap" aria-pressed="false">Открыть клеммы</button><button id="power" data-a="power" aria-pressed="true">Питание</button><button id="wpB" data-a="wp" aria-pressed="false">Защита WP</button></div></section>
+<section id="env"><h2>Процесс и питание</h2><div class="fields"><label>Газ в трубе<select id="gasReal"></select></label><label>Температура газа, °C<input id="tProc" type="text" inputmode="decimal" autocomplete="off"></label><label>Давление, бар абс.<input id="pProc" type="text" inputmode="decimal" autocomplete="off"></label><label>Воздух вокруг, °C<input id="ambient" type="text" inputmode="decimal" autocomplete="off"></label><label>Питание, В<input id="supply" type="text" inputmode="decimal" autocomplete="off"></label></div></section>
+<section id="seeBox"><div class="reads"><div>Масса<b id="vQm"></b></div><div>Ток<b id="vAmp"></b></div><div>Привед.<b id="vQn"></b></div><div>Объём<b id="vQv"></b></div><div>Скорость<b id="vV"></b></div><div>Газ<b id="vT"></b></div><div>Плотность<b id="vRho"></b></div><div>Нагрев<b id="vW"></b></div><div>Электроника<b id="vTe"></b></div><div>Связь HART<b id="vHart"></b></div><div class="wide">Сумматор 1<b id="vTot"></b></div><div class="wide">После включения<b id="vUp"></b></div></div><div class="acts"><button data-a="settle">Промотать до установившихся</button></div><p id="state" role="status"></p><ul id="alerts"></ul></section>
+<section id="hartBox"><button id="trexGo" data-a="trex">Подключить AMS Trex</button><p class="hint">Тот же прибор на стенде коммуникатора: щупы на клеммах 26 и 27, меню HART, 15 уроков.</p></section>
+<section id="setBox"></section>
+<section id="badBox"><label>Неисправность стенда<select id="failure"></select></label><p id="findText"></p></section>
+<section id="plotBox"><h2>Расход и ток за 2 минуты</h2><div id="trend"></div></section>
+<button id="reset" data-a="reset">Сброс</button>
+<p class="note0">Учебная модель. Не заменяет РЭ производителя.</p>
+</div></main>
+<dialog id="dialog"></dialog><div id="toast" role="status"></div>
+<script src="../../core/komoto/three.r170.js"></script>
+<script src="../../core/komoto/kit.js"></script>
+<script src="../../core/komoto/pcb.js"></script>
+<script src="../../core/dismantle.js"></script>
+<script src="../../core/inspect.js"></script>
+<script src="../../core/flow/model.js"></script>
+<script src="../../core/flow/menu.js"></script>
+<script src="../../core/flow/faults.js"></script>
+<script src="../../core/flow/scheme.js"></script>
+<script src="../../core/flow/razbor.js"></script>
+<script src="../../core/flow/bodies.js"></script>
+<script src="../../core/flow/parts.js"></script>
+<script src="../../core/communicators/view.js"></script>
+<script src="../../core/course.js"></script>
+<script src="../../core/flow/lessons.js"></script>
+<script src="../../core/flow/ui.js"></script>
+<script src="../../core/frame.js"></script>
+<script>
+{
+ const $=id=>document.getElementById(id),t=id=>$(id).textContent.trim();
+ $('lessons').innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15"/></svg>';
+ $('help').innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 .01 0M12 11v5.5M12 7.5v.1"/></svg>';
+ CIFrame({
+  rail:'#tools',drive:'#panel',fault:'#failure',face:['#scheme'],names:{plot:'График'},
+  sections:{ctl:['#hmi','#hands','#env'],see:['#seeBox','.note0'],set:['#hartBox','#setBox','#reset'],bad:['#badBox'],plot:['#plotBox']},
+  read:()=>['Расход · 10-FT-106',t('vQm'),t('vAmp')],
+  // Деталь отказа: жила или узел по названию. Вид ставит сам стенд.
+  faults:id=>{
+   const f=FlowFaults.LIST[id];if(!f||id==='ok')return;
+   const objs=f.wire?FlowParts.find(o=>o.userData.wire===f.wire):null;
+   return{...(objs?{objs}:{part:f.part}),text:f.text,mode:f.mode,pad:f.wire?2.6:3};
+  }
+ });
+ // В уроке рядом с инструкцией стоит подсвеченный элемент.
+ const coach=document.querySelector('.coach');let step='';
+ const focus=again=>{
+  const hint=document.querySelector('.courseHint'),e=hint?.closest('.fDrive')||hint,now=coach.hidden?'':coach.querySelector('b').textContent+(hint?hint.dataset.a||hint.id:'');
+  if(!now||!e||now===step&&again!==true)return;step=now;e.scrollIntoView({block:'nearest',inline:'nearest'});
+ };
+ new MutationObserver(focus).observe(document.querySelector('.fApp'),{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']});
+ addEventListener('resize',()=>requestAnimationFrame(()=>focus(true)));
+}
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(()=>{});</script>
+</body>
+</html>

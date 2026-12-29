@@ -907,8 +907,9 @@ function HartView(canvas, context, host, tools, refresh, { base = true, builders
       ctr += info.rise;
     }
     let dist = (h / 2 / Math.tan((13 * Math.PI) / 180)) * Math.max(1, (document.body.classList.contains('fr') ? 0.64 : 0.95) / cam.aspect);
-    center.set(0, ctr, 0);
-    rest = { x: 0, y: ctr, z: 0, rad: dist };
+    const across = info.across || 0; // середина кадра в стороне от оси прибора
+    center.set(across, ctr, 0);
+    rest = { x: across, y: ctr, z: 0, rad: dist };
     orbit = { az: info.azimuth(states), el: info.elevation ?? 0.137, ro: 0, rad: dist };
     rest.az = orbit.az;
     rest.el = orbit.el;

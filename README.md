@@ -1,6 +1,6 @@
-# C&I Simulator · 0.45.4
+# C&I Simulator · 0.46.0
 
-Учебные стенды КИПиА и АСУ ТП для телефона: 30 стендов и раздел «Наряд» с поиском неисправностей, работают без интернета. Не заменяют РЭ производителя.
+Учебные стенды КИПиА и АСУ ТП для телефона: 31 стенд и раздел «Наряд» с поиском неисправностей, работают без интернета. Не заменяют РЭ производителя.
 
 [Открыть тренажёр](https://avtorhanov.github.io/C-I-simulator/) · [Скачать APK для Android](https://avtorhanov.github.io/C-I-simulator/ci-simulator.apk)
 
@@ -11,6 +11,7 @@
 | Блоки концевых выключателей | [docs/koncevye.md](docs/koncevye.md) |
 | Приборы Rosemount 3051 | [docs/pribory.md](docs/pribory.md) |
 | Газоанализаторы | [docs/gazoanalizatory.md](docs/gazoanalizatory.md) |
+| Тепловой расходомер Proline t-mass I 300 | [docs/rashodomery.md](docs/rashodomery.md) |
 | Датчик температуры Rosemount 644 | [docs/temperatura.md](docs/temperatura.md) |
 | Коммуникаторы и уровнемеры | [docs/kommunikatory.md](docs/kommunikatory.md) |
 | Общий интерфейс и код | [docs/interfeis.md](docs/interfeis.md) |
@@ -24,7 +25,7 @@ npm test                  # модели
 npm run e2e               # каталог, стенды, офлайн, автономные сборки
 E2E_ONLY=changed npm run e2e  # только стенды, которых касаются правки ветки
 E2E_ONLY=ball,fr npm run e2e  # выбранные стенды; «общее» — каталог и автономные страницы
-E2E_ONLY=trex npm run e2e     # все три части Trex; одна: trex:base, trex:644 или trex:clone
+E2E_ONLY=trex npm run e2e     # все части Trex; одна: trex:base, trex:644, trex:clone или trex:tmass
 E2E_RUNS=2 npm run e2e    # два прогона подряд
 TEST_2D=1 npm run e2e     # то же без WebGL
 E2E_PART=2/4 npm run e2e  # одна часть из четырёх

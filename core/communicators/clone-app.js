@@ -234,7 +234,9 @@ function TrexClone(h) {
     }
     if (a === 'csave' || a === 'csend') {
       if (!C.kindOf(s)) {
-        deny((a === 'csave' ? 'Save Config' : 'Send Config') + ' недоступна: у Trex нет описания (DD) этого прибора.', 'Работа идёт по общему описанию. С ним конфигурацию нельзя ни сохранить, ни отправить: настройки переписывают вручную.');
+        const own = h.copies?.()[h.i()];
+        if (own) deny(...own);
+        else deny((a === 'csave' ? 'Save Config' : 'Send Config') + ' недоступна: у Trex нет описания (DD) этого прибора.', 'Работа идёт по общему описанию. С ним конфигурацию нельзя ни сохранить, ни отправить: настройки переписывают вручную.');
         return true;
       }
       Object.assign(st, a === 'csave' ? { op: 'save', from: '' } : { op: 'send', sel: null });

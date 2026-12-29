@@ -172,7 +172,7 @@ window.CIFrame=(()=>{
    if(mode&&mode.ariaPressed!=='true'&&!mode.disabled)mode.click();
    shown=id;leave();
    // Стенд меняет режим в следующем кадре, 3D может строиться впервые.
-   let n=0;const go=()=>{const c=canvas()?.ciInspector;if(shown!==id)return;if(c)c.fault(f);else if(n++<40)setTimeout(go,100)};
+   let n=0;const go=()=>{const c=canvas()?.ciInspector;if(shown!==id||key()!==id)return;if(c)c.fault(f);else if(n++<40)setTimeout(go,100)};
    requestAnimationFrame(()=>requestAnimationFrame(go));
   }
 

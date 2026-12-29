@@ -20,11 +20,11 @@ COMMON='общее'
 TASK=os.getenv('E2E_TASK')
 # Наряд самый долгий, поэтому идёт тремя проверками: naryad:coil — заявка от начала до сдачи, naryad:quiet — неверные пути и связь с АСУ ТП, naryad:travel — вторая заявка на 10-FV-104 и переход между комплексами.
 TODO=[x for x in ITEMS if x['id']==(TASK or '').split(':')[0]]
-# У Trex 66 уроков, каждый идёт в темпе прибора: trex:base — сам стенд и разделы 1–6, trex:644 — экран урока и раздел 7, trex:clone — копирование настроек и ТЭКФЛЕКС, разделы 8 и дальше.
-PARTS={'naryad':['naryad:coil','naryad:quiet','naryad:travel'],'trex':['trex:base','trex:644','trex:clone']}
+# У Trex 81 урок, каждый идёт в темпе прибора: trex:base — сам стенд и разделы 1–6, trex:644 — экран урока и раздел 7, trex:clone — копирование настроек и ТЭКФЛЕКС, разделы 8 и 9, trex:tmass — расходомер, раздел 10. Стенд расходомера: tmass:stand — всё, кроме уроков, tmass:lessons — 14 уроков.
+PARTS={'naryad':['naryad:coil','naryad:quiet','naryad:travel'],'trex':['trex:base','trex:644','trex:clone','trex:tmass'],'tmass':['tmass:stand','tmass:lessons']}
 CHECKS=[COMMON]+[k for x in ITEMS for k in PARTS.get(x['id'],[x['id']])]
 # Примерная длительность в секундах: нужна только для порядка запуска.
-SECONDS={'naryad:coil':340,'naryad:quiet':160,'naryad:travel':300,'3051CD':121,'trex':120,'5300':112,'esd-ball-rp':110,'globe-manual':90,'tekflex':86,'tt644':120,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'polytron':90,'3051CFA':64,'advant':63}
+SECONDS={'naryad:coil':340,'naryad:quiet':160,'naryad:travel':300,'3051CD':121,'trex':120,'5300':112,'esd-ball-rp':110,'globe-manual':90,'tekflex':86,'tt644':120,'tmass:stand':110,'tmass:lessons':130,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'polytron':90,'3051CFA':64,'advant':63}
 UNITS = ['komoto-lv','komoto-xzv','esd-ball-rp']
 
 # Видеокарты в тестовом браузере нет: кадр 3D рисует процессор, 50–150 мс, и всё остальное ждёт его.
@@ -1613,6 +1613,52 @@ def temperature(lab,item):
     lab.locator('#vAmp',has_text='12,00').wait_for(state='attached')
     pressed('lid2','false')
 
+def flowmeter(lab,item):
+    """Расходомер: модель, меню дисплея кнопками, крышка, защита записи, отказ с откатом, настройка."""
+    lab.locator('#vAmp',has_text='12,00').wait_for(state='attached')
+    assert lab.locator('#title').inner_text()==item['title']
+    assert lab.locator('#view canvas').count()==int(not FALLBACK) and lab.locator('#view .tScheme').count()==int(FALLBACK)
+    # Меню на дисплее: вход, «Управление», выход удержанием двух кнопок.
+    says=lambda t:lab.locator(f'#lcd[aria-label*="{t}"]').wait_for(state='attached')
+    says('2000')
+    openin(lab,'[data-a="key:E"]').click()
+    says('Главное меню')
+    lab.locator('[data-a="key:ESC2"]').click()
+    says('10-FT-106')
+    # WP под дисплеем: сначала крышка, затем запись закрыта.
+    openin(lab,'#wpB').click()
+    lab.locator('#toast',has_text='снимите крышку').wait_for()
+    lab.locator('#lid2').click()
+    lab.locator('#lid2[aria-pressed="true"]').wait_for()
+    lab.locator('#wpB').click()
+    lab.locator('#wpB[aria-pressed="true"]').wait_for()
+    openin(lab,'#c-dia').fill('200')
+    lab.locator('#c-dia').blur()
+    lab.locator('#err',has_text='WP').wait_for()
+    openin(lab,'#wpB').click()
+    openin(lab,'#c-dia').fill('200')
+    lab.locator('#c-dia').blur()
+    lab.locator('#vAmp',has_text='18,22').wait_for(state='attached')
+    lab.locator('#c-dia').fill('150')
+    lab.locator('#c-dia').blur()
+    lab.locator('#vAmp',has_text='12,00').wait_for(state='attached')
+    # Отказ виден и возвращается целиком.
+    openin(lab,'#failure').select_option('sensor')
+    lab.locator('#vAmp',has_text='22,50').wait_for(state='attached')
+    lab.locator('#alerts',has_text='F004').wait_for(state='attached')
+    openin(lab,'#failure').select_option('ok')
+    lab.locator('#vAmp',has_text='12,00').wait_for(state='attached')
+    if not FALLBACK:
+        openin(lab,'#two').click()
+        lab.locator('#scheme .tScheme').wait_for()
+        for key in ('cut','xray','explode','solid'):
+            openin(lab,'#tools #'+key).click()
+            assert not lab.locator('#scheme').is_visible()
+            assert lab.locator('#tools [aria-pressed="true"]').evaluate_all('x=>x.map(b=>b.id).filter(x=>x!=="lid")')==[key]
+    openin(lab,'#reset').click()
+    lab.locator('#lid2[aria-pressed="false"]').wait_for(state='attached')
+    lab.locator('#vAmp',has_text='12,00').wait_for(state='attached')
+
 def loop_app(page):
     """Приложение петли: ток на клеммах мА и отказ подать питание в запитанную петлю."""
     def tap(key):
@@ -1636,7 +1682,7 @@ def steps(page,unit):
         hint=page.evaluate("(e=>e?e.dataset.a||e.id:'')(document.querySelector('.courseHint'))")
         # Шаг с ползунком или списком отказа делают на стенде, а не клавишами прибора. Эхограмма и «Показания» сами показывают нужное, угол сцены там не проверяем.
         # Без WebGL показания температурника стоят на схеме.
-        beside(page,*(['#view .tScheme'] if unit=='tt644' and FALLBACK else lcd if unit=='tekflex' and (not hint or hint.startswith('key')) else [] if unit=='tekflex' or hint in ('echo','state') else ['.fRead b']))
+        beside(page,*(['#lcd'] if unit=='tmass' and hint.startswith('key') else ['#view .tScheme'] if unit in ('tt644','tmass') and FALLBACK else ['#scheme .tScheme'] if unit=='tmass' and page.locator('#scheme .tScheme').is_visible() else lcd if unit=='tekflex' and (not hint or hint.startswith('key')) else [] if unit=='tekflex' or hint in ('echo','state') else ['.fRead b']))
         page.evaluate("""async name=>{
           for(const end=performance.now()+60000;performance.now()<end;await new Promise(r=>setTimeout(r,60))){
             const c=document.querySelector('.coach');
@@ -1697,11 +1743,11 @@ def course(page,unit=None):
     ids=page.locator('[data-lesson]').evaluate_all('x=>x.map(b=>b.dataset.lesson)')
     page.locator('.courseList [aria-label="Закрыть"]').click()
     if unit:
-        ids=[x for x in ids if unit=='tt644' or x[0]==('t' if unit=='tekflex' else 'r')]
+        ids=[x for x in ids if unit in ('tt644','tmass') or x[0]==('t' if unit=='tekflex' else 'r')]
     else:
         group=page.evaluate("()=>{const m={};let g=0;for(const e of document.querySelectorAll('.courseBox>*')){if(e.tagName==='H4')g=parseInt(e.textContent);if(e.dataset.lesson)m[e.dataset.lesson]=g}return m}")
-        assert len(ids)>=66
-        ids=[x for x in ids if {'trex:base':group[x]<7,'trex:644':group[x]==7,'trex:clone':group[x]>7}[TASK]]
+        assert len(ids)>=80
+        ids=[x for x in ids if {'trex:base':group[x]<7,'trex:644':group[x]==7,'trex:clone':7<group[x]<10,'trex:tmass':group[x]==10}[TASK]]
     assert len(ids)>=4
     for n,key in enumerate(ids):
         t0=time.time()
@@ -2537,7 +2583,7 @@ def run(browser, url):
             assert page.get_attribute(folder(item),'aria-pressed')=='true' and page.locator('.adStamp').count()==(0 if TASK=='naryad:quiet' else 1)
             continue
         if item['kind']=='communicator':
-            if TASK in ('trex:644','trex:clone'):
+            if TASK in ('trex:644','trex:clone','trex:tmass'):
                 page.locator('#num2').wait_for()
             else:
                 hart_or_loop(page,item['id'])
@@ -2560,9 +2606,14 @@ def run(browser, url):
             page.wait_for_url(url+'index.html')
             assert page.get_attribute(folder(item),'aria-pressed')=='true'
             continue
-        if item['kind'] in ('level','temperature'):
+        if item['kind'] in ('level','temperature','flow'):
+            if TASK=='tmass:lessons':
+                course(page,item['id'])
+                page.click('.back')
+                page.wait_for_url(url+'index.html')
+                continue
             screen(page)
-            (level if item['kind']=='level' else temperature)(page,item)
+            dict(level=level,temperature=temperature,flow=flowmeter)[item['kind']](page,item)
             if unit=='tt644' and not FALLBACK:
                 # Крышка отворачивается и заворачивается двойным касанием по ней.
                 page.evaluate("CIFrame.open('view')")
@@ -2579,7 +2630,8 @@ def run(browser, url):
             dismantle(page)
             viewer_tools(page,item['kind'])
             widths(page,unit)
-            course(page,item['id'])
+            if TASK!='tmass:stand':
+                course(page,item['id'])
             widths(page,unit)
             page.click('.back')
             page.wait_for_url(url+'index.html')
@@ -2637,9 +2689,9 @@ def run(browser, url):
         banner(page,url)
         catalog(page,url)
         names(page,url)
-        for unit in UNITS+['drives/globe-manual','instruments','gas','communicators','level','temperature','switchbox','naryad']:
+        for unit in UNITS+['drives/globe-manual','instruments','gas','communicators','level','temperature','flow','switchbox','naryad']:
             page.goto(url+'units/'+unit+'/?offline')
-            target='#view' if unit in ('communicators','level','temperature') else '#n-list' if unit=='naryad' else '#stage'
+            target='#view' if unit in ('communicators','level','temperature','flow') else '#n-list' if unit=='naryad' else '#stage'
             page.wait_for_selector(target)
             page.goto((ROOT/'dist'/(unit.split('/')[-1]+'.html')).as_uri())
             page.wait_for_selector(target)
@@ -2656,6 +2708,8 @@ def run(browser, url):
             level(lab,item)
         elif item['kind']=='temperature':
             temperature(lab,item)
+        elif item['kind']=='flow':
+            flowmeter(lab,item)
         elif item['kind']=='job':
             lab.locator('[data-job="coil"]').click()
             lab.locator('#n-go').click()
@@ -2768,7 +2822,7 @@ def main():
     camera={}
     for x in ITEMS:
         if any(k.split(':')[0]==x['id'] for k in every) and x['id'] not in POS_PANEL:
-            camera.setdefault(x['kind'],{'naryad':'naryad:quiet','trex':'trex:base'}.get(x['id'],x['id']))
+            camera.setdefault(x['kind'],{'naryad':'naryad:quiet','trex':'trex:base','tmass':'tmass:stand'}.get(x['id'],x['id']))
     runs=int(os.getenv('E2E_RUNS','1'))
     jobs=int(os.getenv('E2E_JOBS') or min(4,os.cpu_count() or 2))
     print(f'Проверок: {len(todo)}, прогонов: {runs}, одновременно: {jobs}',flush=True)

@@ -1,0 +1,23 @@
+/* Стенд «Расход»: общие классы показаний и схемы — core/temp/style.css, раскладка — core/frame.css */
+#hmi canvas{display:block;width:100%;max-width:420px;margin:0 auto;aspect-ratio:240/128;border:6px solid #15191d;border-radius:8px;box-sizing:border-box;background:#5d6340}
+.keys{max-width:420px;margin:8px auto 0}
+.keyRow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.keyHold{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.keys button{min-height:46px;padding:2px 4px;border:1px solid var(--line);background:var(--chip);font-size:19px;font-weight:700;line-height:1.1}
+.keys button{display:grid;place-items:center;text-align:center}
+.keys .hold{font-size:12.5px;font-weight:600}
+.grid3.four{grid-template-columns:repeat(2,1fr)}
+.reads .wide{grid-column:1/-1}
+#alerts li.alarm:before{background:#ff6b5e}#alerts li.warn:before{background:var(--warn)}
+#alerts small{display:block;color:var(--muted)}
+#setBox h2{margin:12px 0 6px;font-size:14px}#setBox h2:first-child{margin-top:0}
+#hartBox button{width:100%;min-height:46px;border:1px solid var(--line);background:var(--chip);font-weight:600}
+/* Урок на телефоне: дисплей и все кнопки видны вместе, кнопки удержания — столбцом справа */
+@media (max-width:700px){
+ .coach:not([hidden])~* #hmi{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:6px}
+ .coach:not([hidden])~* #hmi canvas{border-width:4px;grid-area:1/1;align-self:start}
+ .coach:not([hidden])~* .keys{display:contents}
+ .coach:not([hidden])~* .keyRow{grid-area:2/1}
+ .coach:not([hidden])~* .keyHold{grid-area:1/2/3/3;grid-template-columns:1fr;margin:0}
+ .coach:not([hidden])~* .keys button{min-height:36px}
+}
