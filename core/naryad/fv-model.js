@@ -18,7 +18,10 @@
   const STEPS = { list: [0, 25, 50, 75, 100], tol: 1, hold: 1.5, min: 4, still: 2.5, max: 30 };   // %, %, с, с, с, с
   const REPLY = 1.2, WAIT = 14, FUSE_T = 5;       // с: ответ, ожидание хода, проверка предохранителей
   const DEV = { t: 15, x: 2 };                    // с и %, отклонение задание/факт на АРМ
-  const FUSE = { pos: 'позиционер' };
+  const FUSE = { pos: 'позиционер', bkv: 'БКВ' };
+  // Дискретные входы от сухих контактов БКВ: 24 В на разомкнутом контакте (условно), сопротивление замкнутого.
+  const DI = { u: 24, r: 0.2 };
+  const DRY = { 'bkv.1': ['«Закрыто», 2–3', 'shut'], 'bkv.2': ['«Открыто», 5–6', 'open'] };
   const UNIT = { V: 'В', ohm: 'Ом', mA: 'мА' };
   const SIG = [4, 8, 12, 16, 20];
   const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
@@ -50,8 +53,8 @@
     Object.assign(v, { input: 20, set: set0, air: 0, wheel: 1 - turns0 / TURN, wheelTo: 1 - turns0 / TURN, wheelDir: 1, pSup: 0, p: 0, x: 0, posit: { ...M.linear, ...stored } });
     const s = {
       t: 0, n: 0, acc: 0, closed: false, airOpen: false,
-      open: { cover: false }, screws: [false, false, false, false], pending: new Set(),
-      fuse: { pos: 'ok' }, mode: null, was: 'run', needTune: false,
+      open: { cover: false, bkv: false }, screws: [false, false, false, false], pending: new Set(),
+      fuse: { pos: 'ok', bkv: 'ok' }, mode: null, was: 'run', needTune: false,
       asu: { log: [], unread: 0, nudge: false, todo: [], steps: false }, wait: null,
       notes: new Map(), steps: [], meas: [], lastMeas: '', adjusted: {}
     };
@@ -67,7 +70,7 @@
     const sp = () => (v.input - 4) / 0.16;
     const signature = () => [...SIG.map((i) => clamp(+v.posit.target(i) || 0, 0, 1).toFixed(3)), v.set.toFixed(1), v.wheelTo.toFixed(3), v.air > 0.5].join();
     const verified = () => arm.steps === 'ok' && arm.sig === signature();
-    const ready = () => verified() && !arm.program && live() && mode() === 'run';
+    const ready = () => verified() && !arm.program && Object.values(s.fuse).every((x) => x === 'ok') && mode() === 'run';
 
     // ---------- АСУ ТП ----------
     const place = () => 'положение ' + pct(pv());
@@ -131,7 +134,12 @@
       for (const { id: k } of now) {
         if (ORDER[k]) { feed(ORDER[k][0], true); say('asu', 'Команда подана, ' + ORDER[k][0] + ' мА.'); }
         else if (k === 'asu.steps') { if (arm.program) say('asu', 'Пороги уже идут.'); else { startSteps(); s.asu.steps = true; say('asu', 'Пороги запущены.'); } }
-        else if (s.fuse.pos !== 'ok') { s.fuse.pos = v.fault = 'ok'; log('АСУ ТП: предохранитель заменён, цепь: ' + FUSE.pos); event('Предохранитель заменён, цепь: ' + FUSE.pos, 'ok'); say('asu', 'Предохранитель цепи «' + FUSE.pos + '» был сгоревший, заменён.'); }
+        else if (Object.values(s.fuse).some((x) => x !== 'ok')) {
+          for (const c in FUSE) if (s.fuse[c] !== 'ok') {
+            s.fuse[c] = 'ok'; if (c === 'pos') v.fault = 'ok';
+            log('АСУ ТП: предохранитель заменён, цепь: ' + FUSE[c]); event('Предохранитель заменён, цепь: ' + FUSE[c], 'ok'); say('asu', 'Предохранитель цепи «' + FUSE[c] + '» был сгоревший, заменён.');
+          }
+        }
         else { log('АСУ ТП: предохранители целы'); say('asu', 'Предохранители целы, ток в петле ' + num(v.input, 0) + ' мА.'); }
       }
     }
@@ -139,6 +147,7 @@
     function alarms() {
       const a = [];
       if (!live()) a.push('Обрыв петли 4–20 мА');
+      if (s.fuse.bkv !== 'ok') a.push('Нет питания цепей БКВ');
       if (arm.dev > DEV.t) a.push('Отклонение задание/факт');
       if (arm.steps === 'fail') a.push('Пороги не пройдены');
       if (arm.steps === 'ok' && arm.sig !== signature()) a.push('Настройки изменены после проверки');
@@ -180,6 +189,7 @@
       if (node === 'air') return s.pending.has('air.toggle') ? [] : [act('air.toggle', s.airOpen ? 'Закрыть вентиль' : 'Открыть вентиль')];
       if (node === 'fr') return [SET()];
       if (node === 'wheel') return [WHEEL()];
+      if (node === 'bkv') return s.pending.has('bkv.open') || s.pending.has('bkv.close') ? [] : [s.open.bkv ? act('bkv.close', 'Закрыть крышку') : act('bkv.open', 'Открыть крышку')];
       if (node === 'pos') {
         const m = /^screw([0-3])$/.exec(part || ''), lid = s.pending.has('pos.cover.off') || s.pending.has('pos.cover.on');
         if (m) return s.open.cover || lid || s.pending.has('pos.screw.' + m[1]) ? [] : [act('pos.screw.' + m[1], (s.screws[m[1]] ? 'Завернуть винт ' : 'Отвернуть винт ') + (+m[1] + 1))];
@@ -219,7 +229,7 @@
       if (!actions(node, part).some((a) => a.id === k)) return refuse(s.closed ? 'Наряд сдан' : node === 'asu' ? 'Эту просьбу уже выполняют' : node === 'arm' && arm.program && k === 'arm.steps' ? 'Программа уже идёт' : 'Действие сейчас недоступно');
       if (k === 'fr.set' || k === 'wheel.turn') return range(k, o);
       if (node === 'asu') {
-        if (k === 'asu.fuse' && !live()) s.fuse.pos = 'wait';
+        if (k === 'asu.fuse') for (const c in FUSE) if (s.fuse[c] !== 'ok') s.fuse[c] = 'wait';
         s.asu.todo.push({ id: k, at: s.t + (k === 'asu.fuse' ? FUSE_T : REPLY) });
         say('me', ASU[k] + '.'); log('Просьба в АСУ ТП: ' + ASU[k][0].toLowerCase() + ASU[k].slice(1));
         return done('asu');
@@ -235,6 +245,7 @@
         return done('air', s.airOpen ? 'air.on' : 'air.off');
       }
       s.pending.add(k);
+      if (node === 'bkv') { log(k === 'bkv.open' ? 'Открыта крышка БКВ' : 'Закрыта крышка БКВ'); return done('bkv', k); }
       if (k === 'pos.cover.off') { log('Снята крышка позиционера'); return done('pos', 'cover.off'); }
       if (k === 'pos.cover.on') { log('Установлена крышка позиционера'); return done('pos', 'cover.on'); }
       const n = +k.slice(10);
@@ -245,23 +256,37 @@
       if (!s.pending.delete(k)) return false;
       if (k === 'pos.cover.off') s.open.cover = true;
       else if (k === 'pos.cover.on') s.open.cover = false;
+      else if (k === 'bkv.open' || k === 'bkv.close') s.open.bkv = k === 'bkv.open';
       else if (/^pos\.screw/.test(k)) s.screws[k.slice(10)] = !s.screws[k.slice(10)];
       return true;
     }
 
     // ---------- замеры ----------
-    const points = (node) => (!s.closed && node === 'pos' && s.open.cover && !s.pending.has('pos.cover.on') ? [{ id: 'pos.loop', label: 'Вход 4–20 мА, IN+ и IN−', modes: ['V', 'mA'] }] : []);
+    const points = (node) => {
+      if (s.closed) return [];
+      if (node === 'pos' && s.open.cover && !s.pending.has('pos.cover.on')) return [{ id: 'pos.loop', label: 'Вход 4–20 мА, IN+ и IN−', modes: ['V', 'mA'] }];
+      if (node === 'bkv' && s.open.bkv && !s.pending.has('bkv.close')) return Object.keys(DRY).map((id) => ({ id, label: DRY[id][0], modes: ['V', 'ohm'] }));
+      return [];
+    };
     function measure(point, how) {
-      if (point !== 'pos.loop' || !points('pos').length || !UNIT[how]) return { value: null, ol: false, unit: UNIT[how] || '', text: '—' };
-      const i = live() ? v.input : 0, ol = how === 'ohm', value = ol ? null : how === 'V' ? (i ? LOOP.base + LOOP.r * i : 0) : i;
-      const text = ol ? 'OL' : num(value, how === 'mA' ? 2 : 1) + ' ' + UNIT[how];
-      if (s.lastMeas !== how) { s.lastMeas = how; s.meas.push({ t: s.t, point, mode: how, text: '' }); }
-      s.meas[s.meas.length - 1].text = 'Вход позиционера: ' + text;
-      // Омметр в петле под током: сгорает предохранитель цепи, как в первой заявке.
-      if (ol && live()) {
-        s.fuse.pos = 'blown'; v.fault = 'loop'; abort('пропало питание цепи');
-        note('fuse', 'Сопротивление измеряли в цепи под напряжением: вход позиционера. Сгорел предохранитель в шкафу АСУ ТП.');
-        log('Замер под напряжением: сгорел предохранитель, цепь: ' + FUSE.pos);
+      const c = String(point).split('.')[0], pt = points(c).find((p) => p.id === point);
+      if (!pt || !UNIT[how] || c === 'bkv' && how === 'mA') return { value: null, ol: false, unit: UNIT[how] || '', text: '—' };
+      const ok = s.fuse[c] === 'ok';
+      let value = null, name = 'Вход позиционера';
+      if (c === 'pos') { const i = live() ? v.input : 0; value = how === 'ohm' ? null : how === 'V' ? (i ? LOOP.base + LOOP.r * i : 0) : i; }
+      else {
+        // На замкнутом контакте напряжения нет, на разомкнутом стоит всё питание входа. Омметр честно работает только без питания.
+        const on = M.switches(v.x)[DRY[point][1]]; name = 'Контакт БКВ ' + DRY[point][0];
+        value = how === 'V' ? (ok && !on ? DI.u : 0) : ok || !on ? null : DI.r;
+      }
+      const ol = value == null, text = ol ? 'OL' : num(value, how === 'mA' ? 2 : 1) + ' ' + UNIT[how];
+      if (s.lastMeas !== point + how) { s.lastMeas = point + how; s.meas.push({ t: s.t, point, mode: how, text: '' }); }
+      s.meas[s.meas.length - 1].text = name + ': ' + text;
+      // Омметр в цепи под напряжением: сгорает предохранитель цепи, как в первой заявке.
+      if (how === 'ohm' && ok) {
+        s.fuse[c] = 'blown'; if (c === 'pos') { v.fault = 'loop'; abort('пропало питание цепи'); }
+        note(c === 'pos' ? 'fuse' : 'fuse.bkv', 'Сопротивление измеряли в цепи под напряжением: ' + (c === 'pos' ? 'вход позиционера' : 'контакт БКВ') + '. Сгорел предохранитель в шкафу АСУ ТП.');
+        log('Замер под напряжением: сгорел предохранитель, цепь: ' + FUSE[c]);
       }
       return { value, ol, unit: UNIT[how], text };
     }
@@ -279,6 +304,7 @@
     const panelInput = () => ({ x: v.x, mA: live() ? v.input : 0, supply: v.pSup, t: s.t });
     function leftovers() {
       const a = [], n = s.screws.filter((x) => !x).length;
+      if (s.open.bkv) a.push('Крышка БКВ оставлена открытой.');
       if (s.open.cover) a.push('Крышка позиционера не установлена.');
       else if (n < 4) a.push('Крышка позиционера закреплена винтами не полностью: ' + n + ' из 4.');
       if (v.wheelTo < 0.99) a.push('Штурвал ручного дублёра оставлен на ' + num(100 * v.wheelTo, 0) + ' %, рабочее положение 100 %.');
@@ -306,7 +332,7 @@
         fuse: { ...s.fuse }, test: s.wait && v.input === 20 ? 'run' : null, open: { ...s.open }, screws: s.screws.slice(), coil: {}, air: v.air, pending: [...s.pending],
         arm: {
           link: live() ? 'ok' : 'none', polling: false, pv: live() ? arm.pv : null, sp: sp(), mA: v.input, cmdOpen: v.input > 12, cmdText: 'ЗАДАНИЕ ' + pct(sp()),
-          di: { closed: di.shut, open: di.open }, alarms: alarms(),
+          di: { closed: di.shut && s.fuse.bkv === 'ok', open: di.open && s.fuse.bkv === 'ok' }, alarms: alarms(),
           program: p ? { name: p.name, i: p.i, n: p.n, target: p.target, phase: p.phase } : null,
           results: { steps: arm.steps, pst: null, points: arm.points.map((x) => ({ ...x })) }, events: arm.events, pollAddress: 0
         },

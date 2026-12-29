@@ -69,11 +69,11 @@ right=box(51,165,-125,100,120).fuse(box(-46,140,0,111,110)).clean()
 save('globe',outer.cut(inside.intersect(left),inside.intersect(right),Y(34,-14,2)))
 # Valve and actuator bearing bores. Holes do not stop in the flanges.
 save('butterfly',X(184,-52,52).fuse(Y(57,156,251)).cut(X(150,-54,54),Y(23,-155,260)))
-shell=Y(178,-22,22).fuse(cq.Solid.makeCone(178,129,116,(0,22,0),(0,1,0)),cq.Solid.makeCone(178,129,116,(0,-22,0),(0,-1,0))).rotate((0,0,0),(0,0,1),90).fuse(X(129,-166,166),Y(72,136,251),Y(64,-228,-134),X(196,-126,-98)).clean()
-# Side-entry body: the closure takes the left end with a spigot, the ball leaves through a bore of 139.
+shell=Y(178,-22,22).fuse(cq.Solid.makeCone(178,129,116,(0,22,0),(0,1,0)),cq.Solid.makeCone(178,129,116,(0,-22,0),(0,-1,0))).rotate((0,0,0),(0,0,1),90).fuse(X(129,-166,166),Y(72,136,251),Y(64,-228,-134)).clean()
+# Side-entry body: the left end screws into the body, the joint is flush outside. The ball leaves through the bore of 139.
 full=shell.fuse(X(159,-200.5,-160),X(159,160,200.5)).cut(X(139,-97,97),X(76,-210,210),X(114,-117,117),Y(27,123,270))
-save('ball',full.intersect(box(-112,300,-300,300,300)).cut(X(139,-113,-96)))
-save('ballCap',full.intersect(box(-300,-112,-300,300,300)).fuse(X(139,-112,-97).cut(X(114,-113,-96))))
+save('ball',full.intersect(box(-97,300,-300,300,300)).cut(X(143,-98,-88)))
+save('ballCap',full.intersect(box(-300,-97,-300,300,300)).fuse(X(143,-97.5,-88).cut(X(139,-97,-87),X(114,-99,-96))))
 save('rack',X(140,-300,300).fuse(box(-130,130,110,157,75),box(-130,130,-157,-110,75),Y(20,-160,-120,-140)).clean().cut(X(122,-310,310),Y(24,-174,174),Y(10,-172,-105,-140)))
 save('yoke',rounded(204,182,192,22).cut(rounded(170,148,160,14),Y(24,-110,110),X(23,-122,122)))
 def pan(d,top):

@@ -24,6 +24,7 @@ function view(use3d){
   try{lab=makeKomoto3D($('gl'))}catch(e){fallback(e);return}
   lab.turn.fr={get:()=>s.set,set:v=>{s.set=v;render()},shut:0,work:5};
   lab.turn.air={get:()=>s.air,set:v=>{s.air=Math.max(0,v);render()},shut:0,work:1};
+  lab.turn.bkv={get:()=>s.lid,set:v=>{s.lid=v;render()},shut:0,work:1,time:2400};
   lab.turn.cover={get:()=>s.cover,set:pos.put,shut:0,work:1};
   // Положение дублёра видно, пока выбран штурвал, и бледно — пока он идёт.
   hint=WheelHint({canvas:lab.canvas,camera:()=>lab.camera,wheel:()=>lab.wheel(),value:()=>three&&!lab.inspector.dismantle?.off('act')?s.wheel:null,
@@ -43,9 +44,15 @@ function status(o){
  if(pos.panel.mode==='cal')return 'Автокалибровка';
  return Math.abs(s.v)>.01?(s.v>0?'Открывается':'Закрывается'):o.open?'Открыт':o.shut?'Закрыт':'На задании';
 }
+// Крышка БКВ: камера подходит к открытому блоку и отходит, когда его закрыли. Модель работает дальше: видно, как кулачки жмут на выключатели.
+let boxed=false;
+function peek(){
+ const on=s.lid>.5,d=lab?.inspector.dismantle;d?.sync('bkvLid',on);if(on===boxed)return;boxed=on;
+ if(three&&lab&&!d?.cold)on?lab.aimBox():pos.open?lab.aimKeys():lab.home();
+}
 function render(force=false){
- const o=M.observe(s);s.screen=pos.screen;pos.tick();
- s.key=[s.air.toFixed(2),s.set.toFixed(2),s.wheel.toFixed(3),JSON.stringify(s.screen)].join();
+ const o=M.observe(s);s.screen=pos.screen;pos.tick();peek();
+ s.key=[s.air.toFixed(2),s.set.toFixed(2),s.wheel.toFixed(3),s.lid.toFixed(3),JSON.stringify(s.screen)].join();
  $('marks').hidden=!three||!labels;press($('labels'),labels);
  if(three){try{lab.render(s,o,mode,labels,force);hint.tick()}catch(e){fallback(e);return}}else drawManual($('scheme'),s,o);
  for(const b of $('modes').children)press(b,b.dataset.mode===mode);
@@ -53,6 +60,7 @@ function render(force=false){
  put('status',status(o));put('pressure','Привод '+fmt(s.p,2)+' бар');
  put('loopOut',fmt(M.current(s))+' мА');if(+$('loop').value!==s.input)$('loop').value=s.input;if(+$('drive').value!==+s.set.toFixed(1))$('drive').value=s.set;
  put('lid',s.cover>.5?'Закрыть крышку':'Снять крышку');press($('lid'),s.cover>.5);
+ const box=s.lid>.5;put('lidB',box?'Закрыть БКВ':'Открыть БКВ');press($('lidB'),box);$('lidB').hidden=!three;
  const rows=[['Сеть',(s.fault==='air'?'0':String(M.NET))+' бар'],['Коренной вентиль',o.closed?'закрыт':'открыт'],['После ФР',fmt(s.pSup,2)+' бар'],['Сигнал',fmt(M.current(s))+' мА'],['Задание позиционера',fmt(100*o.target)+' %'],['Привод',fmt(s.p,2)+' бар'],['Нужно пружине',fmt(M.spring(s.x),2)+' бар'],['БКВ «Закрыто», 2–3',o.bkv.shut?'замкнут':'разомкнут'],['БКВ «Открыто», 5–6',o.bkv.open?'замкнут':'разомкнут']];
  const html=rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');if($('esdData').dataset.v!==html){$('esdData').dataset.v=html;$('esdData').innerHTML=html}
  $('fault').classList.toggle('bad',s.fault!=='ok');
@@ -86,6 +94,8 @@ $('drive').oninput=e=>setAir(+e.target.value);$('loop').oninput=e=>setLoop(+e.ta
 for(const [id,d] of [['loopDown',-1],['loopUp',1]]){const b=$(id);let timer,rep=false;b.onpointerdown=e=>{if(e.button)return;b.setPointerCapture(e.pointerId);rep=false;timer=setTimeout(function go(){rep=true;setLoop(s.input+d*.1);timer=setTimeout(go,70)},370)};
  b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>clearTimeout(timer);b.onclick=e=>{if(!rep||!e.detail)setLoop(s.input+d*.4);rep=false};b.oncontextmenu=e=>e.preventDefault()}
 $('lid').onclick=()=>cover(s.cover<.5);
+$('lidB').onclick=()=>lab?.twist('bkv');
+addEventListener('cis:assemble',()=>{if(s.lid>.5)lab?.twist('bkv')});
 $('three').onclick=()=>view(true);$('two').onclick=()=>view(false);$('labels').onclick=()=>{labels=!labels;render(true)};
 $('home').onclick=()=>lab.home();$('plus').onclick=()=>lab.scale(1.2);$('minus').onclick=()=>lab.scale(1/1.2);
 $('gl').onkeydown=e=>{if(['+','=','-'].includes(e.key))lab.scale(e.key==='-'?.85:1.18);if(e.key.startsWith('Arrow')){e.preventDefault();lab.orbit(e.key)}};

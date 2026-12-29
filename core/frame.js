@@ -27,7 +27,7 @@ window.CIFrame=(()=>{
   ['more','Ещё','M5 12h.1M12 12h.1M19 12h.1']];
  const MORE=['set','bad','plot'],BAR=['view','take','ctl','see','more'];
  // Подписи кнопок пользователь может сменить, поэтому узнаём их по ключу: data-q из core/quick.js или id на уровнемерах.
- const ORDER=['lid','solid','cut','xray','labels','two','panel','dismantle','explode','parts','details','focus'],TAKE=/^(dismantle|explode|parts|details|focus)$/,modeOf=b=>b.dataset.q||b.id;
+ const ORDER=['lid','lidB','solid','cut','xray','labels','two','panel','dismantle','explode','parts','details','focus'],TAKE=/^(dismantle|explode|parts|details|focus)$/,modeOf=b=>b.dataset.q||b.id;
  const EXPAND='M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',SHRINK='M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5';
  const api={open(){},reveal(){return false},showFault(){}};
 

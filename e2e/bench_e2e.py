@@ -435,6 +435,11 @@ def open_lid(page,x):
     page.click('.dmPanel [data-d="next"]')
     works()
     assert page.evaluate("[...__dismantle.taken,__dismantle.cold].join()")=='cover,false'
+    # На 10-FV-104 второй снимается крышка БКВ: прибор тоже продолжает работать.
+    if x=='ts800':
+        page.click('.dmPanel [data-d="next"]')
+        page.wait_for_function("__dismantle.off('bkvLid')&&!__dismantle.active")
+        assert not page.evaluate('__dismantle.cold') and page.is_visible('#dock')
     # Сняли ещё что-то: воздуха и питания нет, экран погас, кнопки не жмутся. Вернули — прибор снова работает.
     page.click('.dmPanel [data-d="next"]')
     page.wait_for_function('__dismantle.cold&&!__dismantle.active')
@@ -443,6 +448,9 @@ def open_lid(page,x):
     page.click('.dmPanel [data-d="back"]')
     page.wait_for_function('!__dismantle.cold&&!__dismantle.active')
     works()
+    if x=='ts800':
+        page.click('.dmPanel [data-d="back"]')
+        page.wait_for_function("!__dismantle.off('bkvLid')&&!__dismantle.active")
     page.click('.dmPanel [data-d="back"]')
     page.wait_for_function('!__dismantle.taken.length&&!__dismantle.active')
     page.wait_for_selector('#dock',state='hidden')
@@ -466,6 +474,47 @@ def root_valve(page):
     page.wait_for_timeout(900)
     twice()
     moved(page,(49,51))
+
+def open_box(page):
+    """Крышка БКВ: снимается кнопкой, двойным касанием и в «Разобрать», клапан и кулачки работают, индикатор на крышке стоит."""
+    lid=lambda v:page.wait_for_function('v=>ManualStand.s.lid===v',arg=v,timeout=60000)
+    spin="""()=>{const y=n=>{let r=null;ManualStand.lab.inspector.items().find(i=>i.name===n).objs.forEach(o=>r??=o.rotation.y);return r};return [y('Кулачковый вал БКВ'),y('Индикатор БКВ')]}"""
+    page.evaluate("CIFrame.open('view')")
+    page.click('#lidB')
+    lid(1)
+    page.wait_for_function("document.querySelector('#lidB').textContent==='Закрыть БКВ'")
+    assert page.evaluate("ManualStand.s.cover===0&&!__dismantle.cold&&__dismantle.off('bkvLid')")
+    was=page.evaluate(spin)
+    page.evaluate("CIFrame.open('ctl')")
+    page.fill('#loop','20')
+    moved(page,(99,100))
+    page.wait_for_timeout(200)
+    now=page.evaluate(spin)
+    assert abs(now[0]-was[0])>.5 and abs(now[1]-was[1])<.01,(was,now)
+    page.evaluate("CIFrame.open('view')")
+    for mode in ('cut','xray','solid'):
+        page.click(f'[data-q="{mode}"]')
+        page.wait_for_function("ManualStand.lab.gripAt&&ManualStand.s.lid===1")
+    page.evaluate('ManualStand.lab.home()')
+    page.wait_for_timeout(900)
+    find="""()=>{const c=document.querySelector('#gl'),b=c.getBoundingClientRect(),l=ManualStand.lab,hit=[];
+      for(let y=b.top+50;y<b.bottom-60;y+=6)for(let x=b.left+20;x<b.right-20;x+=6)if(document.elementFromPoint(x,y)===c&&l.gripAt({clientX:x,clientY:y})==='bkv')hit.push([x,y]);
+      return hit[hit.length>>1]}"""
+    for want in (0,1):
+        double(page,*page.evaluate(find))
+        lid(want)
+        page.evaluate('ManualStand.lab.home()')
+        page.wait_for_timeout(900)
+    page.evaluate("CIFrame.open('take')")
+    page.click('[data-q="dismantle"]')
+    page.evaluate("__dismantle.put('bkvLid')")
+    lid(0)
+    page.evaluate("__dismantle.take('bkvLid')")
+    lid(1)
+    page.evaluate("__dismantle.assemble()")
+    lid(0)
+    page.wait_for_function('!__dismantle.active&&!__dismantle.taken.length')
+    page.evaluate("document.querySelector('#reset').click();CIFrame.open('view')")
 
 def manual_complex(page):
     """Клапан с ручным дублёром: ФР, сигнал, штурвал только двойным касанием, позиционер с открытой крышкой."""
@@ -515,6 +564,7 @@ def manual_complex(page):
         page.evaluate("document.querySelector('#reset').click()")
         root_valve(page)
         wheel_turns(page)
+        open_box(page)
         open_lid(page,'ts800')
         # В «Разобрать» без воздуха клапан стоит на пружине: открывает его только штурвал, от 0 % вверх.
         stem="ManualStand.lab.inspector.items().find(i=>i.name==='Шток с плунжером').objs[0].position.y"
@@ -798,7 +848,8 @@ def dismantle(page):
     split=page.locator('[data-q="explode"], #tools #explode')
     if split.count():
         split.click()
-        assert page.evaluate('__dismantle.taken.length')==0
+        # Крышку работающего прибора «Разнести» не возвращает.
+        assert page.evaluate('__dismantle.taken.every(id=>__dismantle.steps.find(s=>s.id===id).live)')
         page.click('[data-q="solid"], #tools #solid')
     else:
         page.evaluate('__dismantle.reset()')
@@ -2130,7 +2181,13 @@ def travel(page,job,silent):
         gap=page.evaluate("""()=>{const T=THREE,b=NaryadUI.scene.stage.bits,box=o=>new T.Box3().expandByObject(o),k=box(b.bkvG);let low=1e9;
           b.head.traverse(m=>{if(m.isMesh&&!m.isInstancedMesh){const q=box(m);if(q.max.x-q.min.x>.25)low=Math.min(low,q.min.y)}});return [k.min.y-box(b.posG).max.y,low-k.max.y].map(v=>v*1000)}""")
         assert min(gap)>6,gap
-        job.node('bkv')
+        # Крышка БКВ: клапан стоит на полпути, оба контакта разомкнуты, на них 24 В.
+        job.part('bkv','cover')
+        job.act('bkv.open')
+        job.measure('bkv.1','V','24,0')
+        job.unprobe()
+        job.act('bkv.close')
+        assert not job.state('job.view.open.bkv')
         page.click('.nBack')
         page.wait_for_function('!NaryadUI.node')
     job.node('wheel')

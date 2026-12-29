@@ -310,6 +310,8 @@ function switchboxBody(parent,id,{dir=1,bracket=true,second=false,sensors=2,scal
    const nums=picture(61,5,16,g=>{g.fillStyle='#f1efe7';g.fillRect(0,0,61,5);g.fillStyle='#17191c';g.font='700 4.4px Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';for(let i=0;i<8;i++)g.fillText(String(i+1),30.5+(i-3.5)*7.4,2.7)}),strip=mesh(new T.MeshBasicMaterial({map:nums}),new T.PlaneGeometry(61,5),[-8,py+6.4,-25.7]);
    part('Клеммник',guts,[tb,strip],{whole:true});
    const tx=n=>-8+(n-4.5)*7.4,wires=[];
+   // Винты клемм 1…6: сюда встают щупы в наряде 10-FV-104.
+   term.pins=[1,2,3,4,5,6].map(n=>[tx(n),py+16,-33.6]);
    const wire=(pts,color)=>wires.push(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)),false,'centripetal'),36,.95,8),whole(M.satin({color}))));
    level.forEach((y,k)=>{
     const s=[mesh(inBlack,G.rbox(15.9,10.3,27.8,.8),[32,0,3]),mesh(inRed,G.disc(1.5,2.4,.3,20),[23.6,0,-3],X)];

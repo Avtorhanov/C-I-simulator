@@ -27,7 +27,7 @@ const spring=x=>x<=KNEE?1+3.41*x/KNEE:4.41+.03*(x-KNEE)/(1-KNEE);
 const linear={target:mA=>{const w=cl((mA-4)/16);return w<=.003?0:w},ctl:()=>({db:.003,gain:8,ki:.5,d1:1.6,d2:1.6})};
 function initial(){
  return {kind:'manual',t:0,input:12,set:5,air:1,wheel:1,wheelTo:1,wheelDir:-1,lift:false,bare:false,fault:'ok',pSup:5,p:spring(.5),x:.5,v:0,integral:0,task:-1,
-  posit:linear,cover:0,paused:false,slow:false,history:[],out:{qFr:0,qRelief:0,qPos:0,qLeak:0,target:.5},peak:0,alone:0};
+  posit:linear,cover:0,lid:0,paused:false,slow:false,history:[],out:{qFr:0,qRelief:0,qPos:0,qLeak:0,target:.5},peak:0,alone:0};
 }
 const limits=s=>({lo:s.lift?s.wheel:0,hi:s.wheel});
 // Вал БКВ: кривошип радиусом 15·√2 мм стоит горизонтально на половине хода. Отсюда же угол берёт 3D.
