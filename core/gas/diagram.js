@@ -1,7 +1,7 @@
 function gasDiagram(canvas,s,r,labels){
  const g=canvas.getContext('2d'),dual=s.dual,style=getComputedStyle(canvas);
  const color=k=>style.getPropertyValue('--'+k).trim();
- const ink=color('ink'),line=color('muted'),signal=color('fluid'),primary=s.id==='atom'?'#378dd7':'#f9be27',metal='#adbecd',black='#0a1e2d';
+ const ink=color('ink'),line=color('muted'),signal=color('fluid'),primary=s.poly?'#aeb3b0':s.id==='atom'?'#378dd7':'#f9be27',metal='#adbecd',black='#0a1e2d';
  const drawSize=Math.min(canvas.clientWidth/416,canvas.clientHeight/400);
  const w=Math.round(canvas.clientWidth*2),h=Math.round(canvas.clientHeight*2);
  if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h}
@@ -23,8 +23,8 @@ function gasDiagram(canvas,s,r,labels){
  box(156,74,104,63,5,'#04181e');
  box(160,148,96,10,3,metal);
  box(176,48,64,9,4,r.light);
- label(8,41,'Корпус',146,57);label(408,51,'Статус',240,52);
- label(8,154,'Электроника',160,153);label(408,148,s.led?'Светодиоды':'OLED',260,130);
+ label(8,41,'Корпус',146,57);label(408,51,s.poly?'Светодиоды':'Статус',240,52);
+ label(8,154,'Электроника',160,153);label(408,148,s.led?'Светодиоды':s.poly?'ЖКИ':'OLED',260,130);
  const y0=dual?258:238;
  if(dual){
   box(149,219,118,52,7,metal);box(147,264,122,82,12,'#63798d');box(156,247,104,89,6,black);

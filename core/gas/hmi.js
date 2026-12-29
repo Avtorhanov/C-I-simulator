@@ -4,6 +4,8 @@
 // Клавиши: E — «Ввод», D — вниз, U — вверх.
 const GasHmi=(()=>{
  const G=typeof Gas==='object'?Gas:require('./model');
+ // Polytron 8310: свои клавиши, меню и экран.
+ const V=typeof PolyHmi==='object'?PolyHmi:require('./poly-hmi');
  const PINK='#ff5fd0',CYAN='#35d8ff',BLUE='#3f7bff',GREEN='#41ff9a';
  const fmt=(v,d=1)=>v.toFixed(d);
  const UNITS={'%НКПР':1,'%об.':.044,'мг/м³':293.5},CO={'мг/м³':1,'ppm':.859};
@@ -12,6 +14,7 @@ const GasHmi=(()=>{
  const defaults=s=>({pass:s.id==='atom'?'0001':'0000',graph:s.dual?5:1,anim:'ВКЛ',sleep:'ВЫКЛ',iInit:2,iServ:3,hart:s.dual?2:0,gas:'МЕТАН',info:'ВЫКЛ',
   addr:1,baud:'9600',parity:'НЕТ',stop:'1',szo:'НЕТ',unit:s.channels.map((c,i)=>i?'мг/м³':'%НКПР'),two:s.channels.map(()=>'ВЫКЛ'),unit2:s.channels.map((c,i)=>i?'ppm':'%об.')});
  function init(s){
+  if(s.poly)return V.init(s);
   s.set=defaults(s);
   s.h={view:'main',key:null,held:0,fired:false,stack:[],edit:null,ask:null,note:null,svc:null,seq:'',seqT:0,idle:0,open:false,sleep:false,after:null,log:[],hist:s.channels.map(()=>[]),histT:0,slide:0,szo:{f:false,p1:false,p2:false},hours:s.dual?103:1259};
   s.pc={on:false,port:'COM3',addr:1,stage:'off',mode:null,msg:'Нет подключения',conc:50,test:4,measured:null,wait:0};
@@ -224,11 +227,13 @@ const GasHmi=(()=>{
  // ---------- Ключ
  const live=s=>s.power&&s.phase==='run';
  function down(s,k){
+  if(s.poly)return V.down(s,k);
   const h=s.h;if(h.key)return;
   h.key=k;h.held=0;h.fired=false;h.idle=0;
   if(h.sleep){h.sleep=false;h.fired=true}
  }
  function up(s){
+  if(s.poly)return V.up(s);
   const h=s.h,k=h.key;if(!k)return;
   h.key=null;h.idle=0;
   if(!h.fired&&live(s))tap(s,k);
@@ -388,12 +393,14 @@ const GasHmi=(()=>{
   h.view='main';h.edit=h.ask=h.note=h.svc=null;h.open=false;h.key=null;h.sleep=false;h.seq='';release(s);
  }
  function power(s,on){
+  if(s.poly)return V.power(s,on);
   if(on===s.power)return;
   drop(s);s.pc.mode=null;s.pc.wait=0;if(!on&&s.pc.stage!=='off'){s.pc.stage='off';s.pc.msg='Связь потеряна'}
   G.power(s,on);log(s,'power',{on});
  }
  // Вызывается после Gas.step с тем же dt.
  function step(s,dt){
+  if(s.poly)return V.step(s,dt);
   if(s.paused)return;
   dt*=s.slow?.25:1;const h=s.h;
   if(h.key){h.held+=dt;if(!h.fired)holding(s)}
@@ -419,6 +426,7 @@ const GasHmi=(()=>{
 
  // ---------- Описание экрана для отрисовки и подсказок
  function screen(s){
+  if(s.poly)return V.screen(s);
   const h=s.h,r=G.observe(s);
   if(!s.power||s.led||h.sleep)return {k:'off'};
   if(s.phase==='start')return {k:'start',text:s.dual?'ADVANT 2':'ATOM'};

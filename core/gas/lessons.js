@@ -7,6 +7,7 @@ const GasLessons=(()=>{
  const H=typeof GasHmi==='object'?GasHmi:require('./hmi');
  const G=typeof Gas==='object'?Gas:require('./model');
  const S=typeof GasSignals==='object'?GasSignals:require('./signals');
+ const V=typeof PolyLessons==='object'?PolyLessons:require('./poly-lessons');
  const did=(s,k,f=()=>true)=>s.h.log.some(e=>e.k===k&&f(e));
  const res=(s,i=0)=>G.observe(s).results[i];
  const main=s=>s.h.view==='main'&&!s.h.svc;
@@ -258,6 +259,7 @@ const GasLessons=(()=>{
   return press(e.right?'U':'D',2);
  }
  function next(s,step){
+  if(s.poly)return V.next(s,step);
   const h=s.h;
   if(h.key||step.manual)return null;
   if(step.read||step.ask)return {ack:1};
@@ -323,7 +325,7 @@ const GasLessons=(()=>{
  }
  // Текущий урок хранится в s.lesson: {id, i, done}.
  const cache={};
- const base=id=>cache[id]??=lessons(id).map(l=>({...l,steps:l.steps.map((x,n)=>x.read||x.ask?{...x,ok:acked(n)}:x)}));
+ const base=id=>cache[id]??=(id==='polytron'?V.list:lessons(id)).map(l=>({...l,steps:l.steps.map((x,n)=>x.read||x.ask?{...x,ok:acked(n)}:x)}));
  // Свои операции и убранные уроки: {own:[{id, dev, name, goal, steps:[текст]}], hidden:['прибор.урок']}.
  // Условия для чужого текста неизвестны, поэтому шаг отмечает обучаемый.
  const acked=n=>s=>(s.lesson?.ack||0)>n;

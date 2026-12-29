@@ -3,7 +3,7 @@
 // Записанная на панели операция передаётся в JSON. Хранит операции учебник стенда, здесь только обмен.
 (root=>{
 'use strict';
-const DEVICES={atom:'АТОМ',advant:'ЭРИС Advant 2',dgs:'ДГС ЭРИС-210',asd:'ASD-5000',ts800:'TS800',samson:'SAMSON 3730-3',maxonic:'Maxonic'};
+const DEVICES={atom:'АТОМ',advant:'ЭРИС Advant 2',dgs:'ДГС ЭРИС-210',polytron:'Polytron 8310',asd:'ASD-5000',ts800:'TS800',samson:'SAMSON 3730-3',maxonic:'Maxonic'};
 const NAME=60,STEP=400,STEPS=100,SIZE=200000;
 const line=(t,max)=>String(t??'').replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const plain=t=>line(t,80).toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]/g,'');

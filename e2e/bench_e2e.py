@@ -24,7 +24,7 @@ TODO=[x for x in ITEMS if x['id']==(TASK or '').split(':')[0]]
 PARTS={'naryad':['naryad:coil','naryad:quiet','naryad:travel'],'trex':['trex:base','trex:644','trex:clone']}
 CHECKS=[COMMON]+[k for x in ITEMS for k in PARTS.get(x['id'],[x['id']])]
 # Примерная длительность в секундах: нужна только для порядка запуска.
-SECONDS={'naryad:coil':340,'naryad:quiet':160,'naryad:travel':300,'3051CD':121,'trex':120,'5300':112,'esd-ball-rp':110,'globe-manual':90,'tekflex':86,'tt644':120,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'3051CFA':64,'advant':63}
+SECONDS={'naryad:coil':340,'naryad:quiet':160,'naryad:travel':300,'3051CD':121,'trex':120,'5300':112,'esd-ball-rp':110,'globe-manual':90,'tekflex':86,'tt644':120,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'polytron':90,'3051CFA':64,'advant':63}
 UNITS = ['komoto-lv','komoto-xzv','esd-ball-rp']
 
 # Видеокарты в тестовом браузере нет: кадр 3D рисует процессор, 50–150 мс, и всё остальное ждёт его.
@@ -992,12 +992,12 @@ def gas(page,item):
             page.wait_for_function("document.querySelector('.faultTag:not([hidden])')?.textContent.includes('IR-сенсор')")
     page.click('#bookBtn')
     page.click('#practiceRow')
-    feed(page,15)
+    feed(page,25 if item['id']=='polytron' else 15)
     page.wait_for_function("document.querySelector('#task').innerText.includes('50 %')")
     feed(page,50)
     page.wait_for_function("document.querySelector('#task').innerText.includes('Отключите')")
     page.select_option('#fault','sensor')
-    assert page.inner_text('#amps')=='1,50'
+    assert page.inner_text('#amps')==('1,20' if item['id']=='polytron' else '1,50')
     page.select_option('#fault','loop')
     page.wait_for_function("document.querySelector('#task').innerText.includes('пройдена')")
     assert page.inner_text('#amps')=='0,00'
@@ -1020,7 +1020,12 @@ def gas_panel(page,item):
     page.click('.fFull')
     assert page.is_visible('#face') and page.is_hidden('.fTabs')
     page.click('.fFull')
-    if item['id']!='dgs':
+    if item['id']=='polytron':
+        # Ключ у ▼M дольше 3 с — запрос пароля.
+        page.wait_for_function("document.querySelector('#faceInk').ariaLabel.length>0")
+        page.click('[data-key="D"]',delay=3400)
+        page.wait_for_function("document.querySelector('#faceInk').ariaLabel.startsWith('Enter password')")
+    elif item['id']!='dgs':
         # Ключ у зоны ✓ дольше 5 с открывает меню.
         page.wait_for_function("document.querySelector('#faceInk').ariaLabel.length>0")
         page.click('[data-key="E"]',delay=5600)
@@ -1042,7 +1047,7 @@ def gas_panel(page,item):
         show_step(page)
         page.wait_for_timeout(700)
     assert 'Урок пройден' in page.inner_text('#guideText'),(item['id'],page.inner_text('#guideText'))
-    for job in dict(atom=['span'],advant=['both'],dgs=['mfull','pcspan'])[item['id']]:
+    for job in dict(atom=['span'],advant=['both'],dgs=['mfull','pcspan'],polytron=['zero','alarm','magnet'])[item['id']]:
         long_lesson(page,item['id'],job)
     page.click('#guideStop')
     gas_ops(page,item)
@@ -1089,14 +1094,14 @@ def long_lesson(page,unit,job):
     page.click(f'[data-lesson="{job}"]')
     steps=set()
     for _ in range(120):
-        page.wait_for_function("!document.querySelector('#face .held')")
+        page.wait_for_function("!document.querySelector('#face .held,#zeroKey.held')")
         if not step_seen(page,unit):
             break
         steps.add(page.inner_text('#guideCount'))
         show_step(page)
         page.wait_for_timeout(250)
     assert page.inner_text('#guideText')=='Урок пройден.',(unit,job,page.inner_text('#guideText'))
-    assert len(steps)>=6,(unit,job,steps)
+    assert len(steps)>=(5 if job=='magnet' else 6),(unit,job,steps)
     print('✓ Шаг и экран прибора видны вместе:',unit,job,len(steps),flush=True)
 
 def lamp_lessons(page):

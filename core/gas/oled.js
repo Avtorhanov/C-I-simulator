@@ -11,7 +11,8 @@ const GasFont=(()=>{
  b"GGMPHHU d11DJHHF f698S888 g00FHF1E hGGMPHHH i4 kGGIKOKI l m00QLLHH n00MPHHH r00MPGGG s00FGE1U t88S8896 u00HHHJD v00HHHA4 w00HLLLA z00V248V
  0EHJLPHE 14C4444E 2EH1248V 3V2421HE 426AIV22 5VGU11HE 668GUHHE 7V124888 8EHHEHHE 9EHHF12C
  .00000CC ,0000C48 :0CC0CC0 %OP248J3 /01248G0 -000V000 +044V440 *04LEL40 (2488842 )8422248 ?EH12404 !4444004 °CIIC000 >8421248 <248G842 =00V0V00
- ₁008O88S ₂00O48GS ₃00O484O ₄00KKS44 ₆00CGOK8 ₈008K8K8 ³O484O00 ►GOSUSOG ◄137F731`.replace('b"','b'));
+ ₁008O88S ₂00O48GS ₃00O484O ₄00KKS44 ₆00CGOK8 ₈008K8K8 ³O484O00 ►GOSUSOG ◄137F731
+ q00DJF11 j20622IC äA0E1FHF öA0EHHHE üA0HHHJD ÄA0EHVHH ÖAEHHHHE ÜA0HHHHE ßEHUHHUG _000000V #AAVAVAA &CIK8LID ↑4EL4444 ↓4444LE4`.replace('b"','b'));
  g.i=[4,0,12,4,4,4,14];g.l=[12,4,4,4,4,4,14];g['№']=[18,26,26,22,22,18,19];
  for(const [a,b] of ['AА','BВ','CС','EЕ','HН','KК','MМ','OО','PР','TТ','XХ','ЁЕ','aа','cс','eе','oо','pр','xх','yу','ёе','ъь','—-','−-','–-'])g[a]=g[b];
  const space=[0,0,0,0,0,0,0],step=c=>'₁₂₃₄₆₈³'.includes(c)?4:6;
@@ -108,19 +109,25 @@ const gasOled=(()=>{
   // Ключ у магнитной зоны: отрезки отсчёта и подкова.
   if(v.magnet){ink=0;fill(101,0,27,8);ink=1;for(let i=0;i<v.bars;i++)fill(103+i*2,6-i,1,i+1);fill(115,0,2,5);fill(122,0,2,5);fill(116,5,7,1);fill(117,6,5,1)}
  }
- return function(g,x,y,k,s,on,off){
+ function show(g,x,y,k,s,on,off){
   const v=GasHmi.screen(s);if(v.k==='graph'){const a=s.channels[0];v.now=a.fault==='sensor'?'—':a.pv.toFixed(1)}
   g.fillStyle=off;g.fillRect(x,y,W*k,H*k);if(v.k==='off')return;
-  paint(v,s);g.fillStyle=on;
+  paint(v,s);blit(g,x,y,k,on,off);
+ }
+ // Точки матрицы на холст.
+ function blit(g,x,y,k,on,off){
+  g.fillStyle=on;
   for(let j=0;j<H;j++)for(let i=0;i<W;i++){if(!buf[j*W+i])continue;let n=i;while(n<W&&buf[j*W+n])n++;g.fillRect(x+i*k,y+j*k,(n-i)*k,k);i=n}
   // Едва заметная сетка между точками матрицы.
   g.fillStyle=off+'48';for(let i=1;i<W;i++)g.fillRect(x+i*k-.5,y,1,H*k);for(let j=1;j<H;j++)g.fillRect(x,y+j*k-.5,W*k,1);
- };
+ }
+ return Object.assign(show,{matrix:{W,H,buf,dot,fill,frame,text,big,wrap,invert,ink(v){ink=v},clear(){buf.fill(0);ink=1},blit}});
 })();
 // Лицевая панель 1024 × 1024: одна и та же картинка на 3D-модели и на вкладке «Панель».
 // Контур маски АТОМ с боковыми вырезами: доли радиуса. Нужен и панели, и 3D-модели.
 const GAS_MASK={angle:.4,neck:.74};
 function gasFace(canvas,s,r){
+ if(s.poly)return polyFace(canvas,s,r);
  const g=canvas.getContext('2d'),pi=Math.PI,C=512,lit=r.light!=='#183137';
  g.setTransform(canvas.width/1024,0,0,canvas.height/1024,0,0);g.clearRect(0,0,1024,1024);g.textBaseline='alphabetic';
  const text=(x,y,t,size,color,{w=700,sx=1,gap='0px'}={})=>{g.save();g.translate(x,y);g.scale(sx,1);g.fillStyle=color;g.textAlign='center';g.font=w+' '+size+'px Arial,Helvetica,sans-serif';g.letterSpacing=gap;g.fillText(t,0,0);g.restore()};
@@ -183,3 +190,4 @@ function gasFace(canvas,s,r){
  const padlock=(x,y,k,open)=>{g.strokeStyle=N;g.lineWidth=8*k;g.lineCap='butt';g.beginPath();g.moveTo(x-15*k,y);g.lineTo(x-15*k,y-14*k);g.arc(x,y-14*k,15*k,pi,open?1.75*pi:2*pi);if(!open)g.lineTo(x+15*k,y);g.stroke();g.fillStyle=N;g.fillRect(x-25*k,y-2*k,50*k,40*k);circle(x,y+14*k,6*k,'#17181a');g.fillStyle='#17181a';g.fillRect(x-2.5*k,y+14*k,5*k,13*k)};
  padlock(C,918,1.05);padlock(700,858,.6,true);g.strokeStyle=N;g.lineWidth=14;g.lineCap='butt';g.beginPath();g.moveTo(560,946);g.quadraticCurveTo(636,944,670,902);g.stroke();line(N,8,[[648,898],[676,892],[680,920]]);
 }
+if(typeof module==='object')module.exports={GasFont};

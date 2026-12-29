@@ -19,7 +19,7 @@ test('Плохой текст отклоняется с причиной',()=>{
  for(const t of ['','  \n ','Прибор: Утюг\n1. Включите','{"steps":[','{"dev":"ts800","name":"x","steps":[{"t":"eval"}]}','1. '+'я'.repeat(500),Array(200).fill('- шаг').join('\n')])assert(O.parse(t).error,t.slice(0,30));
 });
 test('Каждый встроенный урок передаётся текстом без потерь',()=>{
- for(const dev of ['atom','advant','dgs'])for(const l of L.base(dev)){
+ for(const dev of ['atom','advant','dgs','polytron'])for(const l of L.base(dev)){
   const op={dev,name:l.title,goal:l.goal,steps:l.steps.map(x=>x.t)};
   assert.deepEqual(one(O.toText(op)),op);
  }

@@ -2,6 +2,7 @@
 // for Advant 2 (manual §8.4), ATOM IR §3.3, ATOM App. Л / Advant 2 tab. 5.
 // ДГС ЭРИС-210: РЭ v8.6, табл. 2–4. Панель и меню — в hmi.js, они задают c.force, s.led и s.relayTest.
 const Gas=(()=>{
+ const P=typeof PolyModel==='object'?PolyModel:require('./poly-model');
  const OFF='#183137',GREEN='#41ff9a',RED='#ff3439',YELLOW='#ffcd32',WHITE='#f4f8ff',RGB=[RED,GREEN,'#4a7dff'];
  // Длительности запуска и прогрева сокращены для занятия.
  const START=2,WARM=15,INIT=5;
@@ -11,13 +12,15 @@ const Gas=(()=>{
    return {gas,unit,t90,p1,p2,h1:.4,h2:.4,d1:0,d2:0,low1:false,low2:false,span:100,i20:100,input:0,raw:0,pv:0,fault:'ok',
     err:{zero:0,gain:1},cal:{zero:0,gain:1},conc:50,dac:{e4:0,e20:0,t4:0,t20:0},force:null,trip:[false,false],wait:[0,0]};
   }
-  const channels=[channel('CH₄','% НКПР',id==='atom'?10:5,10,20)];
+  const poly=id==='polytron',channels=[channel('CH₄','% НКПР',poly?P.T90:id==='atom'?10:5,10,20)];
   if(dual)channels.push(channel('CO','мг/м³',15,20,50));
-  return {id,dual,led,channels,chosen:0,time:0,paused:false,slow:false,trace:[],task:0,
+  const s={id,dual,led,channels,chosen:0,time:0,paused:false,slow:false,trace:[],task:0,
    power:true,phase:'run',phaseT:0,feed:'air',lamp:null,relayTest:null};
+  return poly?P.init(s):s;
  }
  const wire=(c,mA)=>mA+(c.dac.e4+c.dac.t4)*(20-mA)/16+(c.dac.e20+c.dac.t20)*(mA-4)/16;
  function read(c,s){
+  if(s.poly)return P.observe(s).results[0];
   const none={lost:false,over:false,alarm:0};
   if(!s.power)return {...none,off:true,current:0,status:'Нет питания'};
   if(s.phase!=='run')return {...none,warm:true,current:c.fault==='loop'?0:s.phase==='start'?0:2,status:s.phase==='start'?'Запуск':'Прогрев'};
@@ -30,6 +33,7 @@ const Gas=(()=>{
  // Рисунок вспышек внутри секунды: одна, две или три.
  const pulse=(n,p)=>p<.13||n>1&&p>.24&&p<.37||n>2&&p>.48&&p<.61;
  function observe(s){
+  if(s.poly)return P.observe(s);
   const results=s.channels.map(c=>read(c,s)),on=s.power,run=on&&s.phase==='run';
   const alarm=Math.max(...results.map(r=>r.alarm));
   const lost=results.some(r=>r.lost),over=results.some(r=>r.over),service=results.some(r=>r.service)||!!s.lamp;
@@ -70,11 +74,12 @@ const Gas=(()=>{
   const prev=s.time;s.time+=dt;
   if(s.power&&s.phase!=='run'){
    s.phaseT+=dt;
-   const start=s.led?4:START;
+   const start=s.poly?P.START:s.led?4:START;
    if(s.phase==='start'&&s.phaseT>=start){s.phase='warm';s.phaseT-=start}
    if(s.phase==='warm'&&s.phaseT>=WARM)s.phase='run';
   }
-  for(const c of s.channels){
+  if(s.poly)P.step(s,dt);
+  else for(const c of s.channels){
    // Exact ZOH solution. C(0) + 0.9*ΔC after T90 seconds.
    c.raw+=(c.input-c.raw)*-Math.expm1(-Math.LN10*dt/c.t90);
    if(Math.abs(c.input-c.raw)<1e-8)c.raw=c.input;
@@ -86,14 +91,14 @@ const Gas=(()=>{
    if(s.trace.length>300)s.trace.shift();
   }
   const c=s.channels[0],r=read(c,s);
-  if(s.task===1&&c.input===15&&r.alarm===1&&c.fault==='ok')s.task++;
+  if(s.task===1&&c.input===(s.poly?25:15)&&r.alarm===1&&c.fault==='ok')s.task++;
   else if(s.task===2&&r.alarm===2&&!r.over&&c.fault==='ok')s.task++;
   else if(s.task===3&&r.lost)s.task++;
   else if(s.task===4&&c.fault==='loop')s.task++;
  }
  function power(s,on){
   if(s.power===on)return;
-  s.power=on;s.phase=on?'start':'off';s.phaseT=0;s.lamp=null;s.relayTest=null;
+  s.power=on;s.phase=on?'start':'off';s.phaseT=0;s.lamp=null;s.relayTest=null;if(s.poly)P.clear(s);
   for(const c of s.channels){c.force=null;c.trip=[false,false];c.wait=[0,0]}
  }
  // Подача газа на выбранный канал: воздух, поверочный нулевой газ или поверочная смесь.
@@ -107,7 +112,7 @@ const Gas=(()=>{
   c.fault=kind;
   c.err=kind==='drift'?{zero:3.2,gain:.86}:{zero:0,gain:1};
   if(kind!=='drift')c.cal={zero:0,gain:1};
-  c.dac=kind==='dac'?{e4:.14,e20:-.22,t4:0,t20:0}:{e4:0,e20:0,t4:0,t20:0};
+  c.dac=kind==='dac'?{e4:c.poly?-.3:.14,e20:c.poly?-.3:-.22,t4:0,t20:0}:{e4:0,e20:0,t4:0,t20:0};
  }
  // Сохранение нуля и чувствительности. Ошибка — если сигнал не похож на поданный газ.
  function zero(c){const x=signal(c);if(c.fault==='sensor'||Math.abs(x)>15)return false;c.cal.zero=x;return true}

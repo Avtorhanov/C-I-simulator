@@ -21,7 +21,7 @@
 | 3051CD, CFA, CFC, CFP, 3051L | `units/instruments/`, `units/level/3051l.html` | `core/instruments/`, каждый прибор в `units/` | `docs/pribory.md`, `docs/pribory-uzel.md` |
 | 5300, tekflex | `units/level/` | `core/level/` | `docs/kommunikatory.md` |
 | tt644 | `units/temperature/` | `core/temp/`, тела из `tools/bodies/TT644.py` | `docs/temperatura.md` |
-| atom, advant, dgs | `units/gas/` | `core/gas/` | `docs/gazoanalizatory.md` |
+| atom, advant, dgs, polytron | `units/gas/` | `core/gas/`, Polytron 8310 — файлы `poly-*.js` | `docs/gazoanalizatory.md` |
 | Наряд: заявки на поиск неисправности | `units/naryad/` | `core/naryad/`, 3D и расчёт из `core/komoto/`, панель из `core/lab/` | `docs/naryad.md` |
 | trex, sg004a, rzu420, h375 | `units/communicators/` | `core/communicators/` | `docs/kommunikatory.md` |
 

@@ -14,7 +14,7 @@ function act(s,a){
  if(a.pc)H.pc(s,...a.pc);
  run(s,a.wait||.2);
 }
-for(const id of ['atom','advant','dgs'])for(const lesson of L.of(id))test(id+' · '+lesson.title,()=>{
+for(const id of ['atom','advant','dgs','polytron'])for(const lesson of L.of(id))test(id+' · '+lesson.title,()=>{
  const s=make(id);L.begin(s,lesson.id);let n=0;
  while(!s.lesson.done){
   const step=lesson.steps[s.lesson.i],a=L.next(s,step);

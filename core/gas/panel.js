@@ -1,7 +1,7 @@
 // Вкладка «Панель» и учебник. Модель — model.js, меню — hmi.js, уроки — lessons.js.
 function gasPanel({get,update,show,restart}){
  const $=id=>document.getElementById(id),PGS=50;
- const face=$('face'),ink=$('faceInk'),keys=[...face.querySelectorAll('button')];
+ const face=$('face'),ink=$('faceInk'),zeroKey=$('zeroKey'),keys=[...face.querySelectorAll('button'),zeroKey];
  const num=(v,d=2)=>v.toFixed(d).replace('.',',');
  const put=(e,t)=>{if(e.textContent!==t)e.textContent=t};
  const mark=(b,v)=>{if(b.ariaPressed!==String(v))b.setAttribute('aria-pressed',String(v))};
@@ -30,7 +30,7 @@ function gasPanel({get,update,show,restart}){
   skip:()=>{const s=get(),slow=s.slow;s.slow=false;for(let i=0;i<600&&!s.h.key;i++)tick(s,.1);s.slow=slow},
   pc:()=>{pcOpen=!pcOpen;GasHmi.pc(get(),pcOpen?'open':'close')}
  };
- for(const b of $('supply').children)b.onclick=()=>{act[b.dataset.act]();update(0)};
+ for(const b of $('supply').children)if(b.dataset.act)b.onclick=()=>{act[b.dataset.act]();update(0)};
  function tick(s,dt){Gas.step(s,dt);GasHmi.step(s,dt);GasLessons.step(s)}
 
  // ---------- ПК: своя упрощённая программа, последовательность действий — по РЭ ДГС ЭРИС-210, 16.5–16.6
@@ -84,7 +84,7 @@ function gasPanel({get,update,show,restart}){
  // Новая операция с тем же названием заменяет прежнюю свою: так приходит исправленный текст.
  function save(op,old){
   const dev=op.dev||get().id,name=CIOps.DEVICES[dev];
-  if(op.recorded||!['atom','advant','dgs'].includes(dev))return {bad:'Операция для '+name+'. Добавьте её в учебнике этого прибора.'};
+  if(op.recorded||!['atom','advant','dgs','polytron'].includes(dev))return {bad:'Операция для '+name+'. Добавьте её в учебнике этого прибора.'};
   const b=load(),same=o=>old?o.id===old:o.dev===dev&&o.name===op.name,was=b.own.some(same);
   const o={id:'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),dev,name:op.name,goal:op.goal,steps:op.steps};
   b.own=[o,...b.own.filter(x=>!same(x))];
@@ -196,7 +196,7 @@ function gasPanel({get,update,show,restart}){
   }));
   paint();
  }
- const ZONE={E:'✓',D:'▼',U:'▲'};
+ const ZONE={E:'✓',D:'▼',U:'▲'},POLY={E:'OK',D:'▼M',U:'▲',Z:'кнопка «Ключ ↓0»'};
  // «Показать»: стенд сам делает одно действие.
  function run(s,a){
   s.paused=false;
@@ -211,7 +211,7 @@ function gasPanel({get,update,show,restart}){
   restart();update(0);
  }
  function stopDemo(){if(demo){demo=null;GasHmi.up(get())}}
- const tell=(a,s)=>!a?'':a.k?ZONE[a.k]+(a.hold?' удерживать '+a.hold+' с':' коротко'):a.pc?'окно «ПК»':a.feed==='png'?'кнопка «ПНГ»':a.feed==='pgs'?'кнопка «ПГС»':'feed' in a?'отключите газ':'power' in a?'кнопка «Питание»':'input' in a?'ползунок: '+a.input:'fault' in a?'кнопка под прибором':a.wait>=30?'«+1 мин»':'ждём';
+ const tell=(a,s)=>!a?'':a.k?(s.poly?POLY:ZONE)[a.k]+(a.hold?' удерживать '+a.hold+' с':' коротко'):a.pc?'окно «ПК»':a.feed==='png'?'кнопка «ПНГ»':a.feed==='pgs'?'кнопка «ПГС»':'feed' in a?'отключите газ':'power' in a?'кнопка «Питание»':'input' in a?'ползунок: '+a.input:'fault' in a?'кнопка под прибором':a.wait>=30?'«+1 мин»':'ждём';
 
  function advance(dt){
   const s=get();
@@ -230,14 +230,16 @@ function gasPanel({get,update,show,restart}){
   lessonList(s);
   if(!visible)return;
   pcOpen=s.led&&s.pc.on;
-  face.hidden=pcOpen;pc.hidden=!pcOpen;face.dataset.id=s.id;
+  face.hidden=pcOpen;pc.hidden=!pcOpen;
+  if(face.dataset.id!==s.id){face.dataset.id=s.id;keys[0].textContent=s.poly?'OK':'✓';keys[1].textContent=s.poly?'▼M':'▼'}
   const st=L&&!s.lesson.done?L.steps[s.lesson.i]:null,done=!!s.lesson?.done,has=f=>!!L&&L.steps.some(f);
   $('guide').hidden=!L;$('guide').classList.toggle('ok',done);
   // Урок: на экране прибор, шаг и только нужные ему органы стенда.
   CIBook.flag('lesson',!!L);
   $('faultRow').hidden=!has(x=>'fault' in x);
   $('supply').hidden=!!L&&!L.own&&('input' in (st||{})||L.steps.every(x=>x.pose||'fault' in x||'input' in x));
-  $('relays').hidden=!!L&&L.id!=='relay';
+  zeroKey.hidden=!s.poly||!!L&&!L.own&&!has(x=>x.key==='Z');
+  $('relays').hidden=!!L&&L.id!=='relay'&&L.g!=='Газ и тревоги';
   for(const b of $('faultRow').children){mark(b,s.channels[0].fault===b.dataset.fault);b.classList.toggle('next',a?.fault===b.dataset.fault)}
   if(L){
    put($('guideTitle'),(done?'✓ ':'')+L.title);
@@ -254,22 +256,22 @@ function gasPanel({get,update,show,restart}){
   drawStep(s,L);paint();
   const o=r.results[s.chosen],mA=num(o.current)+' мА',sig=s.led&&!st?.ask?GasSignals.of(s):null;
   $('now').hidden=!!st?.ask||pcOpen;
-  put($('now'),sig?'Сейчас: '+sig.name.toLowerCase()+' · '+mA:L?'Выход '+mA:'Нажатие на ✓ ▼ ▲ — магнитный ключ');
+  put($('now'),sig?'Сейчас: '+sig.name.toLowerCase()+' · '+mA:L?'Выход '+mA:'Нажатие на '+(s.poly?'▲ ▼M OK':'✓ ▼ ▲')+' — магнитный ключ');
   $('now').title=sig?.see||'';
   for(const b of keys){
    b.classList.toggle('next',!!a&&a.k===b.dataset.key&&!demo);
    const held=h.key===b.dataset.key;b.classList.toggle('held',held);
-   if(held){const st=GasHmi.screen(s).k,goal=st==='main'&&b.dataset.key==='E'?5:2;b.style.setProperty('--p',h.fired?1:Math.min(1,h.held/goal).toFixed(3))}
+   if(held){const k=b.dataset.key,st=GasHmi.screen(s).k,goal=s.poly?k==='Z'?PolyHmi.HOLD.zero:st==='main'&&k!=='E'?3:1:st==='main'&&b.dataset.key==='E'?5:2;b.style.setProperty('--p',h.fired?1:Math.min(1,h.held/goal).toFixed(3))}
   }
   for(const b of $('supply').children){
-   const k=b.dataset.act;
+   const k=b.dataset.act;if(!k)continue;
    if(k==='pc')b.hidden=!s.led||!!L&&!L.own&&!has(x=>x.pc);
    if(k!=='skip')mark(b,k==='power'?s.power:k==='pc'?pcOpen:s.feed===k);
    b.classList.toggle('next',!!a&&!demo&&(k==='power'&&'power' in a||k===a.feed||a.feed==='air'&&k===s.feed||k==='skip'&&a.wait>=30||k==='pc'&&a.pc?.[0]==='open'));
   }
   for(const b of pc.querySelectorAll('[data-pc],[data-set]')){const c=a?.pc;b.classList.toggle('next',!!c&&(b.dataset.pc===c[0]&&(c[0]!=='test'||+b.dataset.v===c[1])||b.dataset.set===(c[0]==='set'?c[1].k:c[0])))}
   const horn=!s.dual||s.set.szo!=='ДА'?null:h.szo.fault||h.szo.p1||h.szo.p2||r.alarm>0||r.over||r.lost;
-  const chips=[['Авария',r.relays.fault],['Порог 1',r.relays.p1],['Порог 2',r.relays.p2]];if(horn!=null)chips.push(['СЗО',horn]);
+  const [f,p1,p2]=s.poly?['Неисправность','A1','A2']:['Авария','Порог 1','Порог 2'],chips=[[f,r.relays.fault],[p1,r.relays.p1],[p2,r.relays.p2]];if(horn!=null)chips.push(['СЗО',horn]);
   const line=JSON.stringify(chips);
   if($('relays').dataset.v!==line){$('relays').dataset.v=line;$('relays').replaceChildren(...[...(s.led?[['Статус',false,1]]:[]),...chips].map(([t,on,lamp])=>{const e=document.createElement('span');if(lamp)e.append(document.createElement('i'));e.append(t);e.classList.toggle('on',on);e.title=lamp?'Светодиод «Статус»':'Реле «'+t+'»';return e}))}
   $('relays').style.setProperty('--lamp',r.light);
@@ -277,7 +279,7 @@ function gasPanel({get,update,show,restart}){
   else{
    const v=GasHmi.screen(s),key=JSON.stringify([s.id,v,r.leds,r.light,s.time%1<.6]);
    if(key!==shown){shown=key;gasFace(ink,s,r)}
-   const say=s.led?'Светодиодная индикация':v.k==='list'?v.title+': '+v.rows[v.i].n+' '+v.rows[v.i].v:v.k==='ask'?(v.text||'Измерение')+' '+v.opts[v.i]:v.k==='edit'?v.title+' '+v.chars:v.k==='main'?v.rows.map(x=>x.gas+' '+(x.lost?'нет связи':x.v+' '+x.unit)).join(', '):v.text||v.k;
+   const say=s.poly?PolyHmi.say(v):s.led?'Светодиодная индикация':v.k==='list'?v.title+': '+v.rows[v.i].n+' '+v.rows[v.i].v:v.k==='ask'?(v.text||'Измерение')+' '+v.opts[v.i]:v.k==='edit'?v.title+' '+v.chars:v.k==='main'?v.rows.map(x=>x.gas+' '+(x.lost?'нет связи':x.v+' '+x.unit)).join(', '):v.text||v.k;
    if(ink.ariaLabel!==say)ink.ariaLabel=say;
   }
  }
