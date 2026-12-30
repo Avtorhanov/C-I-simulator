@@ -42,6 +42,18 @@ test('БКВ BY-2M11: 30 мм хода — 90° вала, кулачки 3° и 
  assert.deepEqual(at(0),[true,false]);assert.deepEqual(at(.1),[false,false]);assert.deepEqual(at(.9),[false,false]);assert.deepEqual(at(1),[false,true]);
  const s=M.initial();s.input=4;run(s);assert.equal(M.observe(s).bkv.shut,true);s.input=20;run(s);assert.equal(M.observe(s).bkv.open,true);
 });
+test('Крышка БКВ: клапан ходит и без неё, контакты НЗ и НО переключаются парами, питание цепей снято',()=>{
+ const {initial,step,observe}=M,on=(x,f='ok')=>{const s=initial();M.fault(s,f);s.x=x;return observe(s).box.pairs.filter(p=>p[1]).map(p=>p[0]).join()};
+ assert.equal(on(0),'2–3,4–5');assert.equal(on(.5),'1–2,4–5');assert.equal(on(1),'1–2,5–6');
+ // Отказы: провод к клемме 3, верхний выключатель, вал без кривошипа.
+ assert.equal(on(0,'bkvWire'),'4–5');assert.equal(on(1,'bkvSw'),'1–2,4–5');assert.equal(on(1,'bkvLink'),'1–2,4–5');
+ assert.equal(on(.2,'bkvC'),'2–3,4–5');assert.equal(on(.8,'bkvO'),'1–2,5–6');
+ const q=initial();M.fault(q,'bkvDisc');q.x=1;assert.ok(observe(q).box.disc<60&&observe(q).bkv.open);
+ // Настройка: только под снятой крышкой, в допуске отказ снят.
+ M.fault(q,'bkvC');assert.ok(M.tune(q,'camC',4));assert.equal(q.box.camC,28);q.bkvLid=1;assert.equal(M.tune(q,'camC',20),'');assert.equal(q.fault,'bkvC');M.tune(q,'camC',4);assert.equal(q.fault,'ok');
+ const s=initial();assert.equal(observe(s).box.power,true);
+ s.bkvLid=1;s.input=20;step(s,20);assert.ok(s.x>.99);assert.equal(observe(s).box.power,false);assert.ok(observe(s).bkv.open);
+});
 test('Дублёр: отказы',()=>{
  for(const f of ['air','loop']){const s=M.initial();s.fault=f;run(s);assert.ok(s.x<.001,f)}
  let s=M.initial();s.fault='jam';s.input=20;run(s);assert.equal(s.x,.5);assert.ok(s.p>4.5);for(let i=0;i<6;i++)M.turn(s);run(s,5);assert.equal(s.x,.5);

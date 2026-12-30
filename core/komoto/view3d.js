@@ -1468,15 +1468,35 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
   // БКВ «Ямал» BY-2M11 на сидельном клапане: геометрия со стенда блока, опорная плоскость на y = 0, свои кронштейн и муфта сняты.
   function unitBY(p){
     const u=switchboxBody(p,'by2m11',{dir:-1,bracket:false,scale:1}),set={id:'by2m11',...SwitchBox.SET.by2m11,camC:3,camO:87},cams=[set.camC,set.camO],spin=[];
-    const name=n=>/^(Крышка|Винты кр|Винты кол|Колпак|Уплотнение)/.test(n)?'Крышка БКВ':/^Диск/.test(n)?'Индикатор БКВ':/^(Вал|Кулачок)/.test(n)?'Кулачковый вал БКВ':/^(Выкл|Винты выкл|Основание)/.test(n)?'Микровыключатели БКВ':'Корпус БКВ';
+    const name=n=>/^(Крышка|Винты кр|Винты кол|Колпак|Уплотнение|Монтажная)/.test(n)?n+' БКВ':/^Диск/.test(n)?'Индикатор БКВ':n==='Вал'?'Вал БКВ':/^Кулачок/.test(n)?n+' БКВ':/^Выкл/.test(n)?n+' БКВ':/^(Клеммник|Провода)/.test(n)?n+' БКВ':/^(Винты выкл|Основание)/.test(n)?'Крепление выключателей БКВ':'Корпус БКВ',of=n=>u.parts.find(q=>q.name===n).obj;
+    // Винты, которые крутят по одному, в общую сетку не сливаем.
+    if(!job)for(const n of ['Винты крышки','Винты выключателей','Винты монтажной платы'])of(n).children.forEach(live);
     for(const q of u.parts){
       if(q.name==='Вал привода'){q.obj.removeFromParent();continue}
       tag(q.obj,name(q.name));q.obj.position.set(...q.home);if(q.spin)spin.push(q);
       if(!/^(Клеммник|Провода|Выключатель)/.test(q.name))bake(q.obj);
     }
-    return {update(deg){
-      for(const q of spin)q.obj.rotation.y=-(deg-(cams[q.cam]??0))*pi/180;
-      u.live.levers.forEach((l,k)=>l.rotation.y=Math.atan2(SwitchBox.radius(set,k,deg)+2.3-19.7,12));
+    // Крышка с колпаком и диском индикатора: сначала вдоль вала, мимо его хвостовика, затем вправо. Остальное стоит на месте.
+    // Жилы кабеля: от ввода к клеммам 2, 3, 5, 6 со стороны, свободной от проводов выключателей. Номера клемм — по схеме стенда, цвета условные.
+    const cores=group(u.body),X=n=>-8+(n-4.5)*7.4;
+    mesh(cores,new T.TubeGeometry(new T.LineCurve3(new T.Vector3(-60,25.5,21),new T.Vector3(-46,25.5,21)),1,4.2,20),noCut(seal));
+    [[2,0xb9bec4],[3,0x2f8f4e],[5,0xd9a51c],[6,0xc7452f]].forEach(([n,c],i)=>mesh(cores,new T.TubeGeometry(new T.CatmullRomCurve3([[-48,25+i*.7,20+i*.8],[-42,27+i,14],[-44+i*1.5,30+i,-8],[-37+i*2.5,33+i,-31],[X(n)-3,34+i*.6,-43+i*.4],[X(n),27,-38]].map(p=>new T.Vector3(...p)),false,'centripetal'),40,.95,8),noCut(M.satin({color:c}))));
+    tag(cores,'Жилы кабеля БКВ');
+    const lids=u.parts.filter(q=>q.lid),inner=u.parts.filter(q=>!q.lid&&/^(Вал|Кулачок|Выкл|Клеммник|Провода)/.test(q.name)&&q.obj.parent).map(q=>q.obj),lidScrews=[...of('Винты крышки').children],S=v=>{v=clamp01(v);return v*v*(3-2*v)};
+    let kept=0;
+    // Снятая деталь за валом не поворачивается: gone(шаг) говорит, что уже снято.
+    const at={};
+    return {lid:lids.map(q=>q.obj),lids,inner,cores,of,update(deg,open=0,box=null,gone=()=>false){
+      if(box){set.camC=cams[0]=box.camC;set.camO=cams[1]=box.camO}
+      const real=deg;if(box?.shaft!=null)deg=box.shaft;
+      const out=22*S(open/.3)+58*S((open-.25)/.4),side=178*S((open-.5)/.5);for(const v of lidScrews){v.position.y=(v.userData.y0??=v.position.y)+14*S(open/.3)*(1-S((open-.85)/.15));v.rotation.y=-12*S(open/.3)}for(const q of lids)q.obj.position.set(q.home[0]+side,q.home[1]+out,q.home[2]);
+      // Снятый диск с валом не связан; на закрытии он садится на вал по его углу.
+      const disc=box?.disc??deg;if(!open)kept=disc;
+      for(const q of spin){
+        const id=q.spin==='disc'?'':q.cam==null?'b.shaft':'b.cam'+q.cam;if(id&&gone(id)){at[id]??=q.obj.rotation.y;q.obj.rotation.y=at[id];continue}delete at[id];
+        q.obj.rotation.y=-((q.spin==='disc'?kept+(disc-kept)*(1-S(open/.4)):deg)-(cams[q.cam]??0))*pi/180;
+      }
+      u.live.levers.forEach((l,k)=>l.rotation.y=Math.atan2((gone('b.cam'+k)?11:SwitchBox.radius(set,k,deg))+2.3-19.7,12));
     }};
   }
   // Оболочка по сечениям вдоль z: rings — [точки против часовой стрелки, z], повтор сечения даёт ребро. Торцы закрыты.
@@ -2029,7 +2049,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
       lever.rotation.y=(1-s.air)*pi/2;const w=wind(STROKE*(s.wheel-1)),up=s.lift?y:w;cage.position.y=w;
       hook+=Math.max(-90*dt,Math.min(90*dt,up-hook));if(!dt||hook<w)hook=up;grip.position.y=hook;
       const deg=ManualValve.switches(x).theta,a=(45-deg)*pi/180,px=BX-CR*Math.cos(a),py=BY-CR*Math.sin(a);
-      bkv.update(deg);crank.rotation.z=a;rod.position.set(px,py,0);rod.rotation.z=Math.atan2(52-px,py-244-y);
+      bkv.update(deg,s.bkvLid||0,o.box,id=>!job&&!!inspector.dismantle?.off(id));crank.rotation.z=a;rod.position.set(px,py,0);rod.rotation.z=Math.atan2(52-px,py-244-y);
       fr.update({set:s.set,flow:(q.qFr-q.qRelief)/3,p:s.pSup},0,dt);
       pos.update({sup:s.pSup,out:s.p,screen:s.screen,cover:s.cover});arm.rotation.z=-Math.atan2(y-15,54);
       inlet(dt,e?0:rate,[[184,426],[107,426],[76,430]]);
@@ -2042,10 +2062,13 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     }
     // Порядок для клапана — по близкому по устройству Fisher ES (D100397X012), с. 8 и 12. Привод с дублёром снимают целиком: условно.
     const c=g=>cross([...g.children]),bb=c(bonnetBolts),nutsOf=[tubes.supply,tubes.feed,tubes.out],nutObjs=nutsOf.flatMap(v=>(v.userData.nuts||[]).map(n=>n[0]));
+    let bkvOpen,bkvCores;
     const dismantle=job?null:{id:'manual',source:'Порядок для клапана по близкой конструкции: Fisher ES, D100397X012, с. 8 и 12. Обвязка и привод с дублёром — условно',
       prep:'вывести клапан из работы, сбросить давление и слить среду, перекрыть и стравить воздух, вернуть штурвал в нейтраль.',steps:[
       lidStep([pos.cover],'Отверните четыре винта и снимите крышку, она повиснет на тросике.'),
-      {id:'leads',name:'Кабель БКВ',kind:'slide',objs:[leads],move:[-20,0,60],away:[-280,60,120],text:'Снимите питание цепей сигнализации, отсоедините жилы от клемм 1–6 и вытяните кабель из ввода.'},
+      bkvOpen={id:'bkvLid',name:'Крышка БКВ',kind:'lift',objs:bkv.lid,live:true,where:'снята, лежит рядом',on:t=>turn.bkv?.set(t),text:'Снимите питание цепей сигнализации, отверните четыре винта и снимите крышку вместе с индикатором. Больше ничего снимать не нужно: клапан ходит, кулачки и выключатели видны в работе.'},
+      bkvCores={id:'cores',name:'Жилы кабеля БКВ',kind:'plug',objs:[bkv.cores],axis:[0,0,1],out:6,away:[0,4,10],needs:['bkvLid'],text:'Ослабьте винты клемм и выньте жилы кабеля. Перед этим пометьте, какая жила на какой клемме.'},
+      {id:'leads',name:'Кабель БКВ',kind:'slide',objs:[leads],also:[bkv.cores],move:[-90,0,0],away:[-280,60,120],needs:['cores'],text:'Ослабьте гайку кабельного ввода и вытяните кабель вместе с жилами.'},
       {id:'link',name:'Кривошип и тяга БКВ',kind:'slide',objs:[linkG],move:[0,0,-60],away:[150,-330,60],needs:['bkv'],text:'Снимите тягу с пальцев соединителя и кривошипа.'},
       {id:'bkv',name:'БКВ Ямал BY-2M11',kind:'slide',objs:[bkvG],move:[0,0,120],away:[290,150,60],needs:['leads'],text:'Ослабьте винт кривошипа, отверните четыре болта за кронштейном и снимите блок вперёд.'},
       {id:'wires',name:'Кабель 4–20 мА',kind:'slide',objs:[wires],move:[-20,0,60],away:[-240,-150,120],text:'Снимите питание петли, отсоедините жилы и вытяните кабель из вводов.'},
@@ -2059,8 +2082,32 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
       {id:'bonnet',name:'Крышка клапана с сальником',kind:'lift',objs:[bonnet,follower],move:[0,170,0],away:[320,60,0],needs:['bonnetBolts'],text:'Поднимите крышку по штоку. Следите, чтобы плунжер не упал на седло.'},
       {id:'stem',name:'Шток с плунжером',kind:'lift',objs:[stem],away:[0,190,0],needs:['bonnet'],text:'Выньте плунжер со штоком, берегите посадочную поверхность.'},
       {id:'seat',name:'Седло',kind:'thread',objs:[seat],axis:Y1,turns:4,out:26,away:[0,150,0],needs:['stem'],text:'Отверните и выньте седло.'}]};
+    // Начинка БКВ разбирается на месте: свой план, комплекс при этом собран и работает. Снятое лежит вокруг блока в плоскости перед ним.
+    // Порядок — как на стенде блока (core/switchbox/body.js): руководство I.BY.25.1, разд. 6 и 10.
+    const bkvPlan=job?null:(()=>{
+      const v=new T.Vector3(),box=new T.Box3(),put=(o,x,y)=>{root.updateMatrixWorld(true);box.setFromObject(o).getCenter(v);root.worldToLocal(v);return [BX+x-v.x,BY+y-v.y,172-v.z]};
+      const F=[0,0,1],up=n=>[0,0,n],of=bkv.of,row=(list,x,y)=>list.map((o,i)=>put(o,x+i*13,y)),wires=of('Провода').children,sw=[...of('Винты выключателей').children],bs=[...of('Винты монтажной платы').children];
+      const lift=(id,name,part,needs,x,y,text,more)=>({id:'b.'+id,name,kind:'lift',objs:[of(part)],move:up(80),away:put(of(part),x,y),needs,text,...more});
+      return {id:'manual-bkv',source:'Состав: руководство I.BY.25.1, разд. 6 и 10. Порядок внутри корпуса условный',prep:'снять питание цепей сигнализации и выдержать 35 минут до вскрытия.',
+        scope:()=>[...bkv.inner,of('Корпус'),of('Крышка')],steps:[
+        bkvOpen,
+        lift('seal','Уплотнение разъёма','Уплотнение разъёма',['bkvLid'],178,140,'Снимите кольцо уплотнения.'),
+        bkvCores,
+        {id:'b.wires',name:'Провода выключателей',kind:'plug',objs:[of('Провода')],axis:F,out:6,away:up(9),needs:['bkvLid'],text:'Ослабьте винты клемм и выньте провода выключателей.'},
+        lift('terminal','Клеммник','Клеммник',['cores','b.wires'],0,96,'Снимите клеммник.'),
+        {id:'b.swScrews',name:'Винты выключателей',kind:'screw',objs:sw,axis:F,turns:5,out:22,away:row(sw,-150,96),needs:['bkvLid'],text:'Отверните два винта, стягивающих выключатели.'},
+        lift('swO','Выключатель «Открыто»','Выключатель «Открыто»',['b.swScrews','b.wires'],-140,48,'Снимите верхний выключатель.',{also:wires.slice(3)}),
+        lift('swC','Выключатель «Закрыто»','Выключатель «Закрыто»',['b.swO'],-140,2,'Снимите нижний выключатель.',{also:wires.slice(0,3)}),
+        lift('cam1','Кулачок «Открыто»','Кулачок «Открыто»',['b.swC'],-104,-48,'Снимите верхний кулачок с вала.'),
+        lift('cam0','Кулачок «Закрыто»','Кулачок «Закрыто»',['b.cam1'],-144,-48,'Снимите нижний кулачок с вала.'),
+        lift('stand','Основание выключателей','Основание выключателей',['b.swC'],-104,60,'Снимите проставку под выключателями.'),
+        {id:'b.boardScrews',name:'Винты монтажной платы',kind:'screw',objs:bs,axis:F,turns:5,out:14,away:row(bs,-150,-86),needs:['b.stand','b.terminal'],text:'Отверните винты монтажной платы.'},
+        lift('shaft','Вал','Вал',['b.cam0','b.boardScrews'],-104,14,'Ослабьте винт кривошипа за кронштейном и выньте вал вперёд.',{move:up(130)}),
+        lift('board','Монтажная плата','Монтажная плата',['b.shaft'],0,-122,'Снимите монтажную плату. Корпус остаётся на кронштейне.'),
+        {id:'leads',name:'Кабель БКВ',kind:'slide',objs:[leads],also:[bkv.cores],move:[-90,0,0],away:[-130,-40,90],needs:['cores'],text:'Ослабьте гайку кабельного ввода и вытяните кабель вместе с жилами.'}]};
+    })();
     const covers=[];root.traverse(a=>{if(a.isMesh&&a.material.clippingPlanes&&a.material!==lens&&!a.isInstancedMesh&&!a.material.transparent)covers.push([a,a.material])});
-    return {root,move,extern,covers,groups:{fr:frG,pos:posG,bkv:bkvG,wheel,act:head,valve:base,tube:dub},dismantle,...(job?{bits:{base,drive,head,dub,wheel,posG,bkvG,linkG,leads,LOW,UP,foot,arm,frG,frFoot,tapG,lever,wires,shelf,tubes,vents,screws:pos.screws}}:{}),live:()=>settle>0,turns:{air:lever,fr:fr.handle,wheel,cover:pos.cover},pos,
+    return {root,move,extern,covers,bkvPlan,groups:{fr:frG,pos:posG,bkv:bkvG,wheel,act:head,valve:base,tube:dub},dismantle,...(job?{bits:{base,drive,head,dub,wheel,posG,bkvG,linkG,leads,LOW,UP,foot,arm,frG,frFoot,tapG,lever,wires,shelf,tubes,vents,screws:pos.screws}}:{}),live:()=>settle>0,turns:{air:lever,fr:fr.handle,wheel,cover:pos.cover,bkv:bkv.lid[0]},pos,bkv,
       frame:{center:.375,r:1.09,width:.78,az:.2,el:.13,exp:.5},
       marks:[[60,14,'Штурвал дублёра'],[3,20,'Мембранный привод'],[70,50,'OUT · выход'],[70,64,'SUP · питание'],[3,88,'Седельный клапан'],[3,36,(s,o)=>'БКВ · '+(o.bkv.shut?'ЗАКРЫТО':o.bkv.open?'ОТКРЫТО':'ход')],[62,88,()=>extern.visible?'Позиционер':'Шток']],
       mounts:(s,o,e)=>[[.1,.813+.29*e+.03*(s.wheel-1),0],[-.12,.58+.09*e,.03],...[.274,.248].map(y=>extern.visible?[.222,y-.001*LOW,.09+.13*e]:[9,0,0]),[-.05,-.165*e,.05],extern.visible?[.05,.001*BY+.03,.15+.13*e]:[9,0,0],extern.visible?[.05,.24,.1+.13*e]:[0,.25,0]]};
@@ -2134,10 +2181,11 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
   const viewOf=s=>s.viewID|| (s.kind==='esd'?(s.part||'esd'):s.kind==='manual'?'manual':s.rot?'xzv':'lv');
   let az,el,zoom,pan,panX=0,panZ=0,ro=0,reach=1,last='',active,marksFor;
   const calm=MachineKit.tween(.7),spread=MachineKit.tween(),swing=MachineKit.glide();
-  const stands={open:null};
+  const stands={open:null};let part=null;
   const inspector=partInspector({canvas,scene,camera,redraw(){dirty=true},root:()=>assets[active].root,
     // План разборки прибора: сборщик возвращает его полем dismantle.
-    dismantle:()=>assets[active]?.dismantle||null,
+    // Открыт БКВ на месте (study) — план его начинки, комплекс остаётся собранным.
+    dismantle:()=>part&&assets[active]?.[part+'Plan']||assets[active]?.dismantle||null,
     mat:m=>assets[active].original.get(m),
     // Узел сборки, в который входит деталь. Стенд задаёт open(узел) и получает касание «Стенд ↗».
     stand(item){
@@ -2185,22 +2233,22 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     }
     return best;
   }
-  const worked={};let ramp=0;
+  const worked={};
   function twist(name){
     const k=turn[name],now=k.get(),mem=worked[name]??={},eps=Math.abs(k.work-k.shut)*.01;
     const to=mem.to!=null?(mem.to===k.shut?mem.work:k.shut):Math.abs(now-k.shut)>eps?k.shut:mem.work??k.work;
     if(mem.to==null&&to===k.shut)mem.work=now;
     if(mem.to==null&&Math.abs(to-k.shut)<=eps&&Math.abs(now-k.shut)<=eps)return;
-    const id=++ramp,t0=performance.now(),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const id=mem.id=(mem.id||0)+1,t0=performance.now(),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
     const time=still?1:Math.max(450,Math.min(1300,1300*Math.abs(to-now)/Math.abs(k.work-k.shut)));mem.to=to;let put=now;
     (function step(){
       // Ползунок тронули во время хода — уступаем.
-      if(id!==ramp||Math.abs(k.get()-put)>eps*2){mem.to=null;return}
+      if(id!==mem.id||Math.abs(k.get()-put)>eps*2){mem.to=null;return}
       const u=Math.min(1,(performance.now()-t0)/time),v=u<1?now+(to-now)*u*u*(3-2*u):to;k.set(v);put=k.get();dirty=true;
       if(u<1)requestAnimationFrame(step);else mem.to=null;
     })();
   }
-  MachineKit.twice(canvas,e=>{const name=!MachineKit.inspecting&&gripAt(e),k=turn[name];if(name!=='cover')inspector.clear();if(k)k.tap?k.tap():twist(name);else hand.home()});
+  MachineKit.twice(canvas,e=>{const name=!MachineKit.inspecting&&gripAt(e),k=turn[name];if(name!=='cover'&&name!=='bkv')inspector.clear();if(k)k.tap?k.tap():twist(name);else hand.home()});
   // Подсветка узла в пошаговом сценарии: вспышка на секунду, как при выборе детали.
   const glowCache=new Map();
   function glow(m){
@@ -2251,7 +2299,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     }
     const pose=swing.step();if(pose){({az,el,zoom,ro,pan,panX,panZ}=pose);dirty=true}
     const e=spread.step(mode==='explode');if(spread.active)dirty=true;
-    const bare=!!inspector.dismantle?.cold,still=calm.step(bare);if(calm.active)dirty=true;
+    const bare=!part&&!!inspector.dismantle?.cold,still=calm.step(bare);if(calm.active)dirty=true;
     const led=hand.step();if(led)dirty=true;
     if(sharp.step(led||!!pose||hand.moving||hand.held||spread.active,Math.min(2,1250/Math.max(w,h,1))))dirty=true;
     if(!w||!h)return;
@@ -2272,7 +2320,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     // Прозрачный слой прохода нужен только со стороны вскрытия.
     const see=!e&&(mode==='xray'||cut&&Math.cos(az)*Math.cos(el)>0);
     // Крышка позиционера снята — прибор с обвязкой виден и в «Разрезе», и в «Рентгене».
-    a.extern.visible=!cut && mode!=='xray' || s.cover>.01;
+    a.extern.visible=!cut && mode!=='xray' || s.cover>.01 || s.bkvLid>.01;
     highlight(a,null);
     for(const [m,original] of a.covers)m.material=mode==='xray'?xglass:original;
     const step=s.focus||null,at=performance.now();
@@ -2317,6 +2365,9 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
   function orbit(k){view(az+(k==='ArrowLeft'?-.13:k==='ArrowRight'?.13:0),el+(k==='ArrowDown'?-.1:k==='ArrowUp'?.1:0),zoom,pan,panX,panZ)}
   // Позиционер комплекса: клавиши и кадр, в котором их нажимают (клапан рядом остаётся виден).
   const pose3d=()=>assets[active]?.pos;
-  return {canvas,camera,keys:()=>pose3d()?.keys,aimKeys(){const p=pose3d();if(p)hand.focus(p.board||p.face,1.06,{az:0,el:.12,ro:0})},redraw(){dirty=true},wheel:()=>assets[active]?.turns?.wheel,
+  // Начинка БКВ под снятой крышкой: вид вдоль вала.
+  // Разбирают — отъезжает, чтобы снятое вокруг блока было в кадре.
+  const aimBkv=wide=>{const b=assets[active]?.bkv;if(b)hand.focus(wide?[b.of('Корпус'),b.of('Крышка')]:b.inner,wide?1.35:1.5,{az:.1,el:.16,ro:0})};
+  return {canvas,camera,aimBkv,study(v){part=v;inspector.dismantle?.refresh();dirty=true},get part(){return part},bkv:()=>assets[active]?.bkv,keys:()=>pose3d()?.keys,aimKeys(){const p=pose3d();if(p)hand.focus(p.board||p.face,1.06,{az:0,el:.12,ro:0})},redraw(){dirty=true},wheel:()=>assets[active]?.turns?.wheel,
     inspector,stands,turn,twist,gripAt,render,home:()=>home(),scale,view,orbit,get active(){return active},invalidate(){marksFor=null;dirty=true}};
 };

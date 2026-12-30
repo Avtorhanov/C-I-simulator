@@ -38,7 +38,7 @@
  <div id="stage">
   <canvas id="gl" tabindex="0" aria-label="Вращение пальцем или стрелками. Масштаб щипком либо клавишами плюс и минус"></canvas>
   <svg id="scheme" hidden viewBox="0 0 440 380" role="img" aria-label="Схема: фильтр-регулятор, позиционер, привод, клапан"></svg>
-  <div id="marks" hidden></div><div id="wheelTip" role="status"></div>
+  <div id="marks" hidden></div><div id="wheelTip" role="status"></div><div id="bkvRead" hidden></div>
   <div id="zoom"><button id="plus" aria-label="Приблизить">+</button><button id="minus" aria-label="Отдалить">−</button></div>
  </div>
  <div id="modes"><button data-mode="solid">Сборка</button><button data-mode="cut">Разрез</button><button data-mode="xray">Рентген</button><button data-mode="explode">Разнести</button></div>
@@ -51,7 +51,8 @@
  <div class="line"><label for="drive" id="driveName">Давление после ФР</label></div>
  <input type="range" min="0" max="8" step=".1" value="5" id="drive" aria-label="Винт фильтра-регулятора, бар">
  <div id="signal"><div class="line"><label for="loop">Сигнал 4–20 мА</label><b id="loopOut"></b></div><div class="loopRow"><button id="loopDown" aria-label="Сигнал меньше">−</button><input type="range" min="4" max="20" step=".1" value="12" id="loop"><button id="loopUp" aria-label="Сигнал больше">+</button></div></div>
- <button id="lid"></button>
+ <div id="bkvTune" hidden><div class="line"><label for="camC">Кулачок БКВ «Закрыто»</label><output id="camCOut"></output></div><input id="camC" type="range" min="1" max="45" step="1"><div class="line"><label for="camO">Кулачок БКВ «Открыто»</label><output id="camOOut"></output></div><input id="camO" type="range" min="45" max="89" step="1"></div>
+ <button id="lid"></button><button id="lidBkv"></button>
  <label class="fault">Неисправность<select id="fault"></select></label>
  <div class="actions"><button id="hold">Пауза</button><button id="slow">×0,25</button><button id="reset">Сброс</button></div>
  <button id="practice">Начать практику →</button>
@@ -79,6 +80,7 @@
 <p>Штурвал крутят двойным касанием. Его положение считается как ход клапана: 100 % — открыт, 0 % — закрыт. Рабочее положение 100 %, в нём клапаном управляет сигнал 4–20 мА. Каждое двойное касание закрывает на 25 %, пока штурвал не упрётся в 0 %, следующие открывают обратно до 100 %. Выше положения штурвала клапан не поднимется. Без воздуха или тока штурвал на обратном пути поднимает шток и открывает клапан сам. Число у штурвала видно, пока он выбран или идёт. В разрезе видно обойму и буртик штока.</p>
 <h3>Концевые выключатели</h3>
 <p>Над позиционером стоит блок «Ямал» BY-2M11. Тяга от соединителя штоков поворачивает его вал: 30 мм хода — 90°. Индикатор спереди показывает ЗАКРЫТО или ОТКРЫТО, контакты 2–3 и 5–6 замыкаются в крайних положениях. Их состояние — в «Показаниях».</p>
+<p>Дважды коснитесь крышки БКВ или нажмите «Открыть БКВ». Крышка снимается вместе с индикатором, остальной комплекс стоит на месте и работает. Двигайте клапан сигналом 4–20 мА: вал поворачивает кулачки, рычаги выключателей идут по ним, контакты на клеммах 1–6 переключаются. Кулачки настраивают в «Управлении», отказы БКВ — в списке отказов. «Разобрать» при снятой крышке БКВ разбирает сам блок до корпуса, вместе с жилами и кабелем, комплекс остаётся собранным. Коснитесь детали, чтобы рассмотреть её отдельно. Питание цепей сигнализации на это время снято, контакты показаны как при прозвонке. Во взрывоопасной зоне крышку под напряжением не открывают.</p>
 <h3>Позиционер</h3>
 <p>Дважды коснитесь крышки позиционера или нажмите «Снять крышку». Трубки и кабель отсоединять не нужно, прибор продолжает работать. Крышка снимается и в «Разрезе», и в «Рентгене». Бирки на трубках: SUP — питание от ФР, OUT — выход к приводу. Кнопки UP, DOWN, ENTER, ESC нажимайте прямо на приборе, клапан остаётся на виду. Удержание ENTER 3 с открывает меню. TUNNING → VAL OPCL двигает клапан с кнопок. Ход клапана показывает и экран на самом приборе. «Крупно» разворачивает панель на весь экран.</p>
 <h3>Что условно</h3>
@@ -115,14 +117,17 @@
 {
  const $=id=>document.getElementById(id),t=id=>$(id).textContent.trim(),slow=document.createElement('div'),rail=document.querySelector('#quick .row');
  slow.className='line';slow.innerHTML='<span>Замедлить модель</span>';$('slow').before(slow);slow.append($('slow'));
- rail.prepend($('lid'));
+ rail.prepend($('lid'),$('lidBkv'));
  CIFrame({
   scene:'#studio',
-  sections:{ctl:['#signal'],see:['.metric','.track',$('status').closest('.line'),'#esdData'],
+  sections:{ctl:['#signal','#bkvTune'],see:['.metric','.track',$('status').closest('.line'),'#esdData'],
    set:[slow,'#reset','#limits'],bad:[$('fault').closest('label'),'#reason','#finfo'],plot:['.trend']},
   read:()=>['Ход клапана',t('actual')+' %',t('status')],
   faults:{air:{part:'Фильтр-регулятор',text:'Нет воздуха: после ФР 0 бар',pad:2.6},loop:{part:'Кабель 4–20 мА',text:'Обрыв петли 4–20 мА: ток 0',pad:2.4},
-   jam:{part:'Шток с плунжером',text:'Шток заело: ход не меняется',mode:'cut',pad:1.6},leak:{part:'Мембранный узел',text:'Мембрана пропускает воздух',mode:'cut',pad:1.6}}
+   jam:{part:'Шток с плунжером',text:'Шток заело: ход не меняется',mode:'cut',pad:1.6},leak:{part:'Мембранный узел',text:'Мембрана пропускает воздух',mode:'cut',pad:1.6},
+   bkvC:{part:'Кулачок «Закрыто» БКВ',text:'Кулачок «Закрыто»: 28° вместо 3°',pad:4.5},bkvO:{part:'Кулачок «Открыто» БКВ',text:'Кулачок «Открыто»: 62° вместо 87°',pad:4.5},
+   bkvWire:{get objs(){return [ManualStand.lab.bkv().of('Провода').children[2]]},text:'Обрыв провода к клемме 3',pad:2.6},bkvSw:{part:'Выключатель «Открыто» БКВ',text:'Выключатель «Открыто» не переключается',pad:4},
+   bkvDisc:{part:'Индикатор БКВ',text:'Индикатор не поворачивается',pad:4},bkvLink:{part:['Вал БКВ','Кривошип и тяга БКВ'],text:'Вал БКВ не связан с кривошипом',pad:1.8}}
  });
  document.querySelector('.fScene').after($('dock'));
 }

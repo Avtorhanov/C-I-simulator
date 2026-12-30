@@ -435,6 +435,10 @@ def open_lid(page,x):
     page.click('.dmPanel [data-d="next"]')
     works()
     assert page.evaluate("[...__dismantle.taken,__dismantle.cold].join()")=='cover,false'
+    # У 10-FV-104 следом снимается крышка БКВ, прибор и тогда работает.
+    if x=='ts800':
+        page.click('.dmPanel [data-d="next"]')
+        page.wait_for_function("[...__dismantle.taken,__dismantle.cold].join()==='cover,bkvLid,false'&&!__dismantle.active&&ManualStand.s.bkvLid===1")
     # Сняли ещё что-то: воздуха и питания нет, экран погас, кнопки не жмутся. Вернули — прибор снова работает.
     page.click('.dmPanel [data-d="next"]')
     page.wait_for_function('__dismantle.cold&&!__dismantle.active')
@@ -443,11 +447,56 @@ def open_lid(page,x):
     page.click('.dmPanel [data-d="back"]')
     page.wait_for_function('!__dismantle.cold&&!__dismantle.active')
     works()
+    if x=='ts800':
+        page.click('.dmPanel [data-d="back"]')
+        page.wait_for_function("__dismantle.taken.join()==='cover'&&!__dismantle.active&&ManualStand.s.bkvLid===0")
     page.click('.dmPanel [data-d="back"]')
     page.wait_for_function('!__dismantle.taken.length&&!__dismantle.active')
     page.wait_for_selector('#dock',state='hidden')
     page.click('.dmPanel [data-d="close"]')
     page.evaluate("CIFrame.open('view')")
+
+def bkv_lid(page):
+    """Крышка БКВ снимается на месте: клапан ходит, контакты переключаются, детали под крышкой выбираются, остальное не снято."""
+    page.evaluate("document.querySelector('#reset').click();CIFrame.open('view')")
+    page.click('#lidBkv')
+    page.wait_for_function("ManualStand.s.bkvLid===1&&!document.querySelector('#bkvRead').hidden")
+    assert not page.evaluate('__dismantle.cold')
+    on="[...document.querySelectorAll('#bkvRead .on')].map(e=>e.textContent.slice(0,3)).join()"
+    for mA,want in ((20,'1–2,5–6'),(4,'2–3,4–5')):
+        page.evaluate("v=>{const l=document.querySelector('#loop');l.value=v;l.dispatchEvent(new Event('input'))}",mA)
+        page.wait_for_function(f"w=>{on}===w",arg=want)
+    steady(page)
+    # Касание попадает в деталь под крышкой.
+    names=page.evaluate("""()=>{const c=document.querySelector('#gl'),b=c.getBoundingClientRect(),i=ManualStand.lab.inspector,out=new Set();
+      for(let y=b.top+100;y<b.bottom-100;y+=14)for(let x=b.left+20;x<b.right-20;x+=14){if(document.elementFromPoint(x,y)!==c)continue;
+        const o={clientX:x,clientY:y,pointerId:1,isPrimary:true,bubbles:true,button:0};c.dispatchEvent(new PointerEvent('pointerdown',o));c.dispatchEvent(new PointerEvent('pointerup',o));if(i.chosen)out.add(i.chosen.name)}
+      i.clear();return [...out]}""")
+    assert {'Вал БКВ','Кулачок «Открыто» БКВ','Клеммник БКВ','Выключатель «Открыто» БКВ'}<=set(names),names
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    # Начинка разбирается на месте: комплекс собран, клапан ходит, жилы и кабель снимаются отдельными шагами.
+    page.evaluate("CIFrame.open('take')")
+    page.click('[data-q="dismantle"]')
+    assert page.evaluate('__dismantle.plan.id')=='manual-bkv'
+    page.evaluate("__dismantle.take('b.board')")
+    page.wait_for_function("__dismantle.off('b.board')&&!__dismantle.active",timeout=60000)
+    page.evaluate("__dismantle.take('leads')")
+    page.wait_for_function("__dismantle.off('leads')&&__dismantle.off('cores')&&!__dismantle.active",timeout=60000)
+    page.evaluate("()=>{const l=document.querySelector('#loop');l.value=20;l.dispatchEvent(new Event('input'))}")
+    moved(page,(99,100))
+    assert not page.evaluate('ManualStand.s.bare')
+    # Крышку закрыли: сначала всё вернулось в корпус, план снова у комплекса.
+    page.evaluate("document.querySelector('#lidBkv').click()")
+    page.wait_for_function("ManualStand.s.bkvLid===0&&!__dismantle.active&&__dismantle.plan.id==='manual'&&!__dismantle.taken.length",timeout=60000)
+    page.click('.dmPanel [data-d="close"]')
+    # Отказ под крышкой: стенд снял её сам, кулачок вернули — отказ снят.
+    page.select_option('#fault','bkvO')
+    page.wait_for_function("ManualStand.s.bkvLid===1")
+    page.evaluate("()=>{const l=document.querySelector('#camO');l.value=86;l.dispatchEvent(new Event('input'))}")
+    page.wait_for_function("ManualStand.s.fault==='ok'&&document.querySelector('#fault').value==='ok'")
+    page.evaluate("document.querySelector('#lidBkv').click()")
+    page.wait_for_function("ManualStand.s.bkvLid===0&&document.querySelector('#bkvRead').hidden")
+    page.evaluate("document.querySelector('#reset').click();CIFrame.open('view')")
 
 def root_valve(page):
     """Коренной вентиль перед ФР крутится двойным касанием: закрыт — клапан закрывается, открыт — возвращается."""
@@ -515,6 +564,7 @@ def manual_complex(page):
         page.evaluate("document.querySelector('#reset').click()")
         root_valve(page)
         wheel_turns(page)
+        bkv_lid(page)
         open_lid(page,'ts800')
         # В «Разобрать» без воздуха клапан стоит на пружине: открывает его только штурвал, от 0 % вверх.
         stem="ManualStand.lab.inspector.items().find(i=>i.name==='Шток с плунжером').objs[0].position.y"
@@ -798,7 +848,8 @@ def dismantle(page):
     split=page.locator('[data-q="explode"], #tools #explode')
     if split.count():
         split.click()
-        assert page.evaluate('__dismantle.taken.length')==0
+        # Крышки, без которых прибор работает, «Разнести» не возвращает.
+        assert page.evaluate('__dismantle.steps.filter(s=>!s.live&&__dismantle.off(s.id)).length')==0
         page.click('[data-q="solid"], #tools #solid')
     else:
         page.evaluate('__dismantle.reset()')

@@ -4,7 +4,8 @@
 // Крышку снимают в любом виде 3D и в «Разобрать», остальное остаётся на месте и работает. Снято что-то ещё — прибор без воздуха и питания, кнопки ждут.
 // lab() — 3D-сцена с рукояткой turn.cover или null; stage() — виден ли комплекс с позиционером; note() — подсказка поверх справки меню.
 // Нужны core/lab/hmi.js, core/lab/panels.js, core/naryad/panel.js, core/lab/face.css и пустой <div id="dock">.
-window.PosDock=({dev,title,lab,stage,cover,note})=>{
+// aside() — разбирают другой узел комплекса, прибор при этом работает.
+window.PosDock=({dev,title,lab,stage,cover,note,aside=()=>false})=>{
  const dock=document.getElementById('dock'),hint=document.createElement('p');let panel;hint.className='npNote';hint.hidden=true;
  // Прибор как после включения: параметры заводские, режим рабочий.
  function reset(){panel=NaryadPanel.create(dock,{dev,mini:true,help:true,back:'Закрыть',title,onExit:()=>turn(false)});dock.firstElementChild.append(hint);if(!opened)panel.hide()}
@@ -22,11 +23,11 @@ window.PosDock=({dev,title,lab,stage,cover,note})=>{
   if(l3){keys??=PosKeys({canvas:l3.canvas,camera:()=>l3.camera,keys:()=>l3.keys(),on:()=>opened&&!!lab()&&stage(),root:()=>dock,redraw:()=>l3.redraw(),aim:()=>l3.aimKeys()});l3.aimKeys()}
  }
  // Крышка в 3D ходит плавно, панель появляется, когда крышка снята.
- const plan=()=>lab()?.inspector.dismantle,cold=()=>!!plan()?.cold;
+ const plan=()=>lab()?.inspector.dismantle,cold=()=>!aside()&&!!plan()?.cold;
  function put(v){cover.set(v);shown(v>.6&&!cold())}
  function turn(on){if(on===cover.get()>.5&&(on===opened||cold()))return;const l=lab();if(l&&stage())l.twist('cover');else put(on?1:0)}
  // «Разобрать» снимает что-то кроме крышки: панель с кнопками уходит, камера показывает весь прибор.
- addEventListener('cis:cold',()=>{if(opened){shown(false);lab()?.home()}});
+ addEventListener('cis:cold',()=>{if(opened&&!aside()){shown(false);lab()?.home()}});
  // Быстрая сборка из «Разобрать»: крышка едет на место, камера отходит.
  addEventListener('cis:whole',()=>{if(opened)lab()?.home()});
  // «Собрать и показать целиком»: крышка закрывается.
