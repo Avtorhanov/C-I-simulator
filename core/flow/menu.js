@@ -41,7 +41,7 @@ const FlowMenu = (() => {
   const setup = menu('Настройка', 'Setup', [
     par('tag'),
     menu('Режим измерений', 'Measurement mode', ['app', 'gtype', 'gas'].map(par)),
-    menu('Эталонные условия', 'Reference conditions', ['ref', 'fad', 'press'].map(par)),
+    menu('Эталонные условия', 'Reference conditions', ['ref', 'fad'].map(par)),
     menu('Настройка сенсора', 'Sensor adjustment', ['dir', 'factor', 'shape', 'dia', 'h', 'w'].map(par)),
     menu('Единицы системы', 'System units', ['uqm', 'um', 'uqn', 'uvn', 'uqv', 'uvv', 'ufq', 'ufv', 'ue', 'uen', 'ucal', 'urho', 'uT', 'uP', 'uv', 'uL', 'date'].map(par)),
     menu('Конфигурация Вв/Выв', 'I/O configuration', [
@@ -98,6 +98,7 @@ const FlowMenu = (() => {
       simulation,
     ], { id: 'diag' }),
     menu('Эксперт', 'Expert', [
+      menu('Сенсор', 'Sensor', [menu('Внешняя компенсация', 'External compensation', [info('Компенсация давления', 'Pressure compensation', (s) => (s.c.lang === 'en' ? 'Fixed value' : 'Фиксированное значение')), par('press')])]),
       menu('Связь', 'Communication', [menu('Выход HART', 'HART output', [
         ...['poll', 'burst', 'pv', 'sv', 'tv', 'qv'].map(par),
         info('ID производителя', 'Manufacturer ID', () => '0x11'),

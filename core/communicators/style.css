@@ -654,25 +654,15 @@ dialog button {
 #toast:empty {
   display: none;
 }
-/* Сообщение не закрывает пункты экрана Trex: рядом с прибором оно лежит на сцене, при развёрнутом Trex — на его шапке */
+/* Сообщение не закрывает ни прибор, ни экран Trex: оно на две секунды ложится на шапку страницы */
 #toast.near {
-  position: absolute;
-  top: 8px;
+  top: 4px;
   bottom: auto;
-  max-width: calc(100% - 20px);
+  z-index: 60;
+  max-width: calc(100vw - 16px);
   padding: 7px 13px;
   font-size: 14px;
-}
-/* Между «Вернуть вид» слева и кнопками вида справа */
-#scene:not(.hooked) > #toast.near {
-  left: calc(50% - 27px);
-  max-width: calc(100% - 164px);
-}
-.hooked > #toast.near {
-  top: 54px;
-}
-body.big #toast.near {
-  top: 2px;
+  line-height: 1.3;
 }
 body.big main {
   display: flex;
@@ -2133,4 +2123,24 @@ body.lesson.big #right {
 }
 #screen.dd #content .list em:empty {
   display: none;
+}
+
+/* Показание стоит в строке кнопок сцены, между «Собрать» и инструментами, и на прибор не ложится */
+#scene > #readout {
+  inset: 7px auto auto 56px;
+  display: grid;
+  align-content: center;
+  height: 42px;
+  padding: 0 9px;
+  font-size: 10.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+#scene > #readout b {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.15;
+}
+#scene > #readout i {
+  font-size: 12px;
 }

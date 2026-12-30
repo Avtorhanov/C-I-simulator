@@ -65,7 +65,7 @@
     r = M.read(s);
     set('vQm', say('qm'));
     set('vQn', say('qn'));
-    set('vQv', say('qv'));
+    set('vQv', M.unit(s, 'qv') === 'l/h' ? say('qv', 0) : say('qv'));
     set('vV', say('v'));
     set('vT', say('T'));
     set('vRho', say('rho', 2));

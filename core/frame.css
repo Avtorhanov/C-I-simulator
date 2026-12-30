@@ -35,10 +35,17 @@ body.fr{margin:0;padding:0;height:100dvh;max-width:none;overflow:hidden;backgrou
 .fRight{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:4}
 .fr .fRight svg,.fTabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .fr .viewNote{position:absolute;left:12px;right:12px;bottom:10px;margin:0;z-index:3}
-.fRead{position:absolute;left:12px;top:62px;z-index:2;pointer-events:none;display:grid;text-shadow:0 1px 4px var(--bg)}
-.fRead small{font:500 12px var(--f-ui);color:var(--muted)}
-.fRead b{font:750 22px/1.15 var(--f-ui);color:var(--ink);letter-spacing:-.02em}
-.fRead i{font:600 12.5px/1.35 var(--f-ui);color:var(--fluid);font-style:normal;max-width:130px}
+/* Показание стоит полоской над моделью и на прибор не ложится: кнопки и холст начинаются под ней (--read) */
+.fr .fScene>*{--read:42px}
+.fr .fScene>:is(#stage,#view){top:var(--read)!important}
+.fr .fScene>:is(.camTools,.viewBar){top:calc(8px + var(--read))!important}
+.fRight{top:calc(8px + var(--read))}
+.fRead{position:absolute;inset:0 0 auto;height:42px;z-index:2;pointer-events:none;display:grid;grid-template:auto auto/auto minmax(0,1fr);align-content:center;align-items:center;gap:1px 12px;padding:0 12px}
+.fRead b{grid-row:1/3;grid-column:1;font:750 19px/1.15 var(--f-ui);color:var(--ink);letter-spacing:-.02em;white-space:nowrap}
+.fRead :is(small,i){grid-column:2;text-align:right;font:500 11.5px/1.3 var(--f-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fRead small{color:var(--muted)}
+.fRead i{font-weight:600;font-style:normal;color:var(--fluid)}
+.fRead :is(small,i):empty{display:none}
 /* Инструменты вида и разборки: одна строка, лишнее уходит в горизонтальную прокрутку */
 .fr .fStrip{padding:0 8px;margin:6px 0 0}
 .fr .fRail{display:flex!important;gap:6px;margin:0;padding:0;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;border:0;background:none;width:auto;height:auto;max-width:none;justify-content:flex-start;flex-wrap:nowrap;mask:none;-webkit-mask:none}
@@ -120,8 +127,8 @@ body.fr{margin:0;padding:0;height:100dvh;max-width:none;overflow:hidden;backgrou
 .fr .fScene .fLevel{position:absolute;right:8px;bottom:10px;z-index:4;width:44px;height:44px;min-height:0;padding:0;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--panel) 82%,transparent);color:var(--ink);place-items:center}
 .fr.fZoomed .fScene .fLevel{display:grid}
 .fLevel svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-/* Плашка детали лежит внутри сцены и уходит вместе с кнопками; показание не закрывает приближенный прибор */
-.fr:is(.fClean,.fPinch) .partPick,.fr.fZoomed:not(.posOpen) .fRead{display:none!important}
+/* Плашка детали лежит внутри сцены и уходит вместе с кнопками */
+.fr:is(.fClean,.fPinch) .partPick{display:none!important}
 /* «Выровнять» стоит на сцене, в строке камеры второй кнопки нет */
 .fr .fScene .viewBar [data-view=level]{display:none!important}
 /* Плашка детали не заходит под «Выровнять» */
@@ -163,6 +170,19 @@ body.fr{margin:0;padding:0;height:100dvh;max-width:none;overflow:hidden;backgrou
 /* Низкий экран: главные кнопки разборки не уходят под край */
 .fr .dmPanel .act:not(.more){position:sticky;bottom:0;z-index:1;background:var(--panel);padding:4px 0}
 
-/* Низкая сцена при длинной инструкции: показание встаёт между кнопками камеры */
+/* Широкая или низкая сцена: показание встаёт в строку кнопок, холст начинается под ними */
 .fr .fScene{container:scene/size}
-@container scene (max-height:150px){.fr .fScene .fRead{top:8px;left:62px;right:112px}}
+@container scene (min-width:430px) or (max-height:150px){
+ .fr .fScene>*{--read:0px}
+ .fr .fScene>:is(#stage,#view){top:54px!important}
+ .fr .fScene .fRead{inset:8px 162px auto 64px;height:44px;padding:0}
+ .fr .fScene .fRead :is(small,i){text-align:left}
+}
+.fr:is(.fFaceOn,.fFlat,.fClean) .fScene>*{--read:0px}
+.fr:is(.fFaceOn,.fFlat,.fClean) .fScene>:is(#stage,#view){top:0!important}
+/* Узкий телефон: название прибора целиком, подписи регулятора не обрезаны */
+@media(max-width:379px){
+ .fr .fApp>header{grid-template-columns:44px minmax(0,1fr) 88px!important}
+ .fr header .modelPicker :is(b,h1,#title){font-size:16px}
+ .fr .fDrive .slider :is(small,output),.fr .fDrive .measure :is(b,span),.fr .fDrive :is(.measure,#miniValue){font-size:12px!important;letter-spacing:-.02em}
+}

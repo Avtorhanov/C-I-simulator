@@ -45,6 +45,7 @@ function TrexTmass(h) {
     o.prev = diag(a.prev);
     o.iout = r.live ? num(r.out) + ' mA' : '—';
     o.imeas = num(r.mA) + ' mA';
+    for (const k of ['pv', 'sv', 'tv', 'qv']) o['h' + k] = M.VARS[a.c[k]] ? val(a.c[k], a, r) : '—';
     o.up = M.span(a.up);
     o.life = M.span(a.life);
     for (const i of [1, 2, 3, 4, 5]) o['dg' + i] = diag(r.alerts[i - 1]);
@@ -83,7 +84,7 @@ function TrexTmass(h) {
     ddamp: 'Сглаживает цифры на дисплее. На ток не влияет.', lang: 'Язык меню на самом приборе.', uqv: 'Рабочий объём. С завода l/h.', uqn: 'Объём, приведённый к эталонным условиям.', contrast: 'Меняется даже при включённой защите записи.',
   };
   // Подписи Trex там, где они длиннее, чем в меню дисплея
-  const NAMES = { press: 'Process pressure', poll: 'HART address' };
+  const NAMES = { press: 'Pressure', poll: 'HART address' };
   const D = (k) => {
     const q = M.PARAMS[k];
     return ACTS[k] || { type: q[0], en: NAMES[k] || q[3], ru: q[2], opts: (a) => M.options(a, k).map((x) => [x[0], x[2] ?? x[1]]), lim: q[0] === 't' ? q[1] : null, unit: q[4], get: (a) => a.c[k], set: (a, v) => M.write(a, k, v, 'hart') };
@@ -128,7 +129,7 @@ function TrexTmass(h) {
     fhand: ['Totalizer handling', 'Управление сумматорами', [...[1, 2, 3].flatMap((i) => P('xtot' + i, 'p' + i)), ...P('xzero')]],
     fset: ['Setup', 'Настройка', [...P('tag'), G('fmode'), G('fref'), G('fins'), G('funit'), G('fio'), G('fout'), G('fdisp'), G('fcut'), G('fadv')]],
     fmode: ['Measurement mode', 'Режим измерений: какой газ в трубе', P('app', 'gtype', 'gas')],
-    fref: ['Reference conditions', 'Эталонные условия и давление', P('ref', 'fad', 'press')],
+    fref: ['Reference conditions', 'Эталонные условия: к ним приводят объём', P('ref', 'fad')],
     fins: ['Sensor adjustment', 'Настройка сенсора: труба, направление, коэффициент', P('dir', 'factor', 'shape', 'dia', 'h', 'w')],
     funit: ['System units', 'Единицы измерения', P('uqm', 'um', 'uqn', 'uvn', 'uqv', 'uvv', 'ufq', 'ufv', 'ue', 'uen', 'ucal', 'urho', 'uT', 'uP', 'uv', 'uL', 'date')],
     fio: ['I/O configuration', 'Какие модули входов и выходов стоят в приборе', [T('I/O module 1 terminal numbers', () => '26-27 (I/O 1)'), T('I/O module 1 information', () => 'HART'), T('I/O module 1 type', () => 'Current output')]],
@@ -147,24 +148,29 @@ function TrexTmass(h) {
     flog: ['Event list', 'Список событий', []],
     finfo: ['Device information', 'Паспорт прибора', [...P('tag'), T('Serial number', () => 'учебный'), T('Firmware version', () => '01.00.00'), T('Device name', () => 't-mass 300/500'), T('Order code', () => 'учебный'), T('ENP version', () => '2.02.00'), T('Device revision', () => '1'), T('Device type', () => '0x1160'), T('Manufacturer ID', () => '0x11')]],
     fmeas: ['Measured values', 'Измеренные значения', [G('fpv'), G('fsys'), G('fval'), G('ftot')]],
-    fpv: ['Process variables', 'Переменные процесса', ['qm', 'qn', 'qv', 'qf', 'T', 'rho', 'v'].map((k) => ({ ...L(M.VARS[k][1], 'f' + k), when: (x) => k !== 'qf' || x.c.app === 'air' }))],
+    fpv: ['Process variables', 'Переменные процесса', ['qm', 'qn', 'qv', 'qf', 'T', 'rho', 'v'].map((k) => ({ ...L(M.VARS[k][1], 'f' + k), when: (x) => k !== 'qf' || x.c.app === 'air' })).concat(T('Process pressure', (a) => num(a.c.press) + ' bar a'))],
     fsys: ['System values', 'Температура электроники', [L('Electronic temperature', 'fTe')]],
     fval: ['Output values', 'Что выдаёт выход', [G('fval1')]],
     fval1: ['Current output 1', 'Ток выхода 1', [L('Output current 1', 'iout'), L('Measured current 1', 'imeas')]],
     ftot: ['Totalizer', 'Показания сумматоров', [1, 2, 3].flatMap((i) => [L('Totalizer value ' + i, 'ftot' + i), T('Totalizer overflow ' + i, () => '0')].map((x) => ({ ...x, when: (y) => y.c['t' + i + 'var'] !== 'OFF' })))],
     fsim: ['Simulation', 'Моделирование: проверка петли и аварии', P('xproc', 'xval', 'xcur', 'xma', 'xalarm', 'xcat', 'xev')],
     fexp: ['Expert', 'Все параметры прибора', [...access, G('fxsys'), G('fxsen'), G('fxout'), G('fcom'), G('fxapp'), G('fdiag')]],
-    fxsys: ['System', 'Дисплей, копия настройки, администрирование', [G('fdisp'), G('fback'), G('fadm')]],
-    fxsen: ['Sensor', 'Измерения, единицы, газ, труба', [G('fmeas'), G('funit'), G('fmode'), G('fref'), G('fins'), G('fcut')]],
+    fxsys: ['System', 'Дисплей, копия настройки, администрирование', [G('fdisp'), G('fback'), G('fxdh'), G('fadm')]],
+    fxdh: ['Diagnostic handling', 'Обработка сообщений', [T('Alarm delay', () => '0 s')]],
+    fxsen: ['Sensor', 'Измерения, единицы, газ, труба, давление', [G('fmeas'), G('funit'), G('fxpro'), G('fxmode'), G('fins'), G('fxext')]],
+    fxpro: ['Process parameters', 'Параметры процесса: демпфирование и отсечка', [T('Flow override', () => 'Off'), T('Flow damping', () => '0 s'), G('fcut')]],
+    fxmode: ['Measurement mode', 'Режим измерений: газ и эталонные условия', [...P('app', 'gtype', 'gas'), G('fref')]],
+    fxext: ['External compensation', 'Внешняя компенсация: давление газа', [T('Pressure compensation', () => 'Fixed value'), ...P('press')]],
     fxout: ['Output', 'Выходы', [G('fout')]],
     fcom: ['Communication', 'Связь', [G('fhart')]],
     fhart: ['HART output', 'Выход HART', [G('fhcfg'), G('fburst'), G('fhinf'), G('fhout')]],
-    fhcfg: ['Configuration', 'Тег и адрес HART', P('tag', 'poll')],
+    fhcfg: ['Configuration', 'Тег и адрес HART', [...P('tag', 'poll'), T('No. of preambles', () => '5'), T('Fieldbus writing access', () => 'Read + write')]],
     fburst: ['Burst configuration', 'Пакетный режим HART', [G('fb1')]],
     fb1: ['Burst configuration 1', 'Пакетное сообщение 1', [...P('burst'), T('Burst command 1', () => 'Command 2')]],
-    fhinf: ['Information', 'Версии HART', [T('Device revision', () => '1'), T('Device type', () => '0x1160'), T('Manufacturer ID', () => '0x11')]],
-    fhout: ['Output', 'Какие величины уходят в PV, SV, TV, QV', P('pv', 'sv', 'tv', 'qv')],
-    fxapp: ['Application', 'Сумматоры', [...P('xzero'), G('ft1'), G('ft2'), G('ft3')]],
+    fhinf: ['Information', 'Версии HART', [T('Device revision', () => '1'), T('Device type', () => '0x1160'), T('Manufacturer ID', () => '0x11'), T('HART revision', () => '7')]],
+    fhout: ['Output', 'Какие величины уходят в PV, SV, TV, QV', [['pv', 'Primary'], ['sv', 'Secondary'], ['tv', 'Tertiary'], ['qv', 'Quaternary']].flatMap(([k, n]) => [...P(k), L(n + ' variable (' + k.toUpperCase() + ')', 'h' + k)])],
+    fxapp: ['Application', 'Сумматоры', [...P('xzero'), G('fa1'), G('fa2'), G('fa3')]],
+    ...Object.fromEntries([1, 2, 3].map((i) => ['fa' + i, ['Totalizer ' + i, 'Сумматор ' + i + ': настройка и управление', P('t' + i + 'var', 't' + i + 'unit', 'xtot' + i, 'p' + i, 't' + i + 'fail')]])),
   };
   const RING = '<svg class="ddGo" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.500"/><path d="M10 7.500l4.500 4.500-4.500 4.500"/></svg>';
   const row = (n, x) =>

@@ -2413,6 +2413,8 @@ def screen(page,panel=False):
               const s=document.querySelector('.fScene').getBoundingClientRect(),r=[];
               if(document.documentElement.scrollWidth>innerWidth)r.push('прокрутка вбок');
               if(s.height<innerHeight*(innerHeight<innerWidth?.45:.3))r.push('сцена '+Math.round(s.height));
+              // Показание стоит над холстом и на прибор не ложится.
+              const v=document.querySelector('.fRead'),c=document.querySelector('.fScene canvas');if(v?.offsetWidth&&c?.checkVisibility()&&v.getBoundingClientRect().bottom>c.getBoundingClientRect().top+1)r.push('показание на приборе');
               const p=document.querySelector('.fSheet');if(!p.hidden&&p.scrollWidth>p.clientWidth+1)r.push('раздел шире экрана');
               for(const b of document.querySelectorAll('.fTabs button,.fSub button')){const q=b.getBoundingClientRect();if(b.offsetWidth&&(q.left<0||q.right>innerWidth+1||q.bottom>innerHeight+1&&!b.closest('.fSub')))r.push('кнопка '+b.textContent)}
               return r}""")

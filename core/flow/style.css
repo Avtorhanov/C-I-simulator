@@ -21,3 +21,5 @@
  .coach:not([hidden])~* .keyHold{grid-area:1/2/3/3;grid-template-columns:1fr;margin:0}
  .coach:not([hidden])~* .keys button{min-height:36px}
 }
+/* Литры в час дают шесть цифр: на узком экране показания идут одним столбцом */
+@media (max-width: 379px) { #seeBox .reads { grid-template-columns: 1fr; } }

@@ -10,3 +10,5 @@
 #work #msg{margin:0;color:var(--warn)}#msg:empty{display:none}
 #plot{width:100%;display:block}
 #scheme text{font:600 12px var(--f-ui);fill:var(--ink)}#scheme .m{fill:var(--muted);font-weight:500;font-size:11px}
+/* На узком экране состояние контактов стоит под названием, а не поверх него */
+@media (max-width: 379px) { #reads > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } #reads span { text-align: left; } }

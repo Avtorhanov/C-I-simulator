@@ -62,7 +62,7 @@
   // ---------- камера стенда
   const tan=()=>Math.tan(rig.camera.fov*pi/360),far=p=>rig.base()*spare()/p.zoom,whole=()=>(rig.whole?.()??rig.base())*spare();
   // Полоса кнопок поверх сцены: кадр чуть отодвинут и опущен, прибор под кнопки не заходит.
-  let room=0;const spare=()=>{const h=canvas.clientHeight||1;return rig.skew?1:h/(h-strip())},strip=()=>rig.skew||canvas.clientWidth>600?0:Math.min(room,(canvas.clientHeight||0)*.3),drop1=()=>rig.skew?rig.skew():strip()/2;
+  let room=0;const spare=()=>{const h=canvas.clientHeight||1;return rig.skew?1:h/(h-strip())},strip=()=>rig.skew||canvas.clientWidth>600?0:Math.min(room,(canvas.clientHeight||0)*.4),drop1=()=>rig.skew?rig.skew():strip()/2;
   // Во сколько раз кадр крупнее исходного.
   const grown=()=>rig?whole()/far(rig.get()):1;
   const least=()=>(rig.seen||SEEN)/2/tan();
@@ -266,7 +266,8 @@
    if(b.lock.ariaPressed!==String(h.locked)){b.lock.setAttribute('aria-pressed',String(h.locked));b.lock.innerHTML=CIIcons.svg(h.locked?'lock':'unlock')}
    b.light.dataset.level=lamp.level;b.light.setAttribute('aria-pressed',String(lamp.level>0));b.light.setAttribute('aria-label','Свет: '+lamp.names[lamp.level]);
   }
-  const lay=()=>{const box=bar.closest('.camTools')||bar;h.room=bar.offsetWidth&&getComputedStyle(box).position==='absolute'&&!bar.classList.contains('flat')?50:0};
+  // Место под кнопками сверху. Если холст уже начинается под строкой кнопок, оно не нужно.
+  const lay=()=>{const box=bar.closest('.camTools')||bar,view=bar.closest('.fScene')?.querySelector('#stage,#view');h.room=!(view&&view.offsetTop>=50)&&bar.offsetWidth&&getComputedStyle(box).position==='absolute'&&!bar.classList.contains('flat')?50:0};
   new ResizeObserver(lay).observe(bar);
   h.on(sync);lamps3d.add(sync);sync();return Object.assign(bar,{note,sync,lay});
  }

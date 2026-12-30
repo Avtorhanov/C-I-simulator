@@ -187,8 +187,8 @@
   const redMat=(planes,through)=>{const m=new T.MeshBasicMaterial({color:0xff3b30,transparent:true,opacity:.5,depthWrite:false,depthTest:!through,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});if(planes){m.clippingPlanes=planes;m.clipIntersection=true}m.userData.through=through;red.push(m);return m};
   function place(){
    if(!bad)return;const box=canvas.ciHand?.boxOf(bad.objs);if(!box||box.isEmpty()){tag.style.visibility='hidden';return}
-   box.getCenter(centre).project(camera);const w=host.clientWidth,h=host.clientHeight,x=(centre.x+1)/2*w,y=(1-centre.y)/2*h,out=centre.z>1||x<0||x>w||y<0||y>h;
-   tag.style.visibility=out?'hidden':'';tag.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)';tag.classList.toggle('left',x>w/2);tag.lastChild.style.maxWidth=Math.min(210,Math.max(x,w-x)-30)+'px';
+   box.getCenter(centre).project(camera);const w=canvas.clientWidth,h=canvas.clientHeight,a=canvas.getBoundingClientRect(),d=host.getBoundingClientRect(),x=(centre.x+1)/2*w,y=(1-centre.y)/2*h,out=centre.z>1||x<0||x>w||y<0||y>h;
+   tag.style.visibility=out?'hidden':'';tag.style.transform='translate('+(x+a.left-d.left-host.clientLeft).toFixed(1)+'px,'+(y+a.top-d.top-host.clientTop).toFixed(1)+'px)';tag.classList.toggle('left',x>w/2);tag.lastChild.style.maxWidth=Math.min(210,Math.max(x,w-x)-30)+'px';
   }
   function pulse(){
    if(!bad)return;const k=matchMedia('(prefers-reduced-motion:reduce)').matches?.7:.5+.5*Math.sin(performance.now()/260);
