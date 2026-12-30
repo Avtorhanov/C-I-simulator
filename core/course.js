@@ -3,7 +3,7 @@
 // fold: true — пояснение шага сворачивается кнопкой «?», выбор запоминается. Пока его нет, пояснение открыто, если body без класса big и экран не ниже 700 px.
 // free: {t, u, run} — «Свободный режим» первой строкой списка и в конце урока: урок закрывается, стенд остаётся как есть.
 // near() — начало названия раздела, к которому список открывается сразу.
-// target — элемент, который сейчас подсвечен.
+// target — элемент, который сейчас подсвечен. lost — у шага есть путь, но ни одной его кнопки не видно.
 // Шаг: {t, u, path, ok, ask}. t — действие, u — пояснение, path — селекторы от общего к конкретному:
 //   'имя' — кнопка [data-a="имя"], '#поле=значение' — ввод, '#список:значение' — выбор.
 //   Подсвечивается самый глубокий видимый пункт пути. Без ok и ask шаг закрывает кнопка «Дальше».
@@ -253,5 +253,5 @@ function Course({ id, lessons, ctx, title, onstart, onstop, fold, free, near }) 
       }
     }
   }
-  return { open, start, stop, tick, passed, count: lessons.length, get active() { return cur?.id || null; }, get target() { return mark; } };
+  return { open, start, stop, tick, passed, count: lessons.length, get active() { return cur?.id || null; }, get target() { return mark; }, get lost() { return !!cur?.steps[n]?.path && !find(); } };
 }

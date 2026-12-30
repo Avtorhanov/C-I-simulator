@@ -377,6 +377,8 @@
       layout('split');
       later = true;
     } else if (later && !need && !near()) layout(course.active ? 'big' : mode);
+    // Trex свёрнут, а шаг на его экране: подсвечиваем «Развернуть»
+    $('fold').classList.toggle('courseHint', mode === 'fold' && course.lost);
   }
   // Щупы видно, пока Trex ищет прибор, и по пункту «Щупы на приборе»: тогда сцена показывает клеммник вплотную
   const near = () => (!s.online && ['connect', 'wiz'].includes(page())) || s.look === 'leads',
@@ -1036,8 +1038,10 @@
     document.body.classList.add(m);
     $('big').innerHTML = icon(m === 'big' ? 'small' : 'big', 17);
     $('big').title = m === 'big' ? 'Вернуться к стенду' : 'На весь экран';
-    $('fold').innerHTML = icon(m === 'fold' ? 'up' : 'down', 17);
-    $('fold').title = m === 'fold' ? 'Развернуть' : 'Свернуть';
+    const t = m === 'fold' ? 'Развернуть' : 'Свернуть';
+    $('fold').innerHTML = icon(m === 'fold' ? 'up' : 'down', 17) + '<span>' + t + '</span>';
+    $('fold').title = $('fold').ariaLabel = t + ' Trex';
+    $('fold').classList.remove('courseHint');
   }
   function dialog(title, t) {
     $('dialog').innerHTML =
@@ -1054,8 +1058,8 @@
   function help() {
     dialog(
       'Как работает стенд',
-      `<p>Вкладки сверху меняют прибор. Вращайте модель пальцем, масштабируйте двумя. Кнопки под моделью включают разрез, рентген, разнесение, подписи и исходный ракурс. В меню Trex можно замедлить расчёт или поставить его на паузу.</p>
-<p>Удерживайте строку меню для русской подсказки. Настройки приборов хранятся, пока открыта страница. Сверните коммуникатор стрелкой или потяните его шапку вниз. При выходе через Exit можно подключить виртуальные щупы заново.</p>
+      `<p>Вкладки сверху меняют прибор. Вращайте модель пальцем, масштабируйте двумя. Кнопки под моделью включают разрез, рентген, разнесение и подписи. В меню Trex можно замедлить расчёт или поставить его на паузу.</p>
+<p>Удерживайте строку меню для русской подсказки. Настройки приборов хранятся, пока открыта страница. На телефоне рядом с Trex виден только прибор. Ползунок, отказы, виды и камера открываются, когда Trex свёрнут в нижнюю строку: кнопка «Свернуть» или жест по его шапке вниз. Нажатие на строку возвращает экран. При выходе через Exit можно подключить виртуальные щупы заново.</p>
 <h3>Rosemount 3051T</h3><p>При 5 bar нажмите на правую шкалу → Set Range Points → 20 → Send. Ток изменится с 12 до 8 мА. Для фиксации тока откройте Service Tools → Simulate → Loop Test. Для коррекции сдвига подайте 0 bar и выберите Configure → Guided Setup → Zero Trim.</p>
 <p>Под датчик можно поставить вентильный блок Rosemount 306. Вентиль на модели закрывается и открывается двойным касанием или кнопкой. Закройте входной и откройте дренаж: камера сбросится до 0 bar при рабочем давлении в трубе, и можно делать Zero Trim. Перед возвратом закройте дренаж, затем откройте входной. Наружная форма блока по каталогу изготовителя, ход каналов внутри условный.</p>
 <h3>Fisher DVC6200</h3><p>Откройте Menu → Задание «Клин на 32 %» или нажмите «Заклинить» в произвольном положении и измените ток. Проверьте Alerts и Pressure Variables. Для автокалибровки снимите клин. В Configure → Manual Setup → Mode and Protection выберите Out of Service. Затем Configure → Calibration → Travel Calibration → Auto Calibration. Верните In Service вручную.</p>
@@ -1554,6 +1558,18 @@
     layout(mode === 'big' ? 'split' : 'big');
   };
   let top = document.querySelector('.top');
+  top.onclick = (e) => {
+    // Кнопка к этому моменту уже перерисовала свой значок, поэтому смотрим путь события, а не closest
+    if (mode === 'fold' && !e.composedPath().some((x) => x.tagName === 'BUTTON')) layout('split');
+  };
+  // «Показать» при свёрнутом Trex сначала разворачивает его, если нажимать надо там
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (mode === 'fold' && e.target.closest('.coachGo') && course.lost) layout('split');
+    },
+    true,
+  );
   top.ontouchstart = (e) => (y0 = e.touches[0].clientY);
   top.ontouchend = (e) => {
     let d = e.changedTouches[0].clientY - y0;

@@ -9,7 +9,7 @@
 События с холста: flow:lid, flow:flap, flow:wp, flow:key (detail '-', '+', 'E').
 
 Форма — РЭ BA01993D, с. 14, 38–39, 57, 133, 149 и фото на обложке. Глубина врезки 155,5 мм: 0,3·150 + 4,5 + 106 (с. 21).
-Условно: платы в отсеке электроники, размеры деталей, цвет жил. Логотипов и серийных номеров нет намеренно.
+Условно: платы в отсеке электроники и шлейфы между модулями, размеры деталей, цвет жил. Логотипов и серийных номеров нет намеренно.
 */
 const FlowParts = (() => {
   const T = THREE, PI = Math.PI;
@@ -299,12 +299,37 @@ const FlowParts = (() => {
     const turnX = [0, PI / 2, 0];
     const isem = MachineKit.board({ r: 47, seed: 41, px: 14, traces: 110, name: 'Модуль электроники сенсора ISEM' });
     isem.qfp(0, 8, { size: 13, n: 14, label: ['MCU', 'РАСХОД'] }).soic(-24, 14, { n: 14, label: ['АЦП', '24 бит'] }).soic(24, 14, { n: 14, label: ['АЦП', '24 бит'] }).soic(-22, -10, { n: 8, label: ['МОСТ', 'НАГРЕВ'] }).soic(20, -9, { n: 8, label: ['ИСТ', 'ТОКА'] })
-      .plug(0, -30, 5, { wires: [0xc62f2a, 0xf0efe9, 0x2a3f86, 0xe8c22e, 0x2b2d31] }).crystal(0, 27, { label: '16.000' }).tant(-30, -22).fill(26).text(0, 38, 'S-DAT', 3);
+      .plug(0, -30, 5, { wires: [0xc62f2a, 0xf0efe9, 0x2a3f86, 0xe8c22e, 0x2b2d31] }).box(-36, 0, 7, 17, 3.4, 0xe9e4d2, { z: -4.4 }).crystal(0, 27, { label: '16.000' }).tant(-30, -22).fill(26).text(0, 38, 'S-DAT', 3);
     c.mount(isem.build(), [38, HY, 0], oIsem, turnX);
     const power = MachineKit.board({ r: 47, seed: 77, px: 14, traces: 80, name: 'Модуль питания' });
-    power.relay(-18, 14, { w: 20, h: 15, z: 14, label: 'ТРАНСФ.', color: 0x2c3136 }).elcap(18, 20, { r: 7, h: 15, label: '470 µF' }).elcap(24, -2, { r: 5, h: 12, label: '100 µF' }).coil(4, -8, { size: 11 }).soic(-22, -12, { n: 8, label: ['DC/DC', '24 В'] }).terminal(0, -32, 4, { pitch: 5 }).fill(18);
+    power.relay(-18, 14, { w: 20, h: 15, z: 14, label: 'ТРАНСФ.', color: 0x2c3136 }).elcap(18, 20, { r: 7, h: 15, label: '470 µF' }).elcap(24, -2, { r: 5, h: 12, label: '100 µF' }).coil(4, -8, { size: 11 }).soic(-22, -12, { n: 8, label: ['DC/DC', '24 В'] }).terminal(0, -32, 4, { pitch: 5 }).box(-36, 0, 7, 17, 3.4, 0xe9e4d2).fill(18);
     c.mount(power.build(), [8, HY, 0], oPower, turnX);
     put('Стойки плат', along(merge([[30, 26], [-30, 26], [30, -26], [-30, -26]].map(([a, b]) => hexG(6, -38, 37).translate(a, b, 0)))), plain, HEAD, oPower);
+
+    // Шлейфы через окно в перегородке: главный модуль — модуль питания и ISEM. Перемычка к модулю ввода-вывода идёт под краем платы.
+    // Вид и число шлейфов условные: РЭ показывает модули, но не разъёмы между ними.
+    const LINK = 'Шлейф между отсеками', JUMP = 'Перемычка ввода-вывода',
+      tape = (name, pts, y, n) => {
+        // Плоский шлейф: n жил рядом, первая красная.
+        const lane = (i) => {
+          const d = (i - (n - 1) / 2) * 1.27;
+          return new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(([x, z]) => new T.Vector3(x, y + d, z)), false, 'centripetal'), 26, 0.62, 6, false);
+        };
+        put(name, lane(n - 1), core(0xc9382e), HEAD, oBoard);
+        put(name, merge(Array.from({ length: n - 1 }, (_, i) => lane(i))), core(0xaeb7bf), HEAD, oBoard);
+      },
+      shoe = (name, w, h, d, x, y, z) => put(name, boxG(w, h, d, x, y, z), core(0x2c3238), HEAD, oBoard);
+    // Окно: x 16…38, y −12…14, z 50…62. Гнездо стоит на обороте главного модуля
+    shoe('Главный модуль электроники', 17, 19, 3, 27, 1, 63.4);
+    shoe(LINK, 15, 17.4, 2.6, 27, 1, 60.5);
+    tape(LINK, [[22.5, 60], [22.5, 53], [20, 46], [17.5, 40], [15.5, 36]], 1, 12);
+    tape(LINK, [[31, 60], [31, 53], [30.5, 46], [30, 40], [31.4, 36]], 1, 12);
+    shoe(LINK, 3.4, 15.8, 6, 14, 1, 36);
+    shoe(LINK, 3, 15.8, 6, 32.2, 1, 36);
+    // Перемычка между двумя модулями клеммного отсека
+    shoe(JUMP, 2.6, 13, 3, -7.4, 27, 62);
+    shoe(JUMP, 5, 13, 2.8, 5, 27, 63.4);
+    tape(JUMP, [[-6.2, 61.8], [-2, 61.4], [3, 61.8]], 27, 9);
 
     // ---------- Кабельные вводы M20: питание, сигнал, заглушка
     const EX = -66, ENTRY = [38, 2, -34];
@@ -540,7 +565,7 @@ const FlowParts = (() => {
         state = s;
         if (near0 === k) return false;
         near0 = k;
-        info.height = [s.probing ? 0.5 : 0.64, 0.25, 0.36, 0.092][k];
+        info.height = [s.probing ? 0.56 : 0.64, 0.25, 0.36, 0.092][k];
         info.center = [s.probing ? -0.012 : 0.006, mm(HY - 14), mm(HY - 52), mm(HY + 8)][k];
         info.across = k === 3 ? mm(-14) : 0;
         return true;

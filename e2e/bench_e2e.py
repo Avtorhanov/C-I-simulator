@@ -904,7 +904,8 @@ def sound(ctx,item,errors):
     elif unit=='globe-manual':
         hush();put('#loop',4);hear('pos');hush()
     elif unit=='trex':
-        hush();page.select_option('#mf','2');tap('#bleed');page.wait_for_timeout(600);hush()
+        # Ползунок и вентили на телефоне открывает свёрнутый Trex
+        tap('#fold');hush();page.select_option('#mf','2');tap('#bleed');page.wait_for_timeout(600);hush()
         tap('#models [data-a="pick1"]');put('#slider',4);hear('pos');hush()
     # Выключенный звук не создаёт контекст и после касания.
     page.evaluate("localStorage.setItem('cis.sound','0')")
@@ -1736,6 +1737,40 @@ def coachroom(page):
             page.locator('.coach [aria-label="Закончить урок"]').click()
     page.evaluate("document.documentElement.style.fontSize='';document.getElementById('bigFont')?.remove();localStorage.removeItem('cis.coach.why')")
     print('✓ Экран урока Trex',flush=True)
+
+def folded(page):
+    """Рядом с Trex только прибор. Свёрнутый Trex — одна строка внизу: ползунок и виды открыты, ничего не накрыто, «Показать» и нажатие на строку возвращают экран."""
+    fits='''()=>{
+     const box=q=>document.querySelector(q).getBoundingClientRect(),t=box('#trex'),bad=[];let y=0;
+     for(const q of ['.coach','#scene','#tools','#panel','#trex']){const r=box(q);if(!r.height)continue;
+      if(r.right>innerWidth+1||r.bottom>innerHeight+1)bad.push('вне экрана '+q);
+      if(q!=='.coach'&&q!=='#trex'&&r.right>t.left&&r.left<t.right&&r.bottom>t.top+1)bad.push('Trex накрыл '+q)}
+     if(t.height>70)bad.push('строка Trex '+t.height);if(box('#scene').height<90)bad.push('сцена '+box('#scene').height);
+     if(document.documentElement.scrollWidth>innerWidth)bad.push('ширина');
+     const a=box('#readout');for(const b of document.querySelectorAll('.viewBar button')){const r=b.getBoundingClientRect();if(r.width&&r.left<a.right-1&&a.left<r.right-1&&r.top<a.bottom-1&&a.top<r.bottom-1)bad.push('ток под кнопкой')}
+     return bad.join('; ')}'''
+    page.click('#models [data-a="pick5"]')
+    for size in TREX+[(740,360),(1280,800)]:
+        page.set_viewport_size(dict(zip(('width','height'),size)))
+        portrait=size[0]<=820 and size[1]>size[0]
+        for key in (False,True):
+            if key:
+                page.evaluate("()=>{document.querySelector('#lessons').click();[...document.querySelectorAll('[data-lesson]')].find(b=>/Измеренные/.test(b.textContent)).click()}")
+                # До первого шага, который делают на экране Trex
+                page.wait_for_function("()=>{const h=document.querySelector('.courseHint');if(h?.closest('#trex')&&h.closest('#screen'))return true;(document.querySelector('.coach [data-answer=yes]')||document.querySelector('.coachGo button'))?.click();return false}",polling=150)
+            if portrait:
+                assert page.is_hidden('#panel') and page.is_hidden('#tools') and page.is_hidden('.viewBar [data-view="light"]') and page.is_visible('#wide'),(size,key)
+            page.click('#fold');page.wait_for_timeout(200)
+            assert page.is_hidden('#screen') and page.is_visible('#slider') and page.is_visible('#tools') and page.is_visible('.viewBar [data-view="light"]'),(size,key)
+            assert page.evaluate(fits)=='',(size,key,page.evaluate(fits))
+            if key:
+                page.wait_for_selector('#fold.courseHint')
+                page.click('.coachGo button')
+            else:
+                page.click('#mini')
+            assert page.is_visible('#screen') and page.locator('#fold.courseHint').count()==0,(size,key)
+        page.locator('.coach [aria-label="Закончить урок"]').click()
+    print('✓ Свёрнутый Trex',flush=True)
 
 def course(page,unit=None):
     """Каждый урок проходится до конца кнопкой «Показать», «Дальше» и верными ответами. Уроки Trex идут на разных экранах, через один — с развёрнутым Trex."""
@@ -2595,13 +2630,16 @@ def run(browser, url):
                     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), (unit,w)
             if TASK=='trex:base':
                 page.click('#models [data-a="pick0"]')
+                page.click('#fold')
                 block306(page)
                 details(page,'Плата электроники')
+                page.click('#fold')
                 viewer_tools(page,item['kind'])
                 widths(page,unit)
                 loop_app(page)
             if TASK=='trex:644':
                 coachroom(page)
+                folded(page)
             if item['id']=='trex':
                 course(page)
             page.click('.back')
