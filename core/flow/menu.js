@@ -17,16 +17,16 @@ const FlowMenu = (() => {
     values = (list) => list.map((k) => info(M.VARS[k][0], M.VARS[k][1], (s, r) => show(s, k, r)));
   const keepOut = (s) => (s.wp ? ['Заблокировано аппаратно', 'Hardware locked'] : ['Отсутствует', 'None']);
   const CANCEL = ['no', 'Отмена', 'Cancel'];
-  const display = menu('Дисплей', 'Display', ['fmt', 'd1', 'b0', 'b100', 'd2', 'd3', 'd4', 'ddamp', 'light', 'contrast'].map(par));
-  const totals = (i) => menu('Сумматор ' + i, 'Totalizer ' + i, ['t' + i + 'var', 't' + i + 'mode', 't' + i + 'fail'].map(par));
+  const display = menu('Дисплей', 'Display', ['fmt', 'd1', 'b0', 'b100', 'n1', 'd2', 'n2', 'd3', 'n3', 'd4', 'n4', 'dint', 'ddamp', 'head', 'htext', 'sep', 'light', 'contrast'].map(par));
+  const totals = (i) => menu('Сумматор ' + i, 'Totalizer ' + i, ['t' + i + 'var', 't' + i + 'unit', 't' + i + 'mode', 't' + i + 'fail'].map(par));
   const events = (s) => s.log.map((e) => ({ k: 'info', ru: (e.on ? '' : '↪ ') + e.code + ' ' + M.nameOf(e.code), en: (e.on ? '' : '↪ ') + e.code + ' ' + M.nameOf(e.code, true), v: () => M.span(e.t) }));
   const alerts = (s, r) => (r || M.read(s)).alerts.slice(0, 5).map((a, i) => ({ k: 'diag', ru: 'Диагностика ' + (i + 1), en: 'Diagnostics ' + (i + 1), v: () => a.key + ' ' + (s.c.lang === 'en' ? a.en : a.text), a }));
-  const simVars = [['OFF', 'Выключено', 'Off'], ...['qm', 'qn', 'qv', 'T', 'v'].map((k) => [k, M.VARS[k][0], M.VARS[k][1]])];
+  const simVars = [['OFF', 'Выключено', 'Off'], ...['T', 'qm', 'qn', 'qv', 'rho', 'v'].map((k) => [k, M.VARS[k][0], M.VARS[k][1]])];
   const OO = [['OFF', 'Выключено', 'Off'], ['ON', 'Включено', 'On']];
   const simulation = menu('Моделирование', 'Simulation', [
     act('Назн.перем.смоделированного процесса', 'Assign simulation process variable', simVars, (s, v) => M.simulate(s, { proc: v === 'OFF' ? null : v }), { get: (s) => s.sim.proc || 'OFF' }),
-    ask('Значение переменной тех. процесса', 'Process variable value', (s) => s.sim.val, (s, v) => M.simulate(s, { val: v }), { when: (s) => !!s.sim.proc }),
-    act('Моделир. токовый выход 1', 'Current output 1 simulation', OO, (s, v) => M.simulate(s, { mA: v === 'ON' ? 12 : null }), { get: (s) => (s.sim.mA == null ? 'OFF' : 'ON') }),
+    ask('Значение переменной тех. процесса', 'Process variable value', (s) => M.toUnit(s, s.sim.proc, s.sim.val), (s, v) => M.simulate(s, { val: M.fromUnit(s, s.sim.proc, v) }), { when: (s) => !!s.sim.proc, unit: (s) => M.unit(s, s.sim.proc) }),
+    act('Моделир. токовый выход 1', 'Current output 1 simulation', OO, (s, v) => M.simulate(s, { mA: v === 'ON' ? 3.59 : null }), { get: (s) => (s.sim.mA == null ? 'OFF' : 'ON') }),
     ask('Значение токового выхода 1', 'Value current output 1', (s) => s.sim.mA, (s, v) => M.simulate(s, { mA: v }), { when: (s) => s.sim.mA != null, unit: 'mA' }),
     act('Симулир. аварийного сигнала прибора', 'Device alarm simulation', OO, (s, v) => M.simulate(s, { alarm: v === 'ON' }), { get: (s) => (s.sim.alarm ? 'ON' : 'OFF') }),
     act('Моделир. диагностическое событие', 'Diagnostic event simulation', [['OFF', 'Выключено', 'Off'], ...['004', '262', '832', '842', '941'].map((c) => [c, M.CODES[c][0] + c + ' ' + M.CODES[c][2], M.CODES[c][0] + c + ' ' + M.CODES[c][4]])], (s, v) => M.simulate(s, { event: v === 'OFF' ? null : v }), { get: (s) => s.sim.event || 'OFF' }),
@@ -35,15 +35,15 @@ const FlowMenu = (() => {
     info('Время работы', 'Operating time', (s) => M.span(s.life)),
     info('Последнее резервирование', 'Last backup', (s) => (s.backup ? M.span(s.saved) : '---')),
     act('Управление конфигурацией', 'Configuration management', [CANCEL, ['save', 'Сделать резервную копию', 'Execute backup'], ['restore', 'Восстановить', 'Restore'], ['compare', 'Сравнить', 'Compare'], ['clear', 'Очистить резервные данные', 'Clear backup data']], (s, v) => (v === 'no' ? { ok: true } : M.store(s, v))),
-    info('Результат сравнения', 'Comparison result', (s) => M.store(s, 'compare').text),
+    info('Результат сравнения', 'Comparison result', (s) => ({ same: 'Настройки идентичны', diff: 'Настройки не идентичны', none: 'Нет резервной копии' })[s.cmp] || 'Проверка не выполнена'),
   ], { id: 'backup' });
   const entry = { k: 'text', ru: 'Ввести код доступа', en: 'Enter access code', get: () => '', run: (s, v) => M.access(s, v), secret: true };
   const setup = menu('Настройка', 'Setup', [
     par('tag'),
-    menu('Режим измерений', 'Measurement mode', ['app', 'gas'].map(par)),
-    menu('Эталонные условия', 'Reference conditions', ['ref', 'press'].map(par)),
+    menu('Режим измерений', 'Measurement mode', ['app', 'gtype', 'gas'].map(par)),
+    menu('Эталонные условия', 'Reference conditions', ['ref', 'fad', 'press'].map(par)),
     menu('Настройка сенсора', 'Sensor adjustment', ['dir', 'factor', 'shape', 'dia', 'h', 'w'].map(par)),
-    menu('Единицы системы', 'System units', ['uqm', 'um', 'uqn', 'uvn', 'uqv', 'uvv', 'urho', 'uT', 'uP', 'uv'].map(par)),
+    menu('Единицы системы', 'System units', ['uqm', 'um', 'uqn', 'uvn', 'uqv', 'uvv', 'ufq', 'ufv', 'ue', 'uen', 'ucal', 'urho', 'uT', 'uP', 'uv', 'uL', 'date'].map(par)),
     menu('Конфигурация Вв/Выв', 'I/O configuration', [
       info('Номера клемм модуля Вв/Выв 1', 'I/O module 1 terminal numbers', () => '26-27 (I/O 1)'),
       info('Информация о модуле Вв/Выв 1', 'I/O module 1 information', () => 'HART'),
@@ -90,7 +90,7 @@ const FlowMenu = (() => {
         info('Название прибора', 'Device name', () => 't-mass 300'),
       ]),
       menu('Измеренное значение', 'Measured values', [
-        menu('Переменные процесса', 'Process variables', values(['qm', 'qn', 'qv', 'T', 'rho', 'v'])),
+        menu('Переменные процесса', 'Process variables', values(['qm', 'qn', 'qv', 'qf', 'T', 'rho', 'v'])),
         menu('Системные значения', 'System values', values(['Te'])),
         menu('Сумматор', 'Totalizer', values(['tot1', 'tot2', 'tot3'])),
         menu('Выходное значение', 'Output values', [info('Выходной ток 1', 'Output current 1', (s, r) => num(r.out, 2) + ' mA'), info('Измеряемый ток 1', 'Measured current 1', (s, r) => num(r.mA, 2) + ' mA')]),
@@ -101,7 +101,7 @@ const FlowMenu = (() => {
       menu('Связь', 'Communication', [menu('Выход HART', 'HART output', [
         ...['poll', 'burst', 'pv', 'sv', 'tv', 'qv'].map(par),
         info('ID производителя', 'Manufacturer ID', () => '0x11'),
-        info('Тип прибора', 'Device type', () => '0x1166'),
+        info('Тип прибора', 'Device type', () => '0x1160'),
         info('Версия прибора', 'Device revision', () => '1'),
       ])]),
     ], { id: 'expert' }),
@@ -112,7 +112,7 @@ const FlowMenu = (() => {
   const en = (s) => s.c.lang === 'en',
     name = (s, n) => (en(s) ? n.en : n.ru);
   // Какие параметры видны при выбранных значениях
-  const VISIBLE = { dia: (c) => c.shape === 'round', h: (c) => c.shape === 'rect', w: (c) => c.shape === 'rect', gas: (c) => c.app === 'gas', olo: (c) => c.orange !== 'FIXED', ohi: (c) => c.orange !== 'FIXED', odamp: (c) => c.orange !== 'FIXED', ofail: (c) => c.orange !== 'FIXED', ofix: (c) => c.orange === 'FIXED', ofailv: (c) => c.ofail === 'DEF' && c.orange !== 'FIXED', con: (c) => c.cvar !== 'OFF', coff: (c) => c.cvar !== 'OFF' };
+  const VISIBLE = { dia: (c) => c.shape === 'round', h: (c) => c.shape === 'rect', w: (c) => c.shape === 'rect', gas: (c) => c.app === 'gas', olo: (c) => c.orange !== 'FIXED', ohi: (c) => c.orange !== 'FIXED', odamp: (c) => c.orange !== 'FIXED', ofail: (c) => c.orange !== 'FIXED', ofix: (c) => c.orange === 'FIXED', ofailv: (c) => c.ofail === 'DEF' && c.orange !== 'FIXED', fad: (c) => c.app === 'air', gtype: (c) => c.app === 'gas', htext: (c) => c.head === 'TEXT', ...Object.fromEntries([1, 2, 3].flatMap((i) => ['unit', 'mode', 'fail'].map((k) => ['t' + i + k, (c) => c['t' + i + 'var'] !== 'OFF']))), con: (c) => c.cvar !== 'OFF', coff: (c) => c.cvar !== 'OFF' };
   const visible = (s, p) => !VISIBLE[p] || VISIBLE[p](s.c);
   const kids = (s, node, r) => (typeof node.kids === 'function' ? node.kids(s, r) : node.kids).filter((n) => (n.k !== 'par' || visible(s, n.p)) && (!n.when || n.when(s)));
   const option = (s, o) => (en(s) ? o[2] : o[1]);
@@ -121,7 +121,7 @@ const FlowMenu = (() => {
     const q = M.PARAMS[p],
       v = s.c[p];
     if (q[0] === 'o') {
-      const o = q[1]().find((x) => x[0] === v);
+      const o = q[1](s).find((x) => x[0] === v);
       return o ? (english ? o[2] : o[1]) : '';
     }
     return q[0] === 'n' ? +Number(v).toFixed(4) + (q[4] ? ' ' + q[4](s) : '') : v;
@@ -139,7 +139,7 @@ const FlowMenu = (() => {
         why = M.locked(s, node.p, 'lcd');
       if (why) return void (h.msg = why);
       if (q[0] === 'o') {
-        const o = q[1]();
+        const o = q[1](s);
         h.edit = { kind: 'list', node, o, i: Math.max(0, o.findIndex((x) => x[0] === s.c[node.p])) };
       } else h.edit = { kind: q[0] === 'n' ? 'num' : 'text', node, v: String(s.c[node.p]), i: 0, page: 0, fresh: true };
     } else if (node.k === 'act') {
@@ -250,7 +250,7 @@ const FlowMenu = (() => {
   }
 
   // ---------- Что на экране
-  const ICON = { qm: 'm', qn: 'V', qv: 'V', T: 't', rho: 'ρ', v: 'v', P: 'p', Te: 't', tot1: 'Σ1', tot2: 'Σ2', tot3: 'Σ3', out: '↦1' };
+  const ICON = { qm: 'm', qn: 'V', qv: 'V', qf: 'V', T: 't', rho: 'ρ', v: 'v', P: 'p', Te: 't', tot1: 'Σ1', tot2: 'Σ2', tot3: 'Σ3', out: '↦1' };
   function view(s, r = M.read(s)) {
     const h = s.hmi,
       state = r.alerts[0] ? r.sig : '';
@@ -263,7 +263,7 @@ const FlowMenu = (() => {
     if (h.edit) {
       const e = h.edit;
       if (e.kind === 'list') return { ...base, kind: 'menu', title: name(s, e.node), i: e.i, rows: e.o.map((o) => ({ t: option(s, o), mark: true })) };
-      return { ...base, kind: 'edit', title: name(s, e.node), text: e.node.secret ? '*'.repeat(e.v.length) : e.v, unit: e.kind === 'num' ? e.node.unit || (e.node.k === 'par' && M.PARAMS[e.node.p][4]?.(s)) || '' : '', pal: palette(e), i: e.i };
+      return { ...base, kind: 'edit', title: name(s, e.node), text: e.node.secret ? '*'.repeat(e.v.length) : e.v, unit: e.kind === 'num' ? (typeof e.node.unit === 'function' ? e.node.unit(s) : e.node.unit) || (e.node.k === 'par' && M.PARAMS[e.node.p][4]?.(s)) || '' : '', pal: palette(e), i: e.i };
     }
     if (h.path.length) {
       const node = h.path.at(-1),
@@ -277,10 +277,10 @@ const FlowMenu = (() => {
     // Показания и сообщение сменяют друг друга
     if (r.alerts.length && Math.floor(s.t / 4) % 2) return { ...base, kind: 'alert', title: s.c.tag, code: r.alerts[0].key, text: en(s) ? r.alerts[0].en : r.alerts[0].text };
     const c = s.c,
-      row = (k, big) => ({ icon: ICON[k], v: num(k === c.d1 && c.ddamp > 0 && r[k] != null ? M.toUnit(s, k, s.dispF) : M.val(s, k, r), M.VARS[k][3]), u: M.unit(s, k), big }),
-      rows = { ONE: [row(c.d1, 2)], BAR: [row(c.d1, 1), row(c.d2)], TWO: [row(c.d1, 1), row(c.d2, 1)], BIG: [row(c.d1, 1), row(c.d2), row(c.d3)], FOUR: [row(c.d1), row(c.d2), row(c.d3), row(c.d4)] }[c.fmt],
+      row = (i, big, k = c['d' + i]) => ({ icon: ICON[k], v: num(k === c.d1 && c.ddamp > 0 && r[k] != null ? M.toUnit(s, k, s.dispF) : M.val(s, k, r), c['n' + i]).replace('.', c.sep), u: M.unit(s, k), big }),
+      rows = { ONE: [row(1, 2)], BAR: [row(1, 1), row(2)], TWO: [row(1, 1), row(2, 1)], BIG: [row(1, 1), row(2), row(3)], FOUR: [1, 2, 3, 4].map((i) => row(i)) }[c.fmt],
       bar = c.fmt === 'BAR' ? Math.max(0, Math.min(1, ((M.val(s, c.d1, r) ?? 0) - c.b0) / (c.b100 - c.b0 || 1))) : null;
-    return { ...base, kind: 'home', title: c.tag, rows, bar };
+    return { ...base, kind: 'home', title: c.head === 'TEXT' ? c.htext : c.tag, rows, bar };
   }
   /** Экран одной строкой: для подписи и проверок */
   const words = (v) => [v.title, v.code, v.text, ...(v.rows || []).map((x) => (typeof x === 'string' ? x : [x.t, x.v, x.u].filter(Boolean).join(' '))), v.pal ? 'символ ' + v.pal[v.i] : ''].filter(Boolean).join(' · ');

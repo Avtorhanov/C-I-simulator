@@ -56,3 +56,6 @@
   #models button { flex: 1 1 auto; min-width: 0; padding: 0 5px; font-size: 13px; }
   #models svg { display: none; }
 }
+.cfTiles.two { grid-template-columns: 1fr 1fr; }
+.cfTiles.two button { min-height: 52px; flex-direction: row; justify-content: flex-start; padding: 6px 8px; background: #d9dcdf; border-color: #9aa3ab; border-radius: 4px; color: #10181f; text-align: left; overflow-wrap: anywhere; }
+.cfTiles.two svg { flex: none; color: #10181f; }

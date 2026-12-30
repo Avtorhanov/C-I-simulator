@@ -20,7 +20,7 @@ COMMON='общее'
 TASK=os.getenv('E2E_TASK')
 # Наряд самый долгий, поэтому идёт тремя проверками: naryad:coil — заявка от начала до сдачи, naryad:quiet — неверные пути и связь с АСУ ТП, naryad:travel — вторая заявка на 10-FV-104 и переход между комплексами.
 TODO=[x for x in ITEMS if x['id']==(TASK or '').split(':')[0]]
-# У Trex 81 урок, каждый идёт в темпе прибора: trex:base — сам стенд и разделы 1–6, trex:644 — экран урока и раздел 7, trex:clone — копирование настроек и ТЭКФЛЕКС, разделы 8 и 9, trex:tmass — расходомер, раздел 10. Стенд расходомера: tmass:stand — всё, кроме уроков, tmass:lessons — 14 уроков.
+# У Trex 85 уроков, каждый идёт в темпе прибора: trex:base — сам стенд и разделы 1–6, trex:644 — экран урока и раздел 7, trex:clone — копирование настроек и ТЭКФЛЕКС, разделы 8 и 9, trex:tmass — расходомер, раздел 10. Стенд расходомера: tmass:stand — всё, кроме уроков, tmass:lessons — 14 уроков.
 PARTS={'naryad':['naryad:coil','naryad:quiet','naryad:travel'],'trex':['trex:base','trex:644','trex:clone','trex:tmass'],'tmass':['tmass:stand','tmass:lessons']}
 CHECKS=[COMMON]+[k for x in ITEMS for k in PARTS.get(x['id'],[x['id']])]
 # Примерная длительность в секундах: нужна только для порядка запуска.

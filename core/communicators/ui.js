@@ -74,6 +74,8 @@
   // По желанию: build() сцена HartView, cup и face — имя и сцена клеммника для щупов (cup без face — клеммы на сцене самого прибора), lid() крышка снята, closed() клеммы ещё не видны, touch(a) действия руками
   //   ('lid' крышка, 'dip' переключатель на приборе), dip() его положение, changed() есть что отправить, title(k), offline() связь закрыта,
   //   sign(a) строка состояния (сменилась — экран перерисуется), mute() почему прибор молчит, dead() связь оборвалась при живой петле, start() прибор дождался запуска от Trex.
+  //   nav — свои клавиши внизу [[страница, подпись]], dd — имя прибора в шапке, ru — надписи Trex по-русски, hint(a) — подсказка к кнопке, hold(a) — меню по долгому нажатию,
+  //   paint, status, hist нужны, только если у прибора есть экран Overview и графики.
   //   copy — [заголовок, пояснение], если Save Config для прибора не показан.
   // output — ток, который прибор считает верным, current — действительный ток до ограничений петли, оба в мА. hist — точка графика 0–20.
   // body возвращает разметку или null (тогда общая страница), action — true, если действие своё. key — клеммник в TrexHookup.specs.
@@ -94,6 +96,14 @@
       choose: () => choose(i),
       press: (a) => action(a),
     };
+  // Русские надписи Trex: руководство пользователя, ред. 3 на русском, §3.4–3.8
+  const RU = {
+    'Voltage Provided from HART + pwr': 'Напряжение с разъёмов HART + pwr', 'Voltage Detected on HART': 'Напряжение с разъёмов HART', 'Voltage Detected on HART + pwr': 'Напряжение с разъёмов HART + pwr', 'No Voltage Detected': 'Напряжение не обнаружено', 'No Communications': 'Нет связи', 'HART Detected': 'Обнаружена связь по HART',
+    'Power Status:': 'Состояние питания:', 'Communication Status:': 'Состояние связи:', 'Connect leads or<br>select below to continue:': 'Чтобы продолжить, подключите провода или выберите следующие варианты:', 'HART Offline': 'HART Офлайн',
+    'Do you intend to provide power from the Trex unit?': 'Подать питание от коммуникатора Trex?', 'Are you providing power to a transmitter or positioner?': 'Подать питание на преобразователь или на позиционер?', 'Leads are attached to:': 'Выводы подключены к устройствам:', 'Change Polling Option?': 'Изменить параметры опроса?', 'Poll by Address': 'Опрос по адресу',
+    Yes: 'Да', No: 'Нет', Transmitter: 'Преобразователь', Positioner: 'Позиционер', Address: 'Адрес', Next: 'Далее', Cancel: 'Отмена', Retry: 'Повторить', 'HART device not found': 'Устройство не найдено', Exit: 'Выход', Back: 'Назад', Send: 'Отпр.',
+  };
+  const tr = (t) => (plug[i]?.ru && RU[t]) || t;
   if (typeof Trex644 !== 'undefined') plug[3] = Trex644(tools);
   if (typeof TrexTek !== 'undefined') plug[4] = TrexTek(tools);
   if (typeof TrexTmass !== 'undefined') plug[5] = TrexTmass(tools);
@@ -184,19 +194,19 @@
       if (a === s && calibrating && !a.cal) {
         render();
         toast(a.last === 'Success' ? 'Калибровка завершена' : 'Не достигнуты упоры');
-      } else if (a === s && alarm !== sign() && (plug[i] || ['alerts', 'record'].includes(page()))) render(true);
+      } else if (a === s && alarm !== sign() && (plug[i] || ['alerts', 'record'].includes(page())) && page() !== 'tedit') render(true);
     }
     for (let a of S) {
       a.hist ??= [];
       if (historyT - (a.time || 0) >= 0.1) {
-        a.hist.push(plug[a.i] ? plug[a.i].hist(a) : a.i === 2 ? (a.pv / LevelModel.H) * 20 : a.i ? pos(a) * 100 : a.pv / 1e5);
+        a.hist.push(plug[a.i] ? (plug[a.i].hist?.(a) ?? 0) : a.i === 2 ? (a.pv / LevelModel.H) * 20 : a.i ? pos(a) * 100 : a.pv / 1e5);
         if (a.hist.length > 120) a.hist.shift();
         a.time = historyT;
       }
     }
   }
   function status() {
-    if (plug[i]) return plug[i].status();
+    if (plug[i]) return plug[i].status?.() || '';
     if (i === 2) return s.fix != null ? 'Fixed' : level.bad() ? 'Failure' : LevelModel.pct(s) > 1.001 || LevelModel.pct(s) < -0.001 ? 'Range' : 'Good';
     return i
       ? s.alert
@@ -309,7 +319,7 @@
         $('statIcon').innerHTML = icon(t === 'Good' ? 'check' : red ? 'warn' : 'link');
       }
     }
-    if (plug[i]) plug[i].paint();
+    if (plug[i]) plug[i].paint?.();
     else if (i === 2) {
       needle(1, s.pv, 0, LevelModel.H, 3);
       needle(2, digital(), 4, 20, 2);
@@ -327,6 +337,11 @@
     } else {
       needle(1, s.pv / U[s.u], s.l / U[s.u], s.h / U[s.u], s.u === 'MPa' ? 3 : 2);
       needle(2, output(s), 4, 20, 2);
+    }
+    if (plug[i]?.nav) {
+      const box = $('content'), t = new Date().toTimeString().slice(0, 5);
+      $('screen').classList.toggle('more', box.scrollHeight - box.clientHeight - box.scrollTop > 6);
+      if ($('clock').textContent !== t) $('clock').textContent = t;
     }
     const r = i === 1 ? F(pos(s) * 100, 1) : F(loop.i),
       u = i === 1 ? '%' : 'мА',
@@ -422,6 +437,7 @@
     ...tools,
     i: () => i,
     seconds: Object.fromEntries(Object.entries(plug).filter(([, x]) => x.second).map(([j, x]) => [j, x.second])),
+    ru: () => plug[i]?.nav && plug[i].dd,
     copies: () => Object.fromEntries(Object.entries(plug).map(([j, x]) => [j, x.copy])),
     swap(j, a, p) {
       S[j] = a;
@@ -553,7 +569,7 @@
     }
     const f = found();
     if (!f.ok) return f.why;
-    if ((s.poll || 0) !== (w.addr || 0)) return 'По адресу ' + (w.addr || 0) + ' никто не отвечает. У прибора другой адрес опроса: выберите Change Polling Option → Yes.';
+    if ((s.poll || 0) !== (w.addr || 0)) return 'По адресу ' + (w.addr || 0) + ' никто не отвечает. У прибора другой адрес опроса: выберите ' + tr('Change Polling Option?').replace('?', '') + ' → ' + tr('Yes') + '.';
     return '';
   }
   function connect() {
@@ -571,7 +587,7 @@
     render();
   }
   function fault(k) {
-    if (k.startsWith('cut')) {
+    if (/^cut\d/.test(k)) {
       const n = +k.slice(3);
       P[i].cut = P[i].cut === n ? null : n;
     } else if (plug[i]) plug[i].fault(k);
@@ -679,7 +695,7 @@
           item('Диагностика токовой петли', 'app') +
           (i === 1 ? item('Задание «Клин на 32 %»', 'exercise') : '') +
           item('Неисправности стенда', 'faults') +
-          item('Device Information', 'id', s.tag) +
+          (plug[i]?.nav ? '' : item('Device Information', 'id', s.tag)) +
           item('Щупы на приборе', 'leads', s.look === 'leads' ? 'показаны' : '') +
           item('Поменять прибор', 'switch', names[(i + 1) % names.length]) +
           item('Журнал стенда', 'record') +
@@ -690,10 +706,10 @@
       case 'connect': {
         const f = found();
         return (
-          '<div class="linkState"><div class="' + (/^No/.test(f.power) ? '' : 'yes') + '"><small>Power Status:</small>' + icon('volt', 34) + '<b>' + f.power + '</b></div><div class="' + (f.ok ? 'yes' : '') + '"><small>Communication Status:</small>' + icon('link', 34) + '<b>' + f.comm + '</b></div></div>' +
-          '<p class="linkAsk">Connect leads or<br>select below to continue:</p><div class="linkKeys">' +
+          '<div class="linkState"><div class="' + (/^No/.test(f.power) ? '' : 'yes') + '"><small>' + tr('Power Status:') + '</small>' + icon('volt', 34) + '<b>' + tr(f.power) + '</b></div><div class="' + (f.ok ? 'yes' : '') + '"><small>' + tr('Communication Status:') + '</small>' + icon('link', 34) + '<b>' + tr(f.comm) + '</b></div></div>' +
+          '<p class="linkAsk">' + tr('Connect leads or<br>select below to continue:') + '</p><div class="linkKeys">' +
           btn('online', '<i>HART</i>HART', f.ok ? 'ready' : '') +
-          btn('offline', '<i>HART</i>HART Offline') +
+          btn('offline', '<i>HART</i>' + tr('HART Offline')) +
           '</div>' +
           (f.why ? note(f.why, 'warn') : '') +
           item('Диагностика токовой петли', 'app') +
@@ -703,12 +719,12 @@
       case 'wiz': {
         const w = s.wiz || {},
           q = wizard[w.q];
-        if (w.q === 'fail') return note('HART device not found', 'warn') + note(w.no) + form(act('Retry', 'online') + btn('wz:back', 'Cancel', 'soft'));
+        if (w.q === 'fail') return note(tr('HART device not found'), 'warn') + note(w.no) + form(act(tr('Retry'), 'online') + btn('wz:back', tr('Cancel'), 'soft'));
         return (
-          '<div class="wizAsk">' + q.t + '</div>' + note(q.u) +
+          '<div class="wizAsk">' + tr(q.t) + '</div>' + (plug[i]?.ru && w.q !== 'addr' ? '' : note(q.u)) +
           (w.q === 'addr'
-            ? form(inpt('Address', 'wzAddr', w.addr || 0) + act('Next', 'wz:addr'))
-            : '<div class="wizKeys">' + q.o.map(([k, t]) => btn('wz:' + k, t)).join('') + '</div>')
+            ? form(inpt(tr('Address'), 'wzAddr', w.addr || 0) + act(tr('Next'), 'wz:addr'))
+            : '<div class="wizKeys">' + q.o.map(([k, t]) => btn('wz:' + k, tr(t))).join('') + '</div>')
         );
       }
       case 'config':
@@ -904,19 +920,23 @@
     const inner = $('content').firstElementChild ? $('content').scrollTop : 0;
     let k = page(),
       main = s.stack.length === 1;
+    const own = plug[i]?.nav, name = clone.title(k) || plug[i]?.title?.(k) || pages[k];
+    $('screen').classList.toggle('dd', !!own);
     $('link').textContent = s.online && loop.powered ? '● HART 7' : 'Offline';
+    // «Онлайн режим»: шапка из трёх строк, без колокольчика, внизу две клавиши из четырёх
     $('bar').innerHTML =
-      btn(main ? 'disconnect' : 'back', icon(main ? 'exit' : 'back') + (main ? 'Exit' : 'Back')) +
+      btn(main ? 'disconnect' : 'back', icon(own || main ? 'exit' : 'back') + tr(main ? 'Exit' : 'Back')) +
       btn(
-        s.online ? 'id' : 'switch',
-        '<small>' + names[i] + ' · ' + s.tag + '</small><strong>' + (clone.title(k) || plug[i]?.title?.(k) || pages[k]) + '</strong>',
+        !s.online ? 'switch' : own ? 'dtag' : 'id',
+        own ? (s.online ? '<small>' + plug[i].dd + '</small><small>' + s.tag + '</small><strong>' + name + '</strong>' : '<strong>' + plug[i].title('connect') + '</strong><small>' + plug[i].title('wiz') + '</small>')
+          : '<small>' + names[i] + ' · ' + s.tag + '</small><strong>' + name + '</strong>',
         'title',
       ) +
-      (s.online ? btn('alerts', icon('bell') + 'Alerts') : '') +
-      (s.online && plug[i]?.changed?.() ? btn('snd', icon('send') + 'Send', 'sendKey') : '');
-    $('nav').innerHTML = ['menu', 'overview', 'service', 'config']
-      .map((n) => btn('root' + n, icon(n, 24) + pages[n], s.stack[0] === n ? 'active' : ''))
-      .join('');
+      (s.online && !own ? btn('alerts', icon('bell') + 'Alerts') : '') +
+      (s.online && k !== 'tsend' && plug[i]?.changed?.() ? btn('snd', icon('send') + tr('Send'), 'sendKey') : '');
+    $('nav').innerHTML = (own || ['menu', 'overview', 'service', 'config'].map((n) => [n, pages[n]]))
+      .map(([n, t]) => btn('root' + n, icon(n, 24) + t, s.stack[0] === n ? 'active' : ''))
+      .join('') + (own ? '<i></i><i></i>' : '');
     $('nav').style.display = s.online ? '' : 'none';
     let prefix = paused ? '<div class="hold">Пауза ' + btn('pause', 'Продолжить') + '</div>' : '';
     if (s.online && !['loop', 'dactrim', 'app', 'method'].includes(k) && s.fix != null)
@@ -1031,7 +1051,7 @@
     'https://www.emerson.com/is/content/emerson/en/final-control/flow-controls/documents/instruction-manual-fieldvue-dvc6200-hw2-digital-valve-controller-en.pdf',
     'https://www.emerson.com/is/content/emerson/en/final-control/flow-controls/documents/im-supplement-fieldvue-dvc6200-digital-valve-controller-hart-field-device-specification-d103639x012.pdf',
   ];
-  const paper = ['Proline t-mass I 300 HART, РЭ BA01993D/53/RU/03.23-00, ПО 01.00.zz', 'AMS Trex, руководство пользователя, ред. 3, гл. 4 «Диагностика токовой петли»', 'Rosemount 5300, РЭ 00809-0107-4530, ред. ЕА, меню HART ревизии 3, гл. 6–7, прил. C', 'AMS Trex User Guide, ред. 8, §3.3, 3.8, 3.14, 3.15: Save Config, Send Config, Offline Config', 'Rosemount 3051 · 00809-0100-4007 ред. BG и 00809-0100-4001 ред. KB: диапазон, корень, уровни аварии, подстройки', 'ТЭКФЛЕКС, РЭ ГРВТ.407629.001, версия 11, §1.5.15, 2.3–2.5, прил. В', 'Rosemount 644, РЭ 00809-0200-4728, ред. SF: с. 14–54 и 74–108, деревья меню с. 119–124', 'Rosemount 644, лист 00813-0100-4728, ред. WH, и краткое руководство 00825-0200-4728, ред. LI, §6.3'];
+  const paper = ['Proline t-mass I 300 HART, РЭ BA01993D/53/RU/03.23-00, ПО 01.00.zz', 'Proline t-mass F 300 HART, РЭ BA01992D/06/EN/01.20: английские названия меню для Trex', 'AMS Trex, руководство пользователя, ред. 3 на русском, §3.4–3.16: надписи и «Онлайн режим»', 'AMS Trex, руководство пользователя, ред. 3, гл. 4 «Диагностика токовой петли»', 'Rosemount 5300, РЭ 00809-0107-4530, ред. ЕА, меню HART ревизии 3, гл. 6–7, прил. C', 'AMS Trex User Guide, ред. 8, §3.3, 3.8, 3.14, 3.15: Save Config, Send Config, Offline Config', 'Rosemount 3051 · 00809-0100-4007 ред. BG и 00809-0100-4001 ред. KB: диапазон, корень, уровни аварии, подстройки', 'ТЭКФЛЕКС, РЭ ГРВТ.407629.001, версия 11, §1.5.15, 2.3–2.5, прил. В', 'Rosemount 644, РЭ 00809-0200-4728, ред. SF: с. 14–54 и 74–108, деревья меню с. 119–124', 'Rosemount 644, лист 00813-0100-4728, ред. WH, и краткое руководство 00825-0200-4728, ред. LI, §6.3'];
   function help() {
     dialog(
       'Как работает стенд',
@@ -1042,7 +1062,7 @@
 <h3>Fisher DVC6200</h3><p>Откройте Menu → Задание «Клин на 32 %» или нажмите «Заклинить» в произвольном положении и измените ток. Проверьте Alerts и Pressure Variables. Для автокалибровки снимите клин. В Configure → Manual Setup → Mode and Protection выберите Out of Service. Затем Configure → Calibration → Travel Calibration → Auto Calibration. Верните In Service вручную.</p>
 <h3>Rosemount 5300</h3><p>Стержневой зонд в резервуаре высотой 3 м. Ползунок меняет настоящий уровень. Echo Curve показывает отражения, порог и мёртвую зону. В «Отказах» есть потеря эха, помеха от патрубка, отключённый зонд, сдвиг дальности, неверная высота и погрешность тока. Амплитуды эха и время отклика учебные.</p>
 <h3>Rosemount 644</h3><p>Два Pt100 в одной гильзе, диапазон 0–300 °C. Снимите крышку, поставьте щупы на «+» и «−» справа внизу, нажмите HART. Щуп берут касанием и касанием ставят на клемму, можно и перетащить. Включить или выключить датчик: Configure → Manual Setup → Sensor 2 → Sensor 2 Type, затем Send. Переключатель аварии H / L стоит на «таблетке» внизу слева.</p><p>Названия и порядок меню взяты из РЭ. Условно сделаны пункт Not Used для входа датчика, состав Configure Device, часть текстов внутри методов и место Reset/Restore. Единицы одни на весь прибор. В режиме «Датчики в калибраторе» время нагрева сжато.</p>
-<h3>Proline t-mass I 300</h3><p>Тепловой расходомер на трубе DN150, воздух, шкала 0–4000 кг/ч. Прибор четырёхпроводный: 24 В приходят на клеммы 1 и 2, а щупы ставят на выход, клеммы 26 и 27. Снимите крышку, поставьте щупы, нажмите HART. Переменные: Service Tools → Variables. Сообщения и меры: Active diagnostics. Проверка петли: Simulation → Current output 1 simulation. Страницы меню на Trex разложены условно, названия и границы — по РЭ.</p>
+<h3>Proline t-mass I 300</h3><p>Тепловой расходомер на трубе DN150, воздух, шкала 0–4000 кг/ч. Прибор четырёхпроводный: 24 В приходят на клеммы 1 и 2, а щупы ставят на выход, клеммы 26 и 27. Снимите крышку, поставьте щупы, нажмите HART. У t-mass Trex открывает «Онлайн режим» — меню самого прибора: Operation, Setup, Diagnostics, Expert. Карандаш меняет параметр, OK делает строку жёлтой, «Отпр.» и «Отправить» пишут в прибор. Измерения: Diagnostics → Measured values. Моделирование: Diagnostics → Simulation. Удерживайте строку: появятся перевод, «Справка» и «Добав. в Избранное».</p>
 <h3>Копирование настроек</h3><p>Menu → Save Config читает настройки прибора в файл на Trex, Send Config отправляет файл в прибор. Порядок: снять файл с исходного прибора, отключиться, в HART Offline → Offline Config → Edit Existing снять галочки со своего у нового прибора, перенести щупы на второй прибор и отправить. Кнопки «исходный» и «новый» на экране подключения переводят вас между приборами. Send Config принимает прибор той же модели с той же или более новой Dev Rev. Подстройки датчика и выхода файл не переносит. Перед отправкой контур переводят в ручной режим.</p>
 <h3>ТЭКФЛЕКС</h3><p>Прибор отвечает по HART 7, но описания (DD) для коммуникатора в его РЭ нет. Поэтому Trex показывает общее меню: переменные, ток, тег. Save Config и Send Config недоступны. Настройки меняют с индикатора прибора или программой Конфигуратор ТЭКФЛЕКС на ПК, она же сохраняет их в файл. На стенде их выписывают на лист и повторяют на новом приборе. «+» и «−» у контактов 1 и 3 условные.</p>
 <h3>Уроки</h3><p>Полоса шага стоит над прибором и Trex и ничего не закрывает. Кнопка «?» сворачивает пояснение. Trex можно развернуть на весь экран: полоса остаётся сверху, на телефоне боком — слева. Если шаг выполняют на приборе, стенд откроется сам, потом Trex снова развернётся.</p>
@@ -1071,7 +1091,7 @@
     );
   }
   const hints = {
-    ...Object.assign({}, ...Object.values(plug).map((x) => x.hints)),
+    ...Object.assign({}, ...Object.values(plug).map((x) => x.hints || {})),
     ...level.hints,
     ...clone.hints,
     ...extra.hints,
@@ -1180,10 +1200,11 @@
     if (app.action(a, number)) return void rewire();
     if (plug[i]?.touch?.(a)) return;
     if (plug[i] && s.online && plug[i].action(a, { number, fail, set })) return;
+    if (plug[i]?.nav && ['id', 'alerts', 'rootservice', 'rootconfig'].includes(a)) return;
     if (a.startsWith('flt:')) {
       fault(a.slice(4));
       choose(i);
-      return a.startsWith('flt:cut') || plug[i]?.dead?.() ? lost() : undefined;
+      return /^flt:cut\d/.test(a) || plug[i]?.dead?.() ? lost() : undefined;
     }
     if (a === 'back') {
       s.wiz = null;
@@ -1439,6 +1460,14 @@
     title: 'Уроки · AMS Trex',
     lessons: TrexLessons,
     fold: true,
+    free: {
+      t: 'Свободный режим', u: 'Без шагов и подсказок: прибор и Trex работают как на объекте',
+      run: () => {
+        if (mode === 'fold') layout('split');
+        toast('Свободный режим: ' + short[i]);
+      },
+    },
+    near: () => plug[i]?.key === 'tmass' && '10 ',
     ctx: () => ({
       S, P, i, s, p: P[i], loop, page: page(), pages, digital: digital(), hooked: hooked(), HartModel, LevelModel, TempModel, FlowModel, ConfigClone, clone, tek: plug[4],
       // Чистый стенд для урока
@@ -1466,10 +1495,12 @@
   document.onpointerdown = (e) => {
     held = false;
     let a = e.target.closest('button')?.dataset.a;
-    if (hints[a])
+    const hint = a && ((s.online && plug[i]?.hint?.(a)) || hints[a]);
+    if (hint)
       touchTime = setTimeout(() => {
-        toast(hints[a]);
+        toast(hint);
         held = true;
+        if (s.online && plug[i]?.hold?.(a)) render(true);
       }, 550);
   };
   document.onpointerup = document.onpointercancel = () => clearTimeout(touchTime);

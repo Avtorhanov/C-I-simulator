@@ -76,8 +76,10 @@ function TrexClone(h) {
     h.render(true);
   }
 
-  const tile = (a, t, d) => btn(a, '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>' + t);
+  const icon2 = (d) => '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
+  const tile = (a, t, d) => btn(a, icon2(d) + t);
   const pic = {
+    star: 'M12 3l2.700 5.800 6.300.800-4.600 4.300 1.200 6.200L12 17l-5.600 3.100 1.200-6.200L3 9.600l6.300-.800z',
     out: 'M5 5l14 14M5 19 19 5',
     save: 'M6 3h9l4 4v14H6zM9 21v-7h7v7M9 3v5h5V3',
     send: 'M7 3h10v18H7zM10 18h4M2 12h9m-3-3 3 3-3 3',
@@ -95,6 +97,9 @@ function TrexClone(h) {
   // Добавки к чужим страницам
   function extend(k, html) {
     const a = h.s();
+    // «Онлайн режим»: меню Trex по руководству, рис. меню приложения, ниже — пункты стенда
+    if (k === 'menu' && a.online && h.ru?.())
+      return '<div class="ddLink">' + icon2(pic.link) + '<span>' + h.ru() + '<br>' + esc(a.tag) + '</span></div><div class="cfTiles two">' + tile('disconnect', 'Отключить', pic.out) + tile('ffav', 'Избранное', pic.star) + tile('csave', 'Сохранить конфигурацию', pic.save) + tile('csend', 'Передать конфигурацию', pic.send) + '</div><div class="cap">Стенд</div>' + html;
     if (k === 'menu' && a.online) return '<div class="cfTiles">' + tile('disconnect', 'Disconnect', pic.out) + tile('csave', 'Save Config', pic.save) + tile('csend', 'Send Config', pic.send) + '</div>' + html;
     if (k === 'connect') return html + swapper();
     if (k === 'id' && seconds[h.i()]) return html + item('Бирка и замеры', 'cfplate');
@@ -115,6 +120,7 @@ function TrexClone(h) {
       f = st.files[st.sel];
     switch (k) {
       case 'hoff':
+        if (h.ru?.()) return '<div class="cfNo">(нет подключенных устройств)</div><div class="cfTiles two">' + tile('cfconnect', 'Подключить', pic.link) + tile('cfsim', 'Имитировать', pic.sim) + tile('coff', 'Автоном. конфиг-е', pic.file) + '</div>';
         return '<div class="cfNo">(no device connected)</div><div class="cfTiles">' + tile('cfconnect', 'Connect', pic.link) + tile('cfsim', 'Simulate', pic.sim) + tile('coff', 'Offline Config', pic.file) + '</div>';
       case 'coff':
         return btn('cfnew', 'New', 'list') + ['edit', 'copy', 'rename', 'delete'].map((o) => btn('cfop:' + o, LIST[o], 'list')).join('') + note('Файлы лежат в памяти Trex, прибор для этого не нужен. Сохранено файлов: ' + st.files.length + '.');

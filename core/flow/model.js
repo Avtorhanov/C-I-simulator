@@ -20,7 +20,7 @@
    величины в кг/ч, Нм³/ч, м³/ч, кг/м³, м/с, °C, бар; null — измерения нет
  write(s, путь, значение, откуда='hart'|'lcd') → {ok, why};  get(s, путь);  PARAMS — все параметры с границами
  total(s, i, действие, значение), resetAll(s), access(s, код), setCode(s, код), restart(s), factory(s), store(s, действие)
- val(s, ключ VARS) — значение в выбранных единицах, unit(s, ключ)
+ val(s, ключ VARS) — значение в выбранных единицах, unit(s, ключ); fromUnit — обратно. bounds(s, путь), options(s, путь) — границы и варианты
 */
 const FlowModel = (() => {
   const clamp = (v, l, h) => Math.min(h, Math.max(l, v));
@@ -50,12 +50,19 @@ const FlowModel = (() => {
   const limit = (dia) => 7335 * (dia / 150) ** 2;
   // Единицы: множитель к основной
   const UNITS = {
-    qm: { 'kg/h': 1, 'kg/min': 1 / 60, 't/h': 0.001, 'lb/h': 2.20462 },
-    qn: { 'Nm³/h': 1, 'Nl/min': 1000 / 60, 'Sft³/h': 35.3147 * 1.0549 },
-    qv: { 'm³/h': 1, 'l/min': 1000 / 60, 'ft³/h': 35.3147 },
+    qm: { 'kg/h': 1, 'kg/min': 1 / 60, 'kg/s': 1 / 3600, 't/h': 0.001, 'lb/h': 2.20462 },
+    qn: { 'Nm³/h': 1, 'Nl/min': 1000 / 60, 'Nl/h': 1000, 'Sft³/h': 35.3147 * 1.0549 },
+    qv: { 'l/h': 1000, 'l/min': 1000 / 60, 'm³/h': 1, 'ft³/h': 35.3147 },
+    fq: { 'm³ FAD/h': 1, 'cf FAD/min': 35.3147 / 60 },
     m: { kg: 1, t: 0.001, lb: 2.20462 },
-    vn: { 'Nm³': 1, 'Sft³': 35.3147 * 1.0549 },
-    vv: { 'm³': 1, 'ft³': 35.3147 },
+    vn: { 'Nm³': 1, 'Nl': 1000, 'Sft³': 35.3147 * 1.0549 },
+    vv: { l: 1000, 'm³': 1, 'ft³': 35.3147 },
+    fv: { 'm³ FAD': 1, 'cf FAD': 35.3147 },
+    // Энергию стенд не считает: единицы хранятся, но ни на что не влияют
+    e: { kW: 1, 'Btu/h': 3412.14 },
+    en: { kWh: 1, Btu: 3412.14 },
+    cal: { 'kWh/Nm³': 1, 'Btu/Sft³': 91.6 },
+    L: { mm: 1, in: 1 / 25.4 },
     T: { '°C': 1, '°F': 1 },
     P: { 'bar a': 1, 'kPa a': 100, 'psi a': 14.5038 },
     v: { 'm/s': 1, 'ft/s': 3.28084 },
@@ -66,17 +73,19 @@ const FlowModel = (() => {
     qm: ['Массовый расход', 'Mass flow', 'qm', 1, 'Масс. расход'],
     qn: ['Скорректированный объёмный расход', 'Corrected volume flow', 'qn', 1, 'Привед. расход'],
     qv: ['Объёмный расход', 'Volume flow', 'qv', 1, 'Объём. расход'],
+    qf: ['Объёмный расход FAD', 'FAD volume flow', 'fq', 1, 'Расход FAD'],
     T: ['Температура', 'Temperature', 'T', 1, 'Температура'],
     rho: ['Плотность', 'Density', 'rho', 3, 'Плотность'],
     v: ['Скорость потока', 'Flow velocity', 'v', 2, 'Скорость'],
     P: ['Давление', 'Pressure', 'P', 2, 'Давление'],
-    Te: ['Температура электроники', 'Electronics temperature', 'T', 1, 'Т электроники'],
+    Te: ['Температура электроники', 'Electronic temperature', 'T', 1, 'Т электроники'],
     tot1: ['Сумматор 1', 'Totalizer 1', '', 1, 'Сумматор 1'],
     tot2: ['Сумматор 2', 'Totalizer 2', '', 1, 'Сумматор 2'],
     tot3: ['Сумматор 3', 'Totalizer 3', '', 1, 'Сумматор 3'],
     out: ['Токовый выход 1', 'Current output 1', '', 2, 'Ток. выход 1'],
   };
-  const FLOWS = { qm: 'm', qn: 'vn', qv: 'vv' };
+  const FLOWS = { qm: 'm', qn: 'vn', qv: 'vv', qf: 'fv' };
+  const FADS = [[1, 20, '1000 mbara, 20 °C'], [1, 20, '14.504 psia, 68 °F']];
   // Нижний и верхний предел тока: РЭ, с. 96
   const RANGES = { NAMUR: ['4...20 mA NAMUR', 3.8, 20.5, 4], US: ['4...20 mA US', 3.9, 20.8, 4], FULL: ['4...20 mA', 4, 20.5, 4], ZERO: ['0...20 mA', 0, 20.5, 0], FIXED: ['Fixed current', 0, 22.5, 4] };
   const FAILS = { MIN: ['Мин.', 'Min.'], MAX: ['Макс.', 'Max.'], LAST: ['Последнее значение', 'Last valid value'], ACT: ['Текущее значение', 'Actual value'], DEF: ['Заданное значение', 'Defined value'] };
@@ -84,18 +93,18 @@ const FlowModel = (() => {
   // Диагностика: номер: [сигнал NE 107, поведение, текст, действия, приоритет]. РЭ, с. 159–162
   const F = 'F', C = 'C', S = 'S', AL = 'alarm', WA = 'warn';
   const CODES = {
-    '004': [F, AL, 'Ошибка датчика', 'Замените сенсор', 'Sensor failure'],
-    262: [F, AL, 'Сбой соединения электроники сенсора', '1. Проверьте соединение между ISEM и модулем электроники. 2. Замените ISEM или модуль электроники', 'Sensor electronics connection faulty'],
+    '004': [F, AL, 'Ошибка датчика', 'Замените сенсор', 'Sensor error'],
+    262: [F, AL, 'Сбой соединения электроники сенсора', '1. Проверьте соединение между ISEM и модулем электроники. 2. Замените ISEM или модуль электроники', 'Sensor electronic connection faulty'],
     275: [F, AL, 'Модуль Вв/Выв 1 неисправен', 'Замените модуль ввода/вывода', 'I/O module 1 defective'],
-    803: [F, AL, 'Токовая петля', '1. Проверьте провода. 2. Замените модуль ввода/вывода', 'Current loop 1'],
+    803: [F, AL, 'Токовая петля', '1. Проверьте провода. 2. Замените модуль ввода/вывода', 'Current loop'],
     484: [C, AL, 'Симулирование неисправности', 'Деактивировать моделирование', 'Failure mode simulation'],
-    485: [C, WA, 'Симуляция измеряемой переменной', 'Деактивировать моделирование', 'Process variable simulation'],
+    485: [C, WA, 'Симуляция измеряемой переменной', 'Деактивировать моделирование', 'Measured variable simulation'],
     491: [C, WA, 'Моделир. токовый выход 1', 'Деактивировать моделирование', 'Current output 1 simulation'],
     495: [C, WA, 'Моделир. диагностическое событие', 'Деактивировать моделирование', 'Diagnostic event simulation'],
     539: [S, AL, 'Неверные настройки вычислителя расхода', '1. Проверьте входные значения (давление, температура). 2. Проверьте параметры измеряемой среды', 'Flow computer configuration incorrect'],
     441: [S, WA, 'Токовый выход 1', '1. Проверьте технологический процесс. 2. Проверьте настройки токового выхода', 'Current output 1'],
-    832: [S, WA, 'Температура электроники слишком высокая', 'Снизьте температуру окружающей среды', 'Electronics temperature too high'],
-    833: [S, WA, 'Температура электроники слишком низкая', 'Увеличьте температуру окружающей среды', 'Electronics temperature too low'],
+    832: [S, WA, 'Температура электроники слишком высокая', 'Снизьте температуру окружающей среды', 'Electronic temperature too high'],
+    833: [S, WA, 'Температура электроники слишком низкая', 'Увеличьте температуру окружающей среды', 'Electronic temperature too low'],
     834: [S, WA, 'Слишком высокая температура процесса', 'Снизьте температуру процесса', 'Process temperature too high'],
     835: [S, WA, 'Слишком низкая температура процесса', 'Увеличьте температуру процесса', 'Process temperature too low'],
     842: [S, WA, 'Рабочее предельное значение', 'Активно отсечение при низком расходе. Проверьте его настройку', 'Process limit'],
@@ -104,35 +113,42 @@ const FlowModel = (() => {
     979: [S, WA, 'Нестабильные условия процесса', '1. Проверьте условия процесса. 2. Увеличьте давление системы', 'Unstable process conditions'],
   };
   const EVENTS = { I1000: 'Прибор ОК', I1089: 'Питание включено', I1091: 'Конфигурация изменена', I1137: 'Электроника заменена', I1256: 'Дисплей: статус доступа изменен', I1335: 'ПО изменено', I1397: 'Fieldbus: статус доступа изменен', I1622: 'Изменение калибровки', I1624: 'Сбросить все сумматоры', I1625: 'Активирована защита от записи', I1626: 'Защита от записи отключена', I1634: 'Сброс к заводским настройкам' };
-  const EVENTS_EN = { I1000: 'Device ok', I1089: 'Power on', I1091: 'Configuration modified', I1137: 'Electronics changed', I1256: 'Display: access status changed', I1335: 'Firmware changed', I1397: 'Fieldbus: access status changed', I1622: 'Calibration changed', I1624: 'Reset all totalizers', I1625: 'Write protection activated', I1626: 'Write protection deactivated', I1634: 'Reset to factory settings' };
+  const EVENTS_EN = { I1000: 'Device ok', I1089: 'Power on', I1091: 'Configuration changed', I1137: 'Electronic changed', I1256: 'Display: access status changed', I1335: 'Firmware changed', I1397: 'Fieldbus: access status changed', I1622: 'Calibration changed', I1624: 'Reset all totalizers', I1625: 'Write protection activated', I1626: 'Write protection deactivated', I1634: 'Reset to factory settings' };
 
   const config = () => ({
     tag: '10-FT-106', app: 'air', gas: 'air', dir: 'fwd', factor: 1, shape: 'round', dia: 150, h: 150, w: 150, press: 6, ref: 0,
-    uqm: 'kg/h', uqn: 'Nm³/h', uqv: 'm³/h', um: 'kg', uvn: 'Nm³', uvv: 'm³', uT: '°C', uP: 'bar a', uv: 'm/s', urho: 'kg/m³',
+    fad: 0, gtype: 'single',
+    uqm: 'kg/h', uqn: 'Nm³/h', uqv: 'l/h', um: 'kg', uvn: 'Nm³', uvv: 'l', uT: '°C', uP: 'bar a', uv: 'm/s', urho: 'kg/m³',
+    ufq: 'm³ FAD/h', ufv: 'm³ FAD', ue: 'kW', uen: 'kWh', ucal: 'kWh/Nm³', uL: 'mm', date: 'EU',
     ovar: 'qm', orange: 'NAMUR', olo: 0, ohi: 4000, odamp: 0, ofail: 'MAX', ofailv: 22.5, ofix: 22.5,
     cvar: 'qm', con: 40, coff: 50,
-    t1var: 'qm', t1mode: 'NET', t1fail: 'STOP', t2var: 'qn', t2mode: 'NET', t2fail: 'STOP', t3var: 'OFF', t3mode: 'NET', t3fail: 'STOP',
+    t1var: 'qm', t1unit: 'kg', t1mode: 'NET', t1fail: 'STOP', t2var: 'qn', t2unit: 'Nm³', t2mode: 'NET', t2fail: 'STOP', t3var: 'OFF', t3unit: 'kg', t3mode: 'NET', t3fail: 'STOP',
+    p1: 0, p2: 0, p3: 0,
     pv: 'qm', sv: 'tot1', tv: 'qv', qv: 'qn', burst: 'OFF', poll: 0,
-    fmt: 'BAR', d1: 'qm', d2: 'tot1', d3: 'T', d4: 'out', b0: 0, b100: 4000, ddamp: 0, light: 'ON', contrast: 50, lang: 'ru',
+    fmt: 'BAR', d1: 'qm', d2: 'tot1', d3: 'T', d4: 'out', b0: 0, b100: 4000, n1: 1, n2: 1, n3: 1, n4: 2, dint: 5, head: 'TAG', htext: '------------', sep: '.', ddamp: 0, light: 'ON', contrast: 50, lang: 'ru',
     trim: 0,
   });
   // Параметры: путь: [тип 'n'|'o'|'t', границы | варианты, русское имя, английское имя, единица]
   const pick = (o, f) => Object.entries(o).map(([k, v]) => [k, ...f(v, k)]);
-  const names = (keys) => () => keys.map((k) => [k, VARS[k][0], VARS[k][1]]);
+  // FAD есть только у воздуха: РЭ, раздел «Эталонные условия»
+  const names = (keys) => (s) => keys.filter((k) => k !== 'qf' || !s || s.c.app === 'air').map((k) => [k, VARS[k][0], VARS[k][1]]);
   const units = (g) => () => Object.keys(UNITS[g]).map((k) => [k, k, k]);
-  const OUTV = ['qm', 'qn', 'qv', 'T', 'rho', 'v', 'P', 'Te'];
+  const OUTV = ['T', 'qm', 'qn', 'qf', 'qv', 'rho', 'v', 'P', 'Te'];
   const PARAMS = {
     tag: ['t', 32, 'Обозначение прибора', 'Device tag'],
-    app: ['o', () => [['air', 'Воздух или сжатый воздух', 'Air or compressed air'], ['gas', 'Газ или газовая смесь', 'Gas or gas mixture']], 'Измерительное приложение', 'Measuring application'],
+    app: ['o', () => [['air', 'Воздух или сжатый воздух', 'Air or compressed air'], ['gas', 'Газ или газовая смесь', 'Gas or gas mixture']], 'Измерительное приложение', 'Measurement application'],
+    // РЭ называет ещё Gas mixture и Special gas: на стенде в трубе один газ
+    gtype: ['o', () => [['single', 'Чистый газ', 'Single gas']], 'Выбрать тип газа', 'Select gas type'],
     gas: ['o', () => pick(GASES, (g) => [g[0], g[1]]), 'Газ', 'Gas'],
     ref: ['o', () => REFS.map((r, i) => [i, refName(r), refName(r)]), 'Эталонные условия', 'Reference conditions'],
+    fad: ['o', () => FADS.map((r, i) => [i, r[2], r[2]]), 'Условия FAD', 'FAD conditions'],
     press: ['n', [0.5, 41], 'Давление', 'Pressure', () => 'bar a'],
-    dir: ['o', () => [['fwd', 'Направление потока по стрелке', 'Forward flow'], ['rev', 'Направление потока против стрелки', 'Reverse flow']], 'Направление установки', 'Installation direction'],
+    dir: ['o', () => [['fwd', 'Направление потока по стрелке', 'Flow in arrow direction'], ['rev', 'Направление потока против стрелки', 'Flow against arrow direction']], 'Направление установки', 'Installation direction'],
     factor: ['n', [0.01, 100], 'Монтажный коэффициент', 'Installation factor'],
     shape: ['o', () => [['round', 'Круглой формы', 'Circular'], ['rect', 'Прямоугольного сечения', 'Rectangular']], 'Форма трубы', 'Pipe shape'],
-    dia: ['n', [50, 5000], 'Внутренний диаметр трубы', 'Pipe inner diameter', () => 'mm'],
-    h: ['n', [50, 5000], 'Высота короба', 'Duct height', () => 'mm'],
-    w: ['n', [50, 5000], 'Ширина короба', 'Duct width', () => 'mm'],
+    dia: ['n', [50, 5000], 'Внутренний диаметр трубы', 'Pipe inner diameter', (s) => s.c.uL],
+    h: ['n', [50, 5000], 'Высота короба', 'Duct height', (s) => s.c.uL],
+    w: ['n', [50, 5000], 'Ширина короба', 'Duct width', (s) => s.c.uL],
     uqm: ['o', units('qm'), 'Единица массового расхода', 'Mass flow unit'],
     um: ['o', units('m'), 'Единица массы', 'Mass unit'],
     uqn: ['o', units('qn'), 'Ед. откорректированного объёмного потока', 'Corrected volume flow unit'],
@@ -143,6 +159,13 @@ const FlowModel = (() => {
     uP: ['o', units('P'), 'Единица давления', 'Pressure unit'],
     uv: ['o', units('v'), 'Единицы измерения скорости', 'Velocity unit'],
     urho: ['o', units('rho'), 'Единицы плотности', 'Density unit'],
+    ufq: ['o', units('fq'), 'Единица объёмного расхода FAD', 'FAD volume flow unit'],
+    ufv: ['o', units('fv'), 'Единица объёма FAD', 'FAD volume unit'],
+    ue: ['o', units('e'), 'Единица потока энергии', 'Energy flow unit'],
+    uen: ['o', units('en'), 'Единица энергии', 'Energy unit'],
+    ucal: ['o', units('cal'), 'Единица теплотворной способности', 'Calorific value unit'],
+    uL: ['o', units('L'), 'Единица длины', 'Length unit'],
+    date: ['o', () => [['EU', 'dd.mm.yy hh:mm', 'dd.mm.yy hh:mm'], ['EU12', 'dd.mm.yy hh:mm am/pm', 'dd.mm.yy hh:mm am/pm'], ['US', 'mm/dd/yy hh:mm', 'mm/dd/yy hh:mm'], ['US12', 'mm/dd/yy hh:mm am/pm', 'mm/dd/yy hh:mm am/pm']], 'Формат даты/времени', 'Date/time format'],
     ovar: ['o', names(OUTV), 'Назначить токовый выход 1', 'Assign current output 1'],
     orange: ['o', () => pick(RANGES, (r, k) => [k === 'FIXED' ? 'Фиксированное значение тока' : r[0] + ' (' + r[1] + '...' + r[2] + ')', r[0]]), 'Диапазон тока', 'Current span'],
     olo: ['n', [-1e6, 1e6], 'Значение 0/4 мА', '0/4 mA value', (s) => unit(s, s.c.ovar)],
@@ -151,11 +174,13 @@ const FlowModel = (() => {
     odamp: ['n', [0, 999.9], 'Выход демпфирования 1', 'Damping output 1', () => 's'],
     ofail: ['o', () => pick(FAILS, (v) => v), 'Режим отказа', 'Failure mode'],
     ofailv: ['n', [0, 22.5], 'Ток при отказе', 'Failure current', () => 'mA'],
-    cvar: ['o', () => [['OFF', 'Выключено', 'Off'], ...names(['qm', 'qv', 'qn'])()], 'Назначить переменную процесса', 'Assign process variable'],
+    cvar: ['o', (s) => [['OFF', 'Выключено', 'Off'], ...names(['qm', 'qv', 'qn', 'qf'])(s)], 'Назначить переменную процесса', 'Assign process variable'],
     con: ['n', [0, 1e6], 'Значение вкл. отсеч. при низком расходе', 'On value low flow cutoff', (s) => unit(s, s.c.cvar)],
     coff: ['n', [0, 100], 'Значение выкл. отсеч. при низком расходе', 'Off value low flow cutoff', () => '%'],
     ...Object.fromEntries([1, 2, 3].flatMap((i) => [
-      ['t' + i + 'var', ['o', () => [['OFF', 'Выключено', 'Off'], ...names(['qm', 'qn', 'qv'])()], 'Назначить переменную процесса', 'Assign process variable']],
+      ['t' + i + 'var', ['o', (s) => [['OFF', 'Выключено', 'Off'], ...names(['qm', 'qn', 'qf', 'qv'])(s)], 'Назначить переменную процесса', 'Assign process variable']],
+      ['t' + i + 'unit', ['o', (s) => units(FLOWS[s?.c['t' + i + 'var']] || 'm')(), 'Единица сумматора ' + i, 'Unit totalizer ' + i]],
+      ['p' + i, ['n', [-1e9, 1e9], 'Предварительно заданное значение ' + i, 'Preset value ' + i, (s) => unit(s, 'tot' + i)]],
       ['t' + i + 'mode', ['o', () => [['NET', 'Чистый расход суммарный', 'Net flow total'], ['FWD', 'Прямой поток сумма', 'Forward flow total'], ['REV', 'Обратный расход суммарный', 'Reverse flow total']], 'Рабочий режим сумматора', 'Totalizer operation mode']],
       ['t' + i + 'fail', ['o', () => [['STOP', 'Останов', 'Stop'], ['ACT', 'Текущее значение', 'Actual value'], ['LAST', 'Последнее значение', 'Last valid value']], 'Режим отказа', 'Failure mode']],
     ])),
@@ -169,6 +194,11 @@ const FlowModel = (() => {
     ...Object.fromEntries([1, 2, 3, 4].map((i) => ['d' + i, ['o', names(Object.keys(VARS)), 'Значение ' + i + ' дисплей', 'Value ' + i + ' display']])),
     b0: ['n', [-1e6, 1e6], '0% значение столбцовой диаграммы 1', '0% bargraph value 1', (s) => unit(s, s.c.d1)],
     b100: ['n', [-1e6, 1e6], '100% значение столбцовой диаграммы 1', '100% bargraph value 1', (s) => unit(s, s.c.d1)],
+    ...Object.fromEntries([1, 2, 3, 4].map((i) => ['n' + i, ['o', () => ['x', 'x.x', 'x.xx', 'x.xxx', 'x.xxxx'].map((x, n) => [n, x, x]), 'Количество знаков после запятой ' + i, 'Decimal places ' + i]])),
+    dint: ['n', [1, 10], 'Интервал отображения', 'Display interval', () => 's'],
+    head: ['o', () => [['TAG', 'Обозначение прибора', 'Device tag'], ['TEXT', 'Свободный текст', 'Free text']], 'Заголовок', 'Header'],
+    htext: ['t', 12, 'Текст заголовка', 'Header text'],
+    sep: ['o', () => [['.', '. (точка)', '. (point)'], [',', ', (запятая)', ', (comma)']], 'Разделитель', 'Separator'],
     ddamp: ['n', [0, 999.9], 'Демпфирование отображения', 'Display damping', () => 's'],
     light: ['o', () => [['ON', 'Включено', 'Enable'], ['OFF', 'Выключено', 'Disable']], 'Подсветка', 'Backlight'],
     contrast: ['n', [20, 80], 'Контрастность дисплея', 'Contrast display', () => '%'],
@@ -176,8 +206,11 @@ const FlowModel = (() => {
   };
   // При заданном коде эти параметры на дисплее меняет и оператор: РЭ, с. 132
   const FREE = ['lang', 'fmt', 'contrast', 'd1', 'd2', 'd3', 'd4'];
-  /** Границы ввода зависят от единицы: длина хранится в мм */
   const get = (s, k) => s.c[k];
+  /** Границы ввода. У размеров трубы они зависят от выбранной единицы длины */
+  const bounds = (s, k) => (/^(dia|h|w)$/.test(k) ? PARAMS[k][1].map((x) => +(x * UNITS.L[s.c.uL]).toFixed(2)) : PARAMS[k][1]);
+  /** Варианты с учётом настройки: у сумматора единицы того, что он считает */
+  const options = (s, k) => PARAMS[k][1](s);
 
   function init(o = {}) {
     const s = {
@@ -186,7 +219,7 @@ const FlowModel = (() => {
       boot: 0, up: 0, life: 7862400, // 91 сутки наработки до начала урока
       c: config(), sim: { proc: null, val: 0, mA: null, alarm: false, event: null },
       tot: [{ sum: 128450, run: true }, { sum: 99340, run: true }, { sum: 0, run: true }],
-      G: 0, Tm: 0, outF: null, dispF: null, last: 0, lastQ: null, cutOn: false, log: [], open: [], prev: null, backup: null, saved: null,
+      G: 0, Tm: 0, outF: null, dispF: null, last: 0, lastQ: null, cutOn: false, log: [], open: [], prev: null, backup: null, saved: null, cmp: null,
     };
     Object.assign(s, o);
     s.backup = { ...s.c };
@@ -204,7 +237,7 @@ const FlowModel = (() => {
   const powered = (s) => s.supply >= 19.2 && s.supply <= 28.8 && s.polarity > 0 && s.broken !== 'main';
   const alive = (s) => powered(s) && s.boot <= 0;
   const area = (mm) => (Math.PI * (mm / 1000) ** 2) / 4;
-  const duct = (c) => (c.shape === 'rect' ? (c.h * c.w) / 1e6 : area(c.dia));
+  const duct = (c) => (c.shape === 'rect' ? (c.h * c.w) / UNITS.L[c.uL] ** 2 / 1e6 : area(c.dia / UNITS.L[c.uL]));
 
   // ---------- Датчик
   /** Поток массы у датчика кг/(с·м²): поворот и капли искажают его (условно) */
@@ -230,6 +263,7 @@ const FlowModel = (() => {
   function derive(s, r) {
     r.qn = r.qm / r.rhoN;
     r.qv = r.qm / r.rho;
+    r.qf = r.qm / density('air', ...FADS[s.c.fad]);
     r.v = r.qv / 3600 / duct(s.c);
     return r;
   }
@@ -242,6 +276,7 @@ const FlowModel = (() => {
       if (p === 'qm') r.qm = v;
       else if (p === 'qn') r.qm = v * r.rhoN;
       else if (p === 'qv') r.qm = v * r.rho;
+      else if (p === 'qf') r.qm = v * density('air', ...FADS[s.c.fad]);
       else r[p] = v;
       if (/^q/.test(p)) derive(s, r);
     }
@@ -274,7 +309,7 @@ const FlowModel = (() => {
     if (s.broken === 'io') add(275);
     if (s.loopOpen) add(803);
     if (s.sim.alarm) add(484);
-    const max = limit(c.shape === 'round' ? c.dia : 150);
+    const max = limit(c.shape === 'round' ? c.dia / UNITS.L[c.uL] : 150);
     if (Math.abs(r.free) > max * 1.15) add(941);
     if (s.sim.proc) add(485);
     if (s.sim.mA != null) add(491);
@@ -303,10 +338,15 @@ const FlowModel = (() => {
     const u = s.c['u' + g];
     return g === 'T' ? (u === '°F' ? v * 1.8 + 32 : v) : v * UNITS[g][u];
   };
+  /** Обратно: из единиц прибора в основные */
+  const fromUnit = (s, k, v) => {
+    const g = VARS[k]?.[2];
+    return !g || v == null ? v : g === 'T' ? (s.c.uT === '°F' ? (v - 32) / 1.8 : v) : v / UNITS[g][s.c['u' + g]];
+  };
   function unit(s, k) {
     if (/^tot/.test(k)) {
       const v = s.c['t' + k.at(-1) + 'var'];
-      return v === 'OFF' ? '' : s.c['u' + FLOWS[v]];
+      return v === 'OFF' ? '' : s.c['t' + k.at(-1) + 'unit'];
     }
     if (k === 'out') return 'mA';
     const g = VARS[k]?.[2];
@@ -451,7 +491,7 @@ const FlowModel = (() => {
       r = live ? measure(s) : {},
       dead = !live || s.broken === 'sensor' || s.broken === 'isem',
       o = { live, boot: s.boot > 0 && powered(s), alerts: list, alarm: bad, W: live && !dead ? heat(s) * 1000 : 0, dT: live && !dead ? DT : 0, hart: hart(s), cut: s.cutOn && live };
-    for (const k of ['qm', 'qn', 'qv', 'rho', 'v']) o[k] = dead ? null : r[k];
+    for (const k of ['qm', 'qn', 'qv', 'qf', 'rho', 'v']) o[k] = dead ? null : r[k];
     o.T = dead ? null : r.T;
     o.P = live ? r.P : null;
     o.Te = live ? r.Te : null;
@@ -467,12 +507,13 @@ const FlowModel = (() => {
     o.led = { power: powered(s) ? 'green' : '', state: !powered(s) ? '' : s.boot > 0 ? 'redgreen' : bad ? 'red' : top ? 'redblink' : 'green', link: '' };
     return o;
   }
+  const perUnit = (s, i) => UNITS[FLOWS[s.c['t' + (i + 1) + 'var']]][s.c['t' + (i + 1) + 'unit']];
   /** Величина в единицах прибора */
   function val(s, k, r = read(s)) {
     if (/^tot/.test(k)) {
       const i = +k.at(-1) - 1,
         v = s.c['t' + (i + 1) + 'var'];
-      return v === 'OFF' ? null : r.tot[i] * UNITS[FLOWS[v]][s.c['u' + FLOWS[v]]];
+      return v === 'OFF' ? null : r.tot[i] * perUnit(s, i);
     }
     if (k === 'out') return r.live ? r.out : null;
     return toUnit(s, k, r[k]);
@@ -480,7 +521,7 @@ const FlowModel = (() => {
 
   // ---------- Запись
   function locked(s, k, from) {
-    if (!alive(s)) return 'Прибор без питания';
+    if (!alive(s)) return s.boot > 0 && powered(s) ? 'Прибор запускается, подождите' : 'Прибор без питания';
     if (s.wp && k !== 'contrast') return 'Заблокировано аппаратно: переключатель WP на плате в положении ON';
     if (from === 'lcd' && s.code && s.role !== 'maint' && !FREE.includes(k)) return 'Уровень доступа «Оператор»: введите код доступа';
     return '';
@@ -493,12 +534,12 @@ const FlowModel = (() => {
     if (q[0] === 'n') {
       v = typeof v === 'number' ? v : Number(String(v).trim().replace(',', '.').replace('−', '-') || NaN);
       if (!Number.isFinite(v)) return { ok: false, why: 'Введите число' };
-      const [lo, hi] = q[1];
+      const [lo, hi] = bounds(s, k);
       if (v < lo || v > hi) return { ok: false, why: 'Допустимо от ' + lo + ' до ' + hi };
       if (k === 'poll' && v % 1) return { ok: false, why: 'Адрес — целое число' };
       if ((k === 'ohi' && v === s.c.olo) || (k === 'olo' && v === s.c.ohi)) return { ok: false, why: 'Начало и конец диапазона совпали' };
     } else if (q[0] === 'o') {
-      const o = q[1]().find((x) => String(x[0]) === String(v));
+      const o = q[1](s).find((x) => String(x[0]) === String(v));
       if (!o) return { ok: false, why: 'Нет такого варианта' };
       v = o[0];
       if (k === 'app' && v === 'air') s.c.gas = 'air';
@@ -510,13 +551,14 @@ const FlowModel = (() => {
     const same = s.c[k] === v;
     // Новая единица: шкалы и пороги пересчитываются, физический смысл не меняется
     if (!same && /^u/.test(k)) rescale(s, k, v);
+    if (/^t\dvar$/.test(k) && !same && v !== 'OFF') (s.c['t' + k[1] + 'unit'] = s.c['u' + FLOWS[v]]), (s.c['p' + k[1]] = 0);
     if (!same && k === 'ovar') {
       s.c.ovar = v;
       const [lo, hi] = SPAN[v] || [0, 100];
       s.c.olo = +toUnit(s, v, lo).toFixed(3);
       s.c.ohi = +toUnit(s, v, hi).toFixed(3);
     }
-    if (!same && k === 'cvar' && v !== 'OFF') s.c.con = +toUnit(s, v, { qm: 40, qn: 31, qv: 5.7 }[v]).toFixed(2);
+    if (!same && k === 'cvar' && v !== 'OFF') s.c.con = +toUnit(s, v, { qm: 40, qn: 31, qv: 5.7, qf: 33.7 }[v]).toFixed(2);
     s.c[k] = v;
     if (/^(ovar|orange|olo|ohi|u)/.test(k)) s.outF = null;
     if (/^(d1|u)/.test(k)) s.dispF = null;
@@ -527,25 +569,26 @@ const FlowModel = (() => {
     }
     return { ok: true, why: '' };
   }
-  const SPAN = { qm: [0, 4000], qn: [0, 3100], qv: [0, 570], T: [0, 100], rho: [0, 20], v: [0, 20], P: [0, 10], Te: [0, 100] };
+  const SPAN = { qm: [0, 4000], qn: [0, 3100], qf: [0, 3370], qv: [0, 570], T: [0, 100], rho: [0, 20], v: [0, 20], P: [0, 10], Te: [0, 100] };
   function rescale(s, k, u) {
     const g = k.slice(1),
       f = g === 'T' ? null : UNITS[g][u] / UNITS[g][s.c[k]],
       by = (v) => +(f == null ? (u === '°F' ? v * 1.8 + 32 : (v - 32) / 1.8) : v * f).toPrecision(6),
       of = (x) => VARS[x]?.[2] === g;
+    if (g === 'L') for (const x of ['dia', 'h', 'w']) s.c[x] = by(s.c[x]);
     if (of(s.c.ovar)) (s.c.olo = by(s.c.olo)), (s.c.ohi = by(s.c.ohi));
     if (of(s.c.cvar)) s.c.con = by(s.c.con);
     if (of(s.c.d1)) (s.c.b0 = by(s.c.b0)), (s.c.b100 = by(s.c.b100));
   }
   /** Управление сумматором: РЭ, с. 142 */
   const TOTAL = { RUN: ['Суммировать', 'Totalize'], RESET_HOLD: ['Сбросить + удерживать', 'Reset + hold'], PRESET_HOLD: ['Предварительно задать + удерживать', 'Preset + hold'], RESET_RUN: ['Сбросить + суммировать', 'Reset + totalize'], PRESET_RUN: ['Предустановка + суммирование', 'Preset + totalize'], HOLD: ['Удержание', 'Hold'] };
-  function total(s, i, act, preset = 0) {
+  function total(s, i, act, preset = s.c['p' + (i + 1)]) {
     const why = locked(s, 'fmt', 'hart');
     if (why) return { ok: false, why };
     if (s.c['t' + (i + 1) + 'var'] === 'OFF') return { ok: false, why: 'Сумматор выключен' };
     if (!TOTAL[act]) return { ok: false, why: 'Нет такого действия' };
     const q = s.tot[i],
-      k = UNITS[FLOWS[s.c['t' + (i + 1) + 'var']]][s.c['u' + FLOWS[s.c['t' + (i + 1) + 'var']]]];
+      k = perUnit(s, i);
     if (/^RESET/.test(act)) q.sum = 0;
     if (/^PRESET/.test(act)) q.sum = preset / k;
     q.run = !/HOLD/.test(act);
@@ -563,7 +606,7 @@ const FlowModel = (() => {
     if (why) return { ok: false, why };
     if (patch.mA != null && !(patch.mA >= 3.59 && patch.mA <= 22.5)) return { ok: false, why: 'Допустимо от 3.59 до 22.5 mA' };
     if (patch.val != null && !Number.isFinite(patch.val)) return { ok: false, why: 'Введите число' };
-    if (patch.proc) patch = { ...patch, val: patch.val ?? derive(s, raw(s))[patch.proc] };
+    if (patch.proc) patch = { ...patch, val: patch.val ?? 0 };
     Object.assign(s.sim, patch);
     cutoff(s);
     watch(s);
@@ -613,7 +656,7 @@ const FlowModel = (() => {
   /** Копия настройки в HistoROM: РЭ, с. 127–128 */
   function store(s, act) {
     const why = locked(s, 'store', 'hart');
-    if (why && act !== 'compare') return { ok: false, why };
+    if (why && !/^(compare|look)$/.test(act)) return { ok: false, why };
     if (act === 'save') (s.backup = { ...s.c }), (s.saved = s.life);
     if (act === 'restore') {
       if (!s.backup) return { ok: false, why: 'Нет резервной копии' };
@@ -622,7 +665,9 @@ const FlowModel = (() => {
       note(s, 'I1091');
     }
     if (act === 'clear') s.backup = null;
+    // Копия последнего сравнения: до него прибор пишет «Check not done»
     const diff = s.backup ? Object.keys(s.c).filter((k) => s.c[k] !== s.backup[k]) : null;
+    if (act !== 'look') s.cmp = act === 'compare' ? (!diff ? 'none' : diff.length ? 'diff' : 'same') : null;
     return { ok: true, why: '', diff, text: !diff ? 'Нет резервной копии' : diff.length ? 'Настройки не идентичны' : 'Настройки идентичны' };
   }
   /** Наработка: 91d02h10m05s */
@@ -634,6 +679,6 @@ const FlowModel = (() => {
   const nameOf = (k, en) => (EVENTS[k] ? (en ? EVENTS_EN : EVENTS)[k] : CODES[k.slice(1)]?.[en ? 4 : 2]);
   /** Глубина врезки: 0,3·A + B + (C1 + C2), не меньше 100 мм (РЭ, с. 21) */
   const depth = (A, B, C) => Math.max(100, 0.3 * A + B + C);
-  return { GASES, VARS, PARAMS, UNITS, RANGES, FAILS, CODES, TOTAL, REFS, refName, init, config, step, settle, read, val, unit, toUnit, get, write, total, resetAll, simulate, access, setCode, lock, locked, protect, restart, factory, store, current, powered, alive, density, limit, span, nameOf, depth, film };
+  return { GASES, VARS, PARAMS, UNITS, FLOWS, bounds, options, fromUnit, RANGES, FAILS, CODES, TOTAL, REFS, refName, init, config, step, settle, read, val, unit, toUnit, get, write, total, resetAll, simulate, access, setCode, lock, locked, protect, restart, factory, store, current, powered, alive, density, limit, span, nameOf, depth, film };
 })();
 if (typeof module !== 'undefined') module.exports = FlowModel;

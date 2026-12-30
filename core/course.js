@@ -1,11 +1,13 @@
 // Уроки по состоянию стенда. Шаг закрыт, когда выполнено условие ok(ctx), путь к нему свободный.
-// Course({id, lessons, ctx, title, onstart, onstop, fold}) строит полосу подсказки под шапкой и окно со списком.
+// Course({id, lessons, ctx, title, onstart, onstop, fold, free, near}) строит полосу подсказки под шапкой и окно со списком.
 // fold: true — пояснение шага сворачивается кнопкой «?», выбор запоминается. Пока его нет, пояснение открыто, если body без класса big и экран не ниже 700 px.
+// free: {t, u, run} — «Свободный режим» первой строкой списка и в конце урока: урок закрывается, стенд остаётся как есть.
+// near() — начало названия раздела, к которому список открывается сразу.
 // target — элемент, который сейчас подсвечен.
 // Шаг: {t, u, path, ok, ask}. t — действие, u — пояснение, path — селекторы от общего к конкретному:
 //   'имя' — кнопка [data-a="имя"], '#поле=значение' — ввод, '#список:значение' — выбор.
 //   Подсвечивается самый глубокий видимый пункт пути. Без ok и ask шаг закрывает кнопка «Дальше».
-function Course({ id, lessons, ctx, title, onstart, onstop, fold }) {
+function Course({ id, lessons, ctx, title, onstart, onstop, fold, free, near }) {
   const KEY = 'cis.course.' + id,
     el = (tag, cls, text) => {
       const e = document.createElement(tag);
@@ -85,6 +87,17 @@ function Course({ id, lessons, ctx, title, onstart, onstop, fold }) {
     top.append(el('b', '', title), button('✕', () => dlg.close()));
     top.lastChild.setAttribute('aria-label', 'Закрыть');
     box.append(top, el('p', 'coachWhy', 'Пройдено ' + passed() + ' из ' + lessons.length + '. Подсветка ведёт к нужной кнопке. «Показать» нажимает её за вас.'));
+    if (free) {
+      const b = button('', () => {
+        dlg.close();
+        loose();
+      });
+      b.className = 'courseItem courseFree';
+      const w = el('span');
+      w.append(el('strong', '', free.t), el('small', '', free.u));
+      b.append(w, el('i', '', '›'));
+      box.append(b);
+    }
     let group = '';
     lessons.forEach((l) => {
       if (l.g !== group) box.append(el('h4', '', (group = l.g)));
@@ -101,6 +114,14 @@ function Course({ id, lessons, ctx, title, onstart, onstop, fold }) {
     });
     dlg.replaceChildren(box);
     dlg.showModal();
+    const at = near?.(),
+      to = at && [...box.querySelectorAll('h4')].find((e) => e.textContent.startsWith(at));
+    dlg.scrollTop = to ? to.offsetTop - 8 : 0;
+  }
+  // Свободный режим: полоса урока уходит, стенд продолжает работать в том же состоянии
+  function loose() {
+    if (cur || !bar.hidden) stop();
+    free.run?.();
   }
   function start(key) {
     const l = lessons.find((x) => x.id === key);
@@ -162,6 +183,7 @@ function Course({ id, lessons, ctx, title, onstart, onstop, fold }) {
         after = lessons[k + 1];
       if (after) acts.append(button('Следующий урок', () => start(after.id), 'main'));
       acts.append(button('Повторить', () => start(cur.id)));
+      if (free) acts.append(button(free.t, loose));
       return;
     }
     const s = cur.steps[n];
