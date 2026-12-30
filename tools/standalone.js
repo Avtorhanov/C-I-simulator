@@ -2,6 +2,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const read=p=>fs.readFileSync(path.resolve(__dirname,'..',p),'utf8');
 let catalog=read('index.html').replace(/<link [^>]+>/g,'')
+ .replace(/src="(icons\/icon-192\.png)(?:\?[^"]*)?"/,(_,file)=>'src="data:image/png;base64,'+fs.readFileSync(path.resolve(__dirname,'..',file)).toString('base64')+'"')
  .replace('<script src="core/actions.js"></script>',()=>'<script>'+read('core/actions.js')+'</script>')
  .replace('<script src="core/naryad/jobs.js"></script>',()=>'<script>'+read('core/naryad/jobs.js')+'</script>')
  .replace('</head>',()=>'<style>'+read('core/theme.css')+read('core/actions.css')+'</style></head>')

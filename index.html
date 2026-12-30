@@ -7,8 +7,8 @@
 <meta name="description" content="Интерактивные 3D-тренажёры КИПиА: преобразователи Rosemount 3051, регулирующие и отсечные клапаны, газоанализаторы.">
 <meta name="theme-color" content="#081421">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png" type="image/png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png?v=2" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-192.png?v=2">
 <link rel="stylesheet" href="core/theme.css">
 <link rel="stylesheet" href="core/actions.css">
 <script src="core/actions.js"></script>
@@ -20,7 +20,7 @@ main{max-width:1080px;margin:auto;padding:max(14px,env(safe-area-inset-top)) max
 header,footer,.row,.mark,.catTools,#folderTools{display:flex;align-items:center;gap:7px}
 header,footer{justify-content:space-between}
 .mark{font:750 17px var(--f-mono);letter-spacing:-.04em}
-.mark svg{color:var(--fluid);width:34px;height:34px}
+.mark img{border-radius:8px}
 button,input,select{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:600 13px var(--f-ui);min-height:40px;cursor:pointer}
 button:hover,button[aria-expanded=true]{border-color:var(--fluid);color:var(--fluid)}
 header button{display:grid;place-items:center;width:40px;padding:0}
@@ -125,7 +125,7 @@ footer{border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-s
 <body>
 <main>
 <header>
-<div class="mark"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="1.5" width="33" height="33" rx="10"/><path d="M5 19h6l4-11 6 20 4-9h6"/></svg>C&amp;I Simulator</div>
+<div class="mark"><img src="icons/icon-192.png?v=2" width="34" height="34" alt="">C&amp;I Simulator</div>
 <div class="row"><button id="find" aria-label="Поиск стендов" aria-controls="query" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
 <button id="prefs" aria-label="Тема и редактирование каталога" aria-expanded="false" aria-controls="catTools"><svg viewBox="0 0 24 24"><path d="M2 7h4m6 0h10M2 17h10m6 0h4"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></button></div>
 </header>
