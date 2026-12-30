@@ -1990,7 +1990,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     cylinder(membrane,bright,9,168,0,543,0);cylinder(membrane,metal,13,8,0,564+LIFT,0);thread(membrane,metal,6,552+LIFT,560+LIFT);
     cylinder(cover,bakelite,7,8,-84,582,0);cylinder(cover,bakelite,13,9,-84,590,0);
     // Ручной дублёр: колонка, винт с обоймой, штурвал
-    cylinder(dub,blue,50,7,0,topY+5,0,'y',19,true);const dubBolts=bolts(dub,41,6,5.5,7,0,topY+12,'y',pi/6,0,20);
+    cylinder(dub,blue,50,7,0,topY+5,0,'y',19,true);bolts(dub,41,6,5.5,7,0,topY+12,'y',pi/6,0,20);
     mesh(dub,G.lathe([[20,topY+8],[36,topY+8],[32,topY+16],[31,636],[29,639],[10.6,639],[10.6,628],[20,628]]),blue,0,0,0,'y',true);
     for(const a of [pi/4,3*pi/4,5*pi/4,7*pi/4])block(dub,blue,4,100,6,32*Math.sin(a),590,32*Math.cos(a),1).rotation.y=a;
     const cage=live(group(dub)),grip=live(group(dub)),wheel=live(group(dub));

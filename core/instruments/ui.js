@@ -18,7 +18,7 @@ const installation='https://www.emerson.com/is/content/emerson/en/measurement-in
 const mount='Закрытый сосуд · сухая линия LP';
 const manual='https://www.emerson.com/is/content/emerson/en/measurement-instrumentation/technical/products/pressure/documents/manual-rosemount-3051-revision-5.pdf#page=';
 const sheet='https://www.emerson.com/documents/automation/product-data-sheet-rosemount-3051-pressure-transmitter-en-73134.pdf#page=',seals='https://www.emerson.com/documents/automation/manual-rosemount-differential-pressure-dp-level-transmitters-diaphragm-seal-systems-en-76026.pdf#page=';
-const leaf=p=>['00813-0100-4001 · с. '+p,sheet+p],guide=p=>['00809-0100-4001 KB · с. '+p,installation+(p+8)],flushing=p=>['00809-0100-4002 · с. '+p,seals+p],cellDoc=['00809-0100-4051 · PDF 11',manual+11];
+const leaf=p=>['00813-0100-4001 · с. '+p,sheet+p],guide=p=>['00809-0100-4001 KB · с. '+p,installation+(p+8)],flushing=p=>['00809-0100-4002 · с. '+p,seals+p];
 const catalog='Перепадчики.pdf · 00813-0107-4001 WG · с. ';
 function notes(){
  if(U())return U().notes(s);

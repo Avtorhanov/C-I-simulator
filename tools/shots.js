@@ -12,7 +12,7 @@ server.listen(0,'127.0.0.1',async()=>{
  // Доступ к виду для флагов ракурса.
  await page.route('**/core/instruments/ui.js',async q=>{const r=await q.fetch();q.fulfill({response:r,body:(await r.text()).replace('view=makeRose(','view=window.__view=makeRose(')})});await page.goto('http://127.0.0.1:'+server.address().port+(k==='L'?'/units/level/3051l.html':'/units/instruments/index.html#'+k));await page.waitForTimeout(800);
  
- await page.addStyleTag({content:`#stage{position:fixed!important;left:0;top:0;width:${w}px!important;height:${h}px!important;z-index:99;background:#24415f}body>*:not(main),header,#bar,.topbar{visibility:hidden}#stage,#stage *{visibility:visible}#stage [hidden]{display:none!important}.zoom{display:none!important}`});
+ await page.addStyleTag({content:`#stage{position:fixed!important;left:0;top:0;width:${w}px!important;height:${h}px!important;z-index:99;background:#24415f}body>*:not(main),header,#bar{visibility:hidden}#stage,#stage *{visibility:visible}#stage [hidden]{display:none!important}.zoom{display:none!important}`});
  if(flags.q)await page.evaluate(v=>{const d=document.querySelector('#drive');d.value=v;d.dispatchEvent(new Event('input'))},flags.q);
  if(flags.opt)await page.evaluate(v=>{const d=document.querySelector('#opt');d.value=v;d.dispatchEvent(new Event('change'))},flags.opt);
  if(flags.mf)await page.evaluate(v=>{const d=document.querySelector('#mf');d.value=v;d.dispatchEvent(new Event('change'))},flags.mf);

@@ -12,7 +12,6 @@ const PolyLessons=(()=>{
  const did=(s,k,f=()=>true)=>s.h.log.some(e=>e.k===k&&f(e));
  const main=s=>s.phase==='run'&&s.h.view==='main';
  const at=(s,id,page)=>s.h.fn?.id===id&&(page==null||s.h.fn.page===page);
- const within=(s,...k)=>k.every(n=>s.h.stack.some(x=>x.node.k===n));
  const PNG='png',PGS='pgs';
  const list=[];let group='';
  const add=(id,title,goal,steps,setup)=>list.push({id,g:group,title,goal,steps,setup});
