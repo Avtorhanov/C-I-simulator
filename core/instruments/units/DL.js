@@ -83,6 +83,8 @@ function build(kit){
 }
 
 const m=(x,n=2)=>x.toFixed(n).replace('.',',').replace('-','−'),kPa=x=>m(x/1000);
+// Уровень по току, как его видит система управления.
+const shown=s=>{const h=Rose.told(s);return s.fault==='open'?'—':h>2.099?'> 2,1 м':h<-.0124?'< 0 м':m(Math.max(0,h))+' м'};
 const fits=s=>{const R=Rose.range(s);return Math.abs(R[0]-s.lrv)<60&&Math.abs(R[1]-s.urv)<60};
 // Что приходит по линиям: части столба над прибором в метрах воды линии.
 function stacks(s){
@@ -143,7 +145,7 @@ function scheme(c,s,r){
  const at=v=>200+Math.max(-66,Math.min(66,v/1000))*2.72,A=360,L=at(s.lrv),U=at(s.urv),V=at(r.pv),out=r.i<3.999||r.i>20.001,dead=s.fault==='open';
  q+='<g data-part="range">'+path(`M20 ${A}H380`,mute,1.4)+path(`M200 ${A-5}V${A+5}`,mute,1.4)+path(`M${L} ${A}H${U}`,c.f,7)
   +path(`M${L} ${A-7}V${A+7}M${U} ${A-7}V${A+7}`,ink,2)+say(L,A+20,'4 мА',ink,12)+say(U,A+20,'20 мА',ink,12)+say(L,A+33,m(s.lrv/1000,1),mute,11)+say(U,A+33,m(s.urv/1000,1),mute,11)
-  +path(`M${V} ${A-3}L${V-6} ${A-14}H${V+6}Z`,c.bg,1,out?BAD:ink)+say(Math.max(112,Math.min(288,V)),A-19,'Δp '+kPa(r.pv)+' кПа → '+(dead?'0,00 мА':m(r.i)+' мА → '+window.RoseLevel.shown()),out?BAD:ink,13);
+  +path(`M${V} ${A-3}L${V-6} ${A-14}H${V+6}Z`,c.bg,1,out?BAD:ink)+say(Math.max(112,Math.min(288,V)),A-19,'Δp '+kPa(r.pv)+' кПа → '+(dead?'0,00 мА':m(r.i)+' мА → '+shown(s)),out?BAD:ink,13);
  if(Math.abs(L-200)>24&&Math.abs(U-200)>24)q+=say(200,A+20,'0',mute,11);
  return q+'</g>';
 }
@@ -173,7 +175,7 @@ function said(s,r,told){
  if(!fits(s))return 'Диапазон в приборе не соответствует обвязке: 4 и 20 мА стоят не на пустом и полном сосуде. «По обвязке» рассчитает точки.';
  return {dry:'Газ давит на обе камеры и вычитается. Остаются столб жидкости и столб d под отбором.',wet:'LP держит постоянный опорный столб, он больше. Поэтому Δp отрицательный и растёт к нулю вместе с уровнем.',rev:'HP держит опорный столб. Уровень растёт, Δp падает: 4 мА стоят на большем перепаде.'}[s.opt];
 }
-window.RoseLevel={rise,fits,stacks,said};
+window.RoseLevel={rise,fits,stacks,said,shown};
 (window.RoseUnits??={}).DL={bodies:'CD',bolted:true,rebuild:true,full:true,
  frame:{top:566,bottom:-96,width:500,az:.2,el:.1},
  cuts:[

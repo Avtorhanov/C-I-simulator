@@ -5,7 +5,6 @@
  */
 (()=>{
  const $=id=>document.getElementById(id),U=RoseStand,num=(x,n=2)=>x.toFixed(n).replace('.',',').replace('-','−'),K=x=>num(x/1000)+' кПа';
- RoseLevel.shown=()=>{const s=U.s,h=Rose.told(s);return s.fault==='open'?'—':h>2.099?'> 2,1 м':h<-.0124?'< 0 м':num(Math.max(0,h))+' м'};
  const apply=()=>{U.redraw();sync()};
  // Точки диапазона держим с шагом 10 Па, как их видно на экране.
  const put=(a,b)=>{const s=U.s,r=v=>Math.round(v/10)*10;s.lrv=r(a);s.urv=r(b);apply()};

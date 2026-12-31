@@ -165,7 +165,7 @@
   sections:{ctl:['#caption','#detail','#mountInfo'],see:['#kind','#scene .measure','#facts','#note'],
    set:['#optRow','#rangeBox','#dropRow','#drop','#rhoRow','#rho',$('baseName').parentElement,'#base','#siteRow',slow,'#reset'],
    bad:[$('fault').closest('.line')],plot:['.trend']},
-  read:()=>['Уровень по току',$('fault').value==='open'?'—':RoseLevel.shown(),'Δp '+t('pv').replace(/^Δp\s*/,'')+' · '+t('amps')+' мА'],
+  read:()=>['Уровень по току',$('fault').value==='open'?'—':RoseLevel.shown(RoseStand.s),'Δp '+t('pv').replace(/^Δp\s*/,'')+' · '+t('amps')+' мА'],
   faults:id=>faults[id]?.()
  });
 }
