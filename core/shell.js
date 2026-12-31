@@ -11,7 +11,8 @@
  const all=()=>{if(!document.hidden)for(const r of document.querySelectorAll('input[type=range]'))paint(r)};
  document.addEventListener('input',e=>{if(e.target.type==='range')paint(e.target)});
  // Модель тоже двигает ползунок, событий ввода при этом нет.
- document.addEventListener('DOMContentLoaded',()=>{all();setInterval(all,120)});
+ document.addEventListener('DOMContentLoaded',()=>{all();setInterval(all,120);
+  const edge=document.createElement('div');edge.className='topEdge';edge.ariaHidden='true';document.body.append(edge)});
 })();
 // Слои поверх стенда: полный экран и «Детали». Системная кнопка «Назад» или жест закрывает верхний слой, а не уводит со стенда.
 //   const done=CILayers.open(close) — слой открыт, close() закроет его по «Назад»; done() — слой закрыли кнопкой

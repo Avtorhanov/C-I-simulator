@@ -1,7 +1,7 @@
 // Версия меняется вместе с набором файлов. Кэш ограничен текущим каталогом приложения.
 const scope = new URL(self.registration.scope);
 const prefix = 'ci-simulator:' + scope.pathname + ':';
-const version = prefix + '0.48.0';
+const version = prefix + '0.48.1';
 const files = [
   'index.html', 'manifest.webmanifest', 'units/index.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
@@ -11,8 +11,8 @@ const files = [
   'units/instruments/index.html', 'units/level/index.html', 'units/level/3051l.html', 'units/level/a9.html', 'units/temperature/index.html', 'units/flow/index.html',
   ...['model.js','menu.js','faults.js','scheme.js','razbor.js','bodies.js','parts.js','lessons.js','ui.js','style.css'].map(x=>'core/flow/'+x),
   ...['model.js','faults.js','scheme.js','razbor.js','bodies.js','parts.js','lessons.js','ui.js','style.css'].map(x=>'core/temp/'+x),
-  ...['model.js','menu.js','lcd.js','scheme.js','razbor.js','parts.js','lessons.js','ui.js','style.css'].map(x=>'core/a9/'+x),
-  ...['model.js','echo.js','tank.js','parts5300.js','parts.js','tek-menu.js','tek-lcd.js','tek-lcd.css','lessons.js','ui.js','style.css'].map(x=>'core/level/'+x), 'core/course.js', 'core/course.css',
+  ...['model.js','menu.js','lcd.js','scheme.js','razbor.js','bodies.js','parts.js','lessons.js','ui.js','style.css'].map(x=>'core/a9/'+x),
+  ...['model.js','echo.js','tank.js','parts5300.js','bodies.js','parts.js','tek-menu.js','tek-lcd.js','tek-lcd.css','lessons.js','ui.js','style.css'].map(x=>'core/level/'+x), 'core/course.js', 'core/course.css',
   ...['style.css','model.js','cell.js','shell.js','view.js','ui.js','bodies/common.js','bodies/manifold.js','units/manifold.js',...['CD','CFA','CFC','CFP'].flatMap(k=>['bodies/'+k+'.js','units/'+k+'.js'])].map(x=>'core/instruments/'+x),
   'units/lab/index.html','core/frame.css','core/frame.js','core/dock.css','core/compact.css','core/compact.js',
   ...['castings.js','routes.js','model.js','diagram.js','hmi.js','panels.js','tutor.js','main.js','lab.css','face.css'].map(x=>'core/lab/'+x),

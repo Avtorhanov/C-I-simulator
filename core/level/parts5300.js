@@ -337,7 +337,8 @@ const Level5300 = (() => {
       oTerm = push(oDome, bN, 40),
       fAt = (d, x = 0, h = 0) => [x * K, Y(210 + fN[1] * d + fN[2] * h), (56 + fN[2] * d - fN[1] * h) * K],
       bAt = (d) => [0, Y(219 + bN[1] * d), (-66 + bN[2] * d) * K];
-    let lcd, tape, wires;
+    let lcd, tape, wires, harness;
+    const hold = (m) => c.whole(m), pinM = hold(M.brass()), sealM = hold(M.ceramic()), capM = hold(M.plastic({ color: 0xd8d3c2 }));
     scope({ head: true }, () => {
       disc('Гайка', zinc, [0, Y(84), 0], 20.5, 14, 'y', oNut, true, 14.6, 6);
       disc('Горловина', navy, [0, Y(103), 0], 16.5, 13.5, 'y', oBowl, true, 9);
@@ -437,6 +438,8 @@ const Level5300 = (() => {
         .soic(19, 8, { n: 8, label: ['СТРОБ', 'TDR'] })
         .crystal(17, -10, { label: 'КВАРЦ' })
         .soic(-11, -19, { n: 8, label: 'УСИЛ' })
+        .box(6, -24, 14, 5, 5.4, 0x1b1f22)
+        .box(6, -24, 12.6, 3.8, 5.6, 0xe9e4d2, { z: 6.1 }) // межплатный разъём
         .fill(20);
       lay(rf.build(), 143, oRadar, [-Math.PI / 2, 0, 0]);
       const cpu = board({ r: 38, seed: 67, name: 'Плата обработки сигнала', traces: 120 });
@@ -445,10 +448,10 @@ const Level5300 = (() => {
         .soic(16, -4, { n: 8, label: ['ЦАП', '4–20'] })
         .soic(-19, -11, { n: 8, label: 'EEPROM' })
         .soic(-2, -14, { n: 8, label: ['АЦП', 'ЭХО'] })
-        .crystal(-9, 22, { label: 'КВАРЦ' })
+        .crystal(-20, 21, { label: 'КВАРЦ' })
         .elcap(26, -14, { r: 3.6, h: 8, label: '47 µF' })
         .tant(14, -17, { label: '22' })
-        .header(0, 31, 6, { rows: 2, shroud: false, z: 8 })
+        .header(3, 25, 6, { rows: 2, shroud: false, z: 8 })
         .fill(28);
       lay(cpu.build(), 161, oRadar.map((q) => q + 14 * (q > 0)), [-Math.PI / 2, 0, 0]);
       for (const [x, z] of [[-26, 14], [26, 14], [0, -28]]) disc('Стойка плат', gold, [x, Y(152), z], 2, 11, 'y', oRadar, false, 0, 6);
@@ -510,6 +513,21 @@ const Level5300 = (() => {
         const [, y, z] = bAt(-29);
         lathe('Винт клеммного блока', zinc, [x, y + (4 * -Math.sin(B)) + 3.5 * bN[1], z + 4 * Math.cos(B) + 3.5 * bN[2]], [[0, -6], [1.3, -6], [1.3, 0], [2.6, 0], [2.6, 1.6], [0, 1.6]], oTerm).rotation.x = B;
       }
+      // Клеммный блок и плата: проходные контакты в перегородке, жгут к колодке платы
+      const back = (t, x) => [x, ...bAt(t).slice(1)],
+        loom = [[0xd3382c, -7.5], [0x262b33, -2.5], [0x3a8f4a, 2.5], [0xe0a030, 7.5]].map(([color, x]) => [hold(M.plastic({ color })), x]),
+        plugAt = [3, Y(161) + 11, 2 * K - 25];
+      for (const [, x] of loom)
+        for (const [m, r, d] of [[pinM, 0.8, 17], [sealM, 1.9, 5.4]]) {
+          const o = disc('Проходные контакты', m, back(-41, x), r, d, 'y', oDome);
+          o.rotation.x = B;
+        }
+      harness = LevelRazbor.flex([0, 1].map((out) => loom.map(([m, x]) => {
+        const [, y, z] = back(-50, x), px = plugAt[0] + x * 0.62, end = out ? [x * 0.7, y - 15, z + 5] : [px, plugAt[1] + 2, plugAt[2]];
+        return [[back(-46, x), [x, y, z], out ? [x * 0.9, y - 5, z + 4] : [(x + px) / 2, plugAt[1] + 8, plugAt[2] + 6], out ? [x * 0.8, y - 10, z + 5] : [px, plugAt[1] + 6, plugAt[2] + 1], end], 0.75, m];
+      }).concat([[out ? [[-7, bAt(-50)[1] - 16, bAt(-50)[2] + 5], [7, bAt(-50)[1] - 16, bAt(-50)[2] + 5]] : [[plugAt[0] - 7, plugAt[1], plugAt[2]], [plugAt[0] + 7, plugAt[1], plugAt[2]]], 2.7, capM]])));
+      harness.obj.name = 'Жгут клеммного блока';
+      mount(harness.obj, [0, 0, 0], oRadar.map((q) => q + 30 * (q > 0)));
       along('Перегородка отсеков', blue, 219, -66, B, [[0, -44], [40, -44], [40, -40], [0, -40]], oDome);
     });
     for (const p of parts()) if (p.obj.userData.probe) probe.push(p);
@@ -538,7 +556,7 @@ const Level5300 = (() => {
       // Касание головки в разрезе: электроника, затем клеммный отсек
       dismantle() {
         const k = state?.mount || 'rod';
-        return state && LevelRazbor.r5300({ id: '5300-' + k + (state.noProbe ? '-' : ''), k, parts: parts(), az: AZ, lift: k === 'coax' ? LIFT : 0, K, Y, fN, bN, loose: { wires: wires.set, tape: tape.set } });
+        return state && LevelRazbor.r5300({ id: '5300-' + k + (state.noProbe ? '-' : ''), k, parts: parts(), az: AZ, lift: k === 'coax' ? LIFT : 0, K, Y, fN, bN, loose: { wires: wires.set, tape: tape.set, harness: harness.set } });
       },
       miss: (p) => p.y < TOP + 40,
       poses: [

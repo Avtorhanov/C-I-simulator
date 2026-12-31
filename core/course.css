@@ -21,6 +21,11 @@ dialog.courseList{width:min(560px,94vw);max-height:86dvh;padding:14px}
 .courseBox{display:grid;gap:6px}
 .courseBox .coachHead b{font-size:18px;color:var(--ink)}
 .courseBox h4{margin:12px 0 2px;font:700 13px/1.3 var(--f-ui);color:var(--fluid)}
+.courseBox .coursePart{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font:700 16px/1.3 var(--f-ui);color:var(--ink);scroll-margin-top:4px}
+.coursePart small{margin-left:8px;font:500 13px var(--f-ui);color:var(--muted)}
+.courseBox .coursePart+h4{margin-top:0}
+.courseBox .courseJump{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0;padding:0;border:0;background:none}
+.courseList .courseJump button{flex:1 1 auto;min-height:44px}
 .courseList .courseItem{width:100%;justify-content:space-between;text-align:left;gap:10px;min-height:52px;padding:8px 12px}
 .courseItem span{min-width:0}
 .courseItem strong{display:block;font:600 15px/1.3 var(--f-ui)}

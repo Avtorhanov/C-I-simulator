@@ -49,6 +49,17 @@ const LevelParts = (() => {
       },
     };
   }
+  // Литое тело из bodies.js (создают скрипты tools/bodies): [вершин, индексов, base64], вершины 1/50 мм
+  function cast(T, [n, , blob]) {
+    const raw = Uint8Array.from(atob(blob), (v) => v.charCodeAt(0)).buffer,
+      g = new T.BufferGeometry(), pos = Float32Array.from(new Int16Array(raw, 0, n * 3), (v) => v / 50000), uv = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) uv.set([(pos[3 * i] + pos[3 * i + 1] * 0.6) / 0.06, (pos[3 * i + 2] + pos[3 * i + 1] * 0.8) / 0.06], 2 * i);
+    g.setAttribute('position', new T.BufferAttribute(pos, 3));
+    g.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    g.setIndex(new T.BufferAttribute(new Uint16Array(raw.slice(n * 6)), 1));
+    g.computeVertexNormals();
+    return g;
+  }
   function build(kind) {
     const tek = kind === 'tekflex';
     if (!tek && typeof Level5300 !== 'undefined') return Level5300.build;
@@ -106,13 +117,19 @@ const LevelParts = (() => {
       const HY = TOP + 92,
         head = [0, 96, 0];
       lathe('Технологический адаптер', steel, [0, 0, 0], [[4, TOP + 12], [22, TOP + 12], [22, TOP + 24], [15, TOP + 30], [15, TOP + 40], [4, TOP + 40]], [0, 58, 0], true);
-      disc('Горловина', paint, [0, TOP + 44, 0], 19, 14, 'y', head, true, 11);
+      const keep = (m) => c.whole(m),
+        brass = keep(M.brass()), white = keep(M.ceramic()), post = keep(M.stainless()), jacket = keep(M.rubber());
+      // Связь зонда с платой: проводник в изоляторе, СВЧ-разъём, коаксиальный кабель через горловину
+      disc('СВЧ-ввод', brass, [0, TOP + 26, 0], 1.3, 36, 'y', [0, 58, 0]);
+      disc('Изолятор СВЧ-ввода', ptfe, [0, TOP + 28.5, 0], 3.9, 23, 'y', [0, 58, 0], false, 1.4);
+      disc('СВЧ-разъём', brass, [0, TOP + 41.4, 0], 4.4, 3, 'y', [0, 58, 0], false, 0, 6);
+      disc('СВЧ-разъём', brass, [0, TOP + 45, 0], 2.8, 5, 'y', [0, 58, 0]);
       const cup = (name, m, pts, z, off, back) => {
         const q = lathe(name, m, [0, HY, z], pts, off, true);
         q.rotation.x = back ? -Math.PI / 2 : Math.PI / 2;
         return q;
       };
-      cup('Корпус электроники', paint, [[37, -34], [42, -34], [42, 34], [37, 34], [37, 1], [0, 1], [0, -5], [37, -5]], 0, head);
+      add('Корпус электроники', cast(T, LevelBodies.tekflex), paint, [0, HY, 0], 'y', head, true);
       const front = [0, 96, 92],
         rear = [0, 96, -86];
       cup('Крышка со стеклом', paint, [[28, 54], [43, 54], [45, 52], [45, 35.5], [37.5, 35.5], [37.5, 48], [28, 48]], 0, front);
@@ -124,25 +141,54 @@ const LevelParts = (() => {
         disc('Гайка ввода', steel, [n * 58, HY - 2, -20], 9.5, 8, 'x', [n * 20, 96, 0], true, n < 0 ? 4 : 0, 6);
       }
       disc('Кабель петли', black, [-76, HY - 2, -20], 4, 30, 'x', [-20, 96, 0]);
-      const b = MachineKit.board({ r: 33, seed: tek ? 71 : 57, px: 20, traces: 90, name: 'Плата электроники' });
+      const b = MachineKit.board({ r: 33, seed: tek ? 71 : 57, px: 20, traces: 90, name: 'Плата электроники', outline: (() => {
+        // Снизу край срезан: там проходит кабель зонда
+        const o = new T.Shape(), a = Math.asin(28 / 33);
+        o.absarc(0, 0, 33, -a, Math.PI + a);
+        o.closePath();
+        return o;
+      })() });
       b.qfp(-9, 6, { size: 11, n: 13, label: ['MCU', '32 бит'] })
         .qfp(12, 11, { size: 8, n: 9, label: ['ASIC', 'TDR'] })
         .soic(11, -5, { n: 16, h: 6, label: ['HART', 'МОДЕМ'] })
         .soic(-15, -11, { n: 8, label: ['ЦАП', '4–20'] })
-        .soic(-1, -17, { n: 8, label: 'EEPROM' })
+        .soic(-1, -11.6, { n: 8, label: 'EEPROM' })
+        .cyl(0, -21, 2.6, 3.4, 0xe9bd57, { metal: true })
+        .ffc(16, -20, 6, { rot: 180 })
+        .cyl(-6, 26, 1.5, 1, 0xd8b659, { metal: true })
+        .cyl(6, 26, 1.5, 1, 0xd8b659, { metal: true })
+        .cyl(0, 26, 1.5, 1, 0xd8b659, { metal: true })
         .crystal(-9, 19, { label: '16.000' })
         .elcap(21, -2, { r: 3.4, h: 7, label: '47 µF' })
         .fill(22);
       mount(b.build(), [0, HY, 10], [0, 96, 40]);
       const slot = (name, x, z, off, back) => (lathe(name, steel, [x, HY, z], [[0, -6], [1.3, -6], [1.3, 0], [2.6, 0], [2.6, 1.6], [0, 1.6]], off).rotation.x = back ? -Math.PI / 2 : Math.PI / 2);
-      for (const x of [-28, 28]) slot('Винт платы', x, 10.8, [0, 96, 50]);
+      for (const x of [-28, 28]) {
+        slot('Винт платы', x, 10.8, [0, 96, 50]);
+        disc('Стойка платы', post, [x, HY, 5.1], 2.4, 8.2, 'z', head, false, 0, 6);
+      }
+      // Проходные контакты в изоляторах: питание и сигнал между клеммами и платой
+      for (const x of [-6, 0, 6]) {
+        disc('Проходные контакты', brass, [x, HY + 26, 0.5], 0.8, 24, 'z', head);
+        disc('Проходные контакты', white, [x, HY + 26, -2], 2, 7, 'z', head);
+      }
+      // Кабель зонда: на плате, снят с платы и висит из горловины
+      const coax = LevelRazbor.flex([
+        [[0, TOP + 47, 0], [0, TOP + 49.5, 2.2], [0, HY - 38, 6.4], [0, HY - 33, 7.6], [0, HY - 30.6, 13], [0, HY - 26.4, 18.4], [0, HY - 22, 18], [0, HY - 21, 14.4]],
+        [[0, TOP + 47, 0], [0, TOP + 49.5, 2.2], [0, HY - 38, 6.4], [0, HY - 33, 8.4], [0, HY - 31.6, 13], [0, HY - 31, 18], [0, HY - 30.6, 23], [0, HY - 30.2, 27]],
+      ].map((p) => [[p, 1.25, jacket], [p.slice(-2), 2, brass]]));
+      coax.obj.name = 'Коаксиальный кабель';
+      mount(coax.obj, [0, 0, 0], [0, 78, 0]);
       const t = kit({ r: 32, t: 5, color: 'black', px: 20, name: 'Клеммный блок' });
       t.terminal(0, 3, 2, { pitch: 12, depth: 14, z: 10, color: 0x2b3338 })
         .text(-6, 15, '+', 5)
         .text(6, 15, '−', 5)
         .text(0, 21, '4–20 мА', 3.6);
       mount(t.build(), [0, HY, -14], [0, 96, -44], [0, Math.PI, 0]);
-      for (const x of [-26, 26]) slot('Винт клеммного блока', x, -16.5, [0, 96, -54], true);
+      for (const x of [-26, 26]) {
+        slot('Винт клеммного блока', x, -16.5, [0, 96, -54], true);
+        disc('Стойка клеммного блока', post, [x, HY, -8.2], 2.4, 6.6, 'z', head, false, 0, 6);
+      }
       // Жилы от ввода к клеммам: на месте, отведены от клемм, вытянуты вслед за кабелем
       const cores = [[0xd3382c, 6, 1.2], [0x262b33, -6, -1.2]].map(([color, x, dy]) => [M.plastic({ color, roughness: 0.45 }), x, HY - 2 + dy]),
         core = (x, y, d) => [[-62, y, -20], [-44, y, -20], [-36, y - 2, -24 - d], [-26, y - 9, -31 - d], [x - 8, HY - 13, -33 - d], [x, HY - 11, -30 - d], [x, HY - 5, -23 - d]],
@@ -153,7 +199,17 @@ const LevelParts = (() => {
       const lcdAt = [0, 96, 66];
       disc('Рамка индикатора', M.plastic({ color: 0x14181b }), [0, HY, 33], 31, 9, 'z', lcdAt, true);
       const lcd = textPlate([0, HY + (tek ? 7 : 0), 38], 42, tek ? 20 : 25, lcdAt, true);
+      Object.assign(c.parts().at(-1).obj.material, { clippingPlanes: paint.clippingPlanes, clipIntersection: true });
       if (tek) for (let j = 0; j < 4; j++) disc('Кнопка индикатора', dark, [-16.5 + j * 11, HY - 13, 38.6], 4, 2, 'z', lcdAt);
+      // Шлейф индикатора: пристёгнут, отстёгнут
+      box('Рамка индикатора', keep(M.plastic({ color: 0xd8d3c2 })), [16, HY - 23, 27.6], 11, 4.4, 1.8, 0.3, lcdAt, true);
+      const strip = keep(M.plastic({ color: 0x9aa3a8 })),
+        tape = LevelRazbor.flex([
+          [[-22, 12], [-24.6, 12.8], [-26.4, 16], [-27.4, 20.5], [-26.6, 25], [-24.4, 27.4]],
+          [[-22, 12], [-24.6, 12.8], [-26.6, 16], [-28, 20.5], [-28.6, 26], [-28.4, 31]],
+        ].map((p) => [[p.map(([y, z]) => [0, y, z]), 0.34, strip, 11]]));
+      tape.obj.name = 'Шлейф индикатора';
+      mount(tape.obj, [16, HY, 0], [0, 96, 50]);
       let color = '',
         filled = '',
         cutaway = false;
@@ -166,7 +222,7 @@ const LevelParts = (() => {
           ['Зонд', 0, TOP - 90, 0, rod],
           ['Конец зонда', 0, BOT + 12, 0, rod],
         ],
-        dismantle: () => LevelRazbor.tekflex({ id: 'tekflex', parts: c.parts(), az: 0.37, HY, loose: { wires: wires.set } }),
+        dismantle: () => LevelRazbor.tekflex({ id: 'tekflex', parts: c.parts(), az: 0.37, HY, loose: { wires: wires.set, tape: tape.set, coax: coax.set } }),
         modes: (st) => (cutaway = st.cut),
         key: (s) => [s.level.toFixed(3), s.product, !!s.obstacle, s.noProbe, s.view, s.r?.status, s.pulse ? performance.now() : 0].join(),
         update(s) {
@@ -199,5 +255,5 @@ const LevelParts = (() => {
       };
     };
   }
-  return { build, product };
+  return { build, product, cast };
 })();

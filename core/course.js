@@ -3,11 +3,12 @@
 // fold: true — пояснение шага сворачивается кнопкой «?», выбор запоминается. Пока его нет, пояснение открыто, если body без класса big и экран не ниже 700 px.
 // free: {t, u, run} — «Свободный режим» первой строкой списка и в конце урока: урок закрывается, стенд остаётся как есть.
 // near() — начало названия раздела, к которому список открывается сразу.
+// parts() — что показать в списке: [{t, u, list}], по умолчанию все уроки. «Следующий урок» идёт в том же порядке, что в открытом списке.
 // target — элемент, который сейчас подсвечен. lost — у шага есть путь, но ни одной его кнопки не видно.
 // Шаг: {t, u, path, ok, ask}. t — действие, u — пояснение, path — селекторы от общего к конкретному:
 //   'имя' — кнопка [data-a="имя"], '#поле=значение' — ввод, '#список:значение' — выбор.
 //   Подсвечивается самый глубокий видимый пункт пути. Без ok и ask шаг закрывает кнопка «Дальше».
-function Course({ id, lessons, ctx, title, onstart, onstop, fold, free, near }) {
+function Course({ id, lessons, ctx, title, onstart, onstop, fold, free, near, parts }) {
   const KEY = 'cis.course.' + id,
     el = (tag, cls, text) => {
       const e = document.createElement(tag);
@@ -80,13 +81,18 @@ function Course({ id, lessons, ctx, title, onstart, onstop, fold, free, near }) 
     };
     return b;
   }
-  const passed = () => lessons.filter((l) => done[l.id]).length;
+  const shown = () => (parts ? parts().filter((p) => p.list.length) : [{ list: lessons }]),
+    line = () => shown().flatMap((p) => p.list),
+    passed = (list = line()) => list.filter((l) => done[l.id]).length;
+  let queue = null;
   function open() {
+    const show = shown();
+    queue = line();
     const box = el('div', 'courseBox'),
       top = el('div', 'coachHead');
     top.append(el('b', '', title), button('✕', () => dlg.close()));
     top.lastChild.setAttribute('aria-label', 'Закрыть');
-    box.append(top, el('p', 'coachWhy', 'Пройдено ' + passed() + ' из ' + lessons.length + '. Подсветка ведёт к нужной кнопке. «Показать» нажимает её за вас.'));
+    box.append(top, el('p', 'coachWhy', 'Пройдено ' + passed() + ' из ' + queue.length + '. Подсветка ведёт к нужной кнопке. «Показать» нажимает её за вас.'));
     if (free) {
       const b = button('', () => {
         dlg.close();
@@ -98,9 +104,18 @@ function Course({ id, lessons, ctx, title, onstart, onstop, fold, free, near }) 
       b.append(w, el('i', '', '›'));
       box.append(b);
     }
+    // Разделы списка: к каждому можно перейти сразу
+    if (parts) {
+      const jump = el('nav', 'courseJump');
+      show.forEach((p, j) => jump.append(button(p.t + ' · ' + passed(p.list) + '/' + p.list.length, () => box.querySelectorAll('.coursePart')[j].scrollIntoView({ block: 'start' }))));
+      box.append(jump);
+    }
     let group = '';
-    lessons.forEach((l) => {
-      if (l.g !== group) box.append(el('h4', '', (group = l.g)));
+    const row = (l, one) => {
+      if (l.g !== group) {
+        group = l.g;
+        if (!one) box.append(el('h4', '', parts ? group.replace(/^\d+ · /, '') : group));
+      }
       const b = button('', () => {
         dlg.close();
         start(l.id);
@@ -111,7 +126,18 @@ function Course({ id, lessons, ctx, title, onstart, onstop, fold, free, near }) 
       w.append(el('strong', '', l.t), el('small', '', l.goal));
       b.append(w, el('i', '', done[l.id] ? '✓' : '›'));
       box.append(b);
-    });
+    };
+    for (const p of show) {
+      if (parts) {
+        const h = el('h3', 'coursePart', p.t);
+        if (p.u) h.append(el('small', '', p.u));
+        box.append(h);
+        group = '';
+      }
+      // Единственная группа раздела повторила бы его название
+      const one = !!parts && p.list.every((l) => l.g === p.list[0].g);
+      p.list.forEach((l) => row(l, one));
+    }
     dlg.replaceChildren(box);
     dlg.showModal();
     const at = near?.(),
@@ -126,6 +152,7 @@ function Course({ id, lessons, ctx, title, onstart, onstop, fold, free, near }) 
   function start(key) {
     const l = lessons.find((x) => x.id === key);
     if (!l) return;
+    if (!queue?.includes(l)) queue = line().includes(l) ? line() : lessons;
     // Пока готовится стенд, шаги не проверяем: в нём ещё прежнее состояние
     cur = null;
     clear();
@@ -179,8 +206,7 @@ function Course({ id, lessons, ctx, title, onstart, onstop, fold, free, near }) 
     if (end) {
       text.textContent = 'Урок пройден';
       why.textContent = val(cur.end) || '';
-      const k = lessons.indexOf(cur),
-        after = lessons[k + 1];
+      const after = queue[queue.indexOf(cur) + 1];
       if (after) acts.append(button('Следующий урок', () => start(after.id), 'main'));
       acts.append(button('Повторить', () => start(cur.id)));
       if (free) acts.append(button(free.t, loose));
@@ -253,5 +279,5 @@ function Course({ id, lessons, ctx, title, onstart, onstop, fold, free, near }) 
       }
     }
   }
-  return { open, start, stop, tick, passed, count: lessons.length, get active() { return cur?.id || null; }, get target() { return mark; }, get lost() { return !!cur?.steps[n]?.path && !find(); } };
+  return { open, start, stop, tick, passed, get count() { return line().length; }, get active() { return cur?.id || null; }, get target() { return mark; }, get lost() { return !!cur?.steps[n]?.path && !find(); } };
 }

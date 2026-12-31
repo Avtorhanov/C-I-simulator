@@ -1503,7 +1503,11 @@
         toast('Свободный режим: ' + short[i]);
       },
     },
-    near: () => ({ tmass: '10 ', adl9: '11 ', aml9: '12 ' })[plug[i]?.key],
+    // Сначала сам Trex, за ним только выбранный прибор
+    parts: () => [
+      { t: 'AMS Trex', list: TrexLessons.filter((l) => l.on === undefined) },
+      { t: names[i], u: s.tag, list: TrexLessons.filter((l) => l.on === i) },
+    ],
     ctx: () => ({
       S, P, i, s, p: P[i], loop, page: page(), pages, digital: digital(), hooked: hooked(), HartModel, LevelModel, TempModel, FlowModel, A9Model, ConfigClone, clone, tek: plug[4],
       // Чистый стенд для урока

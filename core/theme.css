@@ -54,6 +54,9 @@ button,select{cursor:pointer}
 button:disabled{cursor:default;opacity:.5}
 button:active:not(:disabled){transform:translateY(1px)}
 [hidden]{display:none!important}
+/* iPhone, iOS 26 и новее: система размывает верх страницы под строкой состояния, если у края нет закреплённого элемента со сплошным фоном.
+   Полоса ростом со строку состояния даёт ей цвет страницы. Нужен настоящий элемент, псевдоэлемент не учитывается. */
+.topEdge{position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);z-index:70;pointer-events:none;background-color:var(--bg)}
 
 :root{--stage:radial-gradient(ellipse at 48% 43%,color-mix(in srgb,var(--air) 13%,var(--panel)),var(--panel) 70%)}
 body.big{overflow:hidden;overscroll-behavior:none}

@@ -152,7 +152,9 @@ const A9Parts = (() => {
       own = (m) => headCut.wrap(m);
     let lcdMap, lcdCtx;
     const wires = [];
-    function head([hx, hy, hz], yaw, neck, lift) {
+    // neckM — краска горловины: её вскрывает разрез датчика. leads — провода датчика до горловины, точки сцены:
+    // {name, start(j) — путь провода j}. Дальше все идут одинаково: через горловину к разъёму платы.
+    function head([hx, hy, hz], yaw, neck, lift, neckM, leads) {
       const q = Q([0, 1, 0], yaw), C = Math.cos(yaw), S = Math.sin(yaw),
         at = ([x, y, z]) => [hx + x * C + z * S, hy + y, hz - x * S + z * C],
         dir = (x, y, z) => { const p = at([x, y, z]); return [p[0] - hx + lift[0], p[1] - hy + lift[1], p[2] - hz + lift[2]]; },
@@ -171,7 +173,8 @@ const A9Parts = (() => {
           return o;
         };
       const white = own(M.paint({ color: WHITE, roughness: 0.4 })), red = own(M.paint({ color: RED, roughness: 0.75, clearcoat: 0, specularIntensity: 0.25, envMapIntensity: 0.55 })), rub = own(M.rubber()), bez = own(M.plastic({ color: 0x15181b })), met = own(M.stainless());
-      turn('Корпус преобразователя', white, [[23.4, -30], [27, -30], [27, -23], [28.6, -21], [28.6, 14], [27, 16], [27, 24], [23.4, 24], [23.4, 3], [0, 3], [0, -1], [23.4, -1]], 0, [0, 0, 0]);
+      H('Корпус преобразователя', LevelParts.cast(T, A9Bodies[kind]), white, [0, 0, 0], 'y', [0, 0, 0], true);
+      H('Корпус преобразователя', LevelParts.cast(T, A9Bodies[kind + 'Neck']), neckM, [0, 0, 0], 'y', [0, 0, 0], true);
       const front = [0, 0, 62], rear = [0, 0, -58];
       turn('Крышка с окном', red, [[19, 41], [30, 41], [32.6, 38], [32.6, 21], [27.6, 21], [27.6, 34], [19, 34]], 0, front);
       turn('Крышка клемм', red, [[0, -45], [30, -45], [32.6, -42], [32.6, -27], [27.6, -27], [27.6, -38], [0, -38]], 0, rear);
@@ -191,46 +194,83 @@ const A9Parts = (() => {
       lcdMap = new T.CanvasTexture(cv);
       lcdMap.colorSpace = T.SRGBColorSpace;
       lcdMap.anisotropy = 4;
-      H('Экран', new T.PlaneGeometry(mm(27), mm(15.75)), new T.MeshBasicMaterial({ map: lcdMap, toneMapped: false }), [0, aml ? 0.5 : 2, 28.8], 'y', see);
-      const key = holds(M.plastic({ color: 0x59636b }));
+      H('Экран', new T.PlaneGeometry(mm(27), mm(15.75)), own(new T.MeshBasicMaterial({ map: lcdMap, toneMapped: false })), [0, aml ? 0.5 : 2, 28.8], 'y', see);
+      const key = own(M.plastic({ color: 0x59636b }));
       for (const [x, y] of aml ? [[0, 14], [-6, -14], [6, -14]] : [[-8, -13], [0, -13], [8, -13]]) H('Клавиша', ring(2, 1.6), key, [x, y, 29], 'z', see);
-      // Платы: вид и разводка условные
-      const main = MachineKit.board({ r: 21, seed: aml ? 83 : 61, px: 22, traces: 70, name: 'Плата электроники' });
-      main.qfp(-6, 4, { size: 9, n: 11, label: ['MCU', '32 бит'] }).soic(8, 6, { n: 16, h: 5, label: ['HART', 'МОДЕМ'] }).soic(8, -6, { n: 8, label: ['ЦАП', '4–20'] }).soic(-7, -9, { n: 8, label: aml ? 'ТАКТ' : 'АЦП' }).crystal(-7, 14, { label: '8.000' }).elcap(1, -14, { r: 2.6, h: 5, label: '22 µF' }).fill(14);
-      plate(main.build(), [0, 0, 11], [0, 0, 20]);
+      // Плата электроники: вид и разводка условные. Со стороны датчика край срезан — там проходят его провода
+      const side = neck === 'x', PZ = 10, outline = new T.Shape(), a0 = side ? Math.PI : -Math.PI / 2, da = Math.acos(16 / 20);
+      outline.absarc(0, 0, 20, a0 + da, a0 + 2 * Math.PI - da);
+      outline.closePath();
+      const main = MachineKit.board({ r: 20, outline, seed: aml ? 83 : 61, px: 22, traces: 70, name: 'Плата электроники' }),
+        PLUG = side ? [5, -10] : [0, -10.5], POST = side ? [[8.4, 15.7], [12.6, -12.6], [-10.2, -14.6]] : [[10.2, 14.6], [-10.2, 14.6], [-14.6, -10.2]];
+      main.plug(...PLUG, 4, { pitch: 2, z: 3, rot: side ? 90 : 0 }).ffc(15, -1, 6, { rot: -90 });
+      for (const x of [-5, 0, 5]) main.cyl(x, 14, 1.5, 1, 0xd8b659, { metal: true });
+      if (side) main.qfp(1, 3, { size: 9, n: 11, label: ['MCU', '32 бит'] }).soic(-6, -7.6, { n: 16, h: 4, label: ['HART', 'МОДЕМ'] }).soic(-9.5, 9, { n: 8, label: 'АЦП' }).soic(11.5, 8.8, { n: 8, label: ['ЦАП', '4–20'] });
+      else main.qfp(-3, 0.4, { size: 9, n: 11, label: ['MCU', '32 бит'] }).soic(8, 1, { n: 16, h: 4, rot: 90, label: ['HART', 'МОДЕМ'] }).soic(-10, 9.2, { n: 8, label: 'ТАКТ' }).soic(9.8, -10.6, { n: 8, label: ['ЦАП', '4–20'] }).elcap(-13.6, 0, { r: 2.4, h: 5, label: '22 µF' });
+      const pcbOff = [0, 0, 20], still = [0, 0, 0];
+      plate(main.build(), [0, 0, PZ], pcbOff);
+      // Стойки: на трёх держится плата, на трёх — блок индикации
+      for (const [x, y] of POST) {
+        H('Стойка платы', ring(2.1, PZ - 3.8, 0, 6), whole, [x, y, (PZ - 0.8 + 3) / 2], 'z', still);
+        H('Стойка индикатора', ring(2.1, 20.8 - PZ, 0, 6), whole, [x, y, (PZ + 0.8 + 21) / 2 + 0.2], 'z', [0, 0, 28]);
+      }
+      // Проходные контакты в изоляторах: питание и сигнал между клеммами и платой
+      for (const x of [-5, 0, 5]) {
+        H('Проходные контакты', ring(0.75, 16, 0, 16), holds(M.gold()), [x, 14, 3.6], 'z', still);
+        H('Проходные контакты', ring(2, 4.6, 0, 24), holds(M.ceramic()), [x, 14, 1], 'z', still);
+      }
+      // Шлейф индикатора: пристёгнут, отстёгнут от блока. Ширина — вдоль x группы, поэтому группа повёрнута
+      H('Блок индикации', G.rbox(mm(4.4), mm(10), mm(1.8), mm(0.3), 1), holds(M.plastic({ color: 0xd8d3c2 })), [16, -1, 20.2], 'y', see);
+      const strip = holds(M.plastic({ color: 0x9aa3a8 })),
+        tape = LevelRazbor.flex([[[17, 12], [19.4, 12.6], [20.4, 15], [20.2, 18], [18.6, 19.8], [17, 20]], [[17, 12], [19.4, 12.6], [20.6, 15], [20.4, 18], [20, 21], [19, 24]]].map((p) => [[p.map(([x, z]) => [0, -x, z]), 0.32, strip, 11]]));
+      tape.obj.name = 'Шлейф индикатора';
+      const tapeOff = dir(0, 0, 26);
+      mount(tape.obj, at([0, -1, 0]), tapeOff);
+      tape.obj.quaternion.copy(q).multiply(Q([0, 0, 1], Math.PI / 2));
+      // Провода датчика: своё начало, общий путь через горловину, фишка на плате; вторая форма — снятая фишка
+      const run = (d, j, z, v = 0) => at(side ? [-d, j + v, z] : [j + v, -d, z]),
+        paints = [0xe0a030, 0x3a8f4a, 0xd8d8d8, 0xc0392b].map((color) => holds(M.plastic({ color }))),
+        sense = leads.map(({ name, start }) => {
+          const f = LevelRazbor.flex([
+            side ? [[30, 0.7, 8], [22.4, 1, 8.4], [20.4, 1.3, 12, -1], [17.4, 1.2, 16.4, -2.8], [6, 1.4, 17.8, -8.6], [-1.6, 2, 18, -10], [-5, 2, 16.6, -10]]
+              : [[30, 0.7, 8], [22.4, 1, 8.4], [20.4, 1.5, 11.5], [18.6, 1.9, 15.6], [14.6, 2, 17.8], [10.6, 2, 16.6]],
+            side ? [[30, 0.7, 8], [22.4, 1, 8.4], [21.4, 1.3, 12, -1], [21, 1.4, 15.4, -2], [20.4, 1.6, 18.4, -4], [19.6, 1.8, 21, -7], [18.6, 1.8, 23, -10]]
+              : [[30, 0.7, 8], [22.4, 1, 8.4], [21.6, 1.5, 11.5], [21.4, 1.7, 15], [20.6, 1.8, 18.6], [19, 1.8, 21.6]],
+          ].map((way) => paints.map((m, i) => {
+            const j = i - 1.5;
+            return [[...start(j), ...way.map(([d, k, z, v]) => run(d, j * k, z, v))], 0.5, m];
+          })));
+          f.obj.name = name;
+          mount(f.obj, [0, 0, 0], lift);
+          return f;
+        });
+      const loose = { tape: tape.set, sense: (t) => sense.forEach((f) => f.set(t)) };
       const t = kit({ r: 21, t: 5, color: 'black', px: 22, name: 'Клеммный блок' });
       t.terminal(0, 1, 3, { pitch: 10, depth: 12, z: 8, color: 0x2b3338 }).text(-10, 11, '+', 6).text(0, 11, '−', 6).text(10, 11, '⏚', 5).text(0, -13, '24 В DC', 4.4);
       plate(t.build(), [0, 0, -8], [0, 0, -26], true);
-      H('Клеммный блок', ring(21, 1.2), holds(M.plastic({ color: 0x17191b })), [0, 0, -3.4], 'z', [0, 0, -26]);
-      // Верхняя бобышка, ввод кабеля, жилы
-      const boss = (m, l, axis, r, h, off = [0, 0, 0], ri = 0, seg = 48, name = 'Корпус преобразователя') => H(name, ring(r, h, ri, seg), m, l, axis, off, true);
-      if (neck === 'x') {
-        boss(white, [0, 30, -8], 'y', 10, 12);
-        boss(rub, [0, 37.5, -8], 'y', 8.5, 4, [0, 16, 0], 0, 48, 'Заглушка ввода');
-        boss(white, [0, -30, -8], 'y', 10, 12, [0, 0, 0], 5);
-        boss(rub, [0, -39, -8], 'y', 8.4, 7, [0, -16, 0], 3.4, 6, 'Кабельный ввод');
-        boss(rub, [0, -45, -8], 'y', 6.6, 6, [0, -16, 0], 3.4, 48, 'Кабельный ввод');
-      } else {
-        turn('Корпус преобразователя', white, [[7, 26], [16, 26], [13, 36], [13, 46], [7, 46]], 0, [0, 0, 0]).quaternion.copy(q.clone().multiply(Q([1, 0, 0], Math.PI)));
-        boss(white, [0, 29, -4], 'y', 8, 8);
-        boss(met, [0, 34, -4], 'y', 6, 3, [0, 14, 0], 0, 6, 'Заглушка ввода');
-        boss(white, [-30, 0, -10], 'x', 9.5, 10, [0, 0, 0], 5);
-        boss(rub, [-38, 0, -10], 'x', 8.2, 7, [-14, 0, 0], 3.4, 6, 'Кабельный ввод');
-        boss(rub, [-43.5, 0, -10], 'x', 6.4, 5, [-14, 0, 0], 3.4, 48, 'Кабельный ввод');
-      }
+      H('Клеммный блок', ring(21, 1.8), holds(M.plastic({ color: 0x17191b })), [0, 0, -4.6], 'z', [0, 0, -26]);
+      // Заглушка свободного ввода, кабельный ввод, наружный винт земли
+      const boss = (m, l, axis, r, h, off, ri = 0, seg = 48, name = 'Кабельный ввод') => H(name, ring(r, h, ri, seg), m, l, axis, off, true), EZ = -13;
+      boss(side ? rub : met, [0, 37, EZ], 'y', 8.5, 4, [0, 16, 0], 0, side ? 48 : 6, 'Заглушка ввода');
+      boss(met, [0, 30, EZ], 'y', 7.2, 11, [0, 16, 0], 0, 48, 'Заглушка ввода');
+      H('Корпус преобразователя', ring(3.2, 2.2, 0, 6), met, [32.4, -13.4, -6], 'x', still);
+      const gland = side ? (d) => [0, -d, EZ] : (d) => [-d, 0, EZ], ga = side ? 'y' : 'x', go = side ? [0, -16, 0] : [-14, 0, 0];
+      boss(rub, gland(31), ga, 7.2, 10, go, 3.4);
+      boss(rub, gland(39), ga, 8.6, 7, go, 3.4, 6);
+      boss(rub, gland(45), ga, 6.8, 6, go, 3.4);
       const L = (l) => new T.Vector3(...at(l).map(mm)),
-        path = neck === 'x' ? [[0, -34, -8], [0, -56, -8], [2, -80, -10], [16, -100, -24]] : [[-34, 0, -10], [-52, 0, -10], [-62, -14, -14], [-64, -44, -18]],
+        path = side ? [[0, -34, EZ], [0, -56, EZ], [2, -80, -15], [16, -100, -26]] : [[-34, 0, EZ], [-54, 0, EZ], [-64, -14, -16], [-66, -44, -20]],
         ends = path.map(L),
         last = ends.at(-1),
-        floor = neck === 'x' ? [[mm(6), mm(-60), 0], [mm(6), mm(-280), 0]] : [[0, mm(-90), mm(-6)], [0, mm(-330), mm(-6)]];
+        floor = side ? [[mm(6), mm(-60), 0], [mm(6), mm(-280), 0]] : [[0, mm(-90), mm(-6)], [0, mm(-330), mm(-6)]];
       for (const [x, y, z] of floor) ends.push(last.clone().add(new T.Vector3(x, y, z)));
-      add('Кабель петли', new T.TubeGeometry(new T.CatmullRomCurve3(ends, false, 'catmullrom', 0.3), 80, mm(2.8), 10, false), cord, [0, 0, 0], 'y', dir(...(neck === 'x' ? [0, -16, 0] : [-14, 0, 0])));
+      add('Кабель петли', new T.TubeGeometry(new T.CatmullRomCurve3(ends, false, 'catmullrom', 0.3), 80, mm(2.8), 10, false), cord, [0, 0, 0], 'y', dir(...go));
       for (const [i, x, color] of [[0, 10, 0xd3382c], [1, 0, 0x2a4fb8]]) {
-        const start = neck === 'x' ? [[i * 2 - 1, -32, -8], [i * 4 - 2, -20, -20]] : [[-32, i * 2 - 1, -10], [-19, i * 3 - 6, -21]];
+        const start = side ? [[i * 2 - 1, -32, EZ], [i * 4 - 2, -21.4, -18]] : [[-32, i * 2 - 1, EZ], [-20.6, i * 3 - 5, -19]];
         const g = new T.TubeGeometry(new T.CatmullRomCurve3([...start, [x, -10, -22], [x, -6, -17]].map(L)), 30, mm(0.9), 8, false);
         wires.push(add('Жилы кабеля', g, holds(M.plastic({ color })), [0, 0, 0], 'y', dir(0, 0, -20)));
       }
-      return { at, plane: [-C, 0, S, mm(hx * C - hz * S) ] };
+      return { plane: [-C, 0, S, mm(hx * C - hz * S)], sense, loose };
     }
 
     let info;
@@ -255,7 +295,7 @@ const A9Parts = (() => {
       disc('Патрубок торсионной трубки', aSteel, [45, HY, ZT], 9.5, 40, 'x', armOff, true, 6.6);
       disc('Патрубок торсионной трубки', aSteel, [66, HY, ZT], 21, 4, 'x', armOff, true, 3.6);
       disc('Уплотнение узла', aBlack, [69, HY, ZT], 22.6, 2.4, 'x', headOff, true, 18);
-      const cup = G.lathe([[0, 38], [16, 38], [23, 30], [23.6, 4], [22, 0], [19.4, 0], [19.4, 27], [0, 27]].map(([r, y]) => [mm(r), mm(y)]), 64);
+      const cup = G.lathe([[4.6, 31], [17, 31], [22.6, 25], [23.6, 4], [22, 0], [19.4, 0], [19.4, 21.5], [15.6, 26.5], [4.6, 26.5]].map(([r, y]) => [mm(r), mm(y)]), 64);
       add('Корпус чувствительного узла', cup, aWhite, [70, HY, ZT], 'x', headOff, true);
       // Рычаг: ось — торсионная трубка, конец — над осью колонки
       const leverM = holds(M.titanium()), tubeM = holds(M.titanium({ roughness: 0.2 })), rodM = holds(M.brass()),
@@ -279,12 +319,13 @@ const A9Parts = (() => {
         g.position.set(mm(x), mm(0.75), 0);
         beam.add(g);
       }
-      box('Балка с тензорезисторами', holds(M.steelDark()), [94.5, HY - 5, ZT + 8], 4, 10, 8, 0.6, headOff);
-      const H = head([113, HY, ZT], -0.42, 'x', headOff);
-      const flex = (n, color, dy) => add('Провода тензорезисторов', new T.TubeGeometry(new T.CatmullRomCurve3([[86, HY - 1, ZT + 8 + n], [92, HY + 7 + dy, ZT + 6], [100, HY + 9, ZT + 3 + n], [109, HY + 5, ZT + 10]].map((p) => new T.Vector3(...p.map(mm)))), 24, mm(0.5), 6, false), holds(M.plastic({ color })), [0, 0, 0], 'y', headOff);
-      flex(-1.5, 0xe0a030, 0);
-      flex(0, 0x3a8f4a, 1);
-      flex(1.5, 0xd8d8d8, 2);
+      box('Балка с тензорезисторами', holds(M.steelDark()), [94.4, HY - 5, ZT + 8], 3.6, 10, 8, 0.6, headOff);
+      disc('Соединительная муфта', aBlack, [105, HY, ZT], 12.8, 8.4, 'x', headOff, true, 8.4);
+      disc('Соединительная муфта', aBlack, [102.4, HY, ZT], 9.4, 8, 'x', headOff, true, 4.6);
+      // Ось корпуса поперёк патрубка: горловина соосна чувствительному узлу
+      const HX = 140, H = head([HX, HY, ZT - 8], 0, 'x', headOff, aWhite, [{
+        name: 'Провода тензорезисторов', start: (j) => [[84.5 + (j > 0 ? -5 : 0), HY - 1.8, ZT + 8 + j * 0.8], [88, HY + 2 + j, ZT + 7 + j], [94, HY + 3 + j * 0.8, ZT + 2 + j * 0.8], [101, HY + j * 0.7, ZT + j * 0.3]],
+      }]);
       // Буёк: запаянный полый цилиндр во всю длину диапазона
       const buoyM = M.stainless({ color: [0.74, 0.75, 0.76], roughness: 0.26 }), fall = [52, -34, 34], h = LS / 2,
         hang = [],
@@ -330,9 +371,10 @@ const A9Parts = (() => {
         markG.computeBoundingSphere();
       };
       info = {
-        height: 0.53, center: -0.008, across: 0.004, spread: 1.42, rise: 0.012,
+        height: 0.53, center: -0.008, across: 0.02, spread: 1.42, rise: 0.012,
         calls: [
-          ['Преобразователь', 113, HY + 30, 0, headOff],
+          ['Преобразователь', HX, HY + 30, 0, headOff],
+          ['Чувствительный узел', 84, HY, ZT + 20, headOff, 'cut'],
           ['Торсионная трубка', 40, HY, ZT, armOff, 'cut'],
           ['Рычаг', 0, HY + 2, -8, up(20), 'cut', -1],
           ['Цепочка', 0, TOP + 26, 0, fall, 'cut'],
@@ -340,6 +382,7 @@ const A9Parts = (() => {
           ['Колонка', RC, Y0 + 90, 0, up(0), 'whole'],
           ['Дренаж', 0, DY - 5, 8, up(-34)],
         ],
+        loose: H.loose,
         cut(on) {
           headCut.set(on ? [H.plane] : null);
           armCut.set(on ? [[0, 0, -1, mm(ZT)]] : null);
@@ -467,7 +510,8 @@ const A9Parts = (() => {
         probeCut = ownCut([new T.Plane(new T.Vector3(0, 0, -1), 1e5)]), pSteel = probeCut.wrap(M.stainless());
       disc('Зонд преобразователя', pSteel, [PX, (PT + PB) / 2, PZ], 4.4, PT - PB, 'y', probeOff, true, 3.7);
       disc('Зонд преобразователя', pSteel, [PX, PB - 1, PZ], 4.4, 3, 'y', probeOff, true);
-      disc('Гайка зонда', whole, [PX, PT - 2, PZ], 8, 7, 'y', probeOff, false, 4.4, 6);
+      disc('Зонд преобразователя', pSteel, [PX, PT + 5, PZ], 7.4, 8, 'y', probeOff, true, 3.7);
+      disc('Гайка зонда', whole, [PX, PT - 2.6, PZ], 9, 7, 'y', probeOff, false, 4.4, 6);
       for (const y of [Y0 + 58, TOP - 58]) {
         disc('Хомут зонда', whole, [0, y, 0], RC + 1.3, 6, 'y', up(0), false, RC);
         box('Хомут зонда', whole, [18, y, PZ + 5.4], 18, 6, 1.4, 0.3, probeOff);
@@ -528,7 +572,13 @@ const A9Parts = (() => {
         disc(n, whole, [0, y, 0], RC + 1.3, 5, 'y', up(0), false, RC);
         disc(n, cord, [-46, y - 10, 0], 3.2, 6, 'y', off);
       }
-      const H = head([PX, PT + 46, PZ], -0.55, 'y', probeOff);
+      // Корпус: горловина вниз, соосна зонду. От катушки или платы герконов провода идут через неё к плате
+      const YAW = -0.55, H = head([PX - 8 * Math.sin(YAW), PT + 41.2, PZ - 8 * Math.cos(YAW)], YAW, 'y', probeOff, probeCut.wrap(M.paint({ color: WHITE, roughness: 0.4 })), [
+        { name: 'Провода катушки', start: (j) => [[PX + j * 1.1, PT - 9, PZ + 1], [PX + j * 0.9, PT - 4, PZ + 1], [PX + j * 0.8, PT + 1, PZ], [PX + j * 0.8, PT + 6, PZ]] },
+        { name: 'Провода герконов', start: (j) => [[PX + j * 1.2, Y0 + LS + 1, PZ + 0.6], [PX + j * 0.9, Y0 + LS + 12, PZ + 0.8], [PX + j * 0.8, PT - 6, PZ], [PX + j * 0.8, PT + 6, PZ]] },
+      ]);
+      mst.push(H.sense[0].obj);
+      mlt.push(H.sense[1].obj);
       info = {
         height: 0.53, center: -0.022, across: -0.05, spread: 1.42, rise: 0.02,
         calls: [
@@ -540,6 +590,7 @@ const A9Parts = (() => {
           ['Сигнализатор НПИ', -45, Y0 + 0.1 * LS, 8, [-34, 0, 0], false, -1],
           ['Дренаж', 0, DY - 5, 8, up(-34)],
         ],
+        loose: H.loose,
         cut(on) {
           headCut.set(on ? [H.plane] : null);
           probeCut.set(on ? [[0, 0, -1, mm(PZ)]] : null);
@@ -593,13 +644,13 @@ const A9Parts = (() => {
     let color = '', filled = '', inCol = '', cutaway = false, apart = false, screen = '';
     return {
       ...info, side: -1, elevation: 0.12,
-      azimuth: (st) => (st.explode ? 0.5 : st.cut ? 0.42 : 0.3),
+      azimuth: (st) => (st.explode ? 0.5 : st.cut ? (aml ? 0.42 : 0.72) : 0.3),
       modes(st) {
         cutaway = st.cut;
         apart = st.explode;
         info.cut(st.cut);
       },
-      dismantle: () => A9Razbor[kind]({ id: kind, parts: parts(), HY, TOP, HIGH }),
+      dismantle: () => A9Razbor[kind]({ id: kind, parts: parts(), HY, TOP, HIGH, loose: info.loose }),
       key: (s) => [s.h.toFixed(2), s.hc.toFixed(2), s.product, JSON.stringify(A9Lcd.of(s)), s.view === ' ', !!s.pulse, ...Object.values(s.valves).map((v) => v.u.toFixed(3)), ...info.key(s)].join(),
       update(s) {
         if (color !== s.product) {

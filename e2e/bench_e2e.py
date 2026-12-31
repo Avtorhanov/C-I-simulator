@@ -1666,6 +1666,19 @@ def column(lab,item):
         openin(lab,'[data-a="bench:0.5"]').evaluate("b=>new Promise((ok,no)=>{const end=performance.now()+60000;(function f(){if(b.getAttribute('aria-pressed')==='true')return ok();if(performance.now()>end)return no(Error('груз не встал'));b.click();setTimeout(f,400)})()})")
         amp('12,00')
     if not FALLBACK:
+        # Перед экраном только стекло: ничего из внутренностей сквозь него не торчит. Провода датчика доходят до платы.
+        found=lab.locator('#view canvas').evaluate('''c=>{
+          const T=THREE,I=c.ciInspector.items(),of=n=>I.filter(i=>i.name===n).flatMap(i=>i.objs),s=of('Экран')[0],bad=[];
+          s.updateWorldMatrix(true,false);
+          const all=I.filter(i=>!/^(Стекло окна|Крышка с окном)$/.test(i.name)).flatMap(i=>i.objs).filter(o=>o.visible);
+          const dir=new T.Vector3(0,0,-1).transformDirection(s.matrixWorld),box=new T.Box3().setFromBufferAttribute(s.geometry.attributes.position);
+          for(const x of [-.9,-.45,0,.45,.9])for(const y of [-.9,0,.9]){
+            const p=s.localToWorld(new T.Vector3(x*box.max.x,y*box.max.y,0)).addScaledVector(dir,-.1),h=new T.Raycaster(p,dir).intersectObjects(all,true)[0];
+            if(h?.object!==s)bad.push([x,y,h?.object.name||h?.object.parent?.name]);
+          }
+          const at=o=>new T.Box3().setFromObject(o),board=at(of('Плата электроники')[0]),wires=['Провода тензорезисторов','Провода катушки','Провода герконов'].flatMap(of).filter(o=>o.visible);
+          return [bad,wires.length,wires.every(w=>at(w).intersectsBox(board))]}''')
+        assert found==[[],1,True],found
         for key in ('solid','cut','xray','explode','solid'):
             openin(lab,'#tools #'+key).click()
             assert key in lab.locator('#tools [aria-pressed="true"]').evaluate_all('x=>x.map(b=>b.id)')
@@ -1819,6 +1832,7 @@ APART='''()=>{
 
 def coachroom(page):
     """Экран урока Trex: на всех размерах, рядом с прибором и развёрнутым, обычным и крупным шрифтом."""
+    page.click('#models button');page.click('.devList [data-a="pick3"]')
     for size in TREX+[(740,360),(1280,800)]:
         page.set_viewport_size(dict(zip(('width','height'),size)))
         for font in ('','20px'):
@@ -1885,20 +1899,34 @@ def folded(page):
 
 def course(page,unit=None):
     """Каждый урок проходится до конца кнопкой «Показать», «Дальше» и верными ответами. Уроки Trex идут на разных экранах, через один — с развёрнутым Trex."""
-    page.click('#lessons')
-    ids=page.locator('[data-lesson]').evaluate_all('x=>x.map(b=>b.dataset.lesson)')
-    page.locator('.courseList [aria-label="Закрыть"]').click()
+    if unit:
+        page.click('#lessons')
+        ids=page.locator('[data-lesson]').evaluate_all('x=>x.map(b=>b.dataset.lesson)')
+        page.locator('.courseList [aria-label="Закрыть"]').click()
     if unit:
         ids=[x for x in ids if unit in ('tt644','tmass') or x[0]=={'tekflex':'t','adl9':'d','aml9':'m'}.get(unit,'r')]
     else:
-        group=page.evaluate("()=>{const m={};let g=0;for(const e of document.querySelectorAll('.courseBox>*')){if(e.tagName==='H4')g=parseInt(e.textContent);if(e.dataset.lesson)m[e.dataset.lesson]=g}return m}")
-        assert len(ids)>=80
+        group,about=page.evaluate("()=>[Object.fromEntries(TrexLessons.map(l=>[l.id,parseInt(l.g)])),Object.fromEntries(TrexLessons.map(l=>[l.id,l.on??null]))]")
+        ids=list(group);own=[x for x in ids if about[x] is None]
+        assert len(ids)>=80 and len(own)>=6
+        # Книжка: уроки самого Trex, за ними только выбранный прибор. Вместе по всем приборам — каждый урок
+        seen=set(own)
+        for j in range(8):
+            page.click('#models button');page.click(f'.devList [data-a="pick{j}"]');page.click('#lessons')
+            got=page.locator('[data-lesson]').evaluate_all('x=>x.map(b=>b.dataset.lesson)')
+            mine=[x for x in ids if about[x]==j]
+            assert mine and got==own+mine and page.locator('.coursePart').count()==2,(j,got)
+            page.locator('.courseJump button').nth(1).click()
+            seen|=set(mine);page.locator('.courseList [aria-label="Закрыть"]').click()
+        assert seen==set(ids)
         ids=[x for x in ids if {'trex:base':group[x]<7,'trex:644':group[x]==7,'trex:clone':7<group[x]<10,'trex:tmass':group[x]==10,'trex:a9':group[x]>10}[TASK]]
     assert len(ids)>=4
     for n,key in enumerate(ids):
         t0=time.time()
         if not unit:
             page.set_viewport_size(dict(zip(('width','height'),TREX[n%len(TREX)])))
+        if not unit and about[key] is not None:
+            page.click('#models button');page.click(f'.devList [data-a="pick{about[key]}"]')
         page.click('#lessons')
         page.click(f'[data-lesson="{key}"]')
         if unit:

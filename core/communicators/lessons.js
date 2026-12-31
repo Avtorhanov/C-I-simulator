@@ -19,6 +19,7 @@ const TrexLessons = (() => {
     g4 = '4 · Калибровка 3051',
     g5 = '5 · Диагностика и позиционер',
     g6 = '6 · Уровнемер 5300';
+  const ABOUT = { 3: 0, 4: 0, 5: 1, 6: 2, 7: 3, 9: 4, 10: 5, 11: 6, 12: 7, stroke4: 1, c3051: 0, c5300: 2, cbad: 2 };
   // Подстройка выхода одинакова для 3051 и 5300, меняется только путь в меню
   const dac = (path) => [
     manual,
@@ -376,6 +377,8 @@ const TrexLessons = (() => {
     },
   ]
     .concat(own, TrexMore, TrexCopy, flow, column)
-    .sort((a, b) => parseInt(a.g) - parseInt(b.g));
+    .sort((a, b) => parseInt(a.g) - parseInt(b.g))
+    // on — номер прибора на стенде, о котором урок. Без него — урок о самом Trex
+    .map((l) => ({ ...l, on: ABOUT[l.id] ?? ABOUT[parseInt(l.g)] }));
 })();
 if (typeof module !== 'undefined') module.exports = TrexLessons;

@@ -61,7 +61,7 @@ const LevelRazbor = (() => {
     const over = (list, out, y) => ({ move: [out, to(list, 0, TOPS + 70, out[2] < 0 ? -40 : 90), to(list, X, TOPS + 30, 60)], away: to(list, X, y + lift) });
     const rear = named('Крышка клеммного отсека', 'Упоры крышки'), jam = named('Винт крышки'), wires = named('Жилы кабеля'), nut = named('Кабельный сальник'), cable = named('Кабель петли'),
       plug = named('Заглушка', 'Шестигранник заглушки'), bs = named('Винт клеммного блока'), block = named('Клеммный блок'),
-      front = named('Крышка индикатора', 'Кольцо крышки', 'Стекло'), lcd = named('Индикатор', 'Шильдик'), tape = named('Шлейф индикатора');
+      front = named('Крышка индикатора', 'Кольцо крышки', 'Стекло'), lcd = named('Индикатор', 'Шильдик'), tape = named('Шлейф индикатора'), harness = named('Жгут клеммного блока');
     add('jam', 'Винт крышки', 'screw', jam, 'Вверните стопорный винт в корпус: он освободит крышку клеммного отсека.', { axis: [1, 0, 0], turns: 3, out: 1.6, ride: true });
     add('rear', 'Крышка клеммного отсека', 'thread', rear, 'Отверните крышку против часовой стрелки, ключ за упоры.', { axis: bN, pivot: mid(rear), turns: 5, out: 18, needs: ['jam'], ...over(rear, n(bN, 70), 215), turn: face(bN, up(Math.atan2(bN[2], bN[1]) + Math.PI / 2)) });
     add('wires', 'Жилы кабеля', 'plug', wires, 'Ослабьте винты «+» и «−», отсоедините жилы.', { axis: bN, needs: ['rear'], ride: true, on: (t) => loose.wires(t) });
@@ -73,6 +73,7 @@ const LevelRazbor = (() => {
     add('pull', 'Индикатор', 'slide', lcd, 'Выдвиньте индикатор на себя. Его держит шлейф.', { move: n(fN, 22), ride: true, needs: ['front'], on: (t) => loose.tape(t) });
     add('tape', 'Шлейф индикатора', 'plug', tape, 'Снимите фишку шлейфа с платы.', { axis: fN, needs: ['pull'], ride: true, on: (t) => loose.tape(1 + t) });
     add('lcd', 'Индикатор', 'lift', lcd, 'Уберите индикатор.', { needs: ['tape'], ride: false, also: tape, ...over(lcd, n(fN, 80), 280), turn: face(fN, up(Math.atan2(fN[2], fN[1]) - Math.PI / 2)) });
+    add('harness', 'Жгут клеммного блока', 'plug', harness, 'Снимите с платы фишку жгута клеммного блока.', { axis: fN, needs: ['lcd'], ride: true, on: (t) => loose.harness(t) });
     add('plug', 'Заглушка', 'thread', plug, 'Выверните заглушку свободного ввода шестигранным ключом.', { axis: [-1, 0, 0], pivot: mid(plug), turns: 5, out: 9, move: [-45, 30, 0], away: to(plug, -X + 42, 350) });
 
     // Головка снимается целиком, платы вынимают уже на столе
@@ -83,10 +84,10 @@ const LevelRazbor = (() => {
     add('head', 'Нижняя чаша корпуса', 'lift', own.filter((o) => !hexes.includes(o)), 'Осторожно снимите головку вверх. Уплотнение из фланца не вынимать, вход закрыть заглушкой.',
       { needs: ['nut', 'cable'], also: hexes, move: [[0, 80, 0], [park[0], 80, park[2]]], away: park, ms: 1700 });
     const sc = named('Винт платы'), cpu = named('Плата обработки сигнала'), posts = named('Стойка плат'), rf = named('Плата СВЧ-модуля'),
-      dome = named('Верхний корпус', 'Рёбра корпуса', 'Шейка индикатора', 'Шейка клеммного отсека', 'Табличка', 'Кабельный ввод', 'Перегородка отсеков'),
+      dome = named('Верхний корпус', 'Рёбра корпуса', 'Шейка индикатора', 'Шейка клеммного отсека', 'Табличка', 'Кабельный ввод', 'Перегородка отсеков', 'Проходные контакты', 'Жгут клеммного блока'),
       onHead = (list, x, y, z = 0) => to(list, x, y, z).map((v, i) => v - park[i]),
       down = (list, y) => ({ move: [[0, 34, 0], onHead(list, -X, 118, 95)], away: onHead(list, -X, y) });
-    add('dome', 'Верхний корпус', 'lift', dome, 'Снимите верхний корпус с нижней чаши.', { needs: ['head', 'lcd', 'block'], also: [...rear, ...block, ...front, ...lcd, ...plug, ...jam], away: [0, 72, 0] });
+    add('dome', 'Верхний корпус', 'lift', dome, 'Снимите верхний корпус с нижней чаши.', { needs: ['head', 'lcd', 'block', 'harness'], also: [...rear, ...block, ...front, ...lcd, ...plug, ...jam], away: [0, 72, 0] });
     add('cscrews', 'Винт платы', 'screw', sc, 'Отверните два винта платы обработки сигнала.', { axis: [0, 1, 0], turns: 4, out: 6, ride: true, needs: ['dome'] });
     add('cpu', 'Плата обработки сигнала', 'lift', cpu, 'Поднимите плату со стоек. Держите за края.', { needs: ['cscrews'], also: sc, ...down(cpu, -25), turn: face([0, 1, 0], [0, 0, -1]) });
     add('posts', 'Стойка плат', 'screw', posts, 'Выверните три стойки.', { axis: [0, 1, 0], turns: 5, out: 12, needs: ['cpu'], move: posts.map((o, i) => onHead([o], -X + (i - 1) * 14, 190, 75)), away: posts.map((o, i) => onHead([o], -X + (i - 1) * 14, 60, 60)) });
@@ -113,7 +114,7 @@ const LevelRazbor = (() => {
     const s = stand(parts, az), { at, all, named, mid, face, add, to, X } = s, Z = [0, 0, 1], N = [0, 0, -1];
     const over = (list, z, y) => ({ move: [[0, 0, z], to(list, 0, 330, z < 0 ? -50 : 90), to(list, X, 330, 60)], away: to(list, X, y) });
     const rear = named('Крышка клемм'), wires = named('Жилы кабеля'), cable = named('Кабель петли'), nut = named('Гайка ввода').filter((o) => mid([o])[0] < 0), bs = named('Винт клеммного блока'), block = named('Клеммный блок'),
-      front = named('Крышка со стеклом', 'Стекло', 'Кольцо'), lcd = named('Рамка индикатора', 'Шильдик', 'Кнопка индикатора'), sc = named('Винт платы'), board = named('Плата электроники');
+      front = named('Крышка со стеклом', 'Стекло', 'Кольцо'), lcd = named('Рамка индикатора', 'Шильдик', 'Кнопка индикатора'), sc = named('Винт платы'), board = named('Плата электроники'), tape = named('Шлейф индикатора'), coax = named('Коаксиальный кабель');
     add('rear', 'Крышка клемм', 'thread', rear, 'Отверните крышку клеммного отсека против часовой стрелки.', { axis: N, pivot: [0, HY, -45], turns: 5, out: 18, ...over(rear, -65, 165), turn: face(N) });
     add('wires', 'Жилы кабеля', 'plug', wires, 'Ослабьте винты «+» и «−», отсоедините жилы.', { axis: N, needs: ['rear'], ride: true, on: (t) => loose.wires(t) });
     add('gland', 'Гайка ввода', 'thread', nut, 'Отверните гайку кабельного ввода.', { axis: [-1, 0, 0], pivot: mid(nut), turns: 4, out: 7, ride: true, needs: ['wires'] });
@@ -122,14 +123,16 @@ const LevelRazbor = (() => {
     const low = (list, z, y) => ({ move: [[0, 0, z], to(list, -X, HY, z < 0 ? -60 : 90), to(list, -X, y, 60)], away: to(list, -X, y) });
     add('block', 'Клеммный блок', 'lift', block, 'Выньте клеммный блок.', { needs: ['bscrews', 'cable'], also: bs, ...low(block, -70, -108), turn: face(N) });
     add('front', 'Крышка со стеклом', 'thread', front, 'Отверните крышку со стеклом.', { axis: Z, pivot: [0, HY, 45], turns: 5, out: 18, ...over(front, 65, 325), turn: face(Z) });
-    add('lcd', 'Рамка индикатора', 'plug', lcd, 'Снимите индикатор на себя: под ним разъём платы.', { axis: Z, out: 20, needs: ['front'], ...over(lcd, 70, 245), turn: face(Z) });
+    add('tape', 'Шлейф индикатора', 'plug', tape, 'Отстегните шлейф от индикатора.', { axis: Z, needs: ['front'], ride: true, on: (t) => loose.tape(t) });
+    add('lcd', 'Рамка индикатора', 'lift', lcd, 'Снимите индикатор на себя: под ним плата.', { needs: ['tape'], ...over(lcd, 70, 245), turn: face(Z) });
     add('cscrews', 'Винт платы', 'screw', sc, 'Отверните два винта платы.', { axis: Z, turns: 4, out: 4, ride: true, needs: ['lcd'] });
-    add('board', 'Плата электроники', 'lift', board, 'Выньте плату. Держите её за края.', { needs: ['cscrews'], also: sc, ...low(board, 70, -25), turn: face(Z) });
-    const body = named('Корпус электроники', 'Горловина', 'Кабельный ввод', 'Гайка ввода').filter((o) => !nut.includes(o)), park = at(-X, -58);
-    add('head', 'Корпус электроники', 'thread', body, 'Сверните корпус с технологического адаптера.', { axis: [0, 1, 0], pivot: [0, HY, 0], turns: 3, out: 16, needs: ['cable'], also: [...rear, ...block, ...front, ...lcd, ...board], move: [[0, 60, 0], [park[0], 60, park[2]]], away: park, ms: 1900 });
+    add('coax', 'Коаксиальный кабель', 'plug', coax, 'Отсоедините от платы кабель зонда.', { axis: Z, needs: ['lcd'], ride: true, on: (t) => loose.coax(t) });
+    add('board', 'Плата электроники', 'lift', board, 'Выньте плату. Держите её за края.', { needs: ['cscrews', 'coax'], also: [...sc, ...tape], ...low(board, 70, -25), turn: face(Z) });
+    const body = named('Корпус электроники', 'Стойка платы', 'Стойка клеммного блока', 'Проходные контакты', 'Кабельный ввод', 'Гайка ввода').filter((o) => !nut.includes(o)), park = at(-X, -58);
+    add('head', 'Корпус электроники', 'thread', body, 'Сверните корпус с технологического адаптера.', { axis: [0, 1, 0], pivot: [0, HY, 0], turns: 3, out: 16, needs: ['cable', 'coax'], also: [...rear, ...block, ...front, ...lcd, ...board], move: [[0, 60, 0], [park[0], 60, park[2]]], away: park, ms: 1900 });
     const bolts = named('Крепёж'), side = at(X, 0), RISE = 318;
     add('nuts', 'Крепёж', 'screw', bolts, 'Отверните болты фланца крест-накрест.', { axis: [0, 1, 0], turns: 5, out: 12, away: bolts.map((o) => { const c = mid([o]), q = 26 / Math.hypot(c[0], c[2]); return [c[0] * q, 6, c[2] * q]; }) });
-    add('probe', 'Фланец уровнемера', 'lift', named('Фланец уровнемера', 'Технологический адаптер', 'Изолятор зонда', 'Стержневой зонд', 'Гайка зонда', 'Центрирующий диск', 'Прокладка'), 'Поднимите фланец с зондом. Стержень не сгибать.', { needs: ['nuts', 'head'], move: [[0, RISE, 0], [side[0], RISE, side[2]]], away: [side[0], -52, side[2]], ms: 2200 });
+    add('probe', 'Фланец уровнемера', 'lift', named('Фланец уровнемера', 'Технологический адаптер', 'СВЧ-ввод', 'Изолятор СВЧ-ввода', 'СВЧ-разъём', 'Коаксиальный кабель', 'Изолятор зонда', 'Стержневой зонд', 'Гайка зонда', 'Центрирующий диск', 'Прокладка'), 'Поднимите фланец с зондом. Стержень не сгибать.', { needs: ['nuts', 'head'], move: [[0, RISE, 0], [side[0], RISE, side[2]]], away: [side[0], -52, side[2]], ms: 2200 });
     return { id, steps: s.steps, source: 'Порядок условный: описание разборки в РЭ не найдено', prep: off, scope: () => all.filter((o) => !/импульс/.test(o.name)) };
   }
 
