@@ -105,6 +105,13 @@ const TrexHookup = (() => {
     pins: row([['plus', '+', 'Контакт 1', 'plus', nine[0], -20, 130], ['minus', '−', 'Контакт 3', 'minus', nine[2], -10, 80]], 118, (x) => [x, 2, 16]),
   };
 
+  // LevelTors ADL9 и LevelMag AML9: «+», «−» и земля, питание 24 В DC по двум проводам (схема подключения ТО A9 Systems, 03.2026)
+  specs.adl9 = specs.aml9 = {
+    name: 'Клеммный отсек', view: 'cup6',
+    svg: cup.replace('#4d7fa3', '#e3e5e2').replace('#274a63', '#a9aeab') + '<path d="M108 76h144v84H108z" fill="#0b0f12" stroke="#39444c"/>' + [132, 180, 228].map((x) => screw(x, 118, 12)).join('') + word(132, 96, '+', 20) + word(180, 96, '−', 20) + '<path d="M228 80v8M219 88h18M222 92h12M225 96h6" stroke="#f1f3ee" stroke-width="2"/>' + word(180, 154, '24 В DC', 13),
+    pins: row([['plus', '+', '«+» 24 В DC', 'plus', 132, -13, 130], ['minus', '−', '«−» 24 В DC', 'minus', 180, 0, 90]], 118, (x) => [x, 2, 16]),
+  };
+
   // t-mass I 300: питание — клеммы 1 и 2, выход 4–20 мА с HART — 26 и 27 (РЭ BA01993D, с. 37). no — номер клеммы для FlowParts.
   const four = [['p1', '1', 'Клемма 1, питание «+»', 'power', 64, -40], ['p2', '2', 'Клемма 2, питание «−»', 'power', 94, -15], ['plus', '26', 'Клемма 26 «+»', 'plus', 134, 10], ['minus', '27', 'Клемма 27 «−»', 'minus', 164, 40]];
   specs.tmass = {

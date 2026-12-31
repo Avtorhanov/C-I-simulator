@@ -5,7 +5,7 @@ const LevelParts = (() => {
     SCALE = 100, // мм сцены на метр
     TOP = BOT + 300; // привалочная плоскость фланца
   // Меши продукта: боковая поверхность и зеркало. Форму считает LevelTank.fill
-  function product({ T, add, mm }, liquidM, topM) {
+  function product({ T, add, mm }, liquidM, topM, at = [0, BOT, 0]) {
     const geo = ({ pos, idx }) => {
         const g = new T.BufferGeometry();
         g.setAttribute('position', new T.Float32BufferAttribute(pos.map(mm), 3));
@@ -34,7 +34,6 @@ const LevelParts = (() => {
         o.geometry.copy(g);
         o.geometry.computeBoundingSphere();
       },
-      at = [0, BOT, 0],
       body = add('Продукт', new T.BufferGeometry(), liquidM, at),
       top = add('Поверхность продукта', new T.BufferGeometry(), topM, at);
     body.renderOrder = 1;

@@ -1,4 +1,4 @@
-# C&I Simulator · 0.47.6
+# C&I Simulator · 0.48.0
 
 Учебные стенды КИПиА и АСУ ТП для телефона: 31 стенд и раздел «Наряд» с поиском неисправностей, работают без интернета. Не заменяют РЭ производителя.
 
@@ -13,6 +13,7 @@
 | Газоанализаторы | [docs/gazoanalizatory.md](docs/gazoanalizatory.md) |
 | Тепловой расходомер Proline t-mass I 300 | [docs/rashodomery.md](docs/rashodomery.md) |
 | Датчик температуры Rosemount 644 | [docs/temperatura.md](docs/temperatura.md) |
+| Уровнемеры колонки LevelTors ADL9 и LevelMag AML9 | [docs/urovnemery-a9.md](docs/urovnemery-a9.md) |
 | Коммуникаторы и уровнемеры | [docs/kommunikatory.md](docs/kommunikatory.md) |
 | Общий интерфейс и код | [docs/interfeis.md](docs/interfeis.md) |
 
@@ -25,7 +26,7 @@ npm test                  # модели
 npm run e2e               # каталог, стенды, офлайн, автономные сборки
 E2E_ONLY=changed npm run e2e  # только стенды, которых касаются правки ветки
 E2E_ONLY=ball,fr npm run e2e  # выбранные стенды; «общее» — каталог и автономные страницы
-E2E_ONLY=trex npm run e2e     # все части Trex; одна: trex:base, trex:644, trex:clone или trex:tmass
+E2E_ONLY=trex npm run e2e     # все части Trex; одна: trex:base, trex:644, trex:clone, trex:tmass или trex:a9
 E2E_RUNS=2 npm run e2e    # два прогона подряд
 TEST_2D=1 npm run e2e     # то же без WebGL
 E2E_PART=2/4 npm run e2e  # одна часть из четырёх

@@ -48,7 +48,7 @@ const LevelTank = (() => {
   а на разрезе — без вынутой четверти. az — середина выреза, side — сторона четверти, как в MachineKit.section.
   */
   function fill(shape, level, { az = 0, side = 1, cut = false } = {}) {
-    const y = Math.max(shape.bore[0][1] + 1, Math.min(level, FACE - GAP)),
+    const y = Math.max(shape.bore[0][1] + 1, Math.min(level, (shape.face ?? FACE) - GAP)),
       [lo, hi] = shape.open,
       full = cut ? 'pie' : 'round',
       line = inset(shape.bore),

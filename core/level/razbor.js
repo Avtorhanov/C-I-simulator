@@ -144,5 +144,5 @@ const LevelRazbor = (() => {
     g.traverse((o) => (o.frustumCulled = false));
     return g;
   });
-  return { r5300, tekflex, flex: (list) => (window.Dismantle?.flex ? Dismantle.flex(shapes(list)) : { obj: shapes([list[0]])[0], set() {} }) };
+  return { stand, r5300, tekflex, flex: (list) => (window.Dismantle?.flex ? Dismantle.flex(shapes(list)) : { obj: shapes([list[0]])[0], set() {} }) };
 })();

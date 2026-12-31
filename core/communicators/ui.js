@@ -75,6 +75,7 @@
   //   sign(a) строка состояния (сменилась — экран перерисуется), mute() почему прибор молчит, dead() связь оборвалась при живой петле, start() прибор дождался запуска от Trex.
   //   nav — свои клавиши внизу [[страница, подпись]], dd — имя прибора в шапке, ru — надписи Trex по-русски, hint(a) — подсказка к кнопке, hold(a) — меню по долгому нажатию,
   //   paint, status, hist нужны, только если у прибора есть экран Overview и графики.
+  //   hart — что писать в строке связи, если версия HART в документах не названа.
   //   copy — [заголовок, пояснение], если Save Config для прибора не показан.
   // output — ток, который прибор считает верным, current — действительный ток до ограничений петли, оба в мА. hist — точка графика 0–20.
   // body возвращает разметку или null (тогда общая страница), action — true, если действие своё. key — клеммник в TrexHookup.specs.
@@ -106,6 +107,7 @@
   if (typeof Trex644 !== 'undefined') plug[3] = Trex644(tools);
   if (typeof TrexTek !== 'undefined') plug[4] = TrexTek(tools);
   if (typeof TrexTmass !== 'undefined') plug[5] = TrexTmass(tools);
+  if (typeof TrexA9 !== 'undefined') Object.assign(plug, { 6: TrexA9(tools, 'adl9'), 7: TrexA9(tools, 'aml9') });
   for (const [j, x] of Object.entries(plug)) {
     names[j] = x.name;
     short[j] = x.short;
@@ -698,7 +700,7 @@
           item('Неисправности стенда', 'faults') +
           (plug[i]?.nav ? '' : item('Device Information', 'id', s.tag)) +
           item('Щупы на приборе', 'leads', s.look === 'leads' ? 'показаны' : '') +
-          item('Поменять прибор', 'switch', names[(i + 1) % names.length]) +
+          item('Выбрать прибор', 'devices', names[i]) +
           item('Журнал стенда', 'record') +
           item('Режим стенда', 'speed', slow ? '× 0.25' : '× 1') +
           item(paused ? 'Продолжить расчёт' : 'Пауза', 'pause') +
@@ -923,12 +925,12 @@
       main = s.stack.length === 1;
     const own = plug[i]?.nav, name = clone.title(k) || plug[i]?.title?.(k) || pages[k];
     $('screen').classList.toggle('dd', !!own);
-    $('link').textContent = s.online && loop.powered ? '● HART 7' : 'Offline';
+    $('link').textContent = s.online && loop.powered ? '● ' + (plug[i]?.hart || 'HART 7') : 'Offline';
     // «Онлайн режим»: шапка из трёх строк, без колокольчика, внизу две клавиши из четырёх
     $('bar').innerHTML =
       btn(main ? 'disconnect' : 'back', icon(own || main ? 'exit' : 'back') + tr(main ? 'Exit' : 'Back')) +
       btn(
-        !s.online ? 'switch' : own ? 'dtag' : 'id',
+        !s.online ? 'devices' : own ? 'dtag' : 'id',
         own ? (s.online ? '<small>' + plug[i].dd + '</small><small>' + s.tag + '</small><strong>' + name + '</strong>' : '<strong>' + plug[i].title('connect') + '</strong><small>' + plug[i].title('wiz') + '</small>')
           : '<small>' + names[i] + ' · ' + s.tag + '</small><strong>' + name + '</strong>',
         'title',
@@ -1015,7 +1017,8 @@
     s = S[i];
     valves();
     const g = rig[i];
-    $('models').innerHTML = short.map((n, l) => btn('pick' + l, icon(rig[l].icon, 22) + n, i === l ? 'on' : '')).join('');
+    $('models').innerHTML = btn('devices', icon(g.icon, 22) + '<span><b>' + names[i] + '</b><small>' + s.tag + '</small></span><i>' + names.length + ' ' + plural(names.length) + '</i>' + icon('down', 18));
+    $('models').firstChild.ariaLabel = 'Прибор: ' + names[i] + '. Открыть список';
     $('tag').innerHTML = s.tag + '<small>' + g.kind + '</small>';
     $('label').textContent = g.name;
     Object.assign($('slider'), { min: g.min, max: i === 2 ? +(LevelModel.depth(s) - 0.05).toFixed(2) : g.max, step: g.step });
@@ -1025,6 +1028,28 @@
     loop = app.solve();
     adjust(g.value());
     render();
+  }
+  const plural = (n) => (n % 10 === 1 && n % 100 !== 11 ? 'прибор' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? 'прибора' : 'приборов');
+  // Все приборы одним списком: по виду измерения, с тегом и связью. Открывают кнопка над прибором, Menu и заголовок экрана поиска
+  function devices() {
+    const kinds = [...new Set(rig.map((g) => g.kind))];
+    dialog(
+      'Приборы',
+      '<div class="devList">' +
+        kinds
+          .map(
+            (kind) =>
+              '<h4>' + kind + '</h4>' +
+              rig
+                .map((g, j) =>
+                  g.kind !== kind ? '' : btn('pick' + j, icon(g.icon, 24) + '<span><b>' + names[j] + '</b><small>' + S[j].tag + (S[j].online ? ' · на связи' : ' · не подключён') + '</small></span>' + icon(j === i ? 'check' : 'next', 18), j === i ? 'on' : ''),
+                )
+                .join(''),
+          )
+          .join('') +
+        '</div>',
+    );
+    $('dialog').querySelector('.on')?.focus();
   }
   function faultButton() {
     const on = plug[i] ? plug[i].faults().some((x) => x[2] && x[0] !== 'ok') : i === 2 ? s.fault !== 'ok' : s.fault;
@@ -1054,11 +1079,11 @@
     'https://www.emerson.com/is/content/emerson/en/final-control/flow-controls/documents/instruction-manual-fieldvue-dvc6200-hw2-digital-valve-controller-en.pdf',
     'https://www.emerson.com/is/content/emerson/en/final-control/flow-controls/documents/im-supplement-fieldvue-dvc6200-digital-valve-controller-hart-field-device-specification-d103639x012.pdf',
   ];
-  const paper = ['Proline t-mass I 300 HART, РЭ BA01993D/53/RU/03.23-00, ПО 01.00.zz', 'Proline t-mass F 300 HART, РЭ BA01992D/06/EN/01.20: английские названия меню для Trex', 'AMS Trex, руководство пользователя, ред. 3 на русском, §3.4–3.16: надписи и «Онлайн режим»', 'AMS Trex, руководство пользователя, ред. 3, гл. 4 «Диагностика токовой петли»', 'Rosemount 5300, РЭ 00809-0107-4530, ред. ЕА, меню HART ревизии 3, гл. 6–7, прил. C', 'AMS Trex User Guide, ред. 8, §3.3, 3.8, 3.14, 3.15: Save Config, Send Config, Offline Config', 'Rosemount 3051 · 00809-0100-4007 ред. BG и 00809-0100-4001 ред. KB: диапазон, корень, уровни аварии, подстройки', 'ТЭКФЛЕКС, РЭ ГРВТ.407629.001, версия 11, §1.5.15, 2.3–2.5, прил. В', 'Rosemount 644, РЭ 00809-0200-4728, ред. SF: с. 14–54 и 74–108, деревья меню с. 119–124', 'Rosemount 644, лист 00813-0100-4728, ред. WH, и краткое руководство 00825-0200-4728, ред. LI, §6.3'];
+  const paper = ['LevelTors ADL9, техническое описание, A9 Systems, 03.2026; описание типа № 100134-26, методика поверки МП-1250-2026', 'LevelMag AML9, техническое описание, A9 Systems, 03.2026; описание типа № 100133-26', 'Proline t-mass I 300 HART, РЭ BA01993D/53/RU/03.23-00, ПО 01.00.zz', 'Proline t-mass F 300 HART, РЭ BA01992D/06/EN/01.20: английские названия меню для Trex', 'AMS Trex, руководство пользователя, ред. 3 на русском, §3.4–3.16: надписи и «Онлайн режим»', 'AMS Trex, руководство пользователя, ред. 3, гл. 4 «Диагностика токовой петли»', 'Rosemount 5300, РЭ 00809-0107-4530, ред. ЕА, меню HART ревизии 3, гл. 6–7, прил. C', 'AMS Trex User Guide, ред. 8, §3.3, 3.8, 3.14, 3.15: Save Config, Send Config, Offline Config', 'Rosemount 3051 · 00809-0100-4007 ред. BG и 00809-0100-4001 ред. KB: диапазон, корень, уровни аварии, подстройки', 'ТЭКФЛЕКС, РЭ ГРВТ.407629.001, версия 11, §1.5.15, 2.3–2.5, прил. В', 'Rosemount 644, РЭ 00809-0200-4728, ред. SF: с. 14–54 и 74–108, деревья меню с. 119–124', 'Rosemount 644, лист 00813-0100-4728, ред. WH, и краткое руководство 00825-0200-4728, ред. LI, §6.3'];
   function help() {
     dialog(
       'Как работает стенд',
-      `<p>Вкладки сверху меняют прибор. Вращайте модель пальцем, масштабируйте двумя. Кнопки под моделью включают разрез, рентген, разнесение и подписи. В меню Trex можно замедлить расчёт или поставить его на паузу.</p>
+      `<p>Кнопка с названием прибора открывает список всех приборов. Он есть и в Menu → «Выбрать прибор». Вращайте модель пальцем, масштабируйте двумя. Кнопки под моделью включают разрез, рентген, разнесение и подписи. В меню Trex можно замедлить расчёт или поставить его на паузу.</p>
 <p>Удерживайте строку меню для русской подсказки. Настройки приборов хранятся, пока открыта страница. На телефоне рядом с Trex виден только прибор. Ползунок, отказы, виды и камера открываются, когда Trex свёрнут в нижнюю строку: кнопка «Свернуть» или жест по его шапке вниз. Нажатие на строку возвращает экран. При выходе через Exit можно подключить виртуальные щупы заново.</p>
 <h3>Rosemount 3051T</h3><p>При 5 bar нажмите на правую шкалу → Set Range Points → 20 → Send. Ток изменится с 12 до 8 мА. Для фиксации тока откройте Service Tools → Simulate → Loop Test. Для коррекции сдвига подайте 0 bar и выберите Configure → Guided Setup → Zero Trim.</p>
 <p>Под датчик можно поставить вентильный блок Rosemount 306. Вентиль на модели закрывается и открывается двойным касанием или кнопкой. Закройте входной и откройте дренаж: камера сбросится до 0 bar при рабочем давлении в трубе, и можно делать Zero Trim. Перед возвратом закройте дренаж, затем откройте входной. Наружная форма блока по каталогу изготовителя, ход каналов внутри условный.</p>
@@ -1068,6 +1093,7 @@
 <h3>Proline t-mass I 300</h3><p>Тепловой расходомер на трубе DN150, воздух, шкала 0–4000 кг/ч. Прибор четырёхпроводный: 24 В приходят на клеммы 1 и 2, а щупы ставят на выход, клеммы 26 и 27. Снимите крышку, поставьте щупы, нажмите HART. У t-mass Trex открывает «Онлайн режим» — меню самого прибора: Operation, Setup, Diagnostics, Expert. Карандаш меняет параметр, OK делает строку жёлтой, «Отпр.» и «Отправить» пишут в прибор. Измерения: Diagnostics → Measured values. Моделирование: Diagnostics → Simulation. Удерживайте строку: появятся перевод, «Справка» и «Добав. в Избранное».</p>
 <h3>Копирование настроек</h3><p>Menu → Save Config читает настройки прибора в файл на Trex, Send Config отправляет файл в прибор. Порядок: снять файл с исходного прибора, отключиться, в HART Offline → Offline Config → Edit Existing снять галочки со своего у нового прибора, перенести щупы на второй прибор и отправить. Кнопки «исходный» и «новый» на экране подключения переводят вас между приборами. Send Config принимает прибор той же модели с той же или более новой Dev Rev. Подстройки датчика и выхода файл не переносит. Перед отправкой контур переводят в ручной режим.</p>
 <h3>ТЭКФЛЕКС</h3><p>Прибор отвечает по HART 7, но описания (DD) для коммуникатора в его РЭ нет. Поэтому Trex показывает общее меню: переменные, ток, тег. Save Config и Send Config недоступны. Настройки меняют с индикатора прибора или программой Конфигуратор ТЭКФЛЕКС на ПК, она же сохраняет их в файл. На стенде их выписывают на лист и повторяют на новом приборе. «+» и «−» у контактов 1 и 3 условные.</p>
+<h3>LevelTors ADL9 и LevelMag AML9</h3><p>Уровнемеры выносной колонки, 4–20 мА с HART по двум проводам, клеммы «+», «−» и земля. Описания (DD) для Trex документы изготовителя не называют, поэтому меню общее: Device Setup → Process Variables, Diagnostics and Service, Basic Setup, Detailed Setup, Review. Строка с карандашом меняет параметр, OK делает её жёлтой, Send пишет в прибор. Save Config и Send Config недоступны. Порядок строк и пределы ввода условные. Вентили колонки, проверка грузами и клавиши AML9 — на отдельном стенде в разделе «Уровнемеры».</p>
 <h3>Уроки</h3><p>Полоса шага стоит над прибором и Trex и ничего не закрывает. Кнопка «?» сворачивает пояснение. Trex можно развернуть на весь экран: полоса остаётся сверху, на телефоне боком — слева. Если шаг выполняют на приборе, стенд откроется сам, потом Trex снова развернётся.</p>
 <h3>Токовая петля</h3><p>Menu → Диагностика токовой петли. Источник РСУ 24 В, 250 Ом, два участка кабеля по 20 Ом. Питание с клемм HART + pwr: 22,9 В без нагрузки, 16,4 В при 22,5 мА. Коммуникатор отказывает в питании, если на клеммах уже 8 В.</p>
 <h3>Границы модели</h3><p>Учебная реконструкция части меню. Стенд не заменяет РЭ производителя. Команды не выходят за пределы страницы. Оригинальные DD, обмен пакетами HART и алгоритмы прошивки не исполняются. Геометрия и внутренние детали схематичны. Для работы на объекте используйте документацию конкретной ревизии.</p>
@@ -1141,6 +1167,7 @@
     rootoverview: 'Обзор',
     rootmenu: 'Меню коммуникатора',
     lessons: 'Пошаговые уроки',
+    devices: 'Список всех приборов стенда',
   };
   function action(a) {
     let fail = (t) => {
@@ -1187,9 +1214,15 @@
       choose(1);
       return;
     }
-    if (a === 'switch' || a.startsWith('pick')) {
-      let j = a === 'switch' ? (i + 1) % names.length : +a.slice(4);
-      if (j !== i) choose(j);
+    if (a === 'devices') return devices();
+    if (/^pick\d/.test(a)) {
+      const j = +a.slice(4);
+      $('dialog').close();
+      if (j !== i) {
+        // Урок идёт на своём приборе: другой прибор выбирают уже без урока
+        if (course.active) course.stop();
+        choose(j);
+      }
       return;
     }
     if (a === 'lessons') return course.open();
@@ -1470,9 +1503,9 @@
         toast('Свободный режим: ' + short[i]);
       },
     },
-    near: () => plug[i]?.key === 'tmass' && '10 ',
+    near: () => ({ tmass: '10 ', adl9: '11 ', aml9: '12 ' })[plug[i]?.key],
     ctx: () => ({
-      S, P, i, s, p: P[i], loop, page: page(), pages, digital: digital(), hooked: hooked(), HartModel, LevelModel, TempModel, FlowModel, ConfigClone, clone, tek: plug[4],
+      S, P, i, s, p: P[i], loop, page: page(), pages, digital: digital(), hooked: hooked(), HartModel, LevelModel, TempModel, FlowModel, A9Model, ConfigClone, clone, tek: plug[4],
       // Чистый стенд для урока
       fresh(j, f) {
         clone.reset(j);
@@ -1589,6 +1622,7 @@
     const want = (location.hash || '').slice(1) || localStorage.getItem('cis.trex.open');
     if (want === '5300') first = 2;
     if (want === 'tmass' && plug[5]) first = 5;
+    for (const [j, x] of Object.entries(plug)) if (['adl9', 'aml9'].includes(x.key) && want === x.key) first = +j;
     localStorage.removeItem('cis.trex.open');
   } catch {}
   choose(first);
@@ -1646,7 +1680,7 @@
         list.push(x.face);
         cups[x.cup] = list.length + 1;
       }
-    for (const [cup, key] of [['cup3', '3051'], ['cup4', 'dvc'], ['cup2', '5300'], ['cup5', 'tekflex']]) {
+    for (const [cup, key] of [['cup3', '3051'], ['cup4', 'dvc'], ['cup2', '5300'], ['cup5', 'tekflex'], ['cup6', 'a9']]) {
       list.push(TerminalFace.build(key));
       cups[cup] = list.length + 1;
     }

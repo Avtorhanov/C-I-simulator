@@ -20,6 +20,7 @@
 | Блоки концевых выключателей: lsb3060, by2m11 | `units/switchbox/` | `core/switchbox/` | `docs/koncevye.md` |
 | 3051CD, CFA, CFC, CFP, 3051L | `units/instruments/`, `units/level/3051l.html` | `core/instruments/`, каждый прибор в `units/` | `docs/pribory.md`, `docs/pribory-uzel.md` |
 | 5300, tekflex | `units/level/` | `core/level/` | `docs/kommunikatory.md` |
+| adl9, aml9 | `units/level/a9.html` | `core/a9/`, профиль в Trex — `core/communicators/pagesA9.js` | `docs/urovnemery-a9.md` |
 | tt644 | `units/temperature/` | `core/temp/`, тела из `tools/bodies/TT644.py` | `docs/temperatura.md` |
 | tmass | `units/flow/` | `core/flow/`, тела из `tools/bodies/TMASS.py`, профиль в Trex — `core/communicators/pagesTmass.js` | `docs/rashodomery.md` |
 | atom, advant, dgs, polytron | `units/gas/` | `core/gas/`, Polytron 8310 — файлы `poly-*.js` | `docs/gazoanalizatory.md` |

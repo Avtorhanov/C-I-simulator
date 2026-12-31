@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru" data-skin="navy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Уровнемеры колонки · C&amp;I Simulator</title>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="stylesheet" href="../../core/theme.css">
+<link rel="stylesheet" href="../../core/communicators/style.css">
+<link rel="stylesheet" href="../../core/shell.css">
+<link rel="stylesheet" href="../../core/inspect.css">
+<link rel="stylesheet" href="../../core/dismantle.css">
+<link rel="stylesheet" href="../../core/actions.css">
+<link rel="stylesheet" href="../../core/course.css">
+<link rel="stylesheet" href="../../core/level/style.css">
+<link rel="stylesheet" href="../../core/a9/style.css">
+<link rel="stylesheet" href="../../core/frame.css">
+<script src="../../core/shell.js"></script>
+<script src="../../core/actions.js"></script>
+</head>
+<body>
+<header class="shell"><a class="back" href="../../index.html" aria-label="Каталог">←</a><div class="headTitle"><strong id="title"></strong><small>Уровнемеры колонки</small></div><div class="headTools"><button id="lessons" data-a="lessons" aria-label="Уроки"></button><button id="help" data-a="help" aria-label="Справка"></button><button id="reset" data-a="reset" aria-label="Сброс"></button></div></header>
+<main><section id="left"><div class="rail" id="models"><button data-a="pickadl9">ADL9 · буёк</button><button data-a="pickaml9">AML9 · поплавок</button></div>
+<div id="scene"><div id="view"></div><div class="tag" id="tag"></div></div>
+<div class="modeRail" id="tools" role="group" aria-label="Режимы просмотра"></div>
+<div id="panel"><div class="measure"><span>Уровень в ёмкости</span><b id="val"></b></div><div class="ctrl"><button id="sub" aria-label="Уменьшить">−</button><input id="slider" type="range" min="0" max="600" step="1" aria-label="Уровень в ёмкости"><button id="add" aria-label="Увеличить">+</button></div></div>
+<div id="valves" class="a9Valves" role="group" aria-label="Вентили колонки"><button id="bLow" data-a="valve:low"></button><button id="bUp" data-a="valve:up"></button><button id="bDrain" data-a="valve:drain"></button><p id="valveNote" role="status"></p></div></section>
+<div id="side">
+<section><div class="reads"><div>Прибор<b id="vLevel"></b></div><div>Ток<b id="vAmp"></b></div><div><span></span><b id="vA"></b></div><div><span></span><b id="vB"></b></div></div><p id="state" role="status"></p></section>
+<section id="device"></section>
+<section id="extra"></section>
+<section id="config"></section>
+<section class="pair"><label>Продукт<select id="product"></select></label><label>Отказ стенда<select id="failure"></select></label></section>
+<p class="note0">Учебная модель. Не заменяет РЭ производителя.</p>
+</div></main>
+<dialog id="dialog"></dialog><div id="toast" role="status"></div>
+<script src="../../core/komoto/three.r170.js"></script>
+<script src="../../core/komoto/kit.js"></script>
+<script src="../../core/komoto/pcb.js"></script>
+<script src="../../core/dismantle.js"></script>
+<script src="../../core/inspect.js"></script>
+<script src="../../core/instruments/shell.js"></script>
+<script src="../../core/level/tank.js"></script>
+<script src="../../core/level/razbor.js"></script>
+<script src="../../core/level/parts.js"></script>
+<script src="../../core/a9/model.js"></script>
+<script src="../../core/a9/menu.js"></script>
+<script src="../../core/a9/lcd.js"></script>
+<script src="../../core/a9/scheme.js"></script>
+<script src="../../core/a9/razbor.js"></script>
+<script src="../../core/a9/parts.js"></script>
+<script src="../../core/communicators/view.js"></script>
+<script src="../../core/course.js"></script>
+<script src="../../core/a9/lessons.js"></script>
+<script src="../../core/a9/ui.js"></script>
+<script src="../../core/frame.js"></script>
+<script>
+{
+ // Шапка как у остальных стендов: выбор модели под названием, сброс — в «Настройке».
+ const $=id=>document.getElementById(id),t=id=>$(id).textContent.trim(),head=document.querySelector('.headTitle'),pick=document.createElement('details'),sum=document.createElement('summary'),kind=document.createElement('strong');
+ pick.className='modelPicker';sum.setAttribute('aria-label','Выбор модели');kind.textContent='Уровнемеры колонки';head.before(pick);sum.append($('title'),kind);$('models').className='';pick.append(sum,$('models'));head.remove();
+ $('models').addEventListener('click',()=>pick.open=false);document.addEventListener('click',e=>{if(!pick.contains(e.target))pick.open=false});
+ $('reset').textContent='Сброс';$('reset').removeAttribute('aria-label');
+ const faults={
+  dirt:()=>({part:'Отложения',text:'Буёк тяжелее: прибор занижает уровень',mode:'cut',pad:2.4}),
+  leak:()=>({part:'Жидкость в буйке',text:'В буйке продукт: показание у нуля',mode:'cut',pad:1.6}),
+  chain:()=>({part:'Цепочка подвески',text:'Буёк упал: трубка без нагрузки, ток 20,5 мА',mode:'cut',pad:2.4}),
+  stick:()=>({part:'Поплавок',text:'Поплавок стоит на месте',mode:'cut',pad:3}),
+  sunk:()=>({part:'Поплавок',text:'В поплавке продукт: он лежит на дне',mode:'cut',pad:3}),
+  magnet:()=>({part:'Магнит поплавка',text:'Поля нет: пластины стоят, ток 22,8 мА',mode:'cut',pad:6}),
+  flags:()=>({part:'Пластины указателя',text:'Белый промежуток в красном столбе',pad:1.5}),
+  dac:()=>({part:'Плата электроники',text:'Ток завышен: 12,17 мА вместо 12,00',mode:'cut',pad:3})
+ };
+ CIFrame({
+  rail:'#tools',drive:'#panel',fault:'#failure',
+  sections:{ctl:['#valves','#device','#extra'],see:[$('state').closest('section'),'.note0'],set:['#config',$('product').closest('label'),'#reset'],bad:[$('failure').closest('label')]},
+  read:()=>['Ток петли · '+$('tag').firstChild.textContent,t('vAmp'),'Прибор '+t('vLevel')],
+  faults:id=>faults[id]?.()
+ });
+ // В уроке подсвеченная кнопка всегда видна в открытом разделе.
+ let step='';const coach=document.querySelector('.coach');
+ const reveal=()=>{
+  const hint=document.querySelector('.courseHint'),now=coach.hidden||!hint?'':coach.querySelector('b').textContent+(hint.dataset.a||hint.id);
+  if(!now||now===step)return;step=now;(hint.closest('.a9Face,.fDrive')||hint).scrollIntoView({block:'nearest',inline:'nearest'});
+ };
+ new MutationObserver(reveal).observe(document.querySelector('.fApp'),{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']});
+ // Окно изменилось: кнопка могла уйти за край ряда или раздела.
+ addEventListener('resize',()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{step='';reveal()})));
+}
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(()=>{});</script>
+</body>
+</html>

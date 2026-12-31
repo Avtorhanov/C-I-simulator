@@ -3,7 +3,8 @@
 const TrexLessons = (() => {
   // Уроки других приборов лежат в своих файлах
   const own = typeof Trex644Lessons !== 'undefined' ? Trex644Lessons : require('./lessons644.js'),
-    flow = typeof TrexTmassLessons !== 'undefined' ? TrexTmassLessons : require('./lessonsTmass.js');
+    flow = typeof TrexTmassLessons !== 'undefined' ? TrexTmassLessons : require('./lessonsTmass.js'),
+    column = typeof TrexA9Lessons !== 'undefined' ? TrexA9Lessons : require('./lessonsA9.js');
   const near = (a, b, e = 0.02) => Math.abs(a - b) <= e;
   const APP = ['rootmenu', 'app'];
   const LOOP = ['rootservice', 'sim', 'loop'];
@@ -374,7 +375,7 @@ const TrexLessons = (() => {
       end: 'Перед вскрытием головки и снятием зонда нужны наряд, отсечение резервуара и требования взрывозащиты.',
     },
   ]
-    .concat(own, TrexMore, TrexCopy, flow)
+    .concat(own, TrexMore, TrexCopy, flow, column)
     .sort((a, b) => parseInt(a.g) - parseInt(b.g));
 })();
 if (typeof module !== 'undefined') module.exports = TrexLessons;

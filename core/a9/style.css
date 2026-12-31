@@ -1,0 +1,21 @@
+/* Стенд уровнемеров колонки: дополняет core/level/style.css, раскладка общая — core/frame.css */
+#valves.a9Valves{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+body.fr .fPane #valves.a9Valves{grid-template-columns:repeat(3,1fr)}
+#valves.a9Valves button{min-height:44px;padding:4px;font-size:13px;line-height:1.25}
+#valves.a9Valves button[aria-pressed=false]{border-color:var(--line);color:var(--ink)}
+#valves.a9Valves.shut button[data-a^="valve:"]:not([data-a$=drain])[aria-pressed=false]{border-color:var(--warn);color:var(--warn)}
+#valves.a9Valves button[data-a$=drain][aria-pressed=true]{border-color:var(--warn);color:var(--warn)}
+body.lesson #valves.a9Valves{display:grid}
+.a9Row{display:flex;gap:6px}
+.a9Row button{flex:1 1 0;min-width:0;min-height:44px;padding:4px 0!important;border:1px solid var(--line);background:var(--chip);font-size:13px!important;white-space:nowrap;letter-spacing:-.02em}
+.a9Row button[aria-pressed=true]{background:var(--accent);border-color:transparent;color:var(--on-accent)}
+/* Лицо преобразователя: M сверху, S слева снизу, Z справа снизу. Помещается в раздел целиком */
+.a9Face{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;justify-items:center;width:214px;margin:0 auto;padding:8px 24px 10px;border-radius:58px;background:#15191d;border:5px solid #b3202a}
+.a9Face canvas{grid-row:2;grid-column:1/-1;width:146px;height:auto;border-radius:5px;display:block}
+.fr .a9Face button{width:52px;min-width:52px;min-height:44px;padding:0!important;border:1px solid #6e7b86;border-radius:22px;background:#39434c;color:#fff;font-weight:700;font-size:17px}
+.a9Face [data-a=keyM]{grid-row:1;grid-column:1/-1}
+.a9Face.flat{padding:12px 20px;border-radius:26px}
+[data-unit=adl9] #device,[data-unit=aml9] #device{display:block}
+.a9Scheme{display:block}
+/* Состояние двух сигнализаторов длиннее чисел: строка помещается и в узкой панели телефона боком */
+.fr[data-unit=aml9] .reads b{font-size:min(14px,3.6vw)}

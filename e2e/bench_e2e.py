@@ -20,11 +20,11 @@ COMMON='общее'
 TASK=os.getenv('E2E_TASK')
 # Наряд самый долгий, поэтому идёт тремя проверками: naryad:coil — заявка от начала до сдачи, naryad:quiet — неверные пути и связь с АСУ ТП, naryad:travel — вторая заявка на 10-FV-104 и переход между комплексами.
 TODO=[x for x in ITEMS if x['id']==(TASK or '').split(':')[0]]
-# У Trex 85 уроков, каждый идёт в темпе прибора: trex:base — сам стенд и разделы 1–6, trex:644 — экран урока и раздел 7, trex:clone — копирование настроек и ТЭКФЛЕКС, разделы 8 и 9, trex:tmass — расходомер, раздел 10. Стенд расходомера: tmass:stand — всё, кроме уроков, tmass:lessons — 14 уроков.
-PARTS={'naryad':['naryad:coil','naryad:quiet','naryad:travel'],'trex':['trex:base','trex:644','trex:clone','trex:tmass'],'tmass':['tmass:stand','tmass:lessons']}
+# У Trex 100 уроков, каждый идёт в темпе прибора: trex:base — сам стенд и разделы 1–6, trex:644 — экран урока и раздел 7, trex:clone — копирование настроек и ТЭКФЛЕКС, разделы 8 и 9, trex:tmass — расходомер, раздел 10, trex:a9 — уровнемеры ADL9 и AML9, разделы 11 и 12. Стенд расходомера: tmass:stand — всё, кроме уроков, tmass:lessons — 14 уроков.
+PARTS={'naryad':['naryad:coil','naryad:quiet','naryad:travel'],'trex':['trex:base','trex:644','trex:clone','trex:tmass','trex:a9'],'tmass':['tmass:stand','tmass:lessons']}
 CHECKS=[COMMON]+[k for x in ITEMS for k in PARTS.get(x['id'],[x['id']])]
 # Примерная длительность в секундах: нужна только для порядка запуска.
-SECONDS={'naryad:coil':340,'naryad:quiet':160,'naryad:travel':300,'3051CD':121,'trex':120,'5300':112,'esd-ball-rp':110,'globe-manual':90,'tekflex':86,'tt644':120,'tmass:stand':110,'tmass:lessons':130,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'polytron':90,'3051CFA':64,'advant':63}
+SECONDS={'naryad:coil':340,'naryad:quiet':160,'naryad:travel':300,'3051CD':121,'trex':120,'5300':112,'esd-ball-rp':110,'globe-manual':90,'tekflex':86,'adl9':210,'aml9':200,'trex:base':180,'trex:a9':90,'tt644':120,'tmass:stand':110,'tmass:lessons':130,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'polytron':90,'3051CFA':64,'advant':63}
 UNITS = ['komoto-lv','komoto-xzv','esd-ball-rp']
 
 # Видеокарты в тестовом браузере нет: кадр 3D рисует процессор, 50–150 мс, и всё остальное ждёт его.
@@ -963,7 +963,7 @@ def sound(ctx,item,errors):
     elif unit=='trex':
         # Ползунок и вентили на телефоне открывает свёрнутый Trex
         tap('#fold');hush();page.select_option('#mf','2');tap('#bleed');page.wait_for_timeout(600);hush()
-        tap('#models [data-a="pick1"]');put('#slider',4);hear('pos');hush()
+        tap('#models button');tap('.devList [data-a="pick1"]');put('#slider',4);hear('pos');hush()
     # Выключенный звук не создаёт контекст и после касания.
     page.evaluate("localStorage.setItem('cis.sound','0')")
     page.reload();page.wait_for_selector('.soundBtn');page.mouse.click(180,300)
@@ -1558,7 +1558,10 @@ def communicator(lab):
     for key in ('analog','range','upper20','send'):
         tap(key)
     assert lab.locator('#num2').inner_text()=='8.00'
+    tap('devices')
+    assert lab.locator('.devList button').count()==8 and lab.locator('.devList .on').count()==1
     tap('pick1')
+    lab.locator('#dialog').wait_for(state='hidden')
     tap('rootmenu')
     tap('exercise')
     assert lab.locator('#num2').inner_text()=='32.0'
@@ -1568,6 +1571,7 @@ def communicator(lab):
     lab.locator('#fold').click()
     assert not lab.locator('#screen').is_visible()
     lab.locator('#fold').click()
+    tap('devices')
     tap('pick0')
     assert lab.locator('#num2').inner_text()=='8.00'
 
@@ -1619,6 +1623,54 @@ def level(lab,item):
         lab.locator('.fFull').click()
     openin(lab,'#reset').click()
     lab.locator('#vLevel',has_text='1,400').wait_for(state='attached')
+
+def column(lab,item):
+    """Уровнемер на колонке: вентили отсекают колонку, отказ меняет ток. ADL9 проверяют грузами, у AML9 работают клавиши M, S, Z."""
+    mag=item['id']=='aml9'
+    here='400,0 мм' if mag else '300,0 мм'
+    amp=lambda v:lab.locator('#vAmp',has_text=v).wait_for(state='attached')
+    lab.locator('#vLevel',has_text=here).wait_for(state='attached')
+    assert lab.locator('#title').inner_text()==item['title']
+    assert lab.locator('#view canvas').count()==int(not FALLBACK)
+    openin(lab,'#slider').fill('600')
+    amp('16,00' if mag else '20,00')
+    openin(lab,'#failure').select_option('sunk' if mag else 'chain')
+    amp('3,80' if mag else '20,50')
+    lab.locator('.fRead b',has_text='3,80' if mag else '20,50').wait_for(state='attached')
+    openin(lab,'#failure').select_option('ok')
+    amp('16,00' if mag else '20,00')
+    # Закрытый нижний вентиль запирает уровень в колонке.
+    openin(lab,'#bLow').click()
+    lab.locator('#bLow',has_text='закрыт').wait_for()
+    lab.locator('body').evaluate('()=>new Promise(r=>setTimeout(r,2500))')
+    openin(lab,'#slider').fill('200')
+    lab.locator('body').evaluate('()=>new Promise(r=>setTimeout(r,1500))')
+    assert lab.locator('#vAmp').text_content().startswith('16,00' if mag else '20,00')
+    if mag:
+        openin(lab,'[data-a="keyM"]')
+        assert lab.locator('#lcd').is_visible()
+        before=lab.locator('#lcd').get_attribute('aria-label')
+        lab.locator('[data-a="keyM"]').click()
+        lab.locator('body').evaluate("(_,was)=>new Promise((ok,no)=>{const end=performance.now()+5000;(function f(){document.getElementById('lcd').getAttribute('aria-label')!==was?ok():performance.now()>end?no(Error('экран не сменился')):setTimeout(f,50)})()})",before)
+        for key in ('mlt','mst'):
+            openin(lab,f'[data-a="probe:{key}"]').click()
+            lab.locator(f'[data-a="probe:{key}"][aria-pressed="true"]').wait_for()
+    else:
+        # Под продуктом буёк не снимают: стенд называет причину и оставляет ток прежним.
+        openin(lab,'[data-a="bench:0"]').click()
+        assert lab.locator('[data-a="bench:0"][aria-pressed="true"]').count()==0 and lab.locator('#toast').text_content()
+        openin(lab,'#bDrain').click()
+        lab.locator('#bDrain',has_text='открыт').wait_for()
+        openin(lab,'#bUp').click()
+        # Колонка сливается не сразу: груз встаёт, когда она пуста.
+        openin(lab,'[data-a="bench:0.5"]').evaluate("b=>new Promise((ok,no)=>{const end=performance.now()+60000;(function f(){if(b.getAttribute('aria-pressed')==='true')return ok();if(performance.now()>end)return no(Error('груз не встал'));b.click();setTimeout(f,400)})()})")
+        amp('12,00')
+    if not FALLBACK:
+        for key in ('solid','cut','xray','explode','solid'):
+            openin(lab,'#tools #'+key).click()
+            assert key in lab.locator('#tools [aria-pressed="true"]').evaluate_all('x=>x.map(b=>b.id)')
+    openin(lab,'#reset').click()
+    lab.locator('#vLevel',has_text=here).wait_for(state='attached')
 
 def temperature(lab,item):
     """Температура: модель следует за процессом, крышка, переключатель аварии, омметр, отказ с откатом."""
@@ -1721,6 +1773,7 @@ def loop_app(page):
     """Приложение петли: ток на клеммах мА и отказ подать питание в запитанную петлю."""
     def tap(key):
         page.locator(f'[data-a="{key}"]').first.click()
+    tap('devices')
     tap('pick0')
     for key in ('rootmenu','app','lwma'):
         tap(key)
@@ -1740,7 +1793,7 @@ def steps(page,unit):
         hint=page.evaluate("(e=>e?e.dataset.a||e.id:'')(document.querySelector('.courseHint'))")
         # Шаг с ползунком или списком отказа делают на стенде, а не клавишами прибора. Эхограмма и «Показания» сами показывают нужное, угол сцены там не проверяем.
         # Без WebGL показания температурника стоят на схеме.
-        beside(page,*(['#lcd'] if unit=='tmass' and hint.startswith('key') else ['#view .tScheme'] if unit in ('tt644','tmass') and FALLBACK else ['#scheme .tScheme'] if unit=='tmass' and page.locator('#scheme .tScheme').is_visible() else lcd if unit=='tekflex' and (not hint or hint.startswith('key')) else [] if unit=='tekflex' or hint in ('echo','state') else ['.fRead b']))
+        beside(page,*(['#lcd'] if unit=='tmass' and hint.startswith('key') else ['#view .tScheme'] if unit in ('tt644','tmass') and FALLBACK else ['#view .a9Scheme'] if unit in ('adl9','aml9') and FALLBACK else ['#scheme .tScheme'] if unit=='tmass' and page.locator('#scheme .tScheme').is_visible() else lcd if unit=='tekflex' and (not hint or hint.startswith('key')) else [] if unit=='tekflex' or hint in ('echo','state') else ['.fRead b']))
         page.evaluate("""async name=>{
           for(const end=performance.now()+60000;performance.now()<end;await new Promise(r=>setTimeout(r,60))){
             const c=document.querySelector('.coach');
@@ -1806,7 +1859,8 @@ def folded(page):
      if(document.documentElement.scrollWidth>innerWidth)bad.push('ширина');
      const a=box('#readout');for(const b of document.querySelectorAll('.viewBar button')){const r=b.getBoundingClientRect();if(r.width&&r.left<a.right-1&&a.left<r.right-1&&r.top<a.bottom-1&&a.top<r.bottom-1)bad.push('ток под кнопкой')}
      return bad.join('; ')}'''
-    page.click('#models [data-a="pick5"]')
+    page.click('#models button')
+    page.click('.devList [data-a="pick5"]')
     for size in TREX+[(740,360),(1280,800)]:
         page.set_viewport_size(dict(zip(('width','height'),size)))
         portrait=size[0]<=820 and size[1]>size[0]
@@ -1835,11 +1889,11 @@ def course(page,unit=None):
     ids=page.locator('[data-lesson]').evaluate_all('x=>x.map(b=>b.dataset.lesson)')
     page.locator('.courseList [aria-label="Закрыть"]').click()
     if unit:
-        ids=[x for x in ids if unit in ('tt644','tmass') or x[0]==('t' if unit=='tekflex' else 'r')]
+        ids=[x for x in ids if unit in ('tt644','tmass') or x[0]=={'tekflex':'t','adl9':'d','aml9':'m'}.get(unit,'r')]
     else:
         group=page.evaluate("()=>{const m={};let g=0;for(const e of document.querySelectorAll('.courseBox>*')){if(e.tagName==='H4')g=parseInt(e.textContent);if(e.dataset.lesson)m[e.dataset.lesson]=g}return m}")
         assert len(ids)>=80
-        ids=[x for x in ids if {'trex:base':group[x]<7,'trex:644':group[x]==7,'trex:clone':7<group[x]<10,'trex:tmass':group[x]==10}[TASK]]
+        ids=[x for x in ids if {'trex:base':group[x]<7,'trex:644':group[x]==7,'trex:clone':7<group[x]<10,'trex:tmass':group[x]==10,'trex:a9':group[x]>10}[TASK]]
     assert len(ids)>=4
     for n,key in enumerate(ids):
         t0=time.time()
@@ -2683,7 +2737,7 @@ def run(browser, url):
             assert page.get_attribute(folder(item),'aria-pressed')=='true' and page.locator('.adStamp').count()==(0 if TASK=='naryad:quiet' else 1)
             continue
         if item['kind']=='communicator':
-            if TASK in ('trex:644','trex:clone','trex:tmass'):
+            if TASK in ('trex:644','trex:clone','trex:tmass','trex:a9'):
                 page.locator('#num2').wait_for()
             else:
                 hart_or_loop(page,item['id'])
@@ -2692,7 +2746,8 @@ def run(browser, url):
                     page.set_viewport_size({'width':w,'height':h})
                     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), (unit,w)
             if TASK=='trex:base':
-                page.click('#models [data-a="pick0"]')
+                page.click('#models button')
+                page.click('.devList [data-a="pick0"]')
                 page.click('#fold')
                 block306(page)
                 details(page,'Плата электроники')
@@ -2716,7 +2771,7 @@ def run(browser, url):
                 page.wait_for_url(url+'index.html')
                 continue
             screen(page)
-            dict(level=level,temperature=temperature,flow=flowmeter)[item['kind']](page,item)
+            dict(level=column if unit in ('adl9','aml9') else level,temperature=temperature,flow=flowmeter)[item['kind']](page,item)
             if unit=='tt644' and not FALLBACK:
                 # Крышка отворачивается и заворачивается двойным касанием по ней.
                 page.evaluate("CIFrame.open('view')")
@@ -2808,7 +2863,7 @@ def run(browser, url):
         if item['kind']=='communicator':
             hart_or_loop(lab,item['id'])
         elif item['kind']=='level':
-            level(lab,item)
+            (column if item['id'] in ('adl9','aml9') else level)(lab,item)
         elif item['kind']=='temperature':
             temperature(lab,item)
         elif item['kind']=='flow':
