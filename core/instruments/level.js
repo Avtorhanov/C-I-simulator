@@ -41,5 +41,6 @@
    onstart(l){if(U.flat===(l.view==='3d'))$(l.view==='3d'?'three':'two').click()}});
   CIBook.button(()=>course.open());window.__course=course;
  }
+ try{localStorage.setItem('cis.viewed.dp-level','1')}catch{}
  sync();setInterval(()=>{sync();course?.tick()},120);
 })();
