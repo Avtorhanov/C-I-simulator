@@ -4,7 +4,8 @@
  * Миллиметры, y вверх, лицевая сторона +z. Состояние только читается из job.view, решений сцена не принимает.
  * Двойное касание вентиля и штурвала приходит в onPick с act и arg: вентиль переключается, штурвал идёт на деление, 25 % хода.
  * Положение дублёра видно у штурвала, пока он выбран, и бледно — пока идёт (core/komoto/wheelhint.js).
- * Условно: число оборотов винтов крышки, крышка на тросике под прибором, разрыв петли 4–20 мА на жиле IN+.
+ * Крышку БКВ двойное касание снимает и ставит (act bkv.open, bkv.close), под ней точки замера bkv.1 и bkv.2.
+ * Условно: число оборотов винтов крышек, снятая крышка БКВ висит справа от блока, крышка на тросике под прибором, разрыв петли 4–20 мА на жиле IN+.
  */
 window.NaryadFvScene=(()=>{
 'use strict';
@@ -44,9 +45,9 @@ function create(canvas,{onPick,onReady}={}){
  const track=(name,dur,state)=>tracks[name]={name,dur,state,u:0,from:0,to:0,t:0,on:false,held:undefined,wait:0};
  track('air',.7,v=>+(v.pending?.includes('air.toggle')?tracks.air.to:v.air>.5));
  for(let i=0;i<4;i++)track('screw'+i,1.15,v=>+!!v.screws?.[i]);
- track('cover',1.7,v=>+!!v.open?.cover);
+ track('cover',1.7,v=>+!!v.open?.cover);track('bkv',2.6,v=>+!!v.open?.bkv);
  function start(tr,to,dur=tr.dur){Object.assign(tr,{from:tr.u,to,t:0,len:dur,on:true})}
- function advance(dt){let on=false;for(const n in tracks){const tr=tracks[n];if(!tr.on)continue;on=true;tr.t+=dt;const k=clamp(tr.t/tr.len);tr.u=k>=1?tr.to:lerp(tr.from,tr.to,soft(k));if(k>=1)tr.on=false}return on}
+ function advance(dt){let on=false;for(const n in tracks){const tr=tracks[n];if(!tr.on)continue;on=true;tr.t+=dt;const k=clamp(tr.t/tr.len);tr.u=k>=1?tr.to:lerp(tr.from,tr.to,n==='bkv'?k:soft(k));if(k>=1)tr.on=false}return on}
  // Состояние сменилось без анимации: деталь сама приходит на место.
  function settle(first,dt){
   for(const n in tracks){const tr=tracks[n],want=tr.state(view);if(tr.on||busy.some(b=>b.name===n))continue;
@@ -58,7 +59,7 @@ function create(canvas,{onPick,onReady}={}){
  const queue=[],busy=[];
  function plan(a){
   const m=/^screw\.(out|in)\.(\d)$/.exec(a);if(m)return ['screw'+m[2],+(m[1]==='out')];
-  return {'cover.off':['cover',1],'cover.on':['cover',0],'air.on':['air',1],'air.off':['air',0]}[a];
+  return {'cover.off':['cover',1],'cover.on':['cover',0],'bkv.open':['bkv',1],'bkv.close':['bkv',0],'air.on':['air',1],'air.off':['air',0]}[a];
  }
  const play=anim=>new Promise(done=>{queue.push({anim,done});dirty=true;pump()});
  function pump(){
@@ -85,15 +86,17 @@ function create(canvas,{onPick,onReady}={}){
  const mm=(...l)=>{const b=new T.Box3();for(const o of l)b.expandByObject(o);b.min.multiplyScalar(1000);b.max.multiplyScalar(1000);return b};
  const size={act:cube(-125,420+UP,-125,125,600+UP,125),valve:cube(-195,-90,-90,195,165,90),wheel:mm(B.wheel,B.dub),fr:mm(B.frG),air:mm(B.tapG).expandByScalar(16),pos:mm(B.posG),bkv:mm(B.bkvG),stem:cube(-112,180,-60,75,330,80)};
  const goal=n=>busy.find(b=>b.name===n)?.to;
+ const boxOpen=()=>goal('bkv')!==undefined?goal('bkv')>0:tracks.bkv.u>.5;
  function shot(node){
+  const wide=boxOpen()?345:246;// снятая крышка БКВ висит справа
   switch(node){
    case 'air':return [size.air,-.35,.4,1.2];case 'fr':return [size.fr,-.25,.12];case 'wheel':return [size.wheel,.3,.34];
    case 'act':return [size.act,.3,.2];case 'valve':return [size.valve,.35,.2];case 'stem':return [size.stem,-.12,.08];
    case 'panel':return [cube(-6,226-LOW,92,146,318-LOW,112),0,.12,1.06];
-   case 'bkv':return [size.bkv,-.2,.12];
+   case 'bkv':return boxOpen()?[cube(8,292,100,132,416,114),.08,.3,1.06]:[size.bkv,-.2,.12];
    case 'pos':return tracks.cover.u>.5||goal('cover')>0?[cube(-42,120-LOW,70,150,322-LOW,112),-.08,.18]:[cube(-56,214-LOW,70,176,330-LOW,124),-.2,.2];
   }
-  return W<H-inset.top-inset.bottom?[[cube(-150,-85,-110,150,300,110),cube(-335,225,60,246,430,110),cube(-125,430,-125,125,745+UP,125)],.2,.13,1.04]:[cube(-330,-90,-120,240,745+UP,125),.2,.13];
+  return W<H-inset.top-inset.bottom?[[cube(-150,-85,-110,150,300,110),cube(-335,225,60,wide,430,110),cube(-125,430,-125,125,745+UP,125)],.2,.13,1.04]:[cube(-330,-90,-120,wide,745+UP,125),.2,.13];
  }
  const cam={r:V(),u:V(),f:V()},half=Math.tan(FOV*PI/360);
  function basis(az,el){cam.f.set(Math.cos(el)*Math.sin(az),Math.sin(el),Math.cos(el)*Math.cos(az));cam.r.set(Math.cos(az),0,-Math.sin(az));cam.u.crossVectors(cam.f,cam.r)}
@@ -139,21 +142,23 @@ function create(canvas,{onPick,onReady}={}){
   g.scale.setScalar(.72);g.visible=false;const w=new T.Mesh(new T.BufferGeometry(),cord);w.visible=false;root.add(w);return {g,wire:w};
  });
  let probing=null,flight=null,meterMode=null;
+ // Контакт «Закрыто» — клеммы 2 и 3, «Открыто» — 5 и 6.
+ const pins=B.bkv.pins.map(p=>anchor(B.bkvG,p)),pair=k=>[pins[3*k-2],pins[3*k-1]];
  const local=o=>root.worldToLocal(o.getWorldPosition(V()));
  function probe(point,{mode}={}){
   if(!point&&!probing&&!flight)return Promise.resolve();
-  if(point&&point!=='pos.loop')return Promise.resolve(false);
+  if(point&&!/^(pos\.loop|bkv\.[12])$/.test(point))return Promise.resolve(false);
   if(point&&probing===point&&(mode===undefined||mode===meterMode))return flight?flight.wait:Promise.resolve();
   probing=point||null;meterMode=mode;flight?.done();dirty=true;
   let done;const wait=new Promise(r=>done=r);
   if(point){
-   const cut=mode==='mA';slack.want=+cut;slack.move(+cut);root.updateMatrixWorld(true);
-   const ends=[local(cut?end:plus),local(cut?plus:minus)],dirs=[V(-.6,.5,.9).normalize(),V(-.5,-.55,1).normalize()];slack.move(soft(slack.loose));
+   const box=/^bkv\.(\d)/.exec(point),cut=!box&&mode==='mA';slack.want=+cut;slack.move(+cut);root.updateMatrixWorld(true);
+   const ends=(box?pair(+box[1]):[cut?end:plus,cut?plus:minus]).map(local),dirs=box?[V(-.45,-.5,1).normalize(),V(.3,-.62,1).normalize()]:[V(-.6,.5,.9).normalize(),V(-.5,-.55,1).normalize()];slack.move(soft(slack.loose));
    probes.forEach((l,i)=>{const e=ends[i],q=new T.Quaternion().setFromUnitVectors(Y,dirs[i]),on=l.g.visible,hover=e.clone().addScaledVector(dirs[i],26);
     const from=on?l.g.position.clone():e.clone().add(V(i?-60:-110,-150,150));
     l.path=new T.CatmullRomCurve3([from,on?from.clone().add(V(0,0,20)):from.clone().lerp(hover,.4).add(V(0,0,40)),hover,e],false,'centripetal');l.q0=on?l.g.quaternion.clone():q.clone();l.q1=q;
     l.exit=e.clone().add(V(i?-150:-210,-560,190))});
-   const m=ends[0].clone().add(ends[1]).multiplyScalar(.5);go(fit([cube(m.x-34,m.y-40,m.z-4,m.x+60,m.y+34,m.z+4),-.1,.22,1.02]));
+   const m=ends[0].clone().add(ends[1]).multiplyScalar(.5);go(fit(box?[cube(m.x-42,m.y-46,m.z-4,m.x+42,m.y+22,m.z+4),.05,.12,1.02]:[cube(m.x-34,m.y-40,m.z-4,m.x+60,m.y+34,m.z+4),-.1,.22,1.02]));
    flight={t:0,len:1.35,wait,done};
   }else{
    slack.want=0;probes.forEach(l=>{const p=l.g.position.clone(),d=Y.clone().applyQuaternion(l.g.quaternion);l.path=new T.CatmullRomCurve3([p,p.clone().addScaledVector(d,34),p.clone().addScaledVector(d,150).add(V(0,-190,40))],false,'centripetal');l.q0=l.q1=l.g.quaternion.clone()});
@@ -186,7 +191,7 @@ function create(canvas,{onPick,onReady}={}){
   for(const h of ray.intersectObject(root,true)){
    const o=h.object,m=o.material;if(!o.isMesh||o.isInstancedMesh||m.transparent&&!m.map||!seen(o)||probes.some(l=>o===l.wire||under(o,l.g)))continue;
    const w=where.find(([g])=>under(o,g));if(!w)return null;// труба или кабель закрывает то, что за ней
-   return {node:w[1],part:w[1]==='pos'?part(o,h.point):'body'};
+   return {node:w[1],part:w[1]==='pos'?part(o,h.point):w[1]==='bkv'?inBox(o,h.point):'body'};
   }
   return null;
  }
@@ -195,6 +200,10 @@ function create(canvas,{onPick,onReady}={}){
   if(under(o,P.cover))return 'cover';if(!under(o,B.posG)||tracks.cover.u<.5)return 'body';
   const q=B.posG.worldToLocal(point.clone());if(q.z<34)return 'body';
   return q.x<-44&&q.y<14?'term':q.x>8?'lcd':'body';
+ }
+ function inBox(o,point){
+  if(B.bkv.lid.some(l=>under(o,l)))return 'cover';if(!under(o,B.bkvG)||tracks.bkv.u<.5)return 'body';
+  const q=B.bkvG.worldToLocal(point.clone());return q.y>12&&q.z<-18&&Math.hypot(q.x,q.z)<52?'term':'body';
  }
  // Палец шире детали: сначала винты открытого узла, потом точка под пальцем, потом кольцо вокруг неё. Небольшой узел важнее привода.
  function pick(x,y){
@@ -207,7 +216,7 @@ function create(canvas,{onPick,onReady}={}){
  // Короткая подсветка выбранного.
  let lit=null;const LIT=new T.Color(0x2f8fff);
  function flash(hit){
-  dim();const list=hit.node==='pos'?/^screw/.test(hit.part)?[P.screws[+hit.part.slice(5)]]:hit.part==='cover'?[P.cover]:[]:hit.node==='wheel'?[B.wheel]:where.filter(w=>w[1]===hit.node).map(w=>w[0]);
+  dim();const list=hit.node==='pos'?/^screw/.test(hit.part)?[P.screws[+hit.part.slice(5)]]:hit.part==='cover'?[P.cover]:[]:hit.node==='bkv'&&hit.part!=='body'?hit.part==='cover'?B.bkv.lid:[]:hit.node==='wheel'?[B.wheel]:where.filter(w=>w[1]===hit.node).map(w=>w[0]);
   const mats=new Map(),swap=[];
   for(const g of list)g.traverse(m=>{if(!m.isMesh||m.isInstancedMesh||Array.isArray(m.material)||!m.material.emissive||m.material.transparent)return;if(!mats.has(m.material)){const k=m.material.clone();k.userData.e=m.material.emissive.clone();mats.set(m.material,k)}swap.push([m,m.material]);m.material=mats.get(m.material)});
   lit={t:0,mats,swap};dirty=true;
@@ -228,9 +237,9 @@ function create(canvas,{onPick,onReady}={}){
    // Второе касание остановило перелёт к штурвалу: продолжаем.
    if(!touched)frame();return;
   }
-  if(twice&&h&&(/^screw/.test(h.part)||last.near===h.node&&h.node==='air')){
+  if(twice&&h&&(/^screw/.test(h.part)||last.near===h.node&&(h.node==='air'||h.node==='bkv'&&h.part==='cover'))){
    last=null;flash(h);
-   onPick?.({...h,kind:'double',...(h.node==='air'?{act:'air.toggle'}:{})});
+   onPick?.({...h,kind:'double',...(h.node==='air'?{act:'air.toggle'}:h.node==='bkv'?{act:tracks.bkv.u>.5?'bkv.close':'bkv.open'}:{})});
    return;
   }
   if(twice&&h&&last.key===key){last=null;return}
@@ -263,7 +272,7 @@ function create(canvas,{onPick,onReady}={}){
   const ratio=sharp.ratio;if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(Math.floor(w*ratio),Math.floor(h*ratio),false);
   P.screws.forEach((s,i)=>{const u=tracks['screw'+i].u;s.position.z=screwZ0[i]+6*u;s.rotation.z=2*PI*4*u});
   const lcd=screen!==undefined?screen:o.powered?{what:'PV',value:(100*v.x).toFixed(1),unit:'%',text:'MAIN LIN'}:null;
-  rig3.move({x:v.x,p:v.p,pSup:v.pSup,air:tracks.air.u,wheel:v.wheel,lift:v.lift,set:v.set,screen:lcd,cover:tracks.cover.u},{o:{qFr:o.qFr,qRelief:o.qRelief,qPos:o.qPos,qLeak:0}},0,sim);
+  rig3.move({x:v.x,p:v.p,pSup:v.pSup,air:tracks.air.u,wheel:v.wheel,lift:v.lift,set:v.set,screen:lcd,cover:tracks.cover.u,bkvLid:tracks.bkv.u},{o:{qFr:o.qFr,qRelief:o.qRelief,qPos:o.qPos,qLeak:0}},0,sim);
   const d=Math.exp(now.ld)/1000;camera.aspect=w/h;hand.aim(now.x/1000,now.y/1000,now.z/1000,d);
   camera.setViewOffset(w,h,0,(drift.bottom-drift.top)/2,w,h);camera.updateProjectionMatrix();camera.updateMatrixWorld();
   renderer.render(scene,camera);finish();hint.tick();
@@ -275,6 +284,7 @@ function create(canvas,{onPick,onReady}={}){
   inset(o={}){pending={...pending,...o};if(performance.now()-tapped>500)margins()},
   get current(){return now.node},get busy(){return busy.length>0||queue.length>0},
   anchor(name){
+   const c=/^bkv\.([12])$/.exec(name);if(c){const [a,b]=pair(+c[1]).map(px);return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,visible:a.visible&&b.visible}}
    if(name==='pos.loop'){const a=px(meterMode==='mA'?end:plus),b=px(meterMode==='mA'?plus:minus);return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,visible:a.visible&&b.visible}}
    const m=/^screw([0-3])$/.exec(name);if(m)return px(P.screws[m[1]]);
    if(!size[name])return {x:0,y:0,visible:false};const o=new T.Object3D();o.position.copy(size[name].getCenter(V()).multiplyScalar(.001));return px(o)},

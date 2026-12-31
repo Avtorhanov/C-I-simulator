@@ -30,7 +30,7 @@ function bkvLid(on=s.bkvLid<.5){
  if(!on&&opened())return strip().put('bkvLid');
  // Крышку сняли сами, а не в разборке комплекса: «Разобрать» теперь снимает начинку БКВ.
  if(on&&three&&lab&&!strip()?.cold&&!strip()?.open)lab.study('bkv');
- if(three&&lab)lab.twist('bkv');else{s.bkvLid=+on;render(true)}
+ if(three&&lab)lab.twist('bkv',+on);else{s.bkvLid=+on;render(true)}
 }
 function study(){
  const on=s.bkvLid>.6,d=strip(),loose=!!lab?.part&&!!d?.cold;
@@ -124,7 +124,7 @@ for(const b of $('modes').children)b.onclick=()=>{mode=b.dataset.mode;render(tru
 $('fault').onchange=e=>{M.fault(s,e.target.value);if(/^bkv(C|O|Wire|Sw)$/.test(s.fault))bkvLid(true);render()};
 for(const k of ['camC','camO'])$(k).oninput=e=>{M.tune(s,k,+e.target.value);render()};
 $('info').onclick=()=>$('help').showModal();$('hold').onclick=()=>{s.paused=!s.paused;render()};$('slow').onclick=()=>{s.slow=!s.slow;render()};
-const again=p=>{if(s.cover)pos.put(0);const kept=opened()?s.bkvLid:0;fresh(p);s.bkvLid=kept;render(true)};
+const again=p=>{if(s.cover)pos.put(0);const kept=opened()?s.bkvLid:0;fresh(p);s.bkvLid=kept;if(!kept&&lab)lab.twist('bkv',0);render(true)};
 $('reset').onclick=()=>again(false);$('practice').onclick=()=>{if(s.task<0||s.task===M.GOALS.length)again(true);else{s.task=-1;render()}};
 $('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFFВремя с;Задание %;Ход %;Привод бар\r\n'+s.history.map(r=>r.map((v,i)=>fmt(i===1||i===2?v*100:v,3)).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='10-FV-104.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 window.ManualStand={get s(){return s},get lab(){return lab},get panel(){return pos.panel},sound:snd,wheel,cover,bkvLid};

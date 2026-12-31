@@ -54,7 +54,7 @@ add(np.tanh(rough * 3.2) * r * loud, 0, .085)
 ph = 2 * np.pi * np.cumsum(96 + 34 * r + 7 * np.sin(2 * np.pi * 5.3 * t)) / SR; add(np.tanh(2.6 * (np.sin(ph) + .6 * np.sin(1.51 * ph) + .45 * np.sin(2.76 * ph))) * r * loud, 0, .028)
 
 # Разборка и сборка: винты трещат, детали уходят со свистом и садятся с ударом
-side = lambda k: -.5 if k.endswith('L') or k in ('tail', 'closure', 'seat', 'ball', 'flange', 'closeBolts', 'fr', 'tap', 'booster') else .5 if k.endswith('R') or k in ('pos', 'sovR', 'tubes') else 0
+side = lambda k: -.5 if k.endswith('L') or k in ('tail', 'closure', 'seat', 'ball', 'flange', 'fr', 'tap', 'booster') else .5 if k.endswith('R') or k in ('pos', 'sovR', 'tubes') else 0
 for j, (k, (a, b, c, d)) in enumerate(S.items()):
     p = side(k); screw = 'olts' in k or k in ('nuts', 'flange'); m = 1.1 if k in TRIM else 1.6
     if screw:

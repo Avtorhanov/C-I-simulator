@@ -110,3 +110,18 @@ test('Причины нигде не названы, без панели поз�
  assert.deepEqual(a.view.arm.results.points.map(p=>Math.round(p.fact)),b.view.arm.results.points.map(p=>Math.round(p.fact)));
  assert.equal(JSON.stringify(play(true).view.arm.events),JSON.stringify(a.view.arm.events));
 });
+
+test('БКВ: крышка, контакты под напряжением и омметр',()=>{
+ const r=rig();assert.deepEqual(r.j.points('bkv'),[]);r.go('bkv.open');assert.equal(r.j.view.open.bkv,true);
+ assert.deepEqual(r.j.points('bkv').map(p=>p.id),['bkv.1','bkv.2']);
+ // Клапан закрыт: «Закрыто» замкнут, «Открыто» разомкнут.
+ assert.equal(r.j.measure('bkv.1','V').text,'0,0 В');assert.equal(r.j.measure('bkv.2','V').text,'24,0 В');assert.equal(r.j.measure('bkv.1','mA').text,'—');assert.equal(r.j.view.arm.di.closed,true);
+ r.repair();r.go('asu.ma18');r.run(12);r.go('asu.open');r.run(12);
+ assert.equal(r.j.view.arm.link,'ok');
+ // Омметр под питанием сжигает предохранитель только этой цепи; без питания контакт прозванивается.
+ assert.equal(r.j.measure('bkv.1','ohm').ol,true);assert.equal(r.j.view.fuse.bkv,'blown');assert.equal(r.j.view.fuse.pos,'ok');
+ assert.deepEqual(r.j.view.arm.di,{closed:false,open:false});assert.ok(r.j.view.arm.alarms.includes('Нет питания цепей БКВ'));assert.equal(r.j.view.ready,false);
+ r.go('asu.close');r.run(12);assert.equal(r.j.measure('bkv.1','ohm').text,'0,2 Ом');
+ r.go('asu.fuse');r.run(6);assert.match(r.last(),/«БКВ» был сгоревший, заменён/);assert.equal(r.j.view.arm.di.closed,true);
+ r.go('bkv.close');assert.deepEqual(r.j.points('bkv'),[]);
+});

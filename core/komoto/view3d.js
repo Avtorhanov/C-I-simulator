@@ -1470,7 +1470,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     const u=switchboxBody(p,'by2m11',{dir:-1,bracket:false,scale:1}),set={id:'by2m11',...SwitchBox.SET.by2m11,camC:3,camO:87},cams=[set.camC,set.camO],spin=[];
     const name=n=>/^(Крышка|Винты кр|Винты кол|Колпак|Уплотнение|Монтажная)/.test(n)?n+' БКВ':/^Диск/.test(n)?'Индикатор БКВ':n==='Вал'?'Вал БКВ':/^Кулачок/.test(n)?n+' БКВ':/^Выкл/.test(n)?n+' БКВ':/^(Клеммник|Провода)/.test(n)?n+' БКВ':/^(Винты выкл|Основание)/.test(n)?'Крепление выключателей БКВ':'Корпус БКВ',of=n=>u.parts.find(q=>q.name===n).obj;
     // Винты, которые крутят по одному, в общую сетку не сливаем.
-    if(!job)for(const n of ['Винты крышки','Винты выключателей','Винты монтажной платы'])of(n).children.forEach(live);
+    for(const n of job?['Винты крышки']:['Винты крышки','Винты выключателей','Винты монтажной платы'])of(n).children.forEach(live);
     for(const q of u.parts){
       if(q.name==='Вал привода'){q.obj.removeFromParent();continue}
       tag(q.obj,name(q.name));q.obj.position.set(...q.home);if(q.spin)spin.push(q);
@@ -1486,7 +1486,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     let kept=0;
     // Снятая деталь за валом не поворачивается: gone(шаг) говорит, что уже снято.
     const at={};
-    return {lid:lids.map(q=>q.obj),lids,inner,cores,of,update(deg,open=0,box=null,gone=()=>false){
+    return {lid:lids.map(q=>q.obj),lids,pins:u.pins,inner,cores,of,update(deg,open=0,box=null,gone=()=>false){
       if(box){set.camC=cams[0]=box.camC;set.camO=cams[1]=box.camO}
       const real=deg;if(box?.shaft!=null)deg=box.shaft;
       const out=22*S(open/.3)+58*S((open-.25)/.4),side=178*S((open-.5)/.5);for(const v of lidScrews){v.position.y=(v.userData.y0??=v.position.y)+14*S(open/.3)*(1-S((open-.85)/.15));v.rotation.y=-12*S(open/.3)}for(const q of lids)q.obj.position.set(q.home[0]+side,q.home[1]+out,q.home[2]);
@@ -1661,9 +1661,8 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
       if(k<0)Object.assign(off,{tail,stud:set.slice(0,2),nuts:set[2]});
       for(const m of base.children.slice(first))if(Math.abs(m.position.x)>201)m.userData.pull=k;
     }
-    // Корпус крана, разъём корпус — переходник, горловина, нижняя цапфа
-    casting(base,'ball',body);const closure=casting(base,'ballCap',body);tag(closure,'Боковая крышка корпуса');
-    const closeBolts=bolts(base,181,10,11,12,-132,0,'x',pi/10,0,-40);bolts(base,181,10,11,12,-92,0,'x',pi/10);
+    // Корпус крана, горловина, нижняя цапфа. Левая часть корпуса ввёрнута заподлицо, снаружи стыка не видно: условно.
+    casting(base,'ball',body);const closure=casting(base,'ballCap',body);tag(closure,'Левая часть корпуса');
     cylinder(base,body,130,22,0,262,0,'y',27,true);
     const legBolts=bolts(base,108,8,9,11,0,245.5,'y',pi/8,0,-44);
     cylinder(base,body,92,18,0,-238,0,'y',0,true);
@@ -1742,7 +1741,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
       inlet(dt,e?0:q,[[-140,Y-182],[-140,Y-47]]);
       gas(dt,x,e);inside.userData.on=gas.flow.mesh.visible;drive.position.y=e*60;head.position.y=e*150;capL.position.x=-e*170;capR.position.x=e*170;
     }
-    // Порядок — по близкому по устройству приводу: EL-O-Matic F, DOC.IOM.EF.EN, с. 24–32. Кран с боковой крышкой в этом РЭ не описан: условно.
+    // Порядок — по близкому по устройству приводу: EL-O-Matic F, DOC.IOM.EF.EN, с. 24–32. Кран в этом РЭ не описан, разъём его корпуса условный.
     function strip(needs=[],more=[]){
       const c=g=>cross([...g.children]),side=(k,s,word)=>{
         const b=c(off['bolts'+s]),sp=springs.filter(v=>v[1]===k).map(v=>v[0]),cap=k<0?capL:capR,low=word.toLowerCase();
@@ -1752,7 +1751,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
           {id:'cap'+s,name:'Крышка пружин '+(k<0?'левая':'правая'),kind:'slide',objs:[cap],move:[[k*470,0,0],[k*470,325,0]],away:[k*20,325,0],needs:['capBolts'+s],text:'Стоя сбоку, снимите крышку вдоль оси.'},
           {id:'springs'+s,name:'Пружины '+(k<0?'левые':'правые'),kind:'slide',objs:sp,move:[[k*430,0,0],[k*430,-345,0]],away:[k*135,-345,0],needs:['cap'+s],text:'Выньте пружины. Меняют их только комплектом.'},
           {id:'piston'+s,name:'Поршень с рейкой, '+low+' сторона',kind:'slide',objs:[pistons[k<0?0:1]],move:[k*500,0,0],away:[k*440,0,0],needs:['springsL','springsR'],text:'Поворачивайте вал ключом, пока поршень не выйдет из корпуса.'}]};
-      const L=side(-1,'L','Левая'),R=side(1,'R','Правая'),lb=c(legBolts),fb=c(footBolts),nb=c(off.nuts),cb=c(closeBolts);
+      const L=side(-1,'L','Левая'),R=side(1,'R','Правая'),lb=c(legBolts),fb=c(footBolts),nb=c(off.nuts);
       return {id:only?'ball':'esd',source:'Порядок по близкому приводу: EL-O-Matic F, DOC.IOM.EF.EN, с. 24–32'+(only?'':'; позиционер MASD-5000, с. 33')+'. Для этой сборки условно',
         prep:'закрыть кран, сбросить давление, в том числе из полости корпуса, стравить воздух, снять напряжение.',steps:[...more,
         {id:'legBolts',name:'Болты крепления привода',kind:'screw',objs:lb,axis:Y0,turns:6,out:58,ms:2200,away:laydown(root,lb,[330,-215,220],{n:8,dx:34}),needs,text:'Кран должен стоять на закрытом упоре: в среднем положении пружины провернут привод. Отверните восемь болтов фланца снизу.'},
@@ -1762,8 +1761,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
         {id:'drive',name:'Кронштейн и муфта',kind:'lift',objs:[drive],away:[0,-75,0],needs:['footBolts'],text:'Снимите кронштейн с муфтой. Вал-шестерня остаётся в корпусе.'},
         {id:'flange',name:'Гайки левого фланца',kind:'screw',objs:nb,axis:X0,turns:5,out:34,ms:2400,away:laydown(root,nb,[-740,-215,220],{n:12,dx:34}),needs:['act'],text:'Участок пуст и отглушен. Ослабьте гайки крест-накрест, затем снимите.'},
         {id:'tail',name:'Левый патрубок с фланцем',kind:'slide',objs:[off.tail],move:[-70,0,0],away:[-330,0,0],needs:['flange'],text:'Отведите патрубок. Кран подоприте.'},
-        {id:'closeBolts',name:'Болты боковой крышки корпуса',kind:'screw',objs:cb,axis:X0,turns:6,out:50,ms:2200,away:laydown(root,cb,[-740,-215,150],{n:10,dx:34}),needs:['tail'],text:'Отверните болты разъёма корпуса крест-накрест.'},
-        {id:'closure',name:'Боковая крышка корпуса',kind:'slide',objs:[closure,...off.stud],move:[-260,0,0],away:[-260,0,0],needs:['closeBolts'],text:'Выдвиньте крышку из корпуса.'},
+        {id:'closure',name:'Левая часть корпуса',kind:'thread',objs:[closure,...off.stud],axis:X0,turns:3,out:40,move:[-260,0,0],away:[-260,0,0],needs:['tail'],text:'Выверните левую часть корпуса и отведите её в сторону.'},
         {id:'seat',name:'Седло',kind:'slide',objs:[seats[0]],move:[-60,0,0],away:[-60,0,0],needs:['closure'],text:'Выньте седло с фторопластовой вставкой.'},
         {id:'spindle',name:'Шпиндель',kind:'lift',objs:[spindle],move:[0,60,0],away:[0,60,0],needs:['closure','act'],text:'Поднимите шпиндель из паза шара через сальник.'},
         {id:'ball',name:'Шар',kind:'slide',objs:[ball],move:[-330,0,0],away:[-330,0,260],needs:['seat','spindle'],text:'Выкатите шар через открытую сторону корпуса на мягкую опору.'}]};
@@ -2107,7 +2105,7 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
         {id:'leads',name:'Кабель БКВ',kind:'slide',objs:[leads],also:[bkv.cores],move:[-90,0,0],away:[-130,-40,90],needs:['cores'],text:'Ослабьте гайку кабельного ввода и вытяните кабель вместе с жилами.'}]};
     })();
     const covers=[];root.traverse(a=>{if(a.isMesh&&a.material.clippingPlanes&&a.material!==lens&&!a.isInstancedMesh&&!a.material.transparent)covers.push([a,a.material])});
-    return {root,move,extern,covers,bkvPlan,groups:{fr:frG,pos:posG,bkv:bkvG,wheel,act:head,valve:base,tube:dub},dismantle,...(job?{bits:{base,drive,head,dub,wheel,posG,bkvG,linkG,leads,LOW,UP,foot,arm,frG,frFoot,tapG,lever,wires,shelf,tubes,vents,screws:pos.screws}}:{}),live:()=>settle>0,turns:{air:lever,fr:fr.handle,wheel,cover:pos.cover,bkv:bkv.lid[0]},pos,bkv,
+    return {root,move,extern,covers,bkvPlan,groups:{fr:frG,pos:posG,bkv:bkvG,wheel,act:head,valve:base,tube:dub},dismantle,...(job?{bits:{base,drive,head,dub,wheel,posG,bkvG,bkv,linkG,leads,LOW,UP,foot,arm,frG,frFoot,tapG,lever,wires,shelf,tubes,vents,screws:pos.screws}}:{}),live:()=>settle>0,turns:{air:lever,fr:fr.handle,wheel,cover:pos.cover,bkv:bkv.lid[0]},pos,bkv,
       frame:{center:.375,r:1.09,width:.78,az:.2,el:.13,exp:.5},
       marks:[[60,14,'Штурвал дублёра'],[3,20,'Мембранный привод'],[70,50,'OUT · выход'],[70,64,'SUP · питание'],[3,88,'Седельный клапан'],[3,36,(s,o)=>'БКВ · '+(o.bkv.shut?'ЗАКРЫТО':o.bkv.open?'ОТКРЫТО':'ход')],[62,88,()=>extern.visible?'Позиционер':'Шток']],
       mounts:(s,o,e)=>[[.1,.813+.29*e+.03*(s.wheel-1),0],[-.12,.58+.09*e,.03],...[.274,.248].map(y=>extern.visible?[.222,y-.001*LOW,.09+.13*e]:[9,0,0]),[-.05,-.165*e,.05],extern.visible?[.05,.001*BY+.03,.15+.13*e]:[9,0,0],extern.visible?[.05,.24,.1+.13*e]:[0,.25,0]]};
@@ -2234,16 +2232,18 @@ window.makeKomoto3D = function(canvas,{job=false}={}) {
     return best;
   }
   const worked={};
-  function twist(name){
+  // goal — куда вести; без него рукоятка идёт в другое крайнее положение.
+  function twist(name,goal){
     const k=turn[name],now=k.get(),mem=worked[name]??={},eps=Math.abs(k.work-k.shut)*.01;
-    const to=mem.to!=null?(mem.to===k.shut?mem.work:k.shut):Math.abs(now-k.shut)>eps?k.shut:mem.work??k.work;
-    if(mem.to==null&&to===k.shut)mem.work=now;
+    const to=goal!=null?goal:mem.to!=null?(mem.to===k.shut?mem.work:k.shut):Math.abs(now-k.shut)>eps?k.shut:mem.work??k.work;
+    if(goal==null&&mem.to==null&&to===k.shut)mem.work=now;
     if(mem.to==null&&Math.abs(to-k.shut)<=eps&&Math.abs(now-k.shut)<=eps)return;
     const id=mem.id=(mem.id||0)+1,t0=performance.now(),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
     const time=still?1:Math.max(450,Math.min(1300,1300*Math.abs(to-now)/Math.abs(k.work-k.shut)));mem.to=to;let put=now;
     (function step(){
       // Ползунок тронули во время хода — уступаем.
-      if(id!==mem.id||Math.abs(k.get()-put)>eps*2){mem.to=null;return}
+      if(id!==mem.id)return;
+      if(Math.abs(k.get()-put)>eps*2){mem.to=null;return}
       const u=Math.min(1,(performance.now()-t0)/time),v=u<1?now+(to-now)*u*u*(3-2*u):to;k.set(v);put=k.get();dirty=true;
       if(u<1)requestAnimationFrame(step);else mem.to=null;
     })();

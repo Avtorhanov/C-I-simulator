@@ -58,13 +58,13 @@ plan.steps=plan.steps.filter(s=>!drop.has(s.id));for(const s of plan.steps)if(s.
 const far={wires:[[0,-34,190],[-900,-1900,900]],tubes:[[0,0,170],[-300,2300,700]],tap:[[0,0,150],[-2900,500,500]],fr:[[0,0,150],[-2700,900,900]],tee:[[0,0,150],[-1500,2100,700]],booster:[[0,0,150],[-2200,-1500,900]],
  sovP:[[0,0,150],[500,-2200,900]],sovR:[[0,0,150],[2500,-1000,900]],panel:[[0,-70,220],[300,-2300,900]],rod:[[0,24,0],[1700,2000,100]],posBolts:[null,[2300,1500,0]],pos:[[0,90,0],[2900,900,-200]],lsbBolts:[null,[-500,2300,0]],bkv:[[0,110,0],[300,2500,-100]],
  legBolts:[null,[0,-52,0]],act:[null,[0,400,0]],capBoltsL:[null,[-760,0,0]],capBoltsR:[null,[760,0,0]],capL:[null,[-620,0,0]],capR:[null,[620,0,0]],springsL:[null,[-360,0,0]],springsR:[null,[360,0,0]],pistonL:[null,[-330,0,0]],pistonR:[null,[330,0,0]],
- footBolts:[null,[0,-90,0]],drive:[null,[0,-170,0]],flange:[null,[-840,0,0]],tail:[null,[-700,0,0]],closeBolts:[null,[-640,0,0]],closure:[null,[-500,0,0]],seat:[null,[-375,0,0]],spindle:[null,[0,130,0]],ball:[null,[-300,0,0]]};
+ footBolts:[null,[0,-90,0]],drive:[null,[0,-170,0]],flange:[null,[-840,0,0]],tail:[null,[-700,0,0]],closure:[null,[-500,0,0]],seat:[null,[-375,0,0]],spindle:[null,[0,130,0]],ball:[null,[-300,0,0]]};
 for(const s of plan.steps){const f=far[s.id];if(!f)continue;s.move=f[0]||undefined;s.away=f[1];if(!s.move)delete s.move}
 const stage=document.createElement('canvas');document.getElementById('stage').append(stage);
 const D=Dismantle.create({canvas:stage,root:()=>root,plan:()=>plan,redraw(){}}).film(plan);
 // id: [снятие с, до, установка с, до]
 const S={wires:[1.15,2.1],nuts:[1.2,1.75],tubes:[1.45,2.4],rod:[1.6,2.4],tap:[1.8,2.55],fr:[1.88,2.65],tee:[1.95,2.65],booster:[2.0,2.8],sovP:[2.1,2.9],sovR:[2.18,2.95],posBolts:[1.7,2.4],pos:[2.0,3.0],lsbBolts:[2.0,2.6],bkv:[2.25,3.15],panel:[2.35,3.25],
- legBolts:[7.35,7.95],act:[7.75,8.5],flange:[7.6,8.3],tail:[8.0,8.8],capBoltsL:[8.0,8.8],capBoltsR:[8.05,8.85],capL:[8.35,9.15],capR:[8.4,9.2],closeBolts:[8.3,9.0],closure:[8.55,9.3],springsL:[8.75,9.5],springsR:[8.8,9.55],seat:[8.9,9.55],spindle:[8.95,9.45],footBolts:[8.8,9.4],drive:[9.1,9.7],pistonL:[9.1,9.95],pistonR:[9.1,9.95],ball:[9.2,10.0]};
+ legBolts:[7.35,7.95],act:[7.75,8.5],flange:[7.6,8.3],tail:[8.0,8.8],capBoltsL:[8.0,8.8],capBoltsR:[8.05,8.85],capL:[8.35,9.15],capR:[8.4,9.2],closure:[8.55,9.3],springsL:[8.75,9.5],springsR:[8.8,9.55],seat:[8.9,9.55],spindle:[8.95,9.45],footBolts:[8.8,9.4],drive:[9.1,9.7],pistonL:[9.1,9.95],pistonR:[9.1,9.95],ball:[9.2,10.0]};
 const TRIM=['wires','nuts','tubes','rod','tap','fr','tee','booster','sovP','sovR','posBolts','pos','lsbBolts','bkv','panel'];
 for(const id in S){const [a,b]=S[id],trim=TRIM.includes(id),k=trim?.72:.84,end=trim?13.6:12.75,z=trim?1.15:7.35;S[id].push(end-(b-z)*k,end-(a-z)*k)}
 const part=(id,t)=>{const [a,b,c,d]=S[id];return ramp(t,a,b)*(1-ramp(t,c,d))};

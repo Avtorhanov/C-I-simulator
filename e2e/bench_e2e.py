@@ -458,7 +458,13 @@ def open_lid(page,x):
 
 def bkv_lid(page):
     """Крышка БКВ снимается на месте: клапан ходит, контакты переключаются, детали под крышкой выбираются, остальное не снято."""
+    # Три отказа БКВ подряд, пока крышка ещё едет: она всё равно открывается до конца, а сброс её закрывает.
+    for fault in ('bkvC','bkvO','bkvWire'):
+        page.evaluate("v=>{const f=document.querySelector('#fault');f.value=v;f.dispatchEvent(new Event('change'))}",fault)
+        page.wait_for_timeout(350)
+    page.wait_for_function('ManualStand.s.bkvLid===1')
     page.evaluate("document.querySelector('#reset').click();CIFrame.open('view')")
+    assert page.evaluate('ManualStand.s.bkvLid')==0
     page.click('#lidBkv')
     page.wait_for_function("ManualStand.s.bkvLid===1&&!document.querySelector('#bkvRead').hidden")
     assert not page.evaluate('__dismantle.cold')
@@ -2267,7 +2273,13 @@ def travel(page,job,silent):
         gap=page.evaluate("""()=>{const T=THREE,b=NaryadUI.scene.stage.bits,box=o=>new T.Box3().expandByObject(o),k=box(b.bkvG);let low=1e9;
           b.head.traverse(m=>{if(m.isMesh&&!m.isInstancedMesh){const q=box(m);if(q.max.x-q.min.x>.25)low=Math.min(low,q.min.y)}});return [k.min.y-box(b.posG).max.y,low-k.max.y].map(v=>v*1000)}""")
         assert min(gap)>6,gap
-        job.node('bkv')
+        # Крышка БКВ: клапан стоит на полпути, оба контакта разомкнуты, на них 24 В.
+        job.part('bkv','cover')
+        job.act('bkv.open')
+        job.measure('bkv.1','V','24,0')
+        job.unprobe()
+        job.act('bkv.close')
+        assert not job.state('job.view.open.bkv')
         page.click('.nBack')
         page.wait_for_function('!NaryadUI.node')
     job.node('wheel')
