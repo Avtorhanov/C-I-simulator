@@ -1806,7 +1806,7 @@ def steps(page,unit):
         hint=page.evaluate("(e=>e?e.dataset.a||e.id:'')(document.querySelector('.courseHint'))")
         # Шаг с ползунком или списком отказа делают на стенде, а не клавишами прибора. Эхограмма и «Показания» сами показывают нужное, угол сцены там не проверяем.
         # Без WebGL показания температурника стоят на схеме.
-        beside(page,*(['#lcd'] if unit=='tmass' and hint.startswith('key') else ['#view .tScheme'] if unit in ('tt644','tmass') and FALLBACK else ['#view .a9Scheme'] if unit in ('adl9','aml9') and FALLBACK else ['#scheme .tScheme'] if unit=='tmass' and page.locator('#scheme .tScheme').is_visible() else lcd if unit=='tekflex' and (not hint or hint.startswith('key')) else [] if unit=='tekflex' or hint in ('echo','state') else ['.fRead b']))
+        beside(page,*(['#lcd'] if unit=='tmass' and hint.startswith('key') else ['#view .tScheme'] if unit in ('tt644','tmass') and FALLBACK else ['#view .a9Scheme'] if unit in ('adl9','aml9') and FALLBACK else ['#view svg'] if unit=='5300' and FALLBACK else ['#scheme .tScheme'] if unit=='tmass' and page.locator('#scheme .tScheme').is_visible() else lcd if unit=='tekflex' and (not hint or hint.startswith('key')) else [] if unit=='tekflex' or hint in ('echo','state') else ['.fRead b']))
         page.evaluate("""async name=>{
           for(const end=performance.now()+60000;performance.now()<end;await new Promise(r=>setTimeout(r,60))){
             const c=document.querySelector('.coach');
