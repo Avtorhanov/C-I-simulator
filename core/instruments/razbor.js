@@ -84,7 +84,7 @@ function RosePlan({id,k,U,parts,loose}){
   add('seals','Кольцо фланца','lift',named('Кольцо PTFE').filter(o=>!o.userData.ring),'Достаньте кольца из гнёзд блока.',{away:[0,17,0],needs:['flange']});
   valves(/^(b|e|vm)/);valves(/^v\d/);
   add('ports','Заглушка проверочного порта','screw',named('Заглушка проверочного порта'),'Выверните заглушки проверочных портов.',{axis:named('Заглушка проверочного порта').map(o=>o.userData.axis.toArray()),turns:5,out:8,away:named('Заглушка проверочного порта').map(o=>o.userData.axis.toArray().map(q=>q*26))});
- }else if(k==='CD'){
+ }else if(k==='CD'||k==='DL'){
   valves(/./);
   add('unions','Штуцер линии','thread',named('Штуцер линии').slice(0,1),'Отверните гайку штуцера линии HP.',{axis:[0,-1,0],pivot:[-27,-9,0],turns:4,out:2.5});
   add('unions2','Штуцер линии','thread',named('Штуцер линии').slice(1),'Отверните гайку штуцера линии LP.',{axis:[0,-1,0],pivot:[27,-9,0],turns:4,out:2.5});

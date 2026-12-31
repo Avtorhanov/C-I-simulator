@@ -1,8 +1,8 @@
 (()=>{
-const $=id=>document.getElementById(id), num=(x,n=2)=>x.toFixed(n).replace('.',','),fmt=x=>num(x/1000);
+const $=id=>document.getElementById(id), num=(x,n=2)=>x.toFixed(n).replace('.',',').replace('-','−'),fmt=x=>num(x/1000);
 try{const theme=JSON.parse(localStorage.getItem('cis.skin')??'"navy"');if(theme)document.documentElement.dataset.skin=theme;else delete document.documentElement.dataset.skin}catch{}
-// 3051L стоит в разделе «Уровнемеры» на своей странице: <html data-models="L">
-const only=document.documentElement.dataset.models,codes=Object.keys(Rose.specs).filter(k=>only?k===only:k!=='L'),states={};
+// 3051L и DL (3051CD на сосуде) стоят в разделе «Уровнемеры» на своих страницах: <html data-models="L">
+const only=document.documentElement.dataset.models,codes=Object.keys(Rose.specs).filter(k=>only?k===only:!['L','DL'].includes(k)),states={};
 const units=globalThis.RoseUnits||{},blocks=globalThis.RoseManifolds,U=()=>s.mf&&blocks?.unit(s.k,s.mf)||units[s.k];
 let view,s,turn,three=true,mode='solid',labels=false,dirty=true,lastScheme='',held=0;
 const hint='Вентиль на модели крутится двойным касанием.';
@@ -63,7 +63,7 @@ function details(){
  const outside=!shown&&mode==='solid'&&Rose.manifold(s.k);
  $('detail').hidden=!shown&&!outside;$('detail').classList.toggle('outside',outside);
  $('scene').classList.toggle('inspect',shown);
- $('diagram').hidden=three;
+ $('diagram').hidden=three||!!U()?.full;   // full — узел рисует схему целиком, вместе с сенсором
  $('mountInfo').hidden=!three||mode!=='solid';
 
  const list=mode==='cut'&&three?view.cuts():[],row=$('cuts');
@@ -115,10 +115,10 @@ function legend(r,set){
 function scheme(r){
  const stamp=RoseCell.stamp(s,r);
  const diagram=$('diagram');
- if(stamp!==diagram.dataset.stamp){
+ if(!U()?.full&&stamp!==diagram.dataset.stamp){
   diagram.dataset.stamp=stamp;RoseCell.draw(diagram.getContext('2d'),s,r,true);
  }
- const id=[s.k,s.paused,s.fault,s.input,s.opt,s.vent,s.block,s.eq,s.mf,s.e,s.mv,s.gas?s.mid.toFixed(0):0,s.ring,s.top,s.drip,s.fill.toFixed(2),s.cond.toFixed(2),s.focus,r.hp.toFixed(1),r.lp.toFixed(1),r.h.toFixed(1),r.l.toFixed(1),r.i.toFixed(3)].join();
+ const id=[s.k,s.paused,s.fault,s.input,s.opt,s.vent,s.block,s.eq,s.mf,s.e,s.mv,s.gas?s.mid.toFixed(0):0,s.ring,s.top,s.drip,s.fill.toFixed(2),s.cond.toFixed(2),U()?.key?.(s),s.focus,r.hp.toFixed(1),r.lp.toFixed(1),r.h.toFixed(1),r.l.toFixed(1),r.i.toFixed(3)].join();
  if(id===lastScheme){
   if(!s.paused){
    for(const line of $('scheme').querySelectorAll('[data-tracer]'))line.setAttribute('stroke-dashoffset',-s.travel*280%28);
@@ -136,6 +136,7 @@ function scheme(r){
   // cam — цвет камер по их давлению, feed — цвет входов: при перепутанных линиях меняется местами.
   const at=(p,i)=>RoseCell.tint(s,r,i,p)[0],cam=[at(r.h,0),at(r.l,1)],feed=[at(r.hp,0),at(r.lp,1)];if(s.fault==='swap')feed.reverse();
   const c={h,l,cam,feed,mid:s.gas?at(s.mid,0):'',f,d,b,ink,bg:'var(--bg)',muted:'var(--muted)',text,path,num,fmt,dash:-s.travel*280%28};
+  if(U().full){$('scheme').innerHTML='<g font-family="system-ui" font-weight="550" style="pointer-events:visiblePainted;cursor:pointer">'+U().scheme(c,s,r)+'</g>';return}
   $('scheme').innerHTML='<g font-family="system-ui" font-weight="550">'+text(200,18,'Ток петли  '+num(r.i)+' мА',f,16)+text(94,38,'HP  '+fmt(r.h),h,14)+text(306,38,'LP  '+fmt(r.l),l,14)+text(200,38,'кПа',ink,12)+'<g style="pointer-events:visiblePainted;cursor:pointer">'+U().scheme(c,s,r)+'</g></g>';
   return;
  }
@@ -233,15 +234,16 @@ function select(k,reset=false){
  if(reset||!states[k])states[k]=Object.assign(Rose.init(k),{opt:k==='L'?'none':units[k]?.option?.list[0][0],paused:false,slow:false,task:0,travel:0});
  if(reset&&kept)Rose.fit(states[k],kept,!!blocks.types[kept].gas);
  if(reset&&choice){states[k].opt=choice;Rose.ring(states[k],choice==='ring')}
- s=states[k];s.wet=!!U()?.wet?.(s.opt)||!!units[k]?.wet?.(s.opt);seat();const flow=Rose.flow(k),level=k==='L';
- $('title').textContent='Rosemount 3051'+k;$('kind').textContent=Rose.specs[k][0];$('scale').textContent='0–'+fmt(s.span)+' кПа';
+ s=states[k];s.wet=!!U()?.wet?.(s.opt)||!!units[k]?.wet?.(s.opt);seat();const flow=Rose.flow(k),level=k==='L'||k==='DL';
+ $('title').textContent=U()?.title||'Rosemount 3051'+k;$('kind').textContent=Rose.specs[k][0];$('scale').textContent='0–'+fmt(s.span)+' кПа';
  $('explain').textContent=(U()?.explain||explanation)+(flow?' При постоянных плотности и коэффициенте расхода Δp = Δp₁₀₀ · (Q/Q₁₀₀)². Расход задан в % от Q₁₀₀, шкала '+fmt(s.span)+' кПа выбрана для занятия. Абсолютный расход без расчётного листа не определяется.':'');
  $('driveName').textContent=flow?'Расход Q':level?'Уровень h':'Давление HP';
  $('baseName').textContent=level?'Давление газа':flow?'Давление LP':'Давление LP';
- Object.assign($('drive'),{min:k==='CD'?90:0,max:level?3:flow?110:150,step:level?.01:.1,value:s.input});
+ Object.assign($('drive'),{min:k==='CD'?90:0,max:k==='DL'?Rose.T:level?3:flow?110:150,step:level?.01:.1,value:s.input});
+ if(k==='DL')Object.assign($('base'),{min:0,max:600,step:5});
  $('base').value=s.base;$('fault').value=s.fault;$('tf').hidden=!flow;$('transfer').value=s.root?'sqrt':'linear';
  for(const n of $('models').children)press(n,n.dataset.k===k);
- $('v0').hidden=$('b0').hidden=level&&!s.ring;$('ringRow').hidden=!level;$('t0').hidden=!s.ring;$('equalRow').hidden=$('zeroPractice').hidden=!Rose.manifold(k);
+ $('v0').hidden=$('b0').hidden=k==='L'&&!s.ring;$('ringRow').hidden=k!=='L';$('t0').hidden=!s.ring;$('equalRow').hidden=$('zeroPractice').hidden=!Rose.manifold(k);
  const option=optional();$('optRow').hidden=!option;
  if(option){$('optName').textContent=option.name;$('opt').replaceChildren(...option.list.map(([v,name])=>new Option(name,v)));$('opt').value=s.opt;s.gain=U()?.gain?.(s.opt)||1}else s.gain=1;
  const kinds=blocks?.list(k)||[];$('mfRow').hidden=!kinds.length;$('gasRow').hidden=!s.gas;
@@ -300,14 +302,16 @@ function update(dt){
  set('amps',num(r.i));set('pv','Δp '+fmt(r.pv)+' кПа');set('mini',num(r.i)+' мА');
  set('actual','Процесс Δp '+fmt(r.dp)+' кПа');
  set('hp','HP '+fmt(r.h)+' кПа');set('lp','LP '+fmt(r.l)+' кПа');
- set('out',num(s.input,s.k==='L'?2:1)+(s.k==='L'?' м':s.k==='CD'?' кПа':' %'));set('baseOut',num(s.base,1)+' кПа');
+ set('out',num(s.input,/L$/.test(s.k)?2:1)+(/L$/.test(s.k)?' м':s.k==='CD'?' кПа':' %'));set('baseOut',num(s.base,1)+' кПа');
  syncDock();set('hold',s.paused?'Пуск':'Пауза');press($('hold'),s.paused);press($('slow'),s.slow);
  const facts=U()?.facts?.(s,r)||'';set('facts',facts);if($('facts').hidden===!!facts)$('facts').hidden=!facts;
  $('drive').setAttribute('aria-valuetext',$('out').textContent+', '+num(r.i)+' мА');
  $('fill').style.width=Math.max(0,Math.min(100,(r.i-4)*6.25))+'%';
  const warning=s.fault!=='ok'||r.i<4-.001||r.i>20.001;
+ const said=U()?.said?.(s,r,()=>told(r));
+ if(s.k==='DL')set('scale',num(s.lrv/1000)+' … '+num(s.urv/1000)+' кПа');
  $('note').classList.toggle('warn',warning);
- set('note',s.said&&s.clock<s.said[1]?s.said[0]:s.gas&&s.mv?(s.e.some(Boolean)?s.eq&&s.block.every(Boolean)?'Входные закрыты, обе камеры сбрасываются через дренаж блока.':s.eq?'Открыты входной, уравнительные и дренаж: среда из линии уходит в сброс. Закройте оба входных.':'Дренаж блока открыт вместе с одним уравнительным: сбрасывается только его камера.':'Полость между уравнительными сброшена. Если бы поток не прекращался, один из уравнительных не держал бы.'):s.eq?'Уравнительный открыт: камеры HP и LP соединены'+(s.block.some(Boolean)?', Δp на сенсоре равен нулю.':'. Входы тоже открыты — среда перетекает через блок. Закройте вход LP.'):s.vent.some(Boolean)||s.block.some(Boolean)||s.top||s.drip?told(r):({
+ set('note',s.said&&s.clock<s.said[1]?s.said[0]:said?said:s.gas&&s.mv?(s.e.some(Boolean)?s.eq&&s.block.every(Boolean)?'Входные закрыты, обе камеры сбрасываются через дренаж блока.':s.eq?'Открыты входной, уравнительные и дренаж: среда из линии уходит в сброс. Закройте оба входных.':'Дренаж блока открыт вместе с одним уравнительным: сбрасывается только его камера.':'Полость между уравнительными сброшена. Если бы поток не прекращался, один из уравнительных не держал бы.'):s.eq?'Уравнительный открыт: камеры HP и LP соединены'+(s.block.some(Boolean)?', Δp на сенсоре равен нулю.':'. Входы тоже открыты — среда перетекает через блок. Закройте вход LP.'):s.vent.some(Boolean)||s.block.some(Boolean)||s.top||s.drip?told(r):({
  ok:warning?'Выход за шкалу. Проверьте знак и величину Δp.':Rose.flow(s.k)?'Перепад составляет '+num(r.dp/s.span*100,1)+' % шкалы. Сравните линейный выход и √Δp.':s.k==='L'?'Измените давление газа. В исправной схеме оно действует на обе стороны.':'Установите одинаковое давление на входах и проверьте ноль.',
  hp:'HP заперт на '+fmt(r.h)+' кПа. Измените процесс и сравните с показанием.',
  lp:'LP заперт на '+fmt(r.l)+' кПа. Измените '+(s.k==='L'?'давление газа.':'давление LP.'),
@@ -335,6 +339,7 @@ $('base').oninput=e=>{s.base=+e.target.value;dirty=true};
 $('fault').onchange=e=>{Rose.fault(s,e.target.value);dirty=true};
 $('opt').onchange=e=>{
  s.opt=e.target.value;dirty=true;
+ if(U()?.rebuild){const was=mode,flat=!three;turn.settle();U().refit?.(s);select(s.k);if(flat)display(false);else if(was!=='solid')setMode(was);highlight('primary');return}
  if(s.k!=='L'){s.gain=U().gain?.(s.opt)||1;s.wet=!!U().wet?.(s.opt);highlight(s.focus);return}
  // Другое исполнение фланца HP: другая модель, вентили кольца закрыты, кран открыт.
  const was=mode,flat=!three,on=s.opt==='ring';turn.settle();Rose.ring(s,on);s.focus=on?'flush':'seal';select(s.k);if(flat)display(false);else if(was!=='solid')setMode(was);highlight(s.focus);
@@ -354,7 +359,7 @@ const syncDock=sceneDock({
  scene:$('scene'),
  read:()=>({value:((s.k==='CD'?'HP':$('driveName').textContent.split(' ')[0])+' '+$('out').textContent)+'\n'+$('mini').textContent,paused:s.paused,low:s.input<=+$('drive').min,high:s.input>=+$('drive').max}),
  // Ползунок идёт мелким шагом, кнопки — заметным.
- adjust(d){const input=$('drive'),step=s.k==='L'?.05:s.k==='CD'?.5:1;input.value=+(Math.round(s.input/step+d)*step).toFixed(2);input.oninput({target:input});update(0)},
+ adjust(d){const input=$('drive'),step=/L$/.test(s.k)?.05:s.k==='CD'?.5:1;input.value=+(Math.round(s.input/step+d)*step).toFixed(2);input.oninput({target:input});update(0)},
  pause(){s.paused=!s.paused;update(0)}
 });
 addEventListener('resize',()=>{dirty=true});
@@ -375,6 +380,8 @@ if(!only&&location.hash==='#L'&&!document.body.hasAttribute('data-initial'))loca
 select(document.body.dataset.initial||location.hash.slice(1));
 let prev=performance.now();
 document.addEventListener('visibilitychange',()=>{prev=performance.now();dirty=true});
+// Для страниц со своими органами настройки и уроками: core/instruments/level.js.
+globalThis.RoseStand={get s(){return s},get mode(){return mode},get flat(){return !three},redraw(){dirty=true},update:()=>update(0),fresh(){select(s.k,true);return s},select:()=>select(s.k),highlight};
 function loop(t){const dt=Math.max(0,Math.min(.25,(t-prev)/1000));prev=t;update(dt);requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 })();

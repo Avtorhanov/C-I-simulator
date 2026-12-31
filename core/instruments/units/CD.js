@@ -28,8 +28,9 @@ function dirt(T,side){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();return g;
 }
 
-function build(kit){
- const {T,M,mats}=kit,blockOff=[0,-17,0],tubeOff=[0,-34,0],pipeOff=[0,-60,0];
+// Блок 305 со штуцерами линий: одинаков у фильтра (CD) и у сосуда (DL).
+function block305(kit){
+ const {mats}=kit,blockOff=[0,-17,0],tubeOff=[0,-34,0];
  const turned=(q,d)=>{if(d<0)q.rotation.y=Math.PI;return q},tag=(q,key)=>kit.note(q,key);
  tag(kit.solid('Блок вентилей 305','block',mats.steel,blockOff),'block');
  tag(kit.part('Клеймо H и L',kit.fuse([...kit.stamp('H',-41,12,33.6),...kit.stamp('L',42,12,33.6)]),mats.steel,0,0,0,blockOff,true),'process');
@@ -40,7 +41,7 @@ function build(kit){
   if(s.fault!==(i?'lp':'hp')){held[i]=p;return p}
   if(!s.block[i])held[i]=i?r.l:r.h;return held[i]??p;
  });
- const swaps=[],far=[],inks=[0xf0a13a,0x2f86e0].map(color=>M.paint({color,cap:color}));
+ const inks=[0xf0a13a,0x2f86e0].map(color=>kit.M.paint({color,cap:color}));
  for(const i of [0,1]){
   const d=i*2-1,s=i?'L':'H',ink=inks[i],side=i?'LP':'HP';
   tag(kit.solid('Среда до отсечки '+side,'proc'+s,port(i),blockOff,false),'process');
@@ -52,6 +53,19 @@ function build(kit){
   tag(turned(kit.solid('Выход дренажа','spout',mats.metal,[0,-26,0]),d),'vent');
   for(const z of [-24,24])tag(kit.part('Болт блока',kit.fuse([kit.cyl(7.2,-14,-7,6,0,.9),kit.cyl(4,-7,50.5,20)]),mats.zinc,d*39,0,z,[0,-68,0],true),'block');
   tag(turned(kit.solid('Штуцер линии','fitting',mats.dark,tubeOff),d),'lines');
+  kit.plug(i,[d*27,-14,0],'y',3.95,7);
+  kit.jet(i,[d*65.5,-17,0],[0,-1,0]);
+ }
+ kit.needleValve({at:EQ,dir:[0,0,1],face:27,type:'equal',ring:'green',long:50,grip:60,off:[0,-17,60]});
+ return {turned,tag,inks};
+}
+const stuck=(s,i)=>s.block[i]||s.fault===(i?'lp':'hp'),bleeding=(s,r,i)=>s.vent[i]&&(i?r.l:r.h)>Rose.receiver+20;
+// Путь через дренаж камеры: от разделителя к выходу вниз.
+const bleed=d=>[[d*27,14,0],[d*27,H,0],[d*48,H,0],[d*61,H,0],[d*66,H,0],[d*66,-34,0]];
+function build(kit){
+ const {T,M,mats}=kit,tubeOff=[0,-34,0],pipeOff=[0,-60,0],{turned,tag,inks}=block305(kit),swaps=[],far=[];
+ for(const i of [0,1]){
+  const d=i*2-1,s=i?'L':'H',ink=inks[i],side=i?'LP':'HP';
   const own=[tag(turned(kit.solid('Импульсная трубка','tube',mats.metal,tubeOff),d),'lines'),tag(turned(kit.solid('Газ в трубке '+side,'line',kit.process(i),tubeOff,false),d),'lines')];
   // Перепутанные: трубка от своего отбора приходит к чужому порту. Показана целиком и в разрезе: она лежит вне его плоскости.
   const cross=[tag(turned(kit.solid('Перепутанная трубка','tubeX',i?mats.cold:mats.hot,tubeOff),-d),'lines'),tag(turned(kit.solid('Газ в трубке '+side,'lineX',kit.process(i),tubeOff,false),-d),'lines')];
@@ -62,7 +76,6 @@ function build(kit){
   tag(kit.disc('Метка отбора',ink,8.2,7,d*TAP,-83,0,'y',tubeOff,false,6.05),'lines');
   tag(kit.disc('Прокладка',mats.black,52,2,d*29,Y,0,'x',[d*28,-60,0],true,45),'primary');
   for(let j=0;j<8;j++){const a=Math.PI*(j+.5)/4;tag(kit.disc('Гайка фильтра',mats.metal,8,8,d*48.2,Y+59*Math.cos(a),59*Math.sin(a),'x',[d*56,-60,0],true,4.4,6),'primary')}
-  kit.plug(i,[d*27,-14,0],'y',3.95,7);
  }
  kit.label(tag(kit.solid('Корпус фильтра','case',mats.navy,pipeOff),'primary'),'Фильтр',-1,.86);
  tag(kit.solid('Шпильки фильтра','studs',mats.dark,pipeOff),'primary');
@@ -72,7 +85,6 @@ function build(kit){
  tag(kit.solid('Гофрированная сетка','mesh',mats.bright,out,false),'primary');
  const grime=M.paint({color:0xa06f3a,roughness:.9,clearcoat:0,cap:0xa06f3a});
  const dust=[-1,1].map(e=>tag(kit.part('Задержанные частицы',dirt(T,e),grime,0,0,0,out,false),'primary'));
- kit.needleValve({at:EQ,dir:[0,0,1],face:27,type:'equal',ring:'green',long:50,grip:60,off:[0,-17,60]});
  kit.pipeEnds(45,Y,190,pipeOff);
  kit.medium(pipeOff,{y:Y,r:45,half:186});
  // Крупные планы блока показывают один блок: труба и трубки за ним только мешают.
@@ -86,14 +98,12 @@ function build(kit){
   dust.forEach((q,j)=>{q.visible=!near&&share>.0001&&(j?r.dp<0:r.dp>0);q.geometry.setDrawRange(0,60*Math.round(900*share))});
  });
  // Движение показано только при сбросе и при перетоке через блок.
- const stuck=(s,i)=>s.block[i]||s.fault===(i?'lp':'hp'),bleeding=(s,r,i)=>s.vent[i]&&(i?r.l:r.h)>Rose.receiver+20;
  const cross=(s,r)=>s.eq&&!s.vent[0]&&!s.vent[1]&&!stuck(s,0)&&!stuck(s,1)&&s.fault!=='swap'&&Math.abs(r.dp)>1?Math.sign(r.dp)*.5:0;
  const rise=d=>[[d*TAP,Y+44,0],[d*TAP,-60,0],[d*27,-36,0],[d*27,.5,0],[d*29.5,1,-1.4],iso(d,DEEP+5),iso(d,DEEP),iso(d,28.5)];
  for(const i of [0,1]){
   const d=i*2-1;
   kit.trickle(rise(d),(s,r)=>!stuck(s,i)&&s.fault!=='swap'&&bleeding(s,r,i)?.6:0,{per:26,r:.9,len:5});
-  kit.trickle([[d*27,14,0],[d*27,H,0],[d*48,H,0],[d*61,H,0],[d*66,H,0],[d*66,-34,0]],(s,r)=>bleeding(s,r,i)?.6:0,{per:14,r:.9,len:4});
-  kit.jet(i,[d*65.5,-17,0],[0,-1,0]);
+  kit.trickle(bleed(d),(s,r)=>bleeding(s,r,i)?.6:0,{per:14,r:.9,len:4});
  }
  kit.trickle([...rise(-1),[-27,H,0],[8,H,0],[8,H,14],[27,H,0],...rise(1).reverse()],cross,{per:60,r:.9,len:5});
 }
@@ -161,6 +171,8 @@ const notes=s=>({
  primary:['Фильтр · Δp','Сетка задерживает частицы на стороне входа. На проход через неё газ тратит давление: до фильтра оно выше. Чем больше забита сетка, тем больше Δp при том же расходе. Но и рост расхода увеличивает Δp, поэтому сравнивают при близком расходе. Количество частиц на рисунке условное.',[manual(40,'с. 40, отборы газа'),['конструкция фильтра условная']]]
 });
 
+// Для узла DL: тот же блок, его каналы, разрезы и ссылки.
+window.RoseBlock305={build:block305,stuck,bleeding,bleed,iso,H,EQ,DEEP,doc:{block:blockDoc,manual,cell,catalog}};
 (window.RoseUnits??={}).CD={
  frame:{top:214,bottom:-236,width:400,az:.34,el:.165},bolted:true,
  cuts:[

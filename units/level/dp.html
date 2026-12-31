@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ru" data-skin="navy" data-models="DL" data-course="dl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Уровень по перепаду · Уровнемеры · C&amp;I Simulator</title>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="stylesheet" href="../../core/theme.css">
+<link rel="stylesheet" href="../../core/instruments/style.css">
+<link rel="stylesheet" href="../../core/dock.css">
+<link rel="stylesheet" href="../../core/compact.css">
+<link rel="stylesheet" href="../../core/shell.css">
+<link rel="stylesheet" href="../../core/inspect.css">
+<link rel="stylesheet" href="../../core/dismantle.css">
+<link rel="stylesheet" href="../../core/actions.css">
+<link rel="stylesheet" href="../../core/course.css">
+<link rel="stylesheet" href="../../core/frame.css">
+<style>.fFlat #tone,.fFlat .fBad{display:none!important}</style>
+<script src="../../core/shell.js"></script>
+<script src="../../core/actions.js"></script>
+<script src="../../core/book.js"></script>
+</head>
+<body>
+<main>
+<header><a class="back" href="../../index.html">← Каталог</a><strong>Уровнемеры</strong><button id="info">О модели</button></header>
+<nav id="models" aria-label="Исполнение прибора"></nav>
+<div class="layout">
+<section id="scene">
+<div class="tools"><button id="three">3D</button><button id="two">2D</button><span></span><button id="labels">Подписи</button><button id="home" aria-label="Начальный вид">⟲</button><button id="full" aria-label="На весь экран">⛶</button></div>
+<div id="stage">
+<canvas id="gl" aria-label="Вращение пальцем или мышью, масштаб щипком или колесом"></canvas>
+<canvas id="diagram" width="1536" height="768" hidden></canvas>
+<svg id="scheme" hidden viewBox="0 0 400 400" role="img" aria-label="Схема передачи давления и измерения перепада"></svg>
+<svg id="leaders" viewBox="0 0 400 400" preserveAspectRatio="none" aria-hidden="true"></svg>
+<div id="marks"></div>
+<div id="tone" role="img" aria-label="Цвет среды по давлению: слева атмосфера, посередине меньшее давление процесса, справа большее" hidden><i id="toneBar"></i><b id="toneL">L</b><b id="toneH">H</b><span>0</span><span id="toneLow"></span><span id="toneHigh"></span></div>
+<div class="zoom"><button id="plus" aria-label="Приблизить">+</button><button id="minus" aria-label="Отдалить">−</button></div>
+</div>
+<div id="modes" class="tools"><button data-mode="solid">Монтаж</button><button data-mode="cut">Разрез</button><button data-mode="cell">Ячейка</button><button data-mode="xray">Рентген</button><button data-mode="explode">Разнести</button></div>
+<div id="strip"><span id="caption"></span><b id="mini"></b></div>
+<div class="line" id="mfRow" hidden><label for="mf">Вентильный блок</label><select id="mf"></select></div>
+<p id="mountInfo"></p>
+<div id="detail" hidden>
+<div class="tools" id="cuts" role="group" aria-label="Плоскость разреза" hidden></div>
+<div class="legend"><span id="legendHP">● HP</span><span>● LP</span><span>● Масло</span><span>→ Давление</span></div>
+<div class="tools" id="vents"><button id="v0"></button><button id="v1"></button></div>
+<div class="tools" id="blocks"><button id="b0"></button><button id="b1"></button></div>
+<div class="tools" id="ringRow" hidden><button id="t0"></button><button id="d1"></button></div>
+<div class="tools" id="equalRow"><button id="eq"></button><button id="zero">Подстроить ноль</button></div>
+<div class="tools" id="gasRow" hidden><button id="eq2"></button><button id="vm"></button></div>
+<div class="line"><select id="part" aria-label="Участок разреза"></select><b id="balance"></b></div>
+<p id="description"></p><small id="source"></small>
+</div>
+</section>
+<aside>
+<div class="panel">
+<div class="line"><small id="kind"></small><button id="hold">Пауза</button></div>
+<h1 id="title"></h1>
+<div class="line"><div class="hero"><span id="amps"></span> <i>мА</i></div><div class="read"><b id="pv"></b><small id="scale"></small></div></div>
+<div class="bar"><div id="fill"></div></div>
+<div class="line values"><span id="hp"></span><span id="lp"></span></div>
+<small id="actual"></small>
+<small id="facts" hidden></small>
+<div id="live">
+<div class="line"><label for="drive" id="driveName"></label><output id="out"></output></div>
+<input type="range" id="drive" aria-labelledby="driveName">
+</div>
+<div class="line second"><label for="base" id="baseName"></label><output id="baseOut"></output></div>
+<input type="range" id="base" min="90" max="110" step=".5">
+<div class="line" id="tf"><label for="transfer">Выход</label><select id="transfer"><option value="sqrt">√Δp · расход</option><option value="linear">Δp · линейный</option></select></div>
+<div class="line" id="optRow" hidden><label for="opt" id="optName"></label><select id="opt"></select></div>
+<div id="rangeBox">
+<div class="line"><b>Диапазон в приборе</b><small id="rangeState"></small></div>
+<div class="line"><label for="lrv">4 мА при Δp (LRV)</label><output id="lrvOut"></output></div>
+<input type="range" id="lrv" min="-62" max="62" step=".01">
+<div class="line"><label for="urv">20 мА при Δp (URV)</label><output id="urvOut"></output></div>
+<input type="range" id="urv" min="-62" max="62" step=".01">
+<div class="tools"><button id="fitRange" data-a="fitRange">По обвязке</button><button id="flipRange" data-a="flipRange">Поменять 4 и 20</button></div>
+</div>
+<div class="line second" id="dropRow"><label for="drop">Прибор ниже отбора, d</label><output id="dropOut"></output></div>
+<input type="range" id="drop" min="0" max="6" step=".1">
+<div class="line second" id="rhoRow"><label for="rho">Плотность в сосуде</label><output id="rhoOut"></output></div>
+<input type="range" id="rho" min="700" max="998" step="1">
+<div class="tools" id="siteRow"><button id="refill" data-a="refill">Заполнить линию</button><button id="turnHead" data-a="turnHead">Повернуть корпус</button></div>
+<div class="line"><label for="fault">Отказ</label><select id="fault"><option value="ok">Без отказа</option><option value="hp">Закупорка HP</option><option value="lp">Закупорка LP</option><option value="equal">Уравнивание HP/LP</option><option value="swap">HP и LP перепутаны</option><option value="open">Обрыв петли</option></select></div>
+<p id="note"></p>
+<div class="tools actions"><span hidden><button id="practice"></button><button id="zeroPractice"></button></span><button id="slow">×0,1</button><button id="reset">Сброс</button></div>
+<p id="task" role="status" hidden></p>
+</div>
+<div class="panel trend">
+<div class="line"><small>Ток петли · 12 с</small><button id="csv">CSV</button></div>
+<svg viewBox="0 0 340 78"><path d="M24 7H336M24 31H336M24 55H336M24 67H336" stroke="var(--line)" stroke-dasharray="3 4"/><g fill="var(--muted)" font-size="10"><text y="10">20</text><text y="34">12</text><text y="58">4</text><text y="71">0</text></g><path id="curve" fill="none" stroke="var(--fluid)" stroke-width="2"/></svg>
+</div>
+</aside>
+</div>
+<dialog id="help"><form method="dialog"><button>Закрыть</button></form>
+<h2>Уровень по перепаду</h2>
+<p id="explain"></p>
+<p>Открытому баку хватает одного отбора: сверху атмосфера, камера L тоже открыта в неё. Закрытому сосуду с давлением или паром нужны обе линии.</p>
+<h3>Три обвязки</h3>
+<p>h — уровень над нижним отбором, H₀ = 2 м — расстояние между отборами, d — на сколько прибор ниже нижнего отбора, ρ — плотность в сосуде, ρ₀ — в трубках.</p>
+<p><b>H внизу, верх сухой.</b> Газ не конденсируется. Δp = ρgh + ρ₀gd. Пустой сосуд даёт не ноль, а столб d.</p>
+<p><b>H внизу, верх заполнен.</b> Пар или конденсирующийся газ. Δp = ρgh − ρ₀gH₀. Столб d есть в обеих трубках и вычитается. Диапазон отрицательный: от −19,57 до 0 кПа.</p>
+<p><b>H вверху, верх заполнен.</b> Плюсовая камера подключена к уравнительному сосуду. Δp = ρ₀gH₀ − ρgh. Пустой сосуд даёт 19,57 кПа, полный — 0. Нужен обратный выход: 4 мА на 19,57, 20 мА на 0.</p>
+<h3>Почему нельзя путать H и L</h3>
+<p>Прибор всегда считает H − L. Если трубки поменять, величина останется, а знак сменится. Точки 4 и 20 мА стоят на прежнем месте, и ток уходит на упор: 20,8 или 3,9 мА при любом уровне.</p>
+<p>Плюс сверху — не ошибка, если под него настроен диапазон. Ошибка — когда обвязка и диапазон из разных схем. Поэтому при замене прибора проверяют и трубки, и точки 4 и 20 мА.</p>
+<p>Сторону H ищут по буквам на модуле сенсора, а не по экрану. Корпус электроники поворачивается, и у двух приборов с одинаково стоящим экраном H может быть с разных сторон. В некоторых приборах есть настройка смены сторон, например HP/LP swap у Deltabar PMD75B. Буквы на модуле она не меняет.</p>
+<p>У 3051CD пределы камер одинаковы. Так не у всех: у Deltabar S с ячейкой 40 бар минусовая сторона выдерживает 100 бар, плюсовая — 160 или 420. Одностороннее давление проверяют по паспорту своего прибора.</p>
+<h3>Диапазон и высота прибора</h3>
+<p>Точки 4 и 20 мА считают по обвязке, расстоянию между отборами и плотностям. С сухой линией в расчёт входит ещё высота d: перенесли прибор — считают заново. С двумя заполненными трубками высота не влияет, пока вода в них одинаковая.</p>
+<p>Настройка не расширяет сенсор. На стенде сенсор диапазона 2, до 62,16 кПа. Сухая линия при d = 6 м и полном сосуде даёт 78 кПа, здесь нужен другой сенсор или другая обвязка.</p>
+<h3>Ноль и опорный столб</h3>
+<p>Ноль сенсора проверяют при равных камерах: закрыть вход L, открыть уравнительный, подстроить, закрыть уравнительный, открыть вход L. РЭ допускает подстройку в пределах 3 % верхнего предела. Опорный столб больше, его задают диапазоном.</p>
+<p>Оба входа и уравнительный вместе не открывают: вода опорной линии уйдёт в сосуд. В РЭ 3051 такого предупреждения нет, это следует из физики, а порядок включения с заполненной линией в РЭ Deltabar S такого положения не допускает.</p>
+<h3>От чего показание уходит</h3>
+<p>В опорной линии не хватает воды — уровень завышен. В сухой линии появилась вода — занижен. Жидкость в сосуде стала легче — занижен. Трубки разной температуры или в них газ — столбы не равны, ошибка в любую сторону.</p>
+<h3>Что на стенде условно</h3>
+<p>Диапазон сенсора 2. Плотность в трубках 998 кг/м³. Массой газа и пара пренебрегаем. Скорость слива и заполнения линий, размеры сосуда, трубок и каналов блока условные. Высота d подписана, в кадре она не в масштабе. Пределы тока 3,9 и 20,8 мА.</p>
+<h3>Источники</h3>
+<p>Rosemount 3051, РЭ 00809-0100-4001 KB: диапазон для сухой и заполненной линии с. 59–61, монтаж линий с. 39–40, обратный выход с. 18, ноль и блок с. 53–54 и 71–73, поворот корпуса с. 43. Каталог 00813-0100-4001, с. 81. Русское РЭ 00809-0107-4001 JA, с. 37–39.</p>
+<p>Endress+Hauser: Deltabar S BA00270P, с. 15 и 57, TI00382P, с. 12; PMD75B GP01164P, с. 47. Уравнительный сосуд на плюсовой камере и обратная шкала: РЭ 0.283.002 «Сосуды уравнительные» и РМ 4-23-93: по цитатам из поиска, с самими документами не сверено.</p>
+<p><b>Стенд не заменяет РЭ производителя.</b> Для своего сосуда берут его проект, паспорт прибора и порядок работ на объекте.</p>
+</dialog>
+</main>
+<!-- lab-kit:start -->
+<script src="../../core/komoto/three.r170.js"></script>
+<script src="../../core/komoto/kit.js"></script>
+<script src="../../core/komoto/pcb.js"></script>
+<script src="../../core/dismantle.js"></script>
+<script src="../../core/inspect.js"></script>
+<script src="../../core/komoto/flow.js"></script>
+<!-- lab-kit:end -->
+<script src="../../core/instruments/model.js"></script>
+<script src="../../core/instruments/cell.js"></script>
+<script src="../../core/lab/castings.js"></script>
+<script src="../../core/instruments/shell.js"></script>
+<script src="../../core/instruments/bodies/common.js"></script>
+<script src="../../core/instruments/bodies/CD.js"></script>
+<script src="../../core/instruments/units/CD.js"></script>
+<script src="../../core/instruments/units/DL.js"></script>
+<script src="../../core/instruments/razbor.js"></script>
+<script src="../../core/instruments/view.js"></script>
+<script src="../../core/fullscreen.js"></script>
+<script src="../../core/instruments/ui.js"></script>
+<script src="../../core/course.js"></script>
+<script src="../../core/instruments/lessonsDL.js"></script>
+<script src="../../core/instruments/level.js"></script>
+<script src="../../core/compact.js"></script>
+<script src="../../core/quick.js"></script>
+<script src="../../core/frame.js"></script>
+<script>
+{
+ const $=id=>document.getElementById(id),t=id=>$(id).textContent.trim(),slow=document.createElement('div'),gl=$('gl');
+ slow.className='line';slow.innerHTML='<span>Замедлить модель</span>';$('slow').before(slow);slow.append($('slow'));
+ const pick=ok=>{let top=gl.ciInspector?.items()[0]?.objs[0];const list=[];while(top?.parent)top=top.parent;top?.traverse(o=>{if(ok(o))list.push(o)});return list},plug=id=>pick(o=>o.userData.fault===id);
+ const faults={
+  hp:()=>({objs:plug('hp'),text:'HP закупорен: давление заперто',mode:'xray',pad:18}),
+  lp:()=>({objs:plug('lp'),text:'LP закупорен: давление заперто',mode:'xray',pad:18}),
+  equal:()=>({part:'Уравнительный вентиль',text:'Перетечка через уравнительный',pad:6}),
+  swap:()=>({objs:plug('swap'),text:'Линии перекрещены: знак Δp обратный',mode:RoseStand.flat?'two':'solid',pad:3.2}),
+  open:()=>({objs:pick(o=>/^(Кабель|Гнездо кабеля)$/.test(o.name)),text:'Обрыв петли: тока нет, экран погас',pad:8})
+ };
+ CIFrame({
+  sections:{ctl:['#caption','#detail','#mountInfo'],see:['#kind','#scene .measure','#facts','#note'],
+   set:['#optRow','#rangeBox','#dropRow','#drop','#rhoRow','#rho',$('baseName').parentElement,'#base','#siteRow',slow,'#reset'],
+   bad:[$('fault').closest('.line')],plot:['.trend']},
+  read:()=>['Уровень по току',$('fault').value==='open'?'—':RoseLevel.shown(),'Δp '+t('pv').replace(/^Δp\s*/,'')+' · '+t('amps')+' мА'],
+  faults:id=>faults[id]?.()
+ });
+}
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js').catch(()=>{});</script>
+</body></html>

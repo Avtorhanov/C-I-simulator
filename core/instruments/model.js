@@ -12,6 +12,7 @@ const Rose = (()=>{
  const specs={
   CD:['Перепад давления','Копланарный фланец',40000],
   L:['Уровень жидкости','Фланцевый разделитель',rho*g*3],
+  DL:['Rosemount 3051CD','Закрытый сосуд',40000],
   CFA:['Расход · Annubar','Осредняющая трубка',4000],
   CFC:['Расход · 405C','Стабилизирующая диафрагма',25000],
   CFP:['Расход · 1195','Встроенная диафрагма',16000]
@@ -26,7 +27,42 @@ const Rose = (()=>{
   return .006+(x-.006)*(Math.sqrt(.008)-.006)/.002;
  }
  const current=(x,root)=>Math.max(3.9,Math.min(20.8,4+16*transfer(x,root)));
+ /* DL: тот же 3051CD на закрытом сосуде. Между отборами T = 2 м, прибор на s.drop ниже нижнего отбора.
+  * Нижняя линия всегда полна водой: Pниз = Pгаза + ρgh + ρ₀g·d. Верхняя: сухая — Pгаза, заполненная — Pгаза + ρ₀g·(T + d − потеря).
+  * Плотности: s.rho в сосуде, ρ₀ = 998 кг/м³ в линиях. Массой газа и пара пренебрегаем.
+  * Обвязка s.opt: dry — HP внизу, верх сухой; wet — HP внизу, верх заполнен; rev — HP вверху, верх заполнен. */
+ const T=2,HOOK={dry:{low:0,wet:false},wet:{low:0,wet:true},rev:{low:1,wet:true}};
+ const hook=s=>HOOK[s.opt]||HOOK.wet;
+ // Высота столба в верхней линии над прибором, м.
+ const column=s=>hook(s).wet?Math.max(0,T+s.drop-s.miss):0;
+ function tapsAt(s,level){
+  const gas=s.base*1000,low=gas+s.rho*g*level+rho*g*s.drop,up=gas+rho*g*column(s);
+  return hook(s).low?[up,low]:[low,up];
+ }
+ // Точки 4 и 20 мА для уровня 0 и T при полных линиях. Считаются по тому, как линии подключены на самом деле.
+ function range(s,crossed=s.fault==='swap'){
+  const full={...s,miss:0},k=crossed?-1:1;
+  return [0,T].map(h=>{const [a,b]=tapsAt(full,h);return k*(a-b)});
+ }
+ // Доля шкалы. У DL обе точки задаёт настройка прибора, 4 мА может стоять выше 20 мА.
+ const share=(s,p=s.pv)=>s.k==='DL'?(p-s.lrv)/(s.urv-s.lrv):p/s.span;
+ // Уровень, который по току видит система управления, м.
+ const told=s=>T*share(s);
+ // Верхняя линия — столб воды, который держат закрытые вентили. Уходит через открытый дренаж своей камеры
+ // и через блок, если открыты оба входа и уравнительный: линии становятся сообщающимися сосудами. Скорости учебные.
+ function leg(s){
+  if(s.k!=='DL'||!hook(s).wet)return;
+  const up=(1-hook(s).low)^(s.fault==='swap'?1:0),shut=i=>blocked(s,i),full=T+s.drop;
+  let c=full-s.miss,busy=false;
+  if(s.vent[up]&&!shut(up)){c=Math.max(0,c-.001*1.2);busy=true}
+  else if((s.eq||s.fault==='equal')&&!shut(0)&&!shut(1)){
+   const rest=Math.min(full,s.drop+s.rho*s.input/rho);
+   c+=(rest-c)*-Math.expm1(-.001*.9);busy=true;
+  }else if(s.refill)c=Math.min(full,c+.001*1.2);
+  s.miss=full-c;if(s.miss<1e-9||busy)s.refill=false;
+ }
  function process(s){
+  if(s.k==='DL'){const [hp,lp]=tapsAt(s,s.input);return {hp,lp,dp:hp-lp}}
   const lp=s.base*1000;
   const dp=flow(s.k)?s.span*(s.input/100)**2*(s.gain||1):s.k==='L'?rho*g*s.input:s.input*1000-lp;
   return {hp:lp+dp,lp,dp};
@@ -54,6 +90,7 @@ const Rose = (()=>{
  /* Что стоит в камере процесса и на какую долю высоты она заполнена жидкостью.
   * У 3051L сторона HP — запаянная мембрана фланца; полость с жидкостью появляется с промывочным кольцом. */
  function content(s,i){
+  if(s.k==='DL')return hook(s).wet||(i^(s.fault==='swap'?1:0))===hook(s).low?{medium:'liquid',fill:1}:{medium:'gas',fill:0};
   if(s.k==='L')return i?{medium:'gas',fill:0}:s.ring?{medium:'liquid',fill:s.fill}:{medium:'sealed',fill:1};
   return s.wet?{medium:'liquid',fill:1}:{medium:'gas',fill:0};
  }
@@ -150,24 +187,26 @@ const Rose = (()=>{
  const bow=(dp,span)=>Math.tanh(2*dp/span);
  const profile=u=>(1-u*u)**2;
  function init(k){
-  const span=specs[k][2],input=k==='CD'?120:k==='L'?1.5:50;
+  const span=specs[k][2],input=k==='CD'?120:k==='L'?1.5:k==='DL'?1:50;
   const s={k,span,input,base:100,root:flow(k),fault:'ok',clock:0,tick:0,carry:0,trace:[],queue:[]};
+  if(k==='DL'){Object.assign(s,{opt:'wet',rho,drop:3,miss:0,refill:false,head:false});[s.lrv,s.urv]=range(s)}
   const d=process(s).dp;
   return Object.assign(s,{pressure:source(s),vent:[false,false],block:[false,false],eq:false,mf:'',gas:false,e:[false,false],mv:false,mid:receiver,wet:false,ring:false,top:false,fill:1,air:0,drip:false,cond:k==='L'?.6:0,drift:0,trim:0,dynamic:[false,false],pv:d,cell:d,delayed:d,signal:d});
  }
  function read(s){
   const [h,l]=ports(s), {hp,lp,dp}=process(s);
-  return {h,l,hp,lp,dp,cell:h-l,pv:s.pv,i:s.fault==='open'?0:current(s.pv/s.span,s.root)};
+  return {h,l,hp,lp,dp,cell:h-l,pv:s.pv,i:s.fault==='open'?0:current(share(s),s.root)};
  }
  // Integrate the delay and two cascaded poles at 1 ms. Output sampling at 22 Hz.
  function step(s,dt){
   s.carry+=dt*1000;
-  const [h,l]=ports(s),feed=source(s);
+  let feed=source(s);const [h,l]=ports(s);
   s.pressure=[h,l];
   let target=h-l;
   const a=-Math.expm1(-.001/.055), b=-Math.expm1(-.001/.4);
   while(s.carry>=1-1e-9){
    s.carry--;s.tick++;s.clock=s.tick/1000;
+   if(s.k==='DL'){leg(s);feed=source(s);if(!s.dynamic[0]&&!s.dynamic[1]){const q=ports(s);s.pressure=q;target=q[0]-q[1]}}
    if(s.dynamic[0]||s.dynamic[1]){target=balance(s,feed);cavity(s);pocket(s)}
    s.queue.push(target);
    if(s.queue.length>45)s.delayed=s.queue.shift();
@@ -182,6 +221,6 @@ const Rose = (()=>{
   }
   return read(s);
  }
- return {specs,flow,manifold,init,fit,valve,trimZero,receiver,content,outlets,ring,blocked,profile,bow,source,process,ports,fault,step,read,current,transfer};
+ return {T,URL,rho,g,hook,column,range,share,told,specs,flow,manifold,init,fit,valve,trimZero,receiver,content,outlets,ring,blocked,profile,bow,source,process,ports,fault,step,read,current,transfer};
 })();
 if(typeof module!=='undefined')module.exports=Rose;

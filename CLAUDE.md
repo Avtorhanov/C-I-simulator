@@ -19,6 +19,7 @@
 | esd-ball-rp, globe-manual и старые страницы LV, XZV | `units/drives/` | `core/komoto/` | `docs/klapany.md` |
 | Блоки концевых выключателей: lsb3060, by2m11 | `units/switchbox/` | `core/switchbox/` | `docs/koncevye.md` |
 | 3051CD, CFA, CFC, CFP, 3051L | `units/instruments/`, `units/level/3051l.html` | `core/instruments/`, каждый прибор в `units/` | `docs/pribory.md`, `docs/pribory-uzel.md` |
+| dp-level (3051CD на закрытом сосуде) | `units/level/dp.html` | `core/instruments/`: `units/DL.js`, `level.js`, `lessonsDL.js`; прибор и блок общие с 3051CD | `docs/uroven-po-perepadu.md` |
 | 5300, tekflex | `units/level/` | `core/level/` | `docs/kommunikatory.md` |
 | adl9, aml9 | `units/level/a9.html` | `core/a9/`, корпуса из `tools/bodies/A9.py`, профиль в Trex — `core/communicators/pagesA9.js` | `docs/urovnemery-a9.md` |
 | tt644 | `units/temperature/` | `core/temp/`, тела из `tools/bodies/TT644.py` | `docs/temperatura.md` |

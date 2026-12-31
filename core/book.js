@@ -107,7 +107,7 @@ const CIBook=(()=>{
  }
  document.addEventListener('DOMContentLoaded',()=>{
   if($('mission')&&typeof Tutor!=='undefined')positioners();
-  else if($('practice'))practice();
+  else if($('practice')&&!document.documentElement.dataset.course)practice();   // data-course — уроки ведёт core/course.js
  });
  return {button,sheet,flag};
 })();

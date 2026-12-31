@@ -71,7 +71,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  shadow.m.transparent=true;shadow.m.depthWrite=false;
  let pausedBefore,k,opt,U=null,cut=null,ticks=[],nodes={},parts=[],points,flex,water,arrows,pulses,last=null,mode='solid',explode=0;
  face.m.clippingPlanes=rimText.m.clippingPlanes=tagPlate.m.clippingPlanes=headPlanes;
- const spread=MachineKit.tween(),swing=MachineKit.glide(),pivot=MachineKit.tween(),snug=MachineKit.tween();
+ const spread=MachineKit.tween(),facing=MachineKit.tween(),swing=MachineKit.glide(),pivot=MachineKit.tween(),snug=MachineKit.tween();
  let az=.42,el=.17,ro=0,reach=1,zoom=1,dy=0,px=0,pz=0,seen=null,dirty=true,W,H,D,top,bottom,width,center;
  function part(name,geo,mat,x,y,z,offset=[0,0,0],shell=false,axis='y'){
   const obj=new T.Mesh(geo,mat);obj.name=name;obj.position.set(x,y,z);
@@ -184,17 +184,17 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  function ribs(d,off){part('Рёбра крышки',Shell.ribs(),paintH,0,157,d*49.5,off,true)}
  // Лазерная гравировка на корпусе модуля, табличка и рельефная надпись крышки. Номера условные.
  function engrave(){
-  const g=plate.g,span=(Rose.specs[k][2]/1000).toFixed(1).replace('.0',''),ink='#20282e';
+  const model=k==='DL'?'CD':k,g=plate.g,span=(Rose.specs[k][2]/1000).toFixed(1).replace('.0',''),ink='#20282e';
   g.clearRect(0,0,1536,384);g.fillStyle=ink;g.strokeStyle=ink;g.textAlign='left';g.lineWidth=3;
   const row=(t,x,y,z,f='600 ')=>{g.font=f+z+'px "DejaVu Sans Mono",Menlo,monospace';g.fillText(t,x,y)};
-  row('SW 1.0.2   HW 1.0.0',300,62,27);row('SERIAL NO. 000000 · УЧЕБНЫЙ',300,102,27);row('MAX W.P. 250 BAR',300,142,27);row('MODEL 3051'+k,300,182,30,'700 ');row('CAL. 0 TO '+span+' kPa',300,222,27);
+  row('SW 1.0.2   HW 1.0.0',300,62,27);row('SERIAL NO. 000000 · УЧЕБНЫЙ',300,102,27);row('MAX W.P. 250 BAR',300,142,27);row('MODEL 3051'+model,300,182,30,'700 ');row('CAL. '+(k==='DL'?'SEE LRV / URV':'0 TO '+span+' kPa'),300,222,27);
   g.strokeRect(300,244,250,96);g.strokeRect(562,244,250,96);g.strokeRect(824,244,250,96);
   g.fillRect(312,256,22,22);row('HART 4–20 mA',344,277,24);row('2-WIRE',344,318,24);
   row('SUPPLY',632,280,24);row('10.5–42.4 VDC',586,318,25);row('OUTPUT',894,280,24);row('4–20 mA DC',876,318,25);
-  g.font='800 58px Arial';g.fillText('ROSEMOUNT',824,92);g.font='700 42px Arial';g.fillText('3051'+k,824,146);row('PRESSURE TRANSMITTER',824,190,24);
+  g.font='800 58px Arial';g.fillText('ROSEMOUNT',824,92);g.font='700 42px Arial';g.fillText('3051'+model,824,146);row('PRESSURE TRANSMITTER',824,190,24);
   plate.t.needsUpdate=true;
   const t=tagPlate.g;t.fillStyle='#c3cacf';t.fillRect(0,0,1024,512);t.fillStyle='#27333b';t.textAlign='center';
-  t.font='700 66px Arial';t.fillText('3051'+k,512,130);t.font='600 40px monospace';
+  t.font='700 66px Arial';t.fillText('3051'+model,512,130);t.font='600 40px monospace';
   ['4–20 mA · HART','Перепад давления','Учебная модель · не заменяет РЭ'].forEach((v,i)=>t.fillText(v,512,230+80*i));tagPlate.t.needsUpdate=true;
   Shell.rim(rimText.g);rimText.t.needsUpdate=true;
  }
@@ -579,7 +579,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  // ---------- Набор для узлов core/instruments/units/*.js. Описание: docs/pribory-uzel.md
  const opened=(s,type,i)=>type==='equal'?s.eq:type==='equal0'?s.e[0]:type==='equal1'?s.e[1]:type==='mid'?s.mv:type==='top'?s.top:type==='drip'?s.drip:type==='vent'?s.vent[i]:!s.block[i];
  function body(key,set){
-  const [n,,blob]=RoseBodies[set||k][key],raw=Uint8Array.from(atob(blob),v=>v.charCodeAt(0)).buffer;
+  const [n,,blob]=RoseBodies[set||U?.bodies||k][key],raw=Uint8Array.from(atob(blob),v=>v.charCodeAt(0)).buffer;
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(Float32Array.from(new Int16Array(raw,0,n*3),v=>v/50),3));
   g.setIndex(new T.BufferAttribute(new Uint16Array(raw.slice(n*6)),1));g.computeVertexNormals();return g;
  }
@@ -645,7 +645,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
  // Группа с поворотом: внутри неё труба идёт вдоль x, снаружи — вдоль нужной оси.
  function group(turn,fn,pos=[0,0,0]){const g=new T.Group(),was=home;g.rotation.y=turn;g.position.set(...pos);was.add(g);home=g;try{fn(g)}finally{home=was}return g}
  const white=new T.Color(0xffffff),bodySteel=M.stainless({color:[.73,.765,.81],metalness:.62,roughness:.36}),bright=M.steel({color:[.8,.81,.82],metalness:.8,roughness:.27,finish:null,cap:MachineKit.INNER}),glandMat=M.steelDark({roughness:.6,cap:MachineKit.INNER}),packing=M.ceramic({color:0xeeeade,cap:0xf3edc8});
- const kit={T,G,M,Shell,pi,fuse,slab,crease,cyl,part,placed,disc,box,line,flange,sheet,label,stamp,body,solid:(name,key,mat,off=[0,0,0],shell=true)=>part(name,body(key),mat,0,0,0,off,shell),
+ const kit={T,G,M,Shell,pi,get option(){return opt},fuse,slab,crease,cyl,segment,part,placed,disc,box,line,flange,sheet,label,stamp,body,solid:(name,key,mat,off=[0,0,0],shell=true)=>part(name,body(key),mat,0,0,0,off,shell),
   fluid,chamber,process,spent,needleValve,drainValve,trickle,jet,plug,group,pipeEnds,medium:(off,o)=>medium(off,o),
   tick(f){ticks.push(f)},note(q,key){q.userData.note=key;return q},
   mats:{steel:bodySteel,bright,metal,cast,grey,black,dark,brass,shine,zinc,navy,ringBlue,ringGreen,ringRed,hot,cold,core,oil:oilMat,tracer,glass,ghost}};
@@ -720,7 +720,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   const before=pose();swing.stop();cut=U.cuts.find(c=>c.id===id)||U.cuts[0];pickMode('cut');swing.start(before,pose());
  }
  const spun=new T.Quaternion(),along=new T.Vector3(0,1,0);
- const flowing=(s,r)=>k==='CD'?(Math.abs(r.dp)>.001?Math.sign(r.dp)*Math.min(1,Math.abs(r.dp)/60):0):s.input/110;
+ const flowing=(s,r)=>k==='DL'?0:k==='CD'?(Math.abs(r.dp)>.001?Math.sign(r.dp)*Math.min(1,Math.abs(r.dp)/60):0):s.input/110;
  function draw(s,r,dt,force=false){
   if(MachineKit.inspecting)return;
   const moved=swing.step();if(moved){({az,el,ro,zoom,dy,px,pz}=moved);dirty=true}
@@ -730,7 +730,9 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   explode=spread.step(mode==='explode');if(spread.active)dirty=true;
   // На узком экране прибор стоит во всю ширину, а у близких разрезов кадр с запасом под рукоятки.
   const tight=snug.step(!!cut?.zoom);if(snug.active)dirty=true;
-  const turned=cutYaw()*pivot.step(mode==='cut'&&!cut?.n);if(pivot.active||turned!==yaw)dirty=true;
+  // «Повернуть корпус»: голова идёт на 180°, модуль с H и L стоит. В разрезе головы у неё свой угол.
+  const back=pi*facing.step(!!s.head&&!(mode==='cut'&&!cut?.n));if(facing.active)dirty=true;
+  const turned=back+cutYaw()*pivot.step(mode==='cut'&&!cut?.n);if(pivot.active||turned!==yaw)dirty=true;
   yaw=turned;
   if(mode==='cut'&&!cut?.n){const flat=explode<.001&&!taken('module');if(cutFace.visible!==flat){cutFace.visible=flat;dirty=true}}
   const bare=taken(),str=s.fault==='open'||bare?'':(r.pv/1000).toFixed(2),shown=str+s.root+bare;
@@ -810,7 +812,7 @@ function makeRose(canvas,onPick,onValve=()=>{}){
   const paths=[];
   points.forEach(({obj,text,side,y},i)=>{
    const v=obj.getWorldPosition(new T.Vector3());if(obj.name==='Маркер'&&mode==='cut')v.z=0;v.project(camera);const a=(v.x+1)*200,b=(1-v.y)*200;
-   const node=tags.children[i];node.textContent=text;node.style.left=node.style.right='';node.style[side<0?'left':'right']='1%';node.style.top=y*100+'%';
+   const node=tags.children[i];node.textContent=typeof text==='function'?text(s):text;node.style.left=node.style.right='';node.style[side<0?'left':'right']='1%';node.style.top=y*100+'%';
    node.onclick=()=>{const key=obj.userData.note||(obj.name==='Плата электроники'?'electronics':obj.name==='Маркер'?'process':obj.name==='Чувствительная мембрана'?'membrane':'primary');onPick(key);if(key==='electronics')approach()};
    node.hidden=a<0||b<0||a>400||b>400;
    if(!node.hidden)paths.push(`<path d="M${a} ${b} L${side<0?38:362} ${y*400+11*400/h}" stroke="var(--muted)" stroke-width=".8"/><circle cx="${a}" cy="${b}" r="2" fill="var(--fluid)"/>`);

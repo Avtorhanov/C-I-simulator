@@ -24,7 +24,7 @@ TODO=[x for x in ITEMS if x['id']==(TASK or '').split(':')[0]]
 PARTS={'naryad':['naryad:coil','naryad:quiet','naryad:travel'],'trex':['trex:base','trex:644','trex:clone','trex:tmass','trex:a9'],'tmass':['tmass:stand','tmass:lessons']}
 CHECKS=[COMMON]+[k for x in ITEMS for k in PARTS.get(x['id'],[x['id']])]
 # Примерная длительность в секундах: нужна только для порядка запуска.
-SECONDS={'naryad:coil':340,'naryad:quiet':160,'naryad:travel':300,'3051CD':121,'trex':120,'5300':112,'esd-ball-rp':110,'globe-manual':90,'tekflex':86,'adl9':210,'aml9':200,'trex:base':180,'trex:a9':90,'tt644':120,'tmass:stand':110,'tmass:lessons':130,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'polytron':90,'3051CFA':64,'advant':63}
+SECONDS={'naryad:coil':340,'naryad:quiet':160,'naryad:travel':300,'3051CD':121,'dp-level':150,'trex':120,'5300':112,'esd-ball-rp':110,'globe-manual':90,'tekflex':86,'adl9':210,'aml9':200,'trex:base':180,'trex:a9':90,'tt644':120,'tmass:stand':110,'tmass:lessons':130,'3051CFP':84,'3051CFC':79,'atom':75,'общее':73,'dgs':66,'polytron':90,'3051CFA':64,'advant':63}
 UNITS = ['komoto-lv','komoto-xzv','esd-ball-rp']
 
 # Видеокарты в тестовом браузере нет: кадр 3D рисует процессор, 50–150 мс, и всё остальное ждёт его.
@@ -754,6 +754,60 @@ def instrument(page,unit):
     page.click('#reset')
     assert page.is_hidden('#task')
     print('✓ Прибор',unit,flush=True)
+
+def dplevel(page):
+    """Уровень по перепаду: свой диапазон, перепутанные линии, обвязки, блок на схеме, поворот корпуса и все уроки по подсказкам."""
+    assert page.inner_text('#title')=='Уровень по перепаду'
+    details(page,'Плата электроники')
+    dismantle(page)
+    widths(page,'dp-level')
+    if not FALLBACK:
+        for mode in ('cut','xray','explode','solid'):
+            page.click(f'[data-q="{mode}"]')
+        page.click('[data-q="cut"]')
+        page.evaluate("CIFrame.open('ctl')")
+        cuts=page.locator('#cuts button')
+        for i in range(cuts.count()):
+            if cuts.nth(i).get_attribute('aria-pressed')!='true':
+                cuts.nth(i).click()
+            assert cuts.nth(i).get_attribute('aria-pressed')=='true'
+        page.click('[data-q="solid"]')
+    page.click('#reset')
+    amps=lambda v:page.wait_for_function("v=>document.querySelector('#amps').textContent===v",arg=v,timeout=60000)
+    amps('12,00')
+    if page.get_attribute('[data-q="two"]','aria-pressed')!='true':
+        page.click('[data-q="two"]')
+    assert page.is_visible('#scheme') and page.is_hidden('#diagram')
+    page.wait_for_selector('#tone',state='hidden')
+    for v in ('eq','b0','b1','v0'):
+        for on in ('true','false'):
+            page.locator(f'#scheme [data-valve="{v}"]').click()
+            page.wait_for_function("([v,on])=>document.querySelector('#'+v).ariaPressed===on",arg=[v,on])
+    page.click('#reset')
+    # Перепутали линии: упор. Сняли отказ: уровень снова верный.
+    for opt,stop in [('dry','3,90'),('wet','20,80'),('rev','20,80')]:
+        page.select_option('#opt',opt)
+        page.click('#fitRange')
+        amps('12,00')
+        page.select_option('#fault','swap')
+        amps(stop)
+        page.select_option('#fault','ok')
+        amps('12,00')
+    page.click('#flipRange')
+    page.wait_for_function("document.querySelector('#rangeState').textContent==='не по обвязке'")
+    page.click('#turnHead')
+    assert page.get_attribute('#turnHead','aria-pressed')=='true'
+    page.click('#reset')
+    page.click('#info')
+    help=page.inner_text('#help')
+    assert 'не заменяет РЭ' in page.text_content('#help') and page.evaluate("document.querySelector('#help').scrollWidth<=innerWidth"),help
+    page.locator('#help button').first.click()
+    for part in page.evaluate("[...document.querySelectorAll('#part option')].map(o=>o.value)"):
+        page.select_option('#part',part)
+        assert len(page.inner_text('#description'))>40,part
+    course(page,'dp-level')
+    page.locator('.coach [aria-label="Закончить урок"]').click()
+    print('✓ Уровень по перепаду',flush=True)
 
 def manifolds(page,unit):
     # Выбор вентильного блока: штатный первый, у каждого исполнения свои вентили на схеме и в 3D.
@@ -1806,7 +1860,7 @@ def steps(page,unit):
         hint=page.evaluate("(e=>e?e.dataset.a||e.id:'')(document.querySelector('.courseHint'))")
         # Шаг с ползунком или списком отказа делают на стенде, а не клавишами прибора. Эхограмма и «Показания» сами показывают нужное, угол сцены там не проверяем.
         # Без WebGL показания температурника стоят на схеме.
-        beside(page,*(['#lcd'] if unit=='tmass' and hint.startswith('key') else ['#view .tScheme'] if unit in ('tt644','tmass') and FALLBACK else ['#view .a9Scheme'] if unit in ('adl9','aml9') and FALLBACK else ['#view svg'] if unit=='5300' and FALLBACK else ['#scheme .tScheme'] if unit=='tmass' and page.locator('#scheme .tScheme').is_visible() else lcd if unit=='tekflex' and (not hint or hint.startswith('key')) else [] if unit=='tekflex' or hint in ('echo','state') else ['.fRead b']))
+        beside(page,*(['#lcd'] if unit=='tmass' and hint.startswith('key') else ['#view .tScheme'] if unit in ('tt644','tmass') and FALLBACK else ['#view .a9Scheme'] if unit in ('adl9','aml9') and FALLBACK else ['#view svg'] if unit=='5300' and FALLBACK else ['#scheme .tScheme'] if unit=='tmass' and page.locator('#scheme .tScheme').is_visible() else (['#scheme'] if page.is_visible('#scheme') else ['.fRead b']) if unit=='dp-level' else lcd if unit=='tekflex' and (not hint or hint.startswith('key')) else [] if unit=='tekflex' or hint in ('echo','state') else ['.fRead b']))
         page.evaluate("""async name=>{
           for(const end=performance.now()+60000;performance.now()<end;await new Promise(r=>setTimeout(r,60))){
             const c=document.querySelector('.coach');
@@ -1900,11 +1954,11 @@ def folded(page):
 def course(page,unit=None):
     """Каждый урок проходится до конца кнопкой «Показать», «Дальше» и верными ответами. Уроки Trex идут на разных экранах, через один — с развёрнутым Trex."""
     if unit:
-        page.click('#lessons')
+        page.click('#lessons,#bookBtn')
         ids=page.locator('[data-lesson]').evaluate_all('x=>x.map(b=>b.dataset.lesson)')
         page.locator('.courseList [aria-label="Закрыть"]').click()
     if unit:
-        ids=[x for x in ids if unit in ('tt644','tmass') or x[0]=={'tekflex':'t','adl9':'d','aml9':'m'}.get(unit,'r')]
+        ids=[x for x in ids if unit in ('tt644','tmass','dp-level') or x[0]=={'tekflex':'t','adl9':'d','aml9':'m'}.get(unit,'r')]
     else:
         group,about=page.evaluate("()=>[Object.fromEntries(TrexLessons.map(l=>[l.id,parseInt(l.g)])),Object.fromEntries(TrexLessons.map(l=>[l.id,l.on??null]))]")
         ids=list(group);own=[x for x in ids if about[x] is None]
@@ -1927,7 +1981,7 @@ def course(page,unit=None):
             page.set_viewport_size(dict(zip(('width','height'),TREX[n%len(TREX)])))
         if not unit and about[key] is not None:
             page.click('#models button');page.click(f'.devList [data-a="pick{about[key]}"]')
-        page.click('#lessons')
+        page.click('#lessons,#bookBtn')
         page.click(f'[data-lesson="{key}"]')
         if unit:
             steps(page,unit)
@@ -2852,7 +2906,7 @@ def run(browser, url):
             page.wait_for_url(url+'index.html')
             continue
         if unit not in UNITS+['globe-manual']:
-            instrument(page,unit)
+            dplevel(page) if unit=='dp-level' else instrument(page,unit)
             page.click('.back')
             page.wait_for_url(url+'index.html')
             continue
@@ -2914,7 +2968,7 @@ def run(browser, url):
             assert item['title']==lab.locator('#title').inner_text()
         if item['kind']=='dp':
             assert item['title']==lab.locator('#title').inner_text()
-            if item['id']=='3051L':
+            if item['id'] in ('3051L','dp-level'):
                 assert lab.locator('[data-k]').count()==1
             else:
                 lab.locator('.modelPicker summary').click()

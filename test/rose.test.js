@@ -1,6 +1,8 @@
 const {test}=require('node:test'), A=require('node:assert/strict'), R=require('../core/instruments/model');
 const near=(a,b,t=1e-6)=>A.ok(Math.abs(a-b)<t,a+' ≠ '+b);
-for(const k of Object.keys(R.specs)){
+// У DL шкала не от нуля и столб в линии: свои проверки в dplevel.test.js.
+const KINDS=Object.keys(R.specs).filter(k=>k!=='DL');
+for(const k of KINDS){
  test(k+' · zero / half / span',()=>{
   let s=R.init(k);
   for(const x of [0,.5,1]){
@@ -26,7 +28,7 @@ test('22 samples/s · delay · high clamp · square root knees',()=>{
  near(R.current(.25,true),12);near(R.current(.25,false),8);
 });
 
-for(const k of Object.keys(R.specs)){
+for(const k of KINDS){
  test(k+' · vent responds only on connected chamber',()=>{
   const s=R.init(k),initial=R.read(s);
   R.valve(s,'vent',1);

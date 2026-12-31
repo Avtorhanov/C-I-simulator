@@ -63,7 +63,7 @@ function Course({ id, lessons, ctx, title, onstart, onstop, fold, free, near, pa
   }
   head.append(quit);
   bar.append(head, text, why, acts);
-  document.querySelector('header.shell').after(bar);
+  (document.querySelector('header.shell') || document.querySelector('header')).after(bar);
   const dlg = el('dialog', 'courseList');
   document.body.append(dlg);
   let cur = null,
@@ -279,5 +279,7 @@ function Course({ id, lessons, ctx, title, onstart, onstop, fold, free, near, pa
       }
     }
   }
+  // Экран повернули или сжали: подсвеченную кнопку снова подводим в видимую часть списка.
+  addEventListener('resize', () => (lastHint = null));
   return { open, start, stop, tick, passed, get count() { return line().length; }, get active() { return cur?.id || null; }, get target() { return mark; }, get lost() { return !!cur?.steps[n]?.path && !find(); } };
 }
