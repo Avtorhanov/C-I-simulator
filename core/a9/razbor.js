@@ -11,7 +11,7 @@ const A9Razbor = (() => {
     const { named, mid, face, add, at, minus } = s,
       N = [Math.sin(yaw), 0, Math.cos(yaw)], B = N.map((v) => -v), n = (v, d) => v.map((q) => q * d),
       put = (list, x, y, z = 30) => minus(at(x, y, z), mid(list)),
-      front = named('Крышка с окном', 'Стекло окна'), lcd = named('Блок индикации', 'Экран', 'Клавиша'), main = named('Плата электроники'), posts = named('Стойка индикатора'), tape = named('Шлейф индикатора'),
+      front = named('Крышка с окном', 'Стекло окна'), lcd = named('Блок индикации', 'Стекло экрана', 'Подсветка экрана', 'Плата индикатора', 'Разъём индикатора', 'Экран', 'Клавиша'), main = named('Плата электроники'), posts = named('Стойка индикатора'), tape = named('Шлейф индикатора'),
       rear = named('Крышка клемм'), wires = named('Жилы кабеля'), block = named('Клеммный блок'), cable = named('Кабель петли', 'Кабельный ввод');
     const sense = named('Провода тензорезисторов', 'Провода катушки', 'Провода герконов').sort((a, b) => b.visible - a.visible);
     const back = (list, x, y) => ({ move: [n(B, 70), put(list, x, tops, -40), put(list, x, tops - 10, 60)], away: put(list, x, y) });

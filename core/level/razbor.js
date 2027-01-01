@@ -147,5 +147,16 @@ const LevelRazbor = (() => {
     g.traverse((o) => (o.frustumCulled = false));
     return g;
   });
-  return { stand, r5300, tekflex, flex: (list) => (window.Dismantle?.flex ? Dismantle.flex(shapes(list)) : { obj: shapes([list[0]])[0], set() {} }) };
+  // Плоский шлейф: янтарная плёнка, медные дорожки, синие усиленные концы. Ширина вдоль x, half — её половина, мм
+  const tape = (pts, mats, half = 3.8) => {
+    const r = 0.24, [film, copper, stiff] = mats, end = (a, b) => [a, a.map((v, i) => (v + b[i]) / 2), b];
+    return [
+      [pts, r, film, half / r],
+      ...[-0.75, -0.45, -0.15, 0.15, 0.45, 0.75].map((k) => [pts.map(([x, ...q]) => [x + k * half, ...q]), 0.34, copper]),
+      [end(pts[0], pts[1]), 0.5, stiff, (half + 0.3) / 0.5],
+      [end(pts.at(-2), pts.at(-1)), 0.5, stiff, (half + 0.3) / 0.5],
+    ];
+  };
+  const tapeMats = (M, wrap) => [{ color: 0xc9781c, roughness: 0.4 }, { color: 0x7a3d12, roughness: 0.35 }, { color: 0x1f5fb0, roughness: 0.5 }].map((o) => wrap(M.plastic(o)));
+  return { stand, r5300, tekflex, tape, tapeMats, flex: (list) => (window.Dismantle?.flex ? Dismantle.flex(shapes(list)) : { obj: shapes([list[0]])[0], set() {} }) };
 })();

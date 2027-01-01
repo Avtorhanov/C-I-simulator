@@ -186,7 +186,13 @@ const A9Parts = (() => {
       H('Стекло окна', ring(20.5, 1.6), M.glass({ transmission: 0, opacity: 0.14 }), [0, 0, 36], 'z', front, true);
       // Экран и клавиши
       const see = [0, 0, 40];
-      turn('Блок индикации', bez, [[0, 21], [22.6, 21], [22.6, 28.4], [0, 28.4]], 0, see, false);
+      // Блок индикации: рамка, за ней стекло экрана с подсветкой и своя плата. В разрезе каждый слой своего цвета
+      const layer = (color) => own(M.plastic({ color, cap: color, roughness: 0.55 }));
+      turn('Блок индикации', bez, [[20.6, 21], [22.6, 21], [22.6, 28.4], [0, 28.4], [0, 27.3], [20.6, 27.3]], 0, see, false);
+      H('Стекло экрана', G.rbox(mm(31), mm(20), mm(1.5), mm(0.2), 1), layer(0x9fb7a4), [0, aml ? 0.5 : 2, 26.4], 'y', see);
+      H('Подсветка экрана', G.rbox(mm(31), mm(20), mm(0.9), mm(0.15), 1), layer(0xf0ead2), [0, aml ? 0.5 : 2, 25.1], 'y', see);
+      H('Плата индикатора', ring(20.3, 1.5), layer(0x1f63a8), [0, 0, 23.8], 'z', see);
+      H('Плата индикатора', G.rbox(mm(6), mm(8), mm(1.5), mm(0.2), 1), layer(0x17191c), [-11, 4, 22.3], 'y', see);
       const cv = document.createElement('canvas');
       cv.width = 384;
       cv.height = 224;
@@ -201,18 +207,20 @@ const A9Parts = (() => {
       const side = neck === 'x', PZ = 10, outline = new T.Shape(), a0 = side ? Math.PI : -Math.PI / 2, da = Math.acos(16 / 20);
       outline.absarc(0, 0, 20, a0 + da, a0 + 2 * Math.PI - da);
       outline.closePath();
+      // TY — середина шлейфа индикатора по высоте
+      const TY = side ? 3.4 : 3.2;
       const main = MachineKit.board({ r: 20, outline, seed: aml ? 83 : 61, px: 22, traces: 70, name: 'Плата электроники' }),
         PLUG = side ? [5, -10] : [0, -10.5], POST = side ? [[8.4, 15.7], [12.6, -12.6], [-10.2, -14.6]] : [[10.2, 14.6], [-10.2, 14.6], [-14.6, -10.2]];
-      main.plug(...PLUG, 4, { pitch: 2, z: 3, rot: side ? 90 : 0 }).ffc(15, -1, 6, { rot: -90 });
+      main.plug(...PLUG, 4, { pitch: 2, z: 3, rot: side ? 90 : 0 }).ffc(1, TY, 8, { rot: -90 });
       for (const x of [-5, 0, 5]) main.cyl(x, 14, 1.5, 1, 0xd8b659, { metal: true });
-      if (side) main.qfp(1, 3, { size: 9, n: 11, label: ['MCU', '32 бит'] }).soic(-6, -7.6, { n: 16, h: 4, label: ['HART', 'МОДЕМ'] }).soic(-9.5, 9, { n: 8, label: 'АЦП' }).soic(11.5, 8.8, { n: 8, label: ['ЦАП', '4–20'] });
-      else main.qfp(-3, 0.4, { size: 9, n: 11, label: ['MCU', '32 бит'] }).soic(8, 1, { n: 16, h: 4, rot: 90, label: ['HART', 'МОДЕМ'] }).soic(-10, 9.2, { n: 8, label: 'ТАКТ' }).soic(9.8, -10.6, { n: 8, label: ['ЦАП', '4–20'] }).elcap(-13.6, 0, { r: 2.4, h: 5, label: '22 µF' });
-      const pcbOff = [0, 0, 20], still = [0, 0, 0];
+      if (side) main.qfp(10, 1, { size: 9, n: 11, label: ['MCU', '32 бит'] }).soic(-6, -7.6, { n: 16, h: 4, label: ['HART', 'МОДЕМ'] }).soic(-9.5, 9, { n: 8, label: 'АЦП' }).soic(12.5, 9.9, { n: 8, label: ['ЦАП', '4–20'] });
+      else main.qfp(10, 3, { size: 9, n: 11, label: ['MCU', '32 бит'] }).soic(-8, 0.8, { n: 16, h: 4, rot: 90, label: ['HART', 'МОДЕМ'] }).soic(-7.5, 9.5, { n: 8, label: 'ТАКТ' }).soic(9.8, -10.6, { n: 8, label: ['ЦАП', '4–20'] }).elcap(-15.6, 1, { r: 2.4, h: 5, label: '22 µF' });
+      const pcbOff = [0, 0, 20], still = [0, 0, 0], post = own(M.stainless());
       plate(main.build(), [0, 0, PZ], pcbOff);
       // Стойки: на трёх держится плата, на трёх — блок индикации
       for (const [x, y] of POST) {
         H('Стойка платы', ring(2.1, PZ - 3.8, 0, 6), whole, [x, y, (PZ - 0.8 + 3) / 2], 'z', still);
-        H('Стойка индикатора', ring(2.1, 20.8 - PZ, 0, 6), whole, [x, y, (PZ + 0.8 + 21) / 2 + 0.2], 'z', [0, 0, 28]);
+        H('Стойка индикатора', ring(2.1, 23.05 - PZ - 0.8, 0, 6), post, [x, y, (PZ + 0.8 + 23.05) / 2], 'z', [0, 0, 28]);
       }
       // Проходные контакты в изоляторах: питание и сигнал между клеммами и платой
       for (const x of [-5, 0, 5]) {
@@ -220,12 +228,12 @@ const A9Parts = (() => {
         H('Проходные контакты', ring(2, 4.6, 0, 24), holds(M.ceramic()), [x, 14, 1], 'z', still);
       }
       // Шлейф индикатора: пристёгнут, отстёгнут от блока. Ширина — вдоль x группы, поэтому группа повёрнута
-      H('Блок индикации', G.rbox(mm(4.4), mm(10), mm(1.8), mm(0.3), 1), holds(M.plastic({ color: 0xd8d3c2 })), [16, -1, 20.2], 'y', see);
-      const strip = holds(M.plastic({ color: 0x9aa3a8 })),
-        tape = LevelRazbor.flex([[[17, 12], [19.4, 12.6], [20.4, 15], [20.2, 18], [18.6, 19.8], [17, 20]], [[17, 12], [19.4, 12.6], [20.6, 15], [20.4, 18], [20, 21], [19, 24]]].map((p) => [[p.map(([x, z]) => [0, -x, z]), 0.32, strip, 11]]));
+      H('Разъём индикатора', G.rbox(mm(4.4), mm(11), mm(2.2), mm(0.3), 1), holds(M.plastic({ color: 0xe9e4d2 })), [-3.2, TY, 21.9], 'y', see);
+      const mats = LevelRazbor.tapeMats(M, holds),
+        tape = LevelRazbor.flex([[[3, 12.2], [5.2, 12.8], [6.8, 15], [6, 18.4], [2.8, 21], [-1.4, 21.9]], [[3, 12.2], [5.2, 12.8], [7.2, 15.4], [7.8, 19], [7.4, 22.6], [6.4, 26]]].map((p) => LevelRazbor.tape(p.map(([x, z]) => [0, -x, z]), mats)));
       tape.obj.name = 'Шлейф индикатора';
       const tapeOff = dir(0, 0, 26);
-      mount(tape.obj, at([0, -1, 0]), tapeOff);
+      mount(tape.obj, at([0, TY, 0]), tapeOff);
       tape.obj.quaternion.copy(q).multiply(Q([0, 0, 1], Math.PI / 2));
       // Провода датчика: своё начало, общий путь через горловину, фишка на плате; вторая форма — снятая фишка
       const run = (d, j, z, v = 0) => at(side ? [-d, j + v, z] : [j + v, -d, z]),
@@ -266,8 +274,9 @@ const A9Parts = (() => {
       for (const [x, y, z] of floor) ends.push(last.clone().add(new T.Vector3(x, y, z)));
       add('Кабель петли', new T.TubeGeometry(new T.CatmullRomCurve3(ends, false, 'catmullrom', 0.3), 80, mm(2.8), 10, false), cord, [0, 0, 0], 'y', dir(...go));
       for (const [i, x, color] of [[0, 10, 0xd3382c], [1, 0, 0x2a4fb8]]) {
-        const start = side ? [[i * 2 - 1, -32, EZ], [i * 4 - 2, -21.4, -18]] : [[-32, i * 2 - 1, EZ], [-20.6, i * 3 - 5, -19]];
-        const g = new T.TubeGeometry(new T.CatmullRomCurve3([...start, [x, -10, -22], [x, -6, -17]].map(L)), 30, mm(0.9), 8, false);
+        // Конец жилы входит в окно клеммы под винт
+        const start = side ? [[1 - i * 2, -32, EZ], [2 - i * 3, -22, -14.5], [(x + 2 - i * 3) / 2, -16.5, -16]] : [[-32, i * 2 - 1, EZ], [-21.5, i * 3 - 4, -16.5], [-17 + i * 2, -13 + i * 3, -19], [(x - 16) / 2, -15 + i * 3, -18.4]];
+        const g = new T.TubeGeometry(new T.CatmullRomCurve3([...start, [x, -12, -15], [x, -7.4, -13.3], [x, -3.4, -13.2]].map(L), false, 'centripetal'), 60, mm(0.9), 8, false);
         wires.push(add('Жилы кабеля', g, holds(M.plastic({ color })), [0, 0, 0], 'y', dir(0, 0, -20)));
       }
       return { plane: [-C, 0, S, mm(hx * C - hz * S)], sense, loose };
